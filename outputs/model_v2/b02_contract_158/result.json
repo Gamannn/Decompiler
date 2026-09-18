@@ -1,0 +1,64 @@
+{
+ "id": "b02_contract_158",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract SacToken is StandardToken {\n    using SafeMath for uint256;\n    string public constant name = \"Sac Token\";\n    string public constant symbol = \"SAC\";\n    uint8 public constant decimals = 18;\n    uint256 public totalSupply = 1000000000 * (10 ** uint256(decimals));\n    address ownerAddress;\n    mapping (address => bool) allowedToMint;\n    modifier onlyOwner() {\n        require(msg.sender == ownerAddress);\n        _;\n    }\n    modifier onlyAllowedToMint() {\n        require(allowedToMint[msg.sender]);\n        _;\n    }\n    constructor () public {\n        ownerAddress = msg.sender;\n        balances[ownerAddress] = totalSupply;\n        allowedToMint[ownerAddress] = true;\n    }\n    function mintTokens(address receiver, uint256 amount) external onlyOwner returns (bool success) {\n        require(receiver != address(0));\n        require(amount > 0);\n\n        balances[receiver] += amount;\n        totalSupply += amount;\n        emit Transfer(address(this), receiver, amount);\n        return true;\n    }\n    function setAllowedToMint(address _address, bool value) external onlyOwner {\n        allowedToMint[_address] = value;\n    }\n}\n\ncontract StandardToken is ERC20Basic {\n    using SafeMath for uint256;\n    mapping (address => mapping (address => uint256)) internal allowed;\n    mapping(address => uint256) balances;\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n        require(_to != address(0));\n        require(_value <= balances[_from]);\n        require(_value <= allowed[_from][msg.sender]);\n\n        balances[_from] = balances[_from].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n        emit Transfer(_from, _to, _value);\n        return true;\n    }\n    function approve(address _spender, uint256 _value) public returns (bool) {\n        allowed[msg.sender][_spender] = _value;\n        emit Approval(msg.sender, _spender, _value);\n        return true;\n    }\n    function allowance(address _owner, address _spender) public view returns (uint256) {\n        return allowed[_owner][_spender];\n    }\n    function increaseApproval(address _spender, uint _addedValue) public returns (bool) {\n        allowed[msg.sender][_spender] = (\n        allowed[msg.sender][_spender].add(_addedValue));\n        emit Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n        return true;\n    }\n    function decreaseApproval(address _spender, uint _subtractedValue) public\n    returns (bool) {\n        uint oldValue = allowed[msg.sender][_spender];\n        if (_subtractedValue > oldValue) {\n            allowed[msg.sender][_spender] = 0;\n        } else {\n            allowed[msg.sender][_spender] = oldValue.sub(_subtractedValue);\n        }\n        emit Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n        return true;\n    }\n}\n\ncontract ERC20Basic {\n    uint256 public totalSupply;\n    function balanceOf(address who) public view returns (uint256);\n    function transfer(address to, uint256 value) public returns (bool);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract Sniper {\n    using SafeMath for uint256;\n    SacToken sacToken;\n    address public owner;\n    address public newOwner;\n    uint256 public toSnipe;\n    uint256 public harvestableBalance;\n    uint256 public fetchBalance;\n    uint256 public unfetchedVault;\n    mapping (address => uint256) public sacUpto;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    event Harvest(address indexed sender, uint256 amount);\n    event Fetch(address indexed sender, uint256 amount);\n    event Unfetch(address indexed sender, uint256 amount);\n    event ToSnipe(address indexed sender, uint256 amount);\n    event SacUp(address indexed sender, uint256 amount);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fetchvault()",
+   "ok": true,
+   "solidity": "function fetchvault() public {\n    sacToken.harvest();\n}\n"
+  },
+  {
+   "sig": "sacUpto(address)",
+   "ok": true,
+   "solidity": "function sacUpto(address _address) public {\n    require(toSnipe < 1 ether);\n    toSnipe = toSnipe.sub(sacToken.balanceOf(_address));\n    sacUpto[_address] = 1;\n}\n"
+  },
+  {
+   "sig": "newOwner()",
+   "ok": true,
+   "solidity": "function newOwner() public view returns (address) {\n    return newOwner;\n}\n"
+  },
+  {
+   "sig": "unfetchedVault()",
+   "ok": true,
+   "solidity": "function unfetchedVault() public view returns (uint256) {\n    return sacToken.balanceOf(address(this));\n}\n"
+  },
+  {
+   "sig": "toSnipe()",
+   "ok": true,
+   "solidity": "function toSnipe() public view returns (uint256) {\n    return toSnipe;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "ok": true,
+   "solidity": "function transferOwnership(address _newOwner) public onlyOwner {\n    owner = _newOwner;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "ok": true,
+   "solidity": "function () payable public {}\n"
+  },
+  {
+   "sig": "fetchBalance()",
+   "ok": true,
+   "solidity": "function fetchBalance() external onlyOwner {\n    uint256 amount = address(this).balance.sub(toSnipe);\n    msg.sender.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "harvestableBalance()",
+   "ok": true,
+   "solidity": "function harvestableBalance() public view returns (uint256) {\n    return toSnipe.sub(toSnipe.div(100).mul(10));\n}\n"
+  },
+  {
+   "sig": "sacUp()",
+   "ok": true,
+   "solidity": "function sacUp() public {\n    toSnipe = toSnipe.add(1);\n}\n"
+  },
+  {
+   "sig": "owner()",
+   "ok": true,
+   "solidity": "function owner() public view returns (address) {\n    return owner;\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "seconds": 121.5,
+ "n_calls": 12
+}

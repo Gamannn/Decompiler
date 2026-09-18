@@ -1,0 +1,56 @@
+{
+ "id": "b01_contract_198",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Token {\n    using SafeMath for uint256;\n    address owner;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    uint256 public totalSupply;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed _owner, address indexed spender, uint256 value);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n\ncontract TokenBank {\n    using SafeMath for uint256;\n    address private _owner;\n    address private _changeOwner;\n    address private _confirmOwner;\n    uint256 public MinDeposit = 1 ether;\n    mapping (address => uint256) public Holders;\n    event ChangeOwner(address indexed oldOwner, address indexed newOwner);\n    event ConfirmOwner(address indexed oldOwner, address indexed newOwner);\n    event Deposit(address indexed holder, uint256 amount);\n    event Withdraw(address indexed holder, uint256 amount);\n    event WithdrawToken(address indexed tokenAddress, address indexed holder, uint256 amount);\n    event WitdrawTokenToHolder(address indexed tokenAddress, address indexed holder, address indexed receiver, uint256 amount);\n    modifier onlyOwner {\n        require(msg.sender == _owner);\n        _;\n    }\n    modifier onlyChangeOwner {\n        require(msg.sender == _changeOwner);\n        _;\n    }\n    modifier onlyConfirmOwner {\n        require(msg.sender == _confirmOwner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "changeOwner(address)",
+   "ok": true,
+   "solidity": "function changeOwner(address newOwner) external onlyChangeOwner {\n    _owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "confirmOwner()",
+   "ok": true,
+   "solidity": "function confirmOwner() external onlyConfirmOwner {\n    _owner = _changeOwner;\n}\n"
+  },
+  {
+   "sig": "WithdrawToken(address,uint256,address)",
+   "ok": true,
+   "solidity": "function WithdrawToken(address tokenAddress, uint256 amount, address receiver) external onlyChangeOwner {\n    Token(tokenAddress).transfer(receiver, amount);\n}\n"
+  },
+  {
+   "sig": "Deposit()",
+   "ok": true,
+   "solidity": "function Deposit() payable public {\n    if (msg.value > MinDeposit) {\n        Holders[msg.sender] += msg.value;\n    }\n}\n"
+  },
+  {
+   "sig": "Holders(address)",
+   "ok": true,
+   "solidity": "function Holders(address _holder) public view returns (uint256) {\n    return Holders[_holder];\n}\n"
+  },
+  {
+   "sig": "WithdrawToHolder(address,uint256)",
+   "ok": true,
+   "solidity": "function WithdrawToHolder(address _holder, uint256 _amount) external onlyChangeOwner {\n    if(Holders[_holder] > 0 && _amount < Holders[_holder]) {\n        Holders[_holder] -= _amount;\n    }\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "ok": true,
+   "solidity": "function () payable external {\n    deposit();\n}\n\nfunction deposit() internal {\n    if (msg.value > MinDeposit) {\n        Holders[msg.sender] += msg.value;\n    }\n}\n"
+  },
+  {
+   "sig": "initTokenBank()",
+   "ok": true,
+   "solidity": "function initTokenBank() public {\n    _confirmOwner = msg.sender;\n    MinDeposit = 1 ether;\n}\n"
+  },
+  {
+   "sig": "WitdrawTokenToHolder(address,address,uint256)",
+   "ok": true,
+   "solidity": "function WitdrawTokenToHolder(address tokenAddress, address holder, address receiver) external onlyChangeOwner {\n    if(Holders[holder] > 0){\n        Holders[holder] = 0;\n        WithdrawToken(tokenAddress, receiver, holder);\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "MinDeposit()"
+ ],
+ "seconds": 78.6,
+ "n_calls": 10
+}

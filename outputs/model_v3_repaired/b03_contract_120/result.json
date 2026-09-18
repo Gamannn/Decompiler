@@ -1,0 +1,119 @@
+{
+ "id": "b03_contract_120",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Escrow is Ownable {\n    using SafeMath for uint256;\n    address private _owner;\n    uint256 private _value;\n    bool private _released;\n    mapping (address => uint256) private _balances;\n    event OwnershipRenounced(address indexed previousOwner);\n    event OwnershipTransferred(\n      address indexed previousOwner,\n      address indexed newOwner\n    );\n    event ValueLocked();\n    event ValueReleased();\n    modifier onlyPayloadSize(uint size) {\n       require(msg.data.length >= size + 4);\n       _;\n    }\n    constructor() public payable {\n        _owner = msg.sender;\n        _value = msg.value;\n        _released = false;\n    }\n    function release() onlyPayloadSize(0) public {\n        require(_released == false);\n        _released = true;\n        emit ValueReleased();\n        _owner.transfer(_value);\n    }\n    function getBalance() view public returns (uint256){\n        return _value;\n    }\n    function () external payable {\n        _balances[msg.sender] += msg.value;\n    }\n}\n\ncontract Token is ERC20, BasicToken {\n\n    string public constant NAME = \"Sovryn\";\n    string public constant SYMBOL = \"SOV\";\n    uint8 public constant DECIMALS = 18;\n    uint256 public constant TOKEN_SUPPLY_LIMIT = 1000000000 * (10 ** uint256(DECIMALS));\n    uint256 public totalSupply = 0;\n    address private _owner;\n    address private _tokenManager;\n    address private _crowdsaleManager;\n    State private _currentState;\n    mapping (address => uint256) balances;\n    enum State { Presale, ICO, Finished }\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event CrowdsaleStateChanged(State oldState, State newState);\n    event Burn(address indexed burner, uint256 value);\n    modifier onlyCrowdsaleManager() {\n        require(msg.sender == _crowdsaleManager);\n        _;\n    }\n    modifier onlyOwner() {\n        require(msg.sender == _owner);\n        _;\n    }\n    modifier onlyTokenManager() {\n        require(msg.sender == _tokenManager);\n        _;\n    }\n    modifier atLeast(uint256 amount) {\n        require(balanceOf(msg.sender) >= amount);\n        _;\n    }\n    modifier validAddress(address addr) {\n        require(addr != address(0x0));\n        _;\n    }\n    modifier canTransfer(address _from, address _to, uint256 _amount) {\n        require(_to != address(0x0));\n        require(_amount > 0);\n        require(_amount <= balances[_from]);\n        require(balances[_to].add(_amount) >= balances[_to]);\n\n        _;\n    }\n    modifier checkState(State state) {\n        require(_currentState == state);\n        _;\n    }\n    modifier finished() {\n        require(_currentState == State.Finished);\n        _;\n    }\n    modifier notFinished() {\n        require(_currentState != State.Finished);\n        _;\n    }\n    modifier presaleOrIco() {\n        require((_currentState == State.Presale) || (_currentState == State.ICO));\n        _;\n    }\n    modifier onlyEscrow() {\n        require(msg.sender == address(escrow()));\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "name()",
+   "ok": true,
+   "solidity": "function name() public pure returns (string _name) {\n    return NAME;\n}\n"
+  },
+  {
+   "sig": "currentState()",
+   "ok": true,
+   "solidity": "function currentState() public view returns (State) {\n    return _currentState;\n}\n"
+  },
+  {
+   "sig": "totalSupply()",
+   "ok": true,
+   "solidity": "function totalSupply() public view returns (uint256) {\n    return totalSupply;\n}\n"
+  },
+  {
+   "sig": "TOKEN_SUPPLY_LIMIT()",
+   "ok": true,
+   "solidity": "function TOKEN_SUPPLY_LIMIT() public pure returns (uint256) {\n    return 1000000000 * (10 ** uint256(DECIMALS));\n}\n"
+  },
+  {
+   "sig": "tokenManager()",
+   "ok": true,
+   "solidity": "function tokenManager() public view returns (address) {\n    return _tokenManager;\n}\n"
+  },
+  {
+   "sig": "decimals()",
+   "ok": true,
+   "solidity": "function decimals() public pure returns (uint8) {\n    return DECIMALS;\n}\n"
+  },
+  {
+   "sig": "crowdsaleManager()",
+   "ok": true,
+   "solidity": "function crowdsaleManager() public view returns (address) {\n    return _crowdsaleManager;\n}\n"
+  },
+  {
+   "sig": "getCurrentState()",
+   "ok": true,
+   "solidity": "function getCurrentState() public view returns (State) {\n    return _currentState;\n}\n"
+  },
+  {
+   "sig": "setCrowdsaleManager(address)",
+   "ok": true,
+   "solidity": "function setCrowdsaleManager(address crowdsaleManager) public onlyOwner notFinished {\n    _crowdsaleManager = crowdsaleManager;\n}\n"
+  },
+  {
+   "sig": "getCrowdsaleManager()",
+   "ok": true,
+   "solidity": "function getCrowdsaleManager() public view returns (address) {\n    return _crowdsaleManager;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public view returns (uint256) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "withdrawEther()",
+   "ok": true,
+   "solidity": "function withdrawEther() external onlyTokenManager {\n    if (address(this).balance > 0) {\n        _owner.transfer(address(this).balance);\n    }\n}\n"
+  },
+  {
+   "sig": "setTokenManager(address)",
+   "ok": true,
+   "solidity": "function setTokenManager(address tokenManager) public onlyOwner {\n    _tokenManager = tokenManager;\n}\n"
+  },
+  {
+   "sig": "PRICE()",
+   "ok": true,
+   "solidity": "function PRICE() public pure returns (uint256) {\n    return 600 wei;\n}\n"
+  },
+  {
+   "sig": "symbol()",
+   "ok": true,
+   "solidity": "function symbol() public pure returns (string _symbol) {\n    return SYMBOL;\n}\n"
+  },
+  {
+   "sig": "getPrice()",
+   "ok": true,
+   "solidity": "function getPrice() public view returns (uint256) {\n    return 1040;\n}\n"
+  },
+  {
+   "sig": "setPresaleState(uint8)",
+   "ok": true,
+   "solidity": " SHL 0x0, 0x1\n  SSTORE 0x0, v2\n}\nfunction setPresaleState(uint8 state) external onlyCrowdsaleManager {\n    require(state <= 4);\n\n    require(((_currentState == State.Presale) && ((state == 1) || (state == 2))) ||\n             ((_currentState == State.ICO) && ((state == 3) || (state == 4))) ||\n             (_currentState == State.Finished));\n\n    require(((_currentState == State.Presale) && (presalePrice() == 0)) ||\n             ((_currentState == State.ICO) && (icoPrice() == 0)));\n\n    _currentState = State(state);\n}\n```\n"
+  },
+  {
+   "sig": "getTokenManager()",
+   "ok": true,
+   "solidity": "function getTokenManager() public view returns (address) {\n    return _tokenManager;\n}\n"
+  },
+  {
+   "sig": "burnTokens(address)",
+   "ok": true,
+   "solidity": "function burnTokens(address _burner) public onlyCrowdsaleManager {\n    require(_currentState == State.Finished);\n\n    uint256 tokens = balances[_burner];\n    require(tokens != 0);\n\n    balances[_burner] = 0;\n    totalSupply -= tokens;\n\n    emit Burn(_burner, tokens);\n\n    if(totalSupply == 0){\n        _currentState = State.Finished;\n        emit CrowdsaleStateChanged(State.Finished, _currentState);\n    }\n}\n"
+  },
+  {
+   "sig": "getTotalSupply()",
+   "ok": true,
+   "solidity": "function getTotalSupply() public view returns (uint256) {\n    return totalSupply;\n}\n"
+  },
+  {
+   "sig": "escrow()",
+   "ok": true,
+   "solidity": "function escrow() public view returns (Escrow) {\n    return Escrow(_owner);\n}\n"
+  },
+  {
+   "sig": "buyTokens(address)",
+   "ok": true,
+   "solidity": "function buyTokens(address beneficiary) public payable presaleOrIco {\n    require(msg.value != 0);\n\n    uint256 tokens = msg.value.mul(1000).mul(10**uint256(DECIMALS));\n\n    require(totalSupply.add(tokens) <= TOKEN_SUPPLY_LIMIT);\n\n    balances[beneficiary] += tokens;\n    totalSupply += tokens;\n\n    emit Transfer(address(this), beneficiary, tokens);\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "seconds": 276.1,
+ "n_calls": 23
+}

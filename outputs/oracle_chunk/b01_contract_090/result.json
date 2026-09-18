@@ -1,0 +1,126 @@
+{
+ "id": "b01_contract_090",
+ "skeleton": "pragma solidity ^0.4.21;\n\nlibrary SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    if (a == 0) {\n      return 0;\n    }\n    c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    return a / b;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\ncontract CQSToken is StandardBurnableToken {\n\n    string  public constant name = \"CQS\";\n    string  public constant symbol = \"CQS\";\n    uint8   public constant decimals = 18;\n    address public owner;\n    string  public website = \"www.cqsexchange.io\";\n    uint256 public constant INITIAL_SUPPLY      =  2000000000 * (10 ** uint256(decimals));\n    uint256 public constant CROWDSALE_ALLOWANCE =  1600000000 * (10 ** uint256(decimals));\n    uint256 public constant ADMIN_ALLOWANCE     =   400000000 * (10 ** uint256(decimals));\n\n    uint256 public crowdSaleAllowance;\n    uint256 public adminAllowance;\n    address public crowdSaleAddr;\n    address public adminAddr;\n    bool public icoStart = false;\n    mapping(address => uint256) public tokensTransferred;\n\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n\n    modifier validDestination(address _to) {\n        require(_to != address(0x0));\n        require(_to != address(this));\n        require(_to != owner);\n\n        _;\n    }\n\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n\n    constructor(address _admin) public {\n\n        require(msg.sender != _admin);\n\n        owner = msg.sender;\n\n        totalSupply_ = INITIAL_SUPPLY;\n        crowdSaleAllowance = CROWDSALE_ALLOWANCE;\n        adminAllowance = ADMIN_ALLOWANCE;\n\n        balances[msg.sender] = totalSupply_.sub(adminAllowance);\n        emit Transfer(address(0x0), msg.sender, totalSupply_.sub(adminAllowance));\n\n        balances[_admin] = adminAllowance;\n        emit Transfer(address(0x0), _admin, adminAllowance);\n\n        adminAddr = _admin;\n        approve(adminAddr, adminAllowance);\n    }\n\n    function startICO() external onlyOwner {\n        icoStart = true;\n    }\n\n    function stopICO() external onlyOwner {\n        icoStart = false;\n    }\n\n    function setCrowdsale(address _crowdSaleAddr, uint256 _amountForSale) external onlyOwner {\n        require(_amountForSale <= crowdSaleAllowance);\n\n        uint amount = (_amountForSale == 0) ? crowdSaleAllowance : _amountForSale;\n\n        approve(crowdSaleAddr, 0);\n        approve(_crowdSaleAddr, amount);\n\n        crowdSaleAddr = _crowdSaleAddr;\n\n    }\n\n    function transfer(address _to, uint256 _value) public validDestination(_to) returns (bool) {\n        if(icoStart && (msg.sender != owner || msg.sender != adminAddr)){\n            require((tokensTransferred[msg.sender].add(_value)).mul(2)<=balances[msg.sender].add(tokensTransferred[msg.sender]));\n            tokensTransferred[msg.sender] = tokensTransferred[msg.sender].add(_value);\n            return super.transfer(_to, _value);\n        }else\n            return super.transfer(_to, _value);\n    }\n\n    function transferOwnership(address newOwner) public onlyOwner {\n        require(newOwner != address(0));\n        emit OwnershipTransferred(owner, newOwner);\n        owner = newOwner;\n    }\n\n    function burn(uint256 _value) public {\n        require(msg.sender==owner || msg.sender==adminAddr);\n        _burn(msg.sender, _value);\n    }\n\n    function burnFromAdmin(uint256 _value) external onlyOwner {\n        _burn(adminAddr, _value);\n    }\n\n    function changeWebsite(string _website) external onlyOwner {website = _website;}\n\n}\n\ncontract StandardBurnableToken is BurnableToken, StandardToken {\n\n  function burnFrom(address _from, uint256 _value) public {\n    require(_value <= allowed[_from][msg.sender]);\n\n    allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n    _burn(_from, _value);\n  }\n}\n\ncontract BurnableToken is BasicToken {\n\n  event Burn(address indexed burner, uint256 value);\n\n  function burn(uint256 _value) public {\n    _burn(msg.sender, _value);\n  }\n\n  function _burn(address _who, uint256 _value) internal {\n    require(_value <= balances[_who]);\n\n    balances[_who] = balances[_who].sub(_value);\n    totalSupply_ = totalSupply_.sub(_value);\n    emit Burn(_who, _value);\n    emit Transfer(_who, address(0), _value);\n  }\n}\n\ncontract StandardToken is ERC20, BasicToken {\n\n  mapping (address => mapping (address => uint256)) internal allowed;\n\n  function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n    require(_to != address(0));\n    require(_value <= balances[_from]);\n    require(_value <= allowed[_from][msg.sender]);\n\n    balances[_from] = balances[_from].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n    emit Transfer(_from, _to, _value);\n    return true;\n  }\n\n  function approve(address _spender, uint256 _value) public returns (bool) {\n    allowed[msg.sender][_spender] = _value;\n    emit Approval(msg.sender, _spender, _value);\n    return true;\n  }\n\n  function allowance(address _owner, address _spender) public view returns (uint256) {\n    return allowed[_owner][_spender];\n  }\n\n  function increaseApproval(address _spender, uint _addedValue) public returns (bool) {\n    allowed[msg.sender][_spender] = allowed[msg.sender][_spender].add(_addedValue);\n    emit Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n    return true;\n  }\n\n  function decreaseApproval(address _spender, uint _subtractedValue) public returns (bool) {\n    uint oldValue = allowed[msg.sender][_spender];\n    if (_subtractedValue > oldValue) {\n      allowed[msg.sender][_spender] = 0;\n    } else {\n      allowed[msg.sender][_spender] = oldValue.sub(_subtractedValue);\n    }\n    emit Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n    return true;\n  }\n\n}\n\ncontract BasicToken is ERC20Basic {\n  using SafeMath for uint256;\n\n  mapping(address => uint256) balances;\n\n  uint256 totalSupply_;\n\n  function totalSupply() public view returns (uint256) {\n    return totalSupply_;\n  }\n\n  function transfer(address _to, uint256 _value) public returns (bool) {\n    require(_to != address(0));\n    require(_value <= balances[msg.sender]);\n\n    balances[msg.sender] = balances[msg.sender].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    emit Transfer(msg.sender, _to, _value);\n    return true;\n  }\n\n  function balanceOf(address _owner) public view returns (uint256) {\n    return balances[_owner];\n  }\n\n}\n\ncontract ERC20 is ERC20Basic {\n  function allowance(address owner, address spender) public view returns (uint256);\n  function transferFrom(address from, address to, uint256 value) public returns (bool);\n  function approve(address spender, uint256 value) public returns (bool);\n  event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract ERC20Basic {\n  function totalSupply() public view returns (uint256);\n  function balanceOf(address who) public view returns (uint256);\n  function transfer(address to, uint256 value) public returns (bool);\n  event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract CQSSale {\n    using SafeMath for uint256;\n    address public beneficiary;\n    uint public fundingGoal;\n    uint public fundingCap;\n    uint public minContribution;\n    bool public fundingGoalReached = false;\n    bool public fundingCapReached = false;\n    bool public saleClosed = false;\n    uint public startTime;\n    uint public endTime;\n    address public owner;\n    uint public amountRaised;\n    uint public refundAmount;\n    uint public rate = 50000;\n    uint public constant LOW_RANGE_RATE = 1;\n    uint public constant HIGH_RANGE_RATE = 500000;\n    bool private rentrancy_lock = false;\n    bool public paused = false;\n    CQSToken public tokenReward;\n    mapping(address => uint256) public balanceOf;\n    mapping(address => uint256) public contributions;\n    event GoalReached(address _beneficiary, uint _amountRaised);\n    event CapReached(address _beneficiary, uint _amountRaised);\n    event FundTransfer(address _backer, uint _amount, bool _isContribution);\n    event Pause();\n    event Unpause();\n    modifier beforeDeadline()   {require (currentTime() < endTime); _;}\n    modifier afterDeadline()    {require (currentTime() >= endTime); _;}\n    modifier afterStartTime()    {require (currentTime() >= startTime); _;}\n    modifier saleNotClosed()    {require (!saleClosed); _;}\n    modifier nonReentrant() {\n        require(!rentrancy_lock);\n        rentrancy_lock = true;\n        _;\n        rentrancy_lock = false;\n    }\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier whenNotPaused() {\n        require(!paused);\n        _;\n    }\n    modifier whenPaused() {\n        require(paused);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable whenNotPaused beforeDeadline afterStartTime saleNotClosed nonReentrant {\n    require(msg.value >= minContribution);\n\n    uint amount = msg.value;\n    uint currentBalance = balanceOf[msg.sender];\n    balanceOf[msg.sender] = currentBalance.add(amount);\n    amountRaised = amountRaised.add(amount);\n\n    uint numTokens = amount.mul(rate);\n\n    if (tokenReward.transferFrom(tokenReward.owner(), msg.sender, numTokens)) {\n        emit FundTransfer(msg.sender, amount, true);\n        contributions[msg.sender] = contributions[msg.sender].add(amount);\n\n        checkFundingGoal();\n        checkFundingCap();\n    }\n    else {\n        revert();\n    }\n}\n\nfunction checkFundingGoal() internal {\n    if (!fundingGoalReached) {\n        if (amountRaised >= fundingGoal) {\n            fundingGoalReached = true;\n            emit GoalReached(beneficiary, amountRaised);\n        }\n    }\n}\n\nfunction checkFundingCap() internal {\n    if (!fundingCapReached) {\n        if (amountRaised >= fundingCap) {\n            fundingCapReached = true;\n            saleClosed = true;\n            emit CapReached(beneficiary, amountRaised);\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "terminate()",
+   "sigs": [
+    "terminate()"
+   ],
+   "ok": true,
+   "solidity": "function terminate() external onlyOwner {\n    saleClosed = true;\n    tokenReward.stopICO();\n}\n"
+  },
+  {
+   "sig": "ownerUnlockFund()",
+   "sigs": [
+    "ownerUnlockFund()"
+   ],
+   "ok": true,
+   "solidity": "function ownerUnlockFund() external afterDeadline onlyOwner {\n    fundingGoalReached = false;\n}\n"
+  },
+  {
+   "sig": "ownerAllocateTokens(address,uint256,uint256)",
+   "sigs": [
+    "ownerAllocateTokens(address,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function ownerAllocateTokens(address _to, uint amountWei, uint amountMiniCQS) external\n        onlyOwner nonReentrant\n{\n    if (!tokenReward.transferFrom(tokenReward.owner(), _to, amountMiniCQS)) {\n        revert();\n    }\n    balanceOf[_to] = balanceOf[_to].add(amountWei);\n    amountRaised = amountRaised.add(amountWei);\n    emit FundTransfer(_to, amountWei, true);\n    checkFundingGoal();\n    checkFundingCap();\n}\n\nfunction checkFundingGoal() internal {\n    if (!fundingGoalReached) {\n        if (amountRaised >= fundingGoal) {\n            fundingGoalReached = true;\n            emit GoalReached(beneficiary, amountRaised);\n        }\n    }\n}\n\nfunction checkFundingCap() internal {\n    if (!fundingCapReached) {\n        if (amountRaised >= fundingCap) {\n            fundingCapReached = true;\n            saleClosed = true;\n            emit CapReached(beneficiary, amountRaised);\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "changeEndTime(uint256)",
+   "sigs": [
+    "changeEndTime(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changeEndTime(uint256 _endTime) external onlyOwner {endTime = _endTime;}\n"
+  },
+  {
+   "sig": "setRate(uint256)",
+   "sigs": [
+    "setRate(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setRate(uint _rate) external onlyOwner {\n    require(_rate >= LOW_RANGE_RATE && _rate <= HIGH_RANGE_RATE);\n    rate = _rate;\n}\n"
+  },
+  {
+   "sig": "unpause()",
+   "sigs": [
+    "unpause()"
+   ],
+   "ok": true,
+   "solidity": "function unpause() onlyOwner whenPaused public {\n    paused = false;\n    tokenReward.startICO();\n    emit Unpause();\n}\n"
+  },
+  {
+   "sig": "ownerSafeWithdrawal()",
+   "sigs": [
+    "ownerSafeWithdrawal()"
+   ],
+   "ok": true,
+   "solidity": "function ownerSafeWithdrawal() external onlyOwner nonReentrant {\n    require(fundingGoalReached);\n    uint balanceToSend = address(this).balance;\n    beneficiary.transfer(balanceToSend);\n    emit FundTransfer(beneficiary, balanceToSend, false);\n}\n"
+  },
+  {
+   "sig": "pause()",
+   "sigs": [
+    "pause()"
+   ],
+   "ok": true,
+   "solidity": "function pause() onlyOwner whenNotPaused public {\n    paused = true;\n    tokenReward.stopICO();\n    emit Pause();\n}\n"
+  },
+  {
+   "sig": "changeStartTime(uint256)",
+   "sigs": [
+    "changeStartTime(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changeStartTime(uint256 _startTime) external onlyOwner {startTime = _startTime;}\n"
+  },
+  {
+   "sig": "currentTime()",
+   "sigs": [
+    "currentTime()"
+   ],
+   "ok": true,
+   "solidity": "function currentTime() public view returns (uint _currentTime) {\n    return block.timestamp;\n}\n"
+  },
+  {
+   "sig": "safeWithdrawal()",
+   "sigs": [
+    "safeWithdrawal()"
+   ],
+   "ok": true,
+   "solidity": "function safeWithdrawal() external afterDeadline nonReentrant {\n    if (!fundingGoalReached) {\n        uint amount = balanceOf[msg.sender];\n        balanceOf[msg.sender] = 0;\n        if (amount > 0) {\n            msg.sender.transfer(amount);\n            emit FundTransfer(msg.sender, amount, false);\n            refundAmount = refundAmount.add(amount);\n        }\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "rate()",
+  "endTime()",
+  "beneficiary()",
+  "contributions(address)",
+  "paused()",
+  "tokenReward()",
+  "balanceOf(address)",
+  "startTime()",
+  "fundingGoal()",
+  "amountRaised()",
+  "fundingCapReached()",
+  "owner()",
+  "minContribution()",
+  "refundAmount()",
+  "saleClosed()",
+  "fundingGoalReached()",
+  "fundingCap()",
+  "LOW_RANGE_RATE()",
+  "HIGH_RANGE_RATE()"
+ ],
+ "n_functions": 12,
+ "seconds": 0.0,
+ "n_calls": 12
+}

@@ -1,0 +1,88 @@
+{
+ "id": "b03_contract_120",
+ "skeleton": "pragma solidity ^0.4.4;\n\ncontract PresaleToken {\n    string public constant name = \"SquarEx Private Round SQEX Token\";\n    string public constant symbol = \"SQEX\";\n    uint public constant decimals = 18;\n    uint public constant PRICE = 1700;\n    uint public constant TOKEN_SUPPLY_LIMIT = PRICE * 2500 * (1 ether / 1 wei);\n    State public currentState = State.Running;\n    uint public totalSupply = 0;\n    address public escrow = 0;\n    address public tokenManager = 0;\n    address public crowdsaleManager = 0;\n    mapping (address => uint256) private balance;\n    enum State{\n       Init,\n       Running,\n       Paused,\n       Migrating,\n       Migrated\n    }\n    event LogBuy(address indexed owner, uint value);\n    event LogBurn(address indexed owner, uint value);\n    event LogStateSwitch(State newState);\n    modifier onlyTokenManager()     { if(msg.sender != tokenManager) throw; _; }\n    modifier onlyCrowdsaleManager() { if(msg.sender != crowdsaleManager) throw; _; }\n    modifier onlyInState(State state){ if(state != currentState) throw; _; }\n}\n",
+ "functions": [
+  {
+   "sig": "name()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "getCurrentState()",
+   "ok": true,
+   "solidity": "function getCurrentState()constant returns(State)\n{\n    return currentState;\n}\n"
+  },
+  {
+   "sig": "setCrowdsaleManager(address)",
+   "ok": true,
+   "solidity": "function setCrowdsaleManager(address _mgr) public onlyTokenManager\n{\n\n    if(currentState == State.Migrating) throw;\n\n    crowdsaleManager = _mgr;\n}\n"
+  },
+  {
+   "sig": "getCrowdsaleManager()",
+   "ok": true,
+   "solidity": "function getCrowdsaleManager()constant returns(address)\n{\n    return crowdsaleManager;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) constant returns (uint256)\n{\n    return balance[_owner];\n}\n"
+  },
+  {
+   "sig": "withdrawEther()",
+   "ok": true,
+   "solidity": "function withdrawEther() public onlyTokenManager\n{\n    if(this.balance > 0)\n    {\n        if(!escrow.send(this.balance)) throw;\n    }\n}\n"
+  },
+  {
+   "sig": "setTokenManager(address)",
+   "ok": true,
+   "solidity": "function setTokenManager(address _mgr) public onlyTokenManager\n{\n    tokenManager = _mgr;\n}\n"
+  },
+  {
+   "sig": "symbol()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "getPrice()",
+   "ok": true,
+   "solidity": "function getPrice()constant returns(uint)\n{\n    return PRICE;\n}\n"
+  },
+  {
+   "sig": "setPresaleState(uint8)",
+   "ok": true,
+   "solidity": "function setPresaleState(State _nextState) public onlyTokenManager\n{\n\n    bool canSwitchState\n         =  (currentState == State.Init && _nextState == State.Running)\n         || (currentState == State.Running && _nextState == State.Paused)\n\n         || ((currentState == State.Running || currentState == State.Paused)\n             && _nextState == State.Migrating\n             && crowdsaleManager != 0x0)\n         || (currentState == State.Paused && _nextState == State.Running)\n\n         || (currentState == State.Migrating && _nextState == State.Migrated\n             && totalSupply == 0);\n\n    if(!canSwitchState) throw;\n\n    currentState = _nextState;\n    LogStateSwitch(_nextState);\n}\n"
+  },
+  {
+   "sig": "getTokenManager()",
+   "ok": true,
+   "solidity": "function getTokenManager()constant returns(address)\n{\n    return tokenManager;\n}\n"
+  },
+  {
+   "sig": "burnTokens(address)",
+   "ok": true,
+   "solidity": "function burnTokens(address _owner) public onlyCrowdsaleManager onlyInState(State.Migrating)\n{\n    uint tokens = balance[_owner];\n    if(tokens == 0) throw;\n\n    balance[_owner] = 0;\n    totalSupply -= tokens;\n\n    LogBurn(_owner, tokens);\n\n    if(totalSupply == 0)\n    {\n        currentState = State.Migrated;\n        LogStateSwitch(State.Migrated);\n    }\n}\n"
+  },
+  {
+   "sig": "getTotalSupply()",
+   "ok": true,
+   "solidity": "function getTotalSupply()constant returns(uint)\n{\n    return totalSupply;\n}\n"
+  },
+  {
+   "sig": "buyTokens(address)",
+   "ok": true,
+   "solidity": "function buyTokens(address _buyer) public payable onlyInState(State.Running)\n{\n    if(msg.value == 0) throw;\n    uint newTokens = msg.value * PRICE;\n\n    if (totalSupply + newTokens > TOKEN_SUPPLY_LIMIT) throw;\n\n    balance[_buyer] += newTokens;\n    totalSupply += newTokens;\n\n    LogBuy(_buyer, newTokens);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "currentState()",
+  "totalSupply()",
+  "TOKEN_SUPPLY_LIMIT()",
+  "tokenManager()",
+  "decimals()",
+  "crowdsaleManager()",
+  "PRICE()",
+  "escrow()"
+ ],
+ "seconds": 0.0,
+ "n_calls": 14
+}

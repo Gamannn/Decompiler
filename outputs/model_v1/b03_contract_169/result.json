@@ -1,0 +1,57 @@
+{
+ "id": "b03_contract_169",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract Token {\n    using SafeMath for uint256;\n    string public constant name = \"GigaHorse\";\n    uint8 public constant decimals = 18;\n    string public constant symbol = \"GH\";\n    address public _owner;\n    address public dev;\n    uint256 public _totalSupply;\n    uint256 public tokens;\n    mapping(address => uint256) balances;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    modifier onlyOwner() {\n        require(msg.sender == _owner);\n        _;\n    }\n    modifier onlyDev() {\n        require(msg.sender == dev);\n        _;\n    }\n    modifier onlyValidAddress(address _to) {\n        require(_to != address(0));\n        _;\n    }\n    modifier onlyValidAmount(uint256 _value) {\n        require(_value > 0);\n        _;\n    }\n    modifier onlyValidTotalSupply(uint256 _newTotalSupply) {\n        require(_newTotalSupply >= _totalSupply);\n        _;\n    }\n    modifier onlyValidTokens(uint256 _newTokens) {\n        require(_newTokens >= tokens);\n        _;\n    }\n    modifier onlyValidBalance(address _from, uint256 _value) {\n        require(balances[_from] >= _value);\n        _;\n    }\n    modifier onlyValidTransfer(address _from, address _to, uint256 _value) {\n        require(balances[_from] >= _value && _to != address(0) && _value > 0);\n        _;\n    }\n    modifier onlyValidSafeWithdrawal(address _to, uint256 _value) {\n        require(_to != address(0) && _value <= _to.balance);\n        _;\n    }\n    modifier onlyValidChangePayRate(uint256 _payRate) {\n        require(_payRate > 0);\n        _;\n    }\n    modifier onlyValidChangeOwner(address _newOwner) {\n        require(_newOwner != address(0));\n        _;\n    }\n    modifier onlyValidChangeDev(address _newDev) {\n        require(_newDev != address(0));\n        _;\n    }\n    modifier onlyValidUpdateTokenBalance(uint256 _newTokens) {\n        require(_newTokens >= tokens);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "balanceOf(address)",
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public view returns (uint256) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "updateTokenBalance(uint256)",
+   "ok": true,
+   "solidity": "function updateTokenBalance(uint256 _newTokens) external onlyOwner {\n    tokens = tokens.add(_newTokens);\n}\n"
+  },
+  {
+   "sig": "changeOwner(address)",
+   "ok": true,
+   "solidity": "function changeOwner(address _newOwner) external onlyOwner {\n    _owner = _newOwner;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) external onlyValidTransfer(msg.sender, _to, _value) {\n    balances[msg.sender] = balances[msg.sender].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    emit Transfer(msg.sender, _to, _value);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256,bytes)",
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value, bytes _data) public onlyValidTransfer(msg.sender, _to, _value) {\n    balances[msg.sender] = balances[msg.sender].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n\n    emit Transfer(msg.sender, _to, _value);\n}\n"
+  },
+  {
+   "sig": "safeWithdrawal(address,uint256)",
+   "ok": true,
+   "solidity": "function safeWithdrawal(address _to, uint256 _amount) external onlyOwner onlyValidSafeWithdrawal(_to, _amount.mul(1 ether)) {\n    _to.transfer(this.balance.mul(_amount).div(1 ether));\n}\n"
+  },
+  {
+   "sig": "changePayRate(uint256)",
+   "ok": true,
+   "solidity": "function changePayRate(uint256 _payRate) external onlyOwner onlyValidChangePayRate(_payRate) {\n    _totalSupply = _payRate;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "ok": true,
+   "solidity": "function () payable external onlyValidAmount(msg.value) {\n    tokens = msg.value.div(1 ether);\n    require(tokens.add(tokens.mul(_totalSupply)) < _totalSupply);\n    tokens = tokens.sub(tokens.mul(_totalSupply).sub(_totalSupply));\n    balances[msg.sender] = balances[msg.sender].add(tokens);\n    Transfer(msg.sender, this, tokens);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "decimals()",
+  "_totalSupply()",
+  "dev()",
+  "symbol()",
+  "tokens()",
+  "_owner()"
+ ],
+ "seconds": 87.5,
+ "n_calls": 9
+}

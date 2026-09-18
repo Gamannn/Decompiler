@@ -1,0 +1,33 @@
+{
+ "id": "b03_contract_014",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract Auction {\n    uint public auctionStart;\n    uint public biddingTime;\n    address public highestBidder;\n    uint public highestBid;\n    mapping(address => uint) pendingReturns;\n    bool ended;\n    event HighestBidIncreased(uint amount, address bidder);\n    event AuctionEnded(uint winningBid, address winner);\n    modifier atLeast(uint value) { if (now < value) throw; _; }\n    modifier after(uint value) { if (now > value) throw; _; }\n}\n",
+ "functions": [
+  {
+   "sig": "bid()+auctionEnd()",
+   "sigs": [
+    "bid()",
+    "auctionEnd()"
+   ],
+   "ok": true,
+   "solidity": "function bid() payable atLeast(auctionStart + biddingTime) {\n    require(msg.value > highestBid);\n\n    if (highestBidder != 0x0) {\n        pendingReturns[highestBidder] += highestBid;\n    }\n\n    highestBidder = msg.sender;\n    highestBid = msg.value;\n    HighestBidIncreased(msg.value, msg.sender);\n}\n\nfunction auctionEnd() external {\n    require(now >= auctionStart + biddingTime && !ended);\n    ended = true;\n    AuctionEnded(highestBid, highestBidder);\n    if (!highestBidder.send(highestBid)) throw;\n}\n"
+  },
+  {
+   "sig": "withdraw()+auctionEndTime()",
+   "sigs": [
+    "withdraw()",
+    "auctionEndTime()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() returns (bool) {\n    uint amount = pendingReturns[msg.sender];\n    if (amount > 0) {\n        pendingReturns[msg.sender] = 0;\n        if (!msg.sender.send(amount)) {\n            pendingReturns[msg.sender] = amount;\n            return false;\n        }\n    }\n    return true;\n}\n\nfunction auctionEndTime() constant returns (uint) {\n    return auctionStart + biddingTime * 1 minutes;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "auctionStart()",
+  "highestBidder()",
+  "biddingTime()",
+  "highestBid()"
+ ],
+ "n_functions": 4,
+ "seconds": 33.6,
+ "n_calls": 3
+}

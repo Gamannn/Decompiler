@@ -1,0 +1,52 @@
+{
+ "id": "b03_contract_007",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 _a, uint256 _b) internal pure returns (uint256 c) {\n\n        if (_a == 0) {\n            return 0;\n        }\n\n        c = _a * _b;\n        assert(c / _a == _b);\n        return c;\n    }\n\n    function div(uint256 _a, uint256 _b) internal pure returns (uint256) {\n\n        return _a / _b;\n    }\n\n    function sub(uint256 _a, uint256 _b) internal pure returns (uint256) {\n        assert(_b <= _a);\n        return _a - _b;\n    }\n\n    function add(uint256 _a, uint256 _b) internal pure returns (uint256 c) {\n        c = _a + _b;\n        assert(c >= _a);\n        return c;\n    }\n}\n\ncontract DepositBankroll {\n    using SafeMath for uint256;\n    address public owner;\n    bool private stopped = false;\n    mapping(bytes32 => uint256[]) public getUserDepositList;\n    event OwnershipRenounced(address indexed previousOwner);\n    event OwnershipTransferred(\n      address indexed previousOwner,\n      address indexed newOwner\n    );\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n    modifier whenNotStopped() {\n        require(!stopped);\n        _;\n    }\n    modifier whenStopped() {\n        require(stopped);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "bankroll()+stopContract()+userDeposit(bytes32)",
+   "sigs": [
+    "bankroll()",
+    "stopContract()",
+    "userDeposit(bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function bankroll() external payable onlyOwner {\n    emit BankrollDeposited(msg.sender, msg.value);\n}\n\nfunction stopContract() external onlyOwner whenNotStopped {\n    stopped = true;\n    emit ContractStopped();\n}\n\nfunction userDeposit(bytes32 _id) external payable whenNotStopped {\n    getUserDepositList[_id].push(msg.value.add(1));\n    getUserDepositList[_id][getUserDepositList[_id].length.sub(1)] = msg.value;\n    emit UserDeposit(_id, msg.sender, msg.value);\n}\n"
+  },
+  {
+   "sig": "userWithdraw(address,uint256)+isStopped()+renounceOwnership()",
+   "sigs": [
+    "userWithdraw(address,uint256)",
+    "isStopped()",
+    "renounceOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function userWithdraw(address payable _toAddress, uint256 _amount) external onlyOwner whenNotStopped {\n    _toAddress.transfer(_amount);\n\n    emit UserWithdrawal(_toAddress, _amount);\n}\n\nfunction isStopped() public view returns(bool) {\n    return stopped;\n}\n\nfunction renounceOwnership() public onlyOwner {\n  emit OwnershipRenounced(owner);\n  owner = address(0);\n}\n"
+  },
+  {
+   "sig": "resumeContract()+ownerWithdraw(address,uint256)",
+   "sigs": [
+    "resumeContract()",
+    "ownerWithdraw(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function resumeContract() external onlyOwner whenStopped {\n    stopped = false;\n    emit ResumeContractEvent();\n}\n\nfunction ResumeContractEvent() private constant returns (bytes32) { bytes32(0xadf8f79dd508a8e1881e3cca67a5af02a21f971925c3a6a6cb8fc165d07e3463); }\n\nfunction ownerWithdraw(address _recipient, uint256 _amount) external onlyOwner {\n    require(this.balance > _amount);\n\n    _recipient.transfer(_amount);\n\n    emit OwnerWithdrawEvent(_recipient, _amount);\n}\n\nfunction OwnerWithdrawEvent(address _recipient, uint256 _amount) private constant returns (bytes32) { bytes32(0xef5793c243059606d6dd358479e3a3ddf5bc5b16581cec7bc5f1d195011c5968); }\n"
+  },
+  {
+   "sig": "getUserDeposit(bytes32)+transferOwnership(address)",
+   "sigs": [
+    "getUserDeposit(bytes32)",
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function getUserDeposit(bytes32 _id) view public returns (uint256, uint256) {\n    if(getUserDepositList[_id][0] == 0){\n        return(0,0);\n    }else{\n        uint256[] storage deposits = getUserDepositList[_id];\n        return(deposits[deposits.length.sub(1)], deposits.length.sub(1));\n    }\n}\n\nfunction transferOwnership(address _newOwner) public onlyOwner {\n  _transferOwnership(_newOwner);\n}\n\nfunction _transferOwnership(address _newOwner) internal {\n  require(_newOwner != address(0));\n  emit OwnershipTransferred(owner, _newOwner);\n  owner = _newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "owner()",
+  "fallback()",
+  "getUserDepositList(bytes32)"
+ ],
+ "n_functions": 10,
+ "seconds": 88.2,
+ "n_calls": 5
+}

@@ -1,0 +1,46 @@
+{
+ "id": "b02_contract_147",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract Resolver {\n    function lookup(bytes32 node, bytes32 key) constant returns(bytes32);\n}\n\ncontract Authorizable {\n    address public authority;\n    modifier onlyAuthorized() {\n        if (!isAuthorized(msg.sender)) throw;\n        _;\n    }\n    function isAuthorized(address addr) view internal returns(bool) {\n        return addr == address(authority);\n    }\n}\n\ncontract Ownable {\n    address public owner;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    function transferOwnership(address newOwner) onlyOwner public {\n        require(newOwner != address(0));\n        emit OwnershipTransferred(owner, newOwner);\n        owner = newOwner;\n    }\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n\ncontract ResolverRegistrar is Authorizable, Ownable {\n    Resolver public resolver;\n    address public owner;\n    event ResolverChanged(bytes32 indexed node, address resolver);\n    modifier onlyAuthorizer() {\n        if (!isAuthorized(msg.sender)) throw;\n        _;\n    }\n    modifier onlyOwnerOrAuthorizer() {\n        if (!(msg.sender == owner || isAuthorized(msg.sender))) throw;\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setOwner(address)",
+   "sigs": [
+    "setOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function setOwner(address _owner) onlyOwnerOrAuthorizer public {\n    owner = _owner;\n    emit OwnershipTransferred(msg.sender, _owner);\n}\n"
+  },
+  {
+   "sig": "setResolver(address)",
+   "sigs": [
+    "setResolver(address)"
+   ],
+   "ok": true,
+   "solidity": "function setResolver(address _resolver) onlyOwnerOrAuthorizer public {\n    resolver = Resolver(_resolver);\n}\n"
+  },
+  {
+   "sig": "setAuthority(address)",
+   "sigs": [
+    "setAuthority(address)"
+   ],
+   "ok": true,
+   "solidity": "function setAuthority(address addr) onlyOwner public {\n    authority = addr;\n    emit AuthorityChanged(addr);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable {\n    if (msg.data.length > 0) throw;\n    var result = resolver.lookup(\n        sha3_256(sha3_256(\"\\x01\"), msg.sender),\n        sha3(\"owner\")\n    );\n    assembly {\n        let codehash := extcodesize(result)\n        if eq(codehash, 0) { revert(0, 0) }\n        let datasize := calldatasize\n        let datacopy := mload(0x40)\n        calldatacopy(datacopy, 0x0, datasize)\n        let returndatacopy := mload(0x40)\n        let success := delegatecall(gas, result, datacopy, datasize, 0, returndatacopy)\n        let returndatasize := returndatasize\n        switch success\n            case 0 { revert(returndatacopy, returndatasize) }\n            default { return(returndatacopy, returndatasize) }\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "resolver()",
+  "owner()",
+  "authority()"
+ ],
+ "n_functions": 4,
+ "seconds": 57.1,
+ "n_calls": 5
+}

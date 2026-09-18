@@ -1,0 +1,88 @@
+{
+ "id": "b02_contract_062",
+ "skeleton": "pragma solidity ^0.5.3;\n\ncontract EthRampSwaps {\n    Status public status = Status.ACTIVE;\n    address public owner;\n    mapping (address => bool) oracles;\n    string public constant VERSION = \"0.3.1\";\n    uint32 internal constant SWAP_UNCLAIMED = 1;\n    uint32 internal constant MIN_ACTUAL_TIMESTAMP = 1000000000;\n    uint32 internal constant SWAP_LOCK_TIME_S = 3600 * 24 * 7;\n    mapping (bytes32 => uint32) internal swaps;\n    bytes32 internal constant EIP712_DOMAIN_TYPEHASH = 0x8b73c3c69bb8fe3d512ecc4cf759cc79239f7b179b0ffacaa9a75d522b39400f;\n    bytes32 internal EIP712_DOMAIN_HASH;\n    uint16 public ASSET_TYPE;\n    bytes32 internal EIP712_SWAP_TYPEHASH;\n    bytes32 internal EIP712_ASSET_TYPEHASH;\n    uint16 internal constant ETH_TYPE_ID = 1;\n    enum Status {\n        STOPPED,\n        RETURN_ONLY,\n        FINALIZE_ONLY,\n        ACTIVE\n    }\n    event StatusChanged(Status oldStatus, Status newStatus);\n    event Created(bytes32 indexed swapHash);\n    event BuyerSet(bytes32 indexed oldSwapHash, bytes32 indexed newSwapHash);\n    event Claimed(bytes32 indexed oldSwapHash, bytes32 indexed newSwapHash);\n    event Released(bytes32 indexed swapHash);\n    event SenderReleased(bytes32 indexed swapHash);\n    event Returned(bytes32 indexed swapHash);\n    event SenderReturned(bytes32 indexed swapHash);\n    modifier statusAtLeast(Status _status) {\n        require(status >= _status, \"invalid contract status\");\n        _;\n    }\n    modifier onlyOwner() {\n        require(msg.sender == owner, \"only the owner can call this\");\n        _;\n    }\n    modifier isOracle(address _oracle) {\n        require(oracles[_oracle], \"invalid oracle address\");\n        _;\n    }\n    modifier onlyOracle(address _oracle) {\n        require(\n            msg.sender == _oracle && oracles[msg.sender],\n            \"only the oracle can call this\"\n        );\n        _;\n    }\n    modifier onlyOracleOrSender(address _sender, address _oracle) {\n        require(\n            msg.sender == _sender || (msg.sender == _oracle && oracles[msg.sender]),\n            \"only the oracle or the sender can call this\"\n        );\n        _;\n    }\n    modifier onlySender(address _sender) {\n        require(msg.sender == _sender, \"only the sender can call this\");\n        _;\n    }\n    modifier checkAssetType(bytes memory assetData) {\n        uint16 assetType;\n\n        assembly {\n            assetType := and(\n                mload(add(assetData, 2)),\n                0xffff\n            )\n        }\n        require(assetType == ASSET_TYPE, \"invalid asset type\");\n        _;\n    }\n    modifier noEther() {\n        require(msg.value == 0, \"this asset doesn't accept ether\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "create(address,bytes,bytes32,uint8,bytes32,bytes32)",
+   "sigs": [
+    "create(address,bytes,bytes32,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function create(\n    address _oracle,\n    bytes calldata _assetData,\n    bytes32 _paymentDetailsHash,\n    uint8 v,\n    bytes32 r,\n    bytes32 s\n)\n    external\n    payable\n    statusAtLeast(Status.ACTIVE)\n    isOracle(_oracle)\n    checkAssetType(_assetData)\n    returns\n    (bool success)\n{\n    bytes32 swapHash = getSwapHash(\n        msg.sender, address(0), _oracle, keccak256(_assetData), _paymentDetailsHash\n    );\n    requireSwapNotExists(swapHash);\n    require(ecrecover(swapHash, v, r, s) == _oracle, \"invalid swap oracle signature\");\n\n    swaps[swapHash] = SWAP_UNCLAIMED;\n    require(\n        lockAssetFrom(_assetData, msg.sender),\n        \"failed to lock asset on escrow\"\n    );\n    emit Created(swapHash);\n    return true;\n}\n\nfunction getSwapHash(\n    address _sender,\n    address _receiver,\n    address _oracle,\n    bytes32 assetHash,\n    bytes32 _paymentDetailsHash\n) internal pure returns (bytes32 hash) {\n    return keccak256(\n        abi.encodePacked(\n            _sender, _receiver, _oracle, assetHash, _paymentDetailsHash\n        )\n    );\n}\n\nfunction requireSwapNotExists(bytes32 swapHash) internal view {\n    require(swaps[swapHash] == 0, \"swap already exists\");\n}\n\nfunction lockAssetFrom(\n    bytes memory assetData, address _from\n) internal returns (bool success) {\n    require(msg.sender == _from, \"invalid ether sender\");\n    require(msg.value == getAmount(assetData), \"invalid ether amount sent\");\n    return true;\n}\n\nfunction getAmount(bytes memory assetData) internal pure returns (uint256 amount) {\n\n    assembly {\n        amount := mload(add(assetData, 34))\n    }\n}\n"
+  },
+  {
+   "sig": "setStatus(uint8)",
+   "sigs": [
+    "setStatus(uint8)"
+   ],
+   "ok": true,
+   "solidity": "function setStatus(Status _status) external onlyOwner {\n    emit StatusChanged(status, _status);\n    status = _status;\n}\n"
+  },
+  {
+   "sig": "revokeOracle(address)",
+   "sigs": [
+    "revokeOracle(address)"
+   ],
+   "ok": true,
+   "solidity": "function revokeOracle(address _oracle) external onlyOwner {\n    oracles[_oracle] = false;\n}\n"
+  },
+  {
+   "sig": "setBuyer(address,address,address,bytes,bytes32)",
+   "sigs": [
+    "setBuyer(address,address,address,bytes,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function setBuyer(\n    address _sender,\n    address _receiver,\n    address _oracle,\n    bytes calldata _assetData,\n    bytes32 _paymentDetailsHash\n) external statusAtLeast(Status.ACTIVE) onlySender(_sender) {\n    bytes32 assetHash = keccak256(_assetData);\n    bytes32 oldSwapHash = getSwapHash(\n        _sender, address(0), _oracle, assetHash, _paymentDetailsHash\n    );\n    requireSwapUnclaimed(oldSwapHash);\n    bytes32 newSwapHash = getSwapHash(\n        _sender, _receiver, _oracle, assetHash, _paymentDetailsHash\n    );\n    requireSwapNotExists(newSwapHash);\n    swaps[oldSwapHash] = 0;\n    swaps[newSwapHash] = SWAP_UNCLAIMED;\n    emit BuyerSet(oldSwapHash, newSwapHash);\n}\n\nfunction getSwapHash(\n    address _sender,\n    address _receiver,\n    address _oracle,\n    bytes32 assetHash,\n    bytes32 _paymentDetailsHash\n) internal pure returns (bytes32 hash) {\n    return keccak256(\n        abi.encodePacked(\n            _sender, _receiver, _oracle, assetHash, _paymentDetailsHash\n        )\n    );\n}\n\nfunction requireSwapUnclaimed(bytes32 swapHash) internal view {\n    require(swaps[swapHash] == SWAP_UNCLAIMED, \"swap already claimed or invalid\");\n}\n\nfunction requireSwapNotExists(bytes32 swapHash) internal view {\n    require(swaps[swapHash] == 0, \"swap already exists\");\n}\n"
+  },
+  {
+   "sig": "getSwapStatus(address,address,address,bytes,bytes32)",
+   "sigs": [
+    "getSwapStatus(address,address,address,bytes,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function getSwapStatus(\n    address _sender,\n    address _receiver,\n    address _oracle,\n    bytes calldata _assetData,\n    bytes32 _paymentDetailsHash\n) external view returns (uint32 status) {\n    bytes32 swapHash = getSwapHash(\n        _sender, _receiver, _oracle, keccak256(_assetData), _paymentDetailsHash\n    );\n    return swaps[swapHash];\n}\n\nfunction getSwapHash(\n    address _sender,\n    address _receiver,\n    address _oracle,\n    bytes32 assetHash,\n    bytes32 _paymentDetailsHash\n) internal pure returns (bytes32 hash) {\n    return keccak256(\n        abi.encodePacked(\n            _sender, _receiver, _oracle, assetHash, _paymentDetailsHash\n        )\n    );\n}\n"
+  },
+  {
+   "sig": "release(address,address,address,bytes,bytes32)",
+   "sigs": [
+    "release(address,address,address,bytes,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function release(\n    address _sender,\n    address payable _receiver,\n    address _oracle,\n    bytes calldata _assetData,\n    bytes32 _paymentDetailsHash\n) external statusAtLeast(Status.FINALIZE_ONLY) onlyOracleOrSender(_sender, _oracle) {\n    bytes32 swapHash = getSwapHash(\n        _sender, _receiver, _oracle, keccak256(_assetData), _paymentDetailsHash\n    );\n    requireSwapClaimed(swapHash);\n\n    swaps[swapHash] = 0;\n    require(\n        sendAssetTo(_assetData, _receiver),\n        \"failed to send asset to receiver\"\n    );\n    if (msg.sender == _sender) {\n        emit SenderReleased(swapHash);\n    } else {\n        emit Released(swapHash);\n    }\n}\n\nfunction getSwapHash(\n    address _sender,\n    address _receiver,\n    address _oracle,\n    bytes32 assetHash,\n    bytes32 _paymentDetailsHash\n) internal pure returns (bytes32 hash) {\n    return keccak256(\n        abi.encodePacked(\n            _sender, _receiver, _oracle, assetHash, _paymentDetailsHash\n        )\n    );\n}\n\nfunction requireSwapClaimed(bytes32 swapHash) internal view {\n    require(swaps[swapHash] > MIN_ACTUAL_TIMESTAMP, \"swap unclaimed or invalid\");\n}\n\nfunction sendAssetTo(\n    bytes memory assetData, address payable _to\n) internal returns (bool success) {\n    _to.transfer(getAmount(assetData));\n    return true;\n}\n\nfunction getAmount(bytes memory assetData) internal pure returns (uint256 amount) {\n\n    assembly {\n        amount := mload(add(assetData, 34))\n    }\n}\n"
+  },
+  {
+   "sig": "returnFunds(address,address,address,bytes,bytes32)",
+   "sigs": [
+    "returnFunds(address,address,address,bytes,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function returnFunds(\n    address payable _sender,\n    address _receiver,\n    address _oracle,\n    bytes calldata _assetData,\n    bytes32 _paymentDetailsHash\n) external statusAtLeast(Status.RETURN_ONLY) onlyOracleOrSender(_sender, _oracle) {\n    bytes32 swapHash = getSwapHash(\n        _sender, _receiver, _oracle, keccak256(_assetData), _paymentDetailsHash\n    );\n    requireSwapUnclaimedOrExpired(swapHash);\n\n    swaps[swapHash] = 0;\n    require(\n        sendAssetTo(_assetData, _sender),\n        \"failed to send asset to sender\"\n    );\n    if (msg.sender == _sender) {\n        emit SenderReturned(swapHash);\n    } else {\n        emit Returned(swapHash);\n    }\n}\n\nfunction getSwapHash(\n    address _sender,\n    address _receiver,\n    address _oracle,\n    bytes32 assetHash,\n    bytes32 _paymentDetailsHash\n) internal pure returns (bytes32 hash) {\n    return keccak256(\n        abi.encodePacked(\n            _sender, _receiver, _oracle, assetHash, _paymentDetailsHash\n        )\n    );\n}\n\nfunction requireSwapUnclaimedOrExpired(bytes32 swapHash) internal view {\n    require(\n\n        (swaps[swapHash] > MIN_ACTUAL_TIMESTAMP && block.timestamp > swaps[swapHash]) ||\n            swaps[swapHash] == SWAP_UNCLAIMED,\n        \"swap not expired or invalid\"\n    );\n}\n\nfunction sendAssetTo(\n    bytes memory assetData, address payable _to\n) internal returns (bool success) {\n    _to.transfer(getAmount(assetData));\n    return true;\n}\n\nfunction getAmount(bytes memory assetData) internal pure returns (uint256 amount) {\n\n    assembly {\n        amount := mload(add(assetData, 34))\n    }\n}\n"
+  },
+  {
+   "sig": "approveOracle(address)",
+   "sigs": [
+    "approveOracle(address)"
+   ],
+   "ok": true,
+   "solidity": "function approveOracle(address _oracle) external onlyOwner {\n    oracles[_oracle] = true;\n}\n"
+  },
+  {
+   "sig": "claim(address,address,address,bytes,bytes32,uint8,bytes32,bytes32)",
+   "sigs": [
+    "claim(address,address,address,bytes,bytes32,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function claim(\n    address _sender,\n    address _receiver,\n    address _oracle,\n    bytes calldata _assetData,\n    bytes32 _paymentDetailsHash,\n    uint8 v,\n    bytes32 r,\n    bytes32 s\n) external statusAtLeast(Status.ACTIVE) onlyOracle(_oracle) {\n\n    bytes32 claimTypedHash = getClaimTypedHash(\n        _sender,\n        _receiver,\n        _assetData,\n        _paymentDetailsHash\n    );\n    require(ecrecover(claimTypedHash, v, r, s) == _receiver, \"invalid claim receiver signature\");\n\n    bytes32 oldSwapHash = getSwapHash(\n        _sender, address(0), _oracle, keccak256(_assetData), _paymentDetailsHash\n    );\n    bytes32 newSwapHash = getSwapHash(\n        _sender, _receiver, _oracle, keccak256(_assetData), _paymentDetailsHash\n    );\n    bytes32 claimFromHash;\n\n    if (swaps[oldSwapHash] == 0) {\n        claimFromHash = newSwapHash;\n        requireSwapUnclaimed(newSwapHash);\n    } else {\n        claimFromHash = oldSwapHash;\n        requireSwapUnclaimed(oldSwapHash);\n        requireSwapNotExists(newSwapHash);\n        swaps[oldSwapHash] = 0;\n    }\n\n    swaps[newSwapHash] = uint32(block.timestamp) + SWAP_LOCK_TIME_S;\n    emit Claimed(claimFromHash, newSwapHash);\n}\n\nfunction getClaimTypedHash(\n    address _sender,\n    address _receiver,\n    bytes memory _assetData,\n    bytes32 _paymentDetailsHash\n) internal view returns(bytes32 msgHash) {\n    bytes32 dataHash = keccak256(\n        abi.encode(\n            EIP712_SWAP_TYPEHASH,\n            bytes32(\"claim this swap\"),\n            _sender,\n            _receiver,\n            getAssetTypedHash(_assetData),\n            _paymentDetailsHash\n        )\n    );\n    return keccak256(abi.encodePacked(bytes2(0x1901), EIP712_DOMAIN_HASH, dataHash));\n}\n\nfunction getSwapHash(\n    address _sender,\n    address _receiver,\n    address _oracle,\n    bytes32 assetHash,\n    bytes32 _paymentDetailsHash\n) internal pure returns (bytes32 hash) {\n    return keccak256(\n        abi.encodePacked(\n            _sender, _receiver, _oracle, assetHash, _paymentDetailsHash\n        )\n    );\n}\n\nfunction requireSwapUnclaimed(bytes32 swapHash) internal view {\n    require(swaps[swapHash] == SWAP_UNCLAIMED, \"swap already claimed or invalid\");\n}\n\nfunction requireSwapNotExists(bytes32 swapHash) internal view {\n    require(swaps[swapHash] == 0, \"swap already exists\");\n}\n\nfunction getAssetTypedHash(bytes memory data) internal view returns (bytes32) {\n    return keccak256(\n        abi.encode(\n            EIP712_ASSET_TYPEHASH,\n            getAmount(data)\n        )\n    );\n}\n\nfunction getAmount(bytes memory assetData) internal pure returns (uint256 amount) {\n\n    assembly {\n        amount := mload(add(assetData, 34))\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "status()",
+  "ASSET_TYPE()",
+  "owner()",
+  "fallback()",
+  "VERSION()"
+ ],
+ "n_functions": 9,
+ "seconds": 0.0,
+ "n_calls": 9
+}

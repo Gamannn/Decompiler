@@ -1,0 +1,67 @@
+{
+ "id": "b03_contract_007",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Lottery {\n    using SafeMath for uint256;\n    address public owner;\n    bool public isStopped = false;\n    mapping (bytes32 => uint256[]) public getUserDepositList;\n    event OwnershipRenounced(address indexed previousOwner);\n    event OwnershipTransferred(\n      address indexed previousOwner,\n      address indexed newOwner\n    );\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier whenNotStopped() {\n        require(!isStopped);\n        _;\n    }\n    modifier whenStopped() {\n        require(isStopped);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "bankroll()",
+   "ok": true,
+   "solidity": "function bankroll()\n    external payable\n    onlyOwner\n{\n    emit Deposit(msg.sender, msg.value);\n}\n"
+  },
+  {
+   "sig": "stopContract()",
+   "ok": true,
+   "solidity": "function stopContract()\npublic\nonlyOwner\nwhenNotStopped\n{\n    isStopped = true;\n    emit StopContract();\n}\n\nevent StopContract();\n"
+  },
+  {
+   "sig": "userDeposit(bytes32)",
+   "ok": true,
+   "solidity": "function userDeposit(bytes32 _key) payable external whenNotStopped {\n    getUserDepositList[_key].push(1);\n    getUserDepositList[_key][getUserDepositList[_key].length.sub(1)] = msg.value;\n    emit Deposit(_key, msg.sender, msg.value);\n}\n"
+  },
+  {
+   "sig": "userWithdraw(address,uint256)",
+   "ok": true,
+   "solidity": "function userWithdraw(address _to, uint256 _amount) external onlyOwner whenStopped {\n    _to.transfer(_amount);\n\n    emit UserWithdraw(_to, _amount);\n}\n"
+  },
+  {
+   "sig": "renounceOwnership()",
+   "ok": true,
+   "solidity": "function renounceOwnership() public onlyOwner {\n    emit OwnershipRenounced(owner);\n    owner = address(0);\n}\n"
+  },
+  {
+   "sig": "owner()",
+   "ok": true,
+   "solidity": "function owner() public view returns(address) {\n    return owner;\n}\n"
+  },
+  {
+   "sig": "resumeContract()",
+   "ok": true,
+   "solidity": "function resumeContract()\npublic\nonlyOwner\nwhenStopped\n{\n    isStopped = false;\n    emit OwnershipTransferred(owner, address(0));\n}\n"
+  },
+  {
+   "sig": "ownerWithdraw(address,uint256)",
+   "ok": true,
+   "solidity": "function ownerWithdraw(address _to, uint256 _amount) external onlyOwner {\n    require(_amount < this.balance);\n\n    _to.transfer(_amount);\n\n    emit TransferFunds(_to, _amount);\n}\n"
+  },
+  {
+   "sig": "getUserDeposit(bytes32)",
+   "ok": true,
+   "solidity": "function getUserDeposit(bytes32 _key) public view returns (uint256, uint256) {\n    uint256[] storage deposits = getUserDepositList[_key];\n    if(deposits.length == 0){\n        return(0, 0);\n    }else{\n        return(deposits[deposits.length.sub(1)], deposits.length);\n    }\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "ok": true,
+   "solidity": "function transferOwnership(address _newOwner) public onlyOwner {\n    _transferOwnership(_newOwner);\n}\n\nfunction _transferOwnership(address _newOwner) internal {\n    require(_newOwner != address(0));\n    emit OwnershipTransferred(owner, _newOwner);\n    owner = _newOwner;\n}\n"
+  },
+  {
+   "sig": "getUserDepositList(bytes32)",
+   "ok": true,
+   "solidity": "function getUserDepositList(bytes32 _key) view public returns (uint256[]) {\n    return getUserDepositList[_key];\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "isStopped()",
+  "fallback()"
+ ],
+ "seconds": 80.0,
+ "n_calls": 12
+}

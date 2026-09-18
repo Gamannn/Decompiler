@@ -1,0 +1,103 @@
+{
+ "id": "b02_contract_176",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract ETXExchange {\n    using SafeMath for uint;\n    address public admin;\n    address public feeAccount;\n    address public etxAddress;\n    uint public makeFee;\n    uint public takeFee;\n    uint public lastFreeBlock;\n    mapping (bytes32 => uint) public buyOrderBalances;\n    mapping (bytes32 => uint) public sellOrderBalances;\n    event Order(address tokenGet, uint amountGet, address tokenGive, uint amountGive, uint expires, uint nonce);\n    event Cancel(address tokenGet, uint amountGet, address tokenGive, uint amountGive, uint expires, uint nonce, address user);\n    event Trade(address tokenGet, uint amountGet, address tokenGive, uint amountGive, address get, address give);\n    event Deposit(address token, address user, uint amount, uint balance);\n    event Withdraw(address token, address user, uint amount, uint balance);\n    modifier onlyAdmin {\n        require(msg.sender == admin);\n        _;\n    }\n    modifier onlyPayloadSize(uint size) {\n        assert(msg.data.length >= size + 4);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "ok": true,
+   "solidity": "function () payable public {\n    revert();\n}\n"
+  },
+  {
+   "sig": "takeSellOrder(address,uint256,uint256,address)",
+   "ok": true,
+   "solidity": "b\nv96b = 0x100000000000000000000000000000000000000000000000000000000\nv98a = MUL 0x100000000000000000000000000000000000000000000000000000000, 0xa9059cbb\nv98d = 0x4\nv98f = ADD 0x4, v964\nv992 = 0xffffffffffffffffffffffffffffffffffffffff\nv9a7 = AND 0xffffffffffffffffffffffffffffffffffffffff, v957\nv9a8 = 0xffffffffffffffffffffffffffffffffffffffff\nv9bd = AND 0xffffffffffffffffffffffffffffffffffffffff, v9a7\nMSTORE v98f, v9bd\nv9c0 = 0x20\nv9c2 = ADD 0x20, v98f\nMSTORE v9c2, v8a3\nv9c6 = 0x20\nv9c8 = ADD 9c2, v9c6\nv9cd = 0x20\nv9cf = 0x40\nv9d1 = MLOAD v9cf\nv9d4 = SUB v9c8, v9d1\nv9d6 = 0x0\nv9da = EXTCODESIZE v951\nv9db = ISZERO v9da\nv9dc = ISZERO v9db\nv9dd = 0x9e5\nJUMPI 0x9e5, v9dc\nv9e1 = 0x0\nREVERT 0x0, 0x0\nv9e6 = 0x2c6\nv9e9 = GAS\nv9ea = SUB v9e9, 0x2c6\nv9eb = CALL v9ea, v951, 0x0, v9d1, v9d4, v9d1, 0x20\nv9ec = ISZERO v9ec\nv9ed = ISZERO v9ec\nv9ee = 0x9f6\nJUMPI 0x9f6, v9ed\nv9f2 = 0x0\nREVERT 0x0\nv9f6 = 0x40\nv9fc = MLOAD v9fc\nv9fe = ISZERO v9fe\nv9ff = ISZERO v9ff\nv9a0 = 0xa0b\nJUMPI 0xa0b, v9ff\nv9a7 = 0xffffffffffffffffffffffffffffffffffffffff\nv9b2 = AND 0xffffffffffffffffffffffffffffffffffffffff, v19d\nv9b3 = 0x8fc\nv9b5 = ISZERO v8f3_0\nv9b6 = MUL v9b6, 0x8fc\nv9b8 = 0x40\nv9ba = MLOAD v9ba\nv9bc = 0x0\nv9bd = 0x40\nv9be = MLOAD v9be\nv9c0 = SUB v9ba, v9be\nv9d6 = CALL v9b6, v9b2, v8f3_0, v9be, v9d6, v9be, 0x0\nv9d8 = ISZERO v9d8\nv9d9 = ISZERO v9d8\nv9da = 0xab7\nJUMPI 0xab7, v9d8\nv9db = 0x0\nREVERT 0x0\nv9e2 = 0x0\nv9e4 = 0xffffffffffffffffffffffffffffffffffffffff\nv9e5 = AND 0xffffffffffffffffffffffffffffffffffffffff, v19d\nv9e6 = CALLER\nv9e7 = 0xffffffffffffffffffffffffffffffffffffffff\nv9e8 = AND 0xffffffffffffffffffffffffffffffffffffffff, v16c\nv9e9 = 0x4a42a39b\nv9ea = 0x4\nv9eb = ADD 0x4, v9e9\nv9ec = 0\n"
+  },
+  {
+   "sig": "changeMakeFee(uint256)",
+   "ok": true,
+   "solidity": "function changeMakeFee(uint makeFee_) onlyAdmin public {\n    require(makeFee_ < makeFee);\n    makeFee = makeFee_;\n}\n"
+  },
+  {
+   "sig": "calculateFee(uint256,uint256)",
+   "ok": true,
+   "solidity": "function calculateFee(uint amountGet, uint amountGive) constant returns(uint) {\n    return safeDiv(safeMul(amountGet, takeFee), amountGive.mul(10).add(takeFee));\n}\n"
+  },
+  {
+   "sig": "makeBuyOrder(address,uint256)",
+   "ok": true,
+   "solidity": "function makeBuyOrder(address tokenGet, uint amountGet) payable public {\n    require(amountGet != 0);\n    require(msg.value != 0);\n    amountGet = amountGet.mul(1 ether).sub(calculateFee(msg.value, makeFee));\n    msg.value = msg.value.sub(calculateFee(msg.value, makeFee));\n    if (!tokenGet.call(bytes4(sha3(\"transfer(address,uint256)\")), msg.sender, amountGet)) throw;\n    buyOrderBalances[keccak256(tokenGet, msg.sender, amountGet)] = buyOrderBalances[keccak256(tokenGet, msg.sender, amountGet)].add(msg.value);\n    emit Order(tokenGet, amountGet, etxAddress, msg.value, block.number, now);\n}\n"
+  },
+  {
+   "sig": "cancelAllBuyOrders(address,uint256,uint256)",
+   "ok": true,
+   "solidity": "function cancelAllBuyOrders(address tokenGet, uint amountGet, uint amountGive) payable public {\n    bytes32 hash = keccak256(this, tokenGet, amountGet, tokenGive, 0, 0);\n    require(buyOrderBalances[hash] > 0);\n    delete buyOrderBalances[hash];\n    msg.sender.transfer(buyOrderBalances[hash]);\n    emit Cancel(tokenGet, amountGet, tokenGive, amountGive, 0, 0, msg.sender);\n}\n"
+  },
+  {
+   "sig": "makeSellOrder(address,uint256,uint256)",
+   "ok": true,
+   "solidity": "0000000000000000000000000000000000000000000000000000000000000\n  v1374 = 0x4\n  v1376 = ADD 0x4, v1374\n  v1379 = 0xffffffffffffffffffffffffffffffffffffffff\n  v1380 = AND 0xffffffffffffffffffffffffffffffffffffffff, v1345\n  v1382 = 0xffffffffffffffffffffffffffffffffffffffff\n  v1397 = AND 0xffffffffffffffffffffffffffffffffffffffff, v1382\n  MSTORE v1379, 0xa728b85095c48da44dc9e607993a04f5e3af97a235fb2d805ffc366000000000000000000000000000000000000000000000000000000000000000\n  v1399 = 0x20\n  v13a1 = ADD 0x20, v1399\n  MSTORE v1399, v1345\n  v13a3 = 0x20\n  v13a5 = ADD 0x20, v13a3\n  MSTORE v13a5, v3d8\n  v13a7 = 0x20\n  v13a9 = ADD 0x20, v13a7\n  MSTORE v13a9, v3e1\n  v13ac = 0x20\n  v13ae = ADD 0x20, v13ac\n  v13b0 = 0x20\n  v13b2 = ADD 0x20, v13b0\n  MSTORE v13b2, v1374\n  v13b4 = 0x20\n  v13b6 = ADD 0x20, v13b4\n  MSTORE v13b6, v1374\n  v13b8 = 0x20\n  v13ba = ADD 0x20, v13b8\n  MSTORE v13ba, v1374\n  v13bc = 0x20\n  v13be = ADD 0x20, v13bc\n  MSTORE v13be, v1374\n  v13c0 = 0x20\n  v13c2 = ADD 0x20, v13c0\n  MSTORE v13c2, v1374\n  v13c4 = 0x20\n  v13c6 = ADD 0x20, v13c4\n  MSTORE v13c6, v1374\n  v13c8 = 0x20\n  v13ca = ADD 0x20, v13c8\n  MSTORE v13ca, v1374\n  v13cc = 0x20\n  v13ce = ADD 0x20, v13cc\n  MSTORE v13ce, v1374\n  v13d0 = 0x20\n  v13d2 = ADD 0x20, v13d0\n  MSTORE v13d2, v1374\n  v13d4 = 0x20\n  v13d6 = ADD 0x20, v13d4\n  MSTORE v13d6, v1374\n  v13d8 = 0x20\n  v13da = ADD 0x20, v13d8\n  MSTORE v13da, v1374\n  v13dc = 0x20\n  v13de = ADD 0x20, v13dc\n  MSTORE v13de, v1374\n  v1\n"
+  },
+  {
+   "sig": "changeFeeAccount(address)",
+   "ok": true,
+   "solidity": "function changeFeeAccount(address feeAccount_) onlyAdmin {\n    feeAccount = feeAccount_;\n}\n"
+  },
+  {
+   "sig": "feeFromTotalCost(uint256,uint256)",
+   "ok": true,
+   "solidity": "function feeFromTotalCost(uint amountGet, uint amountGive) constant returns(uint) {\n    return calculateFee(amountGet.add(1 ether), amountGive.mul(1 ether).div(amountGet)).sub(calculateFee(amountGet, amountGive));\n}\n"
+  },
+  {
+   "sig": "takeBuyOrder(address,uint256,uint256,uint256,address)",
+   "ok": true,
+   "solidity": " v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v v\n"
+  },
+  {
+   "sig": "changeAdmin(address)",
+   "ok": true,
+   "solidity": "function changeAdmin(address admin_) onlyAdmin {\n    admin = admin_;\n}\n"
+  },
+  {
+   "sig": "changeLastFreeBlock(uint256)",
+   "ok": true,
+   "solidity": "function changeLastFreeBlock(uint blockNumber) onlyAdmin public {\n    require(blockNumber > block.number + 100);\n    lastFreeBlock = blockNumber;\n}\n"
+  },
+  {
+   "sig": "calculateFeeForAccount(uint256,uint256,address)",
+   "ok": true,
+   "solidity": "function calculateFeeForAccount(uint amountGet, uint amountGive, address account) constant returns(uint) {\n    if (account != feeAccount) return 0;\n    if (number > lastFreeBlock) return 0;\n    return calculateFee(amountGet, amountGive);\n}\n"
+  },
+  {
+   "sig": "changeETXAddress(address)",
+   "ok": true,
+   "solidity": "function changeETXAddress(address _etxAddress) onlyAdmin {\n    require(ETXToken(etxAddress).balanceOf(this) == 0);\n    require(block.number > lastFreeBlock);\n    etxAddress = _etxAddress;\n}\n"
+  },
+  {
+   "sig": "cancelAllSellOrders(address,uint256,uint256)",
+   "ok": true,
+   "solidity": "function cancelAllSellOrders(address tokenGet, uint amountGet, uint amountGive) payable public {\n    bytes32 hash = keccak256(this, tokenGet, amountGet, tokenGive, 0, 0);\n    require(sellOrderBalances[hash] > 0);\n    delete sellOrderBalances[hash];\n    SellOrder(tokenGet, amountGet, tokenGive, amountGive).cancel();\n    emit Cancel(tokenGet, amountGet, tokenGive, amountGive, 0, 0, msg.sender);\n}\n"
+  },
+  {
+   "sig": "feeFromTotalCostForAccount(uint256,uint256,address)",
+   "ok": true,
+   "solidity": "function feeFromTotalCostForAccount(uint amountGet, uint amountGive, address account) constant returns(uint) {\n    if (feeAccount == 0) return 0;\n    if (lastFreeBlock > block.number) return 0;\n    return calculateFee(amountGet, amountGive);\n}\n"
+  },
+  {
+   "sig": "changeTakeFee(uint256)",
+   "ok": true,
+   "solidity": "function changeTakeFee(uint takeFee_) onlyAdmin public {\n    require(takeFee_ < takeFee);\n    takeFee = takeFee_;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "sellOrderBalances(bytes32)",
+  "takeFee()",
+  "makeFee()",
+  "buyOrderBalances(bytes32)",
+  "feeAccount()",
+  "etxAddress()",
+  "lastFreeBlock()",
+  "admin()"
+ ],
+ "seconds": 441.9,
+ "n_calls": 18
+}

@@ -1,0 +1,117 @@
+{
+ "id": "b02_contract_110",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract Token is owned, upgradable {\n    address public preSaleContract;\n    address public newOwner;\n    address public owner;\n    string public name = \"Squishy\";\n    string public symbol = \"SQX\";\n    uint8 public decimals = 18;\n    uint256 public _totalSupply = 0;\n    uint256 public saleLimit = 0;\n    uint256 public alreadySold = 0;\n    uint256 public firstWavePrice = 0;\n    uint256 public secondWavePrice = 0;\n    uint256 public thirdWavePrice = 0;\n    bool public saleOngoing = false;\n    mapping (address => uint8) approvedTokens;\n    mapping (address => uint256) balances;\n    mapping (address => mapping (address => uint256)) allowed;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier onlyPayloadSize(uint size) {\n        assert(msg.data.length >= size + 4);\n        _;\n    }\n    modifier onlyPreSaleContract {\n        require(msg.sender == preSaleContract);\n        _;\n    }\n    modifier onlyValidTokenAmount(uint256 amount) {\n        require(amount <= 1000000000000000000 * 10000);\n        require(_totalSupply + amount <= 1000000000000000000 * 10000);\n        require(alreadySold + amount <= 1000000000000000000 * 10000);\n        _;\n    }\n    modifier onlyValidAddress(address addr) {\n        require(addr != address(0));\n        _;\n    }\n    modifier onlyValidPrice(uint256 price) {\n        require(price > 0);\n        _;\n    }\n    modifier onlyValidSaleStatus(bool status) {\n        require(status == true || status == false);\n        _;\n    }\n    modifier onlyValidDecimals(uint8 dec) {\n        require(dec >= 0 && dec <= 18);\n        _;\n    }\n    modifier onlyValidBalance(uint256 bal) {\n        require(bal >= 0);\n        _;\n    }\n    modifier onlyValidAllowance(uint256 allow) {\n        require(allow >= 0);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": " CALLVALUE, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v330, v\n"
+  },
+  {
+   "sig": "approve(address,uint256)+pushToApproved(address,uint8)+totalSupply()",
+   "sigs": [
+    "approve(address,uint256)",
+    "pushToApproved(address,uint8)",
+    "totalSupply()"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool success) {\n    allowed[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n    return true;\n}\n\nfunction pushToApproved(address _addr, uint8 tokenType) external onlyOwner returns (bool success) {\n    approvedTokens[_addr] = tokenType;\n    return true;\n}\n\nfunction totalSupply() constant public returns (uint256 tsupply) {\n    tsupply = _totalSupply - balances[address(0)];\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    balances[_from] = sub(balances[_from], _value);\n    allowed[_from][msg.sender] = sub(allowed[_from][msg.sender], _value);\n    balances[_to] = add(balances[_to], _value);\n    Transfer(_from, _to, _value);\n    return true;\n}\n\nfunction sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    require(b <= a);\n    return a - b;\n}\n\nfunction add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    require(c >= a);\n    return c;\n}\n"
+  },
+  {
+   "sig": "burnTokens(uint256)+balanceOf(address)",
+   "sigs": [
+    "burnTokens(uint256)",
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function burnTokens(uint256 amount) returns (bool success) {\n    balances[msg.sender] = sub(balanceOf(msg.sender), amount);\n    balances[address(0)] = add(balances[address(0)], amount);\n    Transfer(msg.sender, address(0), amount);\n    return true;\n}\n\nfunction sub(uint256 x, uint256 y) constant internal returns (uint256 z) {\n    assert((z = x - y) <= x);\n}\n\nfunction add(uint256 x, uint256 y) constant internal returns (uint256 z) {\n    assert((z = x + y) >= x);\n}\n\nfunction balanceOf(address _owner) constant returns (uint256 balance) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "acceptOwnership()+setPrices(uint256,uint256,uint256)",
+   "sigs": [
+    "acceptOwnership()",
+    "setPrices(uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function acceptOwnership() public {\n    require(msg.sender == newOwner);\n    OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n    newOwner = address(0);\n}\n\nfunction setPrices(\n    uint256 newFirstWavePrice,\n    uint256 newSecondWavePrice,\n    uint256 newThirdWavePrice\n)\nonlyOwner\npublic\nreturns (bool success) {\n    firstWavePrice = newFirstWavePrice;\n    secondWavePrice = newSecondWavePrice;\n    thirdWavePrice = newThirdWavePrice;\n    return true;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)+setPreSaleContract(address)",
+   "sigs": [
+    "transfer(address,uint256)",
+    "setPreSaleContract(address)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool success) {\n    balances[msg.sender] = sub(balanceOf(msg.sender), _value);\n    balances[_to] = add(balances[_to], _value);\n    Transfer(msg.sender, _to, _value);\n    return true;\n}\n\nfunction sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n}\n\nfunction setPreSaleContract(address _preSaleContract) external onlyOwner returns (bool success) {\n    preSaleContract = _preSaleContract;\n    return true;\n}\n"
+  },
+  {
+   "sig": "updateSaleStatus()",
+   "sigs": [
+    "updateSaleStatus()"
+   ],
+   "ok": true,
+   "solidity": "function updateSaleStatus() external onlyOwner returns (bool success) {\n    saleOngoing = !saleOngoing;\n    return true;\n}\n"
+  },
+  {
+   "sig": "approveAndCall(address,uint256,bytes)",
+   "sigs": [
+    "approveAndCall(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "contract tokenRecipient { function receiveApproval(address _from, uint256 _value, address _token, bytes _extraData); }\n\nfunction approveAndCall(address _spender, uint256 _value, bytes _extraData)\n    public\n    returns (bool success) {\n    allowed[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n\n    if(!_spender.call(bytes4(bytes32(sha3(\"receiveApproval(address,uint256,address,bytes)\"))), msg.sender, _value, this, _extraData)) { throw; }\n    return true;\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) view public returns (uint256 remaining) {\n    return allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "exchangeTokens()",
+   "sigs": [
+    "exchangeTokens()"
+   ],
+   "ok": true,
+   "solidity": " v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1f04\n  v1\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address _newOwner) public onlyOwner {\n    newOwner = _newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "secondWavePrice()",
+  "decimals()",
+  "saleOngoing()",
+  "_totalSupply()",
+  "alreadySold()",
+  "firstWavePrice()",
+  "saleLimit()",
+  "thirdWavePrice()",
+  "owner()",
+  "symbol()",
+  "preSaleContract()",
+  "newOwner()"
+ ],
+ "n_functions": 16,
+ "seconds": 386.4,
+ "n_calls": 12
+}

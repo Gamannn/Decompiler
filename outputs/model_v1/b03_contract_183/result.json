@@ -1,0 +1,88 @@
+{
+ "id": "b03_contract_183",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract SOFIN_ICO {\n    using SafeMath for uint256;\n    uint256 public totalSupply;\n    mapping(address => uint256) balances;\n    mapping(address => mapping(address => uint256)) allowed;\n    address public multiSigWallet;\n    string public constant NAME = \"SOFINE ICO\";\n    string public constant SYMBOL = \"SOFIN\";\n    uint256 public constant DECIMALS = 18;\n    uint256 public constant TOKEN_CREATION_CAP = 1743434343 ether;\n    uint256 public oneTokenInWei;\n    bool public active;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event Finalized();\n    modifier onlyOwner() {\n        require(msg.sender == owner());\n        _;\n    }\n    modifier onlyActive() {\n        require(active);\n        _;\n    }\n    modifier onlyMultiSigWallet() {\n        require(msg.sender == multiSigWallet());\n        _;\n    }\n    modifier onlyDuringICO() {\n        require(!active);\n        _;\n    }\n    modifier onlyAfterICO() {\n        require(active);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "ok": true,
+   "solidity": "function () payable external onlyDuringICO {\n    require(msg.value > 0);\n\n    uint256 tokens = msg.value.mul(oneTokenInWei).div(1 ether);\n\n    require(totalSupply.add(tokens) <= TOKEN_CREATION_CAP);\n\n    balances[msg.sender] = balances[msg.sender].add(tokens);\n    totalSupply = totalSupply.add(tokens);\n\n    emit Transfer(0, msg.sender, tokens);\n    emit Approval(msg.sender, 0, tokens);\n    emit Transfer(msg.sender, multiSigWallet, msg.value);\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool success) {\n    allowed[msg.sender][_spender] = _value;\n    emit Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    require(_to != address(0));\n    balances[_from] = balances[_from].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n    emit Transfer(_from, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "withdraw()",
+   "ok": true,
+   "solidity": "function withdraw() external onlyMultiSigWallet {\n    multiSigWallet.transfer(this.balance);\n}\n"
+  },
+  {
+   "sig": "burn(uint256)",
+   "ok": true,
+   "solidity": "function burn(uint256 _value) public {\n    require(_value > 0);\n    balances[msg.sender] = balances[msg.sender].sub(_value);\n    totalSupply = totalSupply.sub(_value);\n    emit Transfer(msg.sender, address(0), _value);\n}\n"
+  },
+  {
+   "sig": "finalize()",
+   "ok": true,
+   "solidity": "function finalize() external onlyMultiSigWallet {\n    active = false;\n    emit Finalized();\n}\n"
+  },
+  {
+   "sig": "decreaseApproval(address,uint256)",
+   "ok": true,
+   "solidity": "function decreaseApproval(address _spender, uint _subtractedValue) public returns (bool success) {\n    uint oldValue = allowed[msg.sender][_spender];\n    if (_subtractedValue > oldValue) {\n        allowed[msg.sender][_spender] = 0;\n    } else {\n        allowed[msg.sender][_spender] = oldValue.sub(_subtractedValue);\n    }\n    emit Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n    return true;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "ok": true,
+   "solidity": "function balanceOf(address tokenOwner) public view returns (uint256 balance) {\n    return balances[tokenOwner];\n}\n"
+  },
+  {
+   "sig": "owner()",
+   "ok": true,
+   "solidity": "function owner() public view returns (address) {\n    return multiSigWallet;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool success) {\n    require(_to != address(0));\n    balances[msg.sender] = balances[msg.sender].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    emit Transfer(msg.sender, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "setTokenPriceInWei(uint256)",
+   "ok": true,
+   "solidity": "function setTokenPriceInWei(uint256 newOneTokenInWei) external onlyMultiSigWallet {\n    oneTokenInWei = newOneTokenInWei;\n}\n"
+  },
+  {
+   "sig": "increaseApproval(address,uint256)",
+   "ok": true,
+   "solidity": "function increaseApproval(address _spender, uint _addedValue) public returns (bool) {\n    allowed[msg.sender][_spender] = allowed[msg.sender][_spender].add(_addedValue);\n    emit Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n    return true;\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) public view returns (uint256 remaining) {\n    return allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "mintTokens(address,uint256)",
+   "ok": true,
+   "solidity": "function mintTokens(address beneficiary, uint256 amount) external onlyMultiSigWallet {\n    amount = amount.mul(DECIMALS);\n    totalSupply = totalSupply.add(amount);\n    assert(totalSupply <= TOKEN_CREATION_CAP);\n\n    balances[beneficiary] = balances[beneficiary].add(amount);\n    emit Transfer(beneficiary, address(this), amount);\n    emit Transfer(address(0), beneficiary, amount);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "active()",
+  "totalSupply()",
+  "DECIMALS()",
+  "multiSigWallet()",
+  "oneTokenInWei()",
+  "NAME()",
+  "SYMBOL()",
+  "TOKEN_CREATION_CAP()"
+ ],
+ "seconds": 120.9,
+ "n_calls": 15
+}

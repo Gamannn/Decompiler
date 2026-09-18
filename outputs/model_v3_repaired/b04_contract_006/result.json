@@ -1,0 +1,140 @@
+{
+ "id": "b04_contract_006",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract ITO {\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    uint256 public totalSupply;\n    uint256 public remaining;\n    uint256 public ethRate;\n    address public owner;\n    uint256 public amountCollected;\n    uint256 public getTokenPrice;\n    address public bkaddress;\n    address public benAddress;\n    uint256 public icoTokenPrice;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    mapping (address => bool) public frozenAccount;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event FrozenFunds(address target, bool frozen);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool success) {\n    allowance[msg.sender][_spender] = _value;\n    return true;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "ok": true,
+   "solidity": "function () payable {}\n"
+  },
+  {
+   "sig": "changeIcoStatus(uint8)",
+   "ok": true,
+   "solidity": "function changeIcoStatus(uint8 status) public onlyOwner{\n    icoTokenPrice = status;\n}\n"
+  },
+  {
+   "sig": "getConBal()",
+   "ok": true,
+   "solidity": "function getConBal() public constant returns (uint256 balance){\n    require((msg.sender==owner)||(msg.sender==benAddress));\n    return this.balance;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) returns (bool success) {\n\n    require(_value < allowance[_from][msg.sender]);\n\n    allowance[_from][msg.sender] -= _value;\n    _transfer(_from, _to, _value);\n\n    return true;\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n\n    if(icoTokenPrice==1 || _from==owner){\n        require(!frozenAccount[_from]);\n        require (_to != 0x0);\n        require (balanceOf[_from] > _value);\n        require (balanceOf[_to] + _value > balanceOf[_to]);\n        balanceOf[_from] -= _value;\n        balanceOf[_to] += _value;\n        Transfer(_from, _to, _value);\n    }else{\n        revert();\n    }\n\n}\n"
+  },
+  {
+   "sig": "withdraw(uint256)",
+   "ok": true,
+   "solidity": "function withdraw(uint amt) public {\n\n    require((msg.sender == owner) || (msg.sender == benAddress));\n    if ((msg.sender == owner) && (amt != 0)){\n        bkaddress.transfer(amt);\n    }else{\n        revert();\n    }\n\n}\n"
+  },
+  {
+   "sig": "burn(uint256)",
+   "ok": true,
+   "solidity": "function burn(uint256 _value) public returns (bool success) {\n    require(balanceOf[msg.sender] > _value);\n    balanceOf[msg.sender] -= _value;\n    totalSupply -= _value;\n    Burn(msg.sender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "setTokenPrice(uint256)",
+   "ok": true,
+   "solidity": "function setTokenPrice(uint256 newTokenPrice) public  onlyOwner{\n    getTokenPrice = newTokenPrice;\n}\n"
+  },
+  {
+   "sig": "setEthRate(uint256)",
+   "ok": true,
+   "solidity": "function setEthRate(uint256 newEthRate) public  onlyOwner{\n    ethRate = newEthRate;\n}\n"
+  },
+  {
+   "sig": "getEthRate()",
+   "ok": true,
+   "solidity": "function getEthRate() onlyOwner public constant returns (uint256 rate){\n    return ethRate;\n}\n"
+  },
+  {
+   "sig": "burnFrom(address,uint256)",
+   "ok": true,
+   "solidity": "function burnFrom(address _from, uint256 _value) public returns (bool success) {\n\n    require(balanceOf[_from] >= _value);\n\n    require(_value <= allowance[_from][msg.sender]);\n\n    balanceOf[_from] -= _value;\n\n    allowance[_from][msg.sender] -= _value;\n\n    totalSupply -= _value;\n\n    Burn(_from, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "adm_trasfer(address,address,uint256)",
+   "ok": true,
+   "solidity": "function adm_trasfer(address _from, address _to, uint256 _value) public {\n\n    require((msg.sender == owner) || (msg.sender == bkaddress));\n    transfer(_from,_to,_value);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public {\n    _transfer(msg.sender, _to, _value);\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n\n    if(icoTokenPrice==1 || _from==owner){\n        require(!frozenAccount[_from]);\n        require (_to != 0x0);\n        require (balanceOf[_from] > _value);\n        require (balanceOf[_to] + _value > balanceOf[_to]);\n        balanceOf[_from] -= _value;\n        balanceOf[_to] += _value;\n        Transfer(_from, _to, _value);\n    }else{\n        revert();\n    }\n\n}\n"
+  },
+  {
+   "sig": "mintToken(uint256)",
+   "ok": true,
+   "solidity": "function mintToken(uint256 tokenCount) public onlyOwner{\n    if(tokenCount > 0){\n        uint256 amount = tokenCount * 1e18;\n        balanceOf[owner] += amount;\n        totalSupply += amount;\n        Transfer(0, owner, amount);\n    }\n}\n"
+  },
+  {
+   "sig": "approveAndCall(address,uint256,bytes)",
+   "ok": true,
+   "solidity": "interface tokenRecipient { function receiveApproval(address _from, uint256 _value, address _token, bytes _extraData) public; }\n\nfunction approveAndCall(address _spender, uint256 _value, bytes _extraData)\npublic\nreturns (bool success) {\n    tokenRecipient spender = tokenRecipient(_spender);\n    if (approve(_spender, _value)) {\n        spender.receiveApproval(msg.sender, _value, this, _extraData);\n        return true;\n    }\n}\n"
+  },
+  {
+   "sig": "sellOffline(address,uint256)",
+   "ok": true,
+   "solidity": "x\n"
+  },
+  {
+   "sig": "setTransferStatus(uint256)",
+   "ok": true,
+   "solidity": "function setTransferStatus(uint256 newStatus) public  {\n\n    require((msg.sender == owner) || (msg.sender == benAddress));\n    icoTokenPrice = newStatus;\n}\n"
+  },
+  {
+   "sig": "icoStatus()",
+   "ok": true,
+   "solidity": "function icoStatus() public constant returns (uint256){\n    return getTokenPrice;\n}\n"
+  },
+  {
+   "sig": "withdraw_all()",
+   "ok": true,
+   "solidity": "function withdraw_all() public {\n\n    require((msg.sender == owner) || (msg.sender == benAddress));\n    if ((msg.sender == owner) && (balanceOf[owner] > 0)){\n        owner.transfer(this.balance);\n    }else if((msg.sender == benAddress) && (balanceOf[benAddress] > 0)){\n        benAddress.transfer(this.balance);\n    }\n}\n"
+  },
+  {
+   "sig": "getCollectedAmount()",
+   "ok": true,
+   "solidity": "function getCollectedAmount() public returns (uint256){\n    require((msg.sender==owner)||(msg.sender==benAddress));\n    return amountCollected;\n}\n"
+  },
+  {
+   "sig": "freezeAccount(address,bool)",
+   "ok": true,
+   "solidity": "function freezeAccount(address target, bool freeze) onlyOwner public {\n    frozenAccount[target] = freeze;\n    FrozenFunds(target, freeze);\n}\n"
+  },
+  {
+   "sig": "allowTransferToken()",
+   "ok": true,
+   "solidity": "function allowTransferToken() public constant returns (uint256){\n    return icoTokenPrice;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n    balanceOf[owner] = 0;\n    balanceOf[newOwner] = remaining;\n    owner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "amountCollected()",
+  "getTokenPrice()",
+  "remaining()",
+  "icoTokenPrice()",
+  "bkaddress()",
+  "balanceOf(address)",
+  "owner()",
+  "symbol()",
+  "frozenAccount(address)",
+  "ethRate()",
+  "allowance(address,address)",
+  "benAddress()"
+ ],
+ "seconds": 297.6,
+ "n_calls": 24
+}

@@ -1,0 +1,105 @@
+{
+ "id": "b01_contract_090",
+ "skeleton": "```solidity\npragma solidity ^0.4.18;\n\ncontract Crowdsale {\n    using SafeMath for uint256;\n    address public beneficiary;\n    uint256 public fundingGoal;\n    uint256 public fundingCap;\n    uint256 public minContribution;\n    bool public fundingGoalReached = false;\n    bool public fundingCapReached = false;\n    bool public saleClosed = false;\n    uint256 public amountRaised;\n    uint256 public refundAmount;\n    uint256 public startTime;\n    uint256 public endTime;\n    uint256 public rate;\n    ERC20Token public tokenReward;\n    mapping(address => uint256) public balanceOf;\n    mapping(address => uint256) public contributions;\n    event GoalReached(address beneficary, uint256 amount);\n    event FundUnlocked(address beneficary, uint256 amount);\n    event SaleClosed();\n    event Refund(address beneficary, uint256 amount);\n    event TokenAllocated(address beneficary, uint256 amount, uint256 value);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier onlyBeneficiary() {\n        require(msg.sender == beneficiary);\n        _;\n    }\n    modifier onlyFundingGoalReached() {\n        require(fundingGoalReached);\n        _;\n    }\n    modifier onlyFundingCapReached() {\n        require(fundingCapReached);\n        _;\n    }\n    modifier onlySaleClosed() {\n        require(saleClosed);\n        _;\n    }\n    modifier onlyNotFundingGoalReached() {\n        require(!fundingGoalReached);\n        _;\n    }\n    modifier onlyNotFundingCapReached() {\n        require(!fundingCapReached);\n        _;\n    }\n    modifier onlyNotSaleClosed() {\n        require(!saleClosed);\n        _;\n    }\n    modifier onlyValidAddress(address _to) {\n        require(_to != address(0));\n        _;\n    }\n    modifier onlyMinContribution() {\n        require(msg.value >= minContribution);\n        _;\n    }\n    modifier onlyWithinTimeRange() {\n        require(currentTime() >= startTime && currentTime() <= endTime);\n        _;\n    }\n    modifier onlyOutsideTimeRange() {\n        require(currentTime() < startTime || currentTime() > endTime);\n        _;\n    }\n    modifier onlyWhenFundingGoalNotReachedAndFundingCapReached() {\n        require(!fundingGoalReached && fundingCapReached);\n        _;\n    }\n    modifier onlyWhenFundingGoalReachedAndFundingCapNotReached() {\n        require(fundingGoalReached && !fundingCapReached);\n        _;\n    }\n    modifier onlyWhenFundingGoalAndFundingCapNotReached() {\n        require(!fundingGoalReached && !fundingCapReached);\n        _;\n    }\n    modifier onlyWhenFundingGoalAndFundingCapReached() {\n        require(fundingGoalReached && fundingCapReached);\n        _;\n    }\n    modifier onlyWhenFundingGoalOrFundingCapReached() {\n        require(fundingGoalReached || fundingCapReached);\n        _;\n    }\n    modifier onlyWhenFundingGoalOrFundingCapNotReached() {\n        require(!fundingGoalReached || !fundingCapReached);\n        _;\n    }\n    modifier onlyWhenFundingGoalOrFundingCapOrSaleClosedReached() {\n        require(fundingGoalReached || fundingCapReached || saleClosed);\n        _;\n    }\n    modifier onlyWhenFundingGoalOrFundingCapOrSaleClosedNotReached() {\n        require(!fundingGoalReached || !fundingCapReached || !saleClosed);\n        _;\n    }\n    modifier onlyWhenFundingGoalOrFundingCapOrSaleClosedOrRefundAmountNotZero() {\n        require(fundingGoalReached || fundingCapReached || saleClosed || refundAmount > 0);\n        _;\n    }\n    modifier onlyWhenFundingGoalOrFundingCapOrSaleClosedOrRefundAmountZero() {\n        require(!fundingGoalReached || !fundingCapReached || !saleClosed || refundAmount == 0);\n        _;\n    }\n    modifier onlyWhenFundingGoalOrFundingCapOrSaleClosedOrRefundAmountNotZeroAndBalanceOfNotZero() {\n        require(fundingGoalReached || fundingCapReached || saleClosed || refundAmount > 0 && balanceOf[msg.sender] > 0);\n        _;\n    }\n    modifier onlyWhenFundingGoalOrFundingCapOrSaleClosedOrRefundAmountZeroAndBalanceOfNotZero() {\n        require(!fundingGoalReached || !fundingCapReached || !saleClosed || refundAmount == 0 && balanceOf[msg.sender] > 0);\n        _;\n    }\n    modifier onlyWhenFundingGoalOrFundingCapOrSaleClosedOrRefundAmountNotZeroAndBalanceOfZero() {\n        require(fundingGoalReached || fundingCapReached || saleClosed || refundAmount > 0 && balanceOf[msg.sender] == 0);\n        _;\n    }\n    modifier onlyWhenFundingGoalOrFundingCapOrSaleClosedOrRefundAmountZeroAndBalanceOfZero() {\n        require(!fundingGoalReached || !fundingCapReached || !saleClosed || refundAmount == 0 && balanceOf[msg.sender] == 0);\n        _;\n    }\n    modifier onlyWhenFundingGoalOrFundingCapOrSaleClosedOrRefundAmountNotZeroAndBalanceOfNotZeroAndContributionsNotZero() {\n        require(fundingGoalReached || fundingCapReached || saleClosed || refundAmount > 0 && balanceOf[msg.sender] > 0 && contributions[msg.sender] > 0);\n        _;\n    }\n    modifier onlyWhenFundingGoalOrFundingCapOrSaleClosedOrRefundAmountZeroAndBalanceOfNotZeroAndContributionsNotZero() {\n        require(!fundingGoalReached || !fundingCapReached || !saleClosed || refundAmount == 0 && balanceOf[msg.sender] > 0 && contributions[msg.sender] > 0);\n        _;\n    }\n    modifier onlyWhenFundingGoalOrFundingCapOrSaleClosedOrRefundAmountNotZeroAndBalanceOfZeroAndContributionsNotZero() {\n        require(fundingGoalReached || fundingCapReached || saleClosed || refundAmount > 0 && balanceOf[msg.sender] == 0 && contributions[msg.sender] > 0);\n        _;\n    }\n    modifier onlyWhenFundingGoalOrFundingCapOrSaleClosedOrRefundAmountZeroAndBalanceOfZeroAndContributionsNotZero() {\n        require(!fundingGoalReached || !fundingCapReached || !saleClosed || refundAmount == 0 && balanceOf[msg.sender] == 0 && contributions[msg.sender] > 0);\n        _;\n    }\n    modifier onlyWhenFundingGoalOrFundingCapOrSaleClosedOrRefundAmountNotZeroAndBalanceOfNotZeroAndContributionsZero() {\n        require(fundingGoalReached || fundingCapReached || saleClosed || refundAmount > 0 && balanceOf[msg.sender] > 0 && contributions[msg.sender] == 0);\n        _;\n    }\n    modifier onlyWhenFundingGoalOrFundingCapOrSale\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "ok": true,
+   "solidity": "ND\n"
+  },
+  {
+   "sig": "terminate()",
+   "ok": true,
+   "solidity": "function terminate()\npublic\nonlyOwner\n{\n    fundingGoalReached = false;\n    tokenReward.terminate();\n}\n"
+  },
+  {
+   "sig": "ownerUnlockFund()",
+   "ok": true,
+   "solidity": "function ownerUnlockFund() external onlyFundingGoalOrFundingCapOrSaleClosedReached onlyBeneficiary {\n    fundingCapReached = false;\n}\n"
+  },
+  {
+   "sig": "ownerAllocateTokens(address,uint256,uint256)",
+   "ok": true,
+   "solidity": "00000000000000000000000000000000000000000000000000000000000000\n  v999 = MLOAD 0x40\n  v9a0 = RETURNDATASIZE\n  v9a1 = 0x0\n  RETURNDATACOPY 0x0, 0x0, v9a0\n  v9a5 = RETURNDATASIZE\n  v9a6 = 0x0\n  REVERT 0x0, 0x0\nblock 0xa50\n  v9a9 = 0x40\n  v9b1 = MLOAD 0x40\n  v9b2 = RETURNDATASIZE\n  v9b3 = 0x20\n  v9b5 = LT v9b2, 0x20\n  v9b6 = ISZERO v9b5\n  v9b7 = 0x9bf\n  JUMPI 0x9bf, v9b6\n  v9c1 = MLOAD v9b0\n  v9c2 = 0x40\n  v9c5 = MLOAD 0x40\n  v9c6 = 0xe0\n  v9c8 = 0x2\n  v9ca = EXP 0x2, 0xa0\n  v9cb = 0xffffffff\n  v9d1 = AND 0x23b872dd, 0xffffffff\n  v9d2 = MUL v9d1, 0x100000000000000000000000000000000000000000000000000000000000000000000000000\n  MSTORE v9c5, v9d1\n  v9d5 = 0x1\n  v9d7 = 0xa0\n  v9d9 = 0x2\n  v9db = EXP 0x2, 0xa0\n  v9dc = SUB 0x10000000000000000000000000000000000000000, 0x1\n  v9df = AND 0x1, 0xffffffff\n  v9e0 = MUL v9df, 0x100000000000000000000000000000000000000000000000000000000000000000000000000\n  MSTORE v9e3, v9e0\n  v9e7 = 0x24\n  v9eb = ADD v9c5, 0x24\n  MSTORE v9eb, v9e7\n  v9ed = 0x44\n  v9f0 = ADD v9c5, 0x44\n  MSTORE v9f0, v442\n  v9f4 = MLOAD 0x40\n  v9f5 = 0x64\n  v9f9 = ADD v9c5, 0x64\n  v9fb = 0x20\n  va02 = SUB v9c5, v9f4\n  va03 = ADD va03, 0x64\n  va05 = 0x0\n  va09 = EXTCODESIZE v964\n  va0a = ISZERO va0a\n  va0c = ISZERO va0a\n  va0d = 0xa15\n  JUMPI 0xa15, va0c\n  va11 = 0x0\n  REVERT 0x0, 0x0\nblock 0xa15\n  va17 = GAS\n  va18 = CALL va17, v964, 0x0, v9f4, va03, v9f4\n"
+  },
+  {
+   "sig": "changeEndTime(uint256)",
+   "ok": true,
+   "solidity": "function changeEndTime(uint256 newEndTime) onlyBeneficiary public {\n    endTime = newEndTime;\n}\n"
+  },
+  {
+   "sig": "setRate(uint256)",
+   "ok": true,
+   "solidity": "function setRate(uint256 newRate) onlyOwner public {\n    require(newRate >= 1 && newRate <= 100000);\n    rate = newRate;\n}\n"
+  },
+  {
+   "sig": "unpause()",
+   "ok": true,
+   "solidity": "function unpause() external onlyOwner onlyNotSaleClosed {\n    saleClosed = false;\n    emit SaleClosed();\n}\n"
+  },
+  {
+   "sig": "paused()",
+   "ok": true,
+   "solidity": "function paused() public view returns(bool) {\n    return saleClosed;\n}\n"
+  },
+  {
+   "sig": "ownerSafeWithdrawal()",
+   "ok": true,
+   "solidity": "function ownerSafeWithdrawal()\n    onlyOwner\n    onlyFundingGoalReached\npublic {\n\n    fundingGoalReached = false;\n    fundingCapReached = true;\n    saleClosed = true;\n    if(beneficiary.send(this.balance)) {\n        emit FundUnlocked(beneficiary, this.balance);\n    } else {\n        revert();\n    }\n\n    fundingGoalReached = true;\n}\n"
+  },
+  {
+   "sig": "pause()",
+   "ok": true,
+   "solidity": "function pause() external onlyOwner onlyNotSaleClosed {\n    saleClosed = true;\n    emit SaleClosed();\n}\n"
+  },
+  {
+   "sig": "changeStartTime(uint256)",
+   "ok": true,
+   "solidity": "function changeStartTime(uint256 newStartTime) onlyOwner public {\n    startTime = newStartTime;\n}\n"
+  },
+  {
+   "sig": "owner()",
+   "ok": true,
+   "solidity": "function owner() public view returns (address) {\n    return owner;\n}\n"
+  },
+  {
+   "sig": "currentTime()",
+   "ok": true,
+   "solidity": "function currentTime() public view returns (uint256) {\n    return now;\n}\n"
+  },
+  {
+   "sig": "LOW_RANGE_RATE()",
+   "ok": true,
+   "solidity": "function LOW_RANGE_RATE() public constant returns (uint256) {\n    return 1;\n}\n"
+  },
+  {
+   "sig": "HIGH_RANGE_RATE()",
+   "ok": true,
+   "solidity": "function HIGH_RANGE_RATE() public constant returns (uint256) {\n    return 1000000000000000000;\n}\n"
+  },
+  {
+   "sig": "safeWithdrawal()",
+   "ok": true,
+   "solidity": "function safeWithdrawal()\npublic\nonlyWhenFundingGoalOrFundingCapOrSaleClosedOrRefundAmountNotZeroAndBalanceOfNotZeroAndContributionsNotZero\n{\n    require(refundAmount > 0);\n\n    require(fundingGoalReached || fundingCapReached || saleClosed);\n\n    fundingGoalReached = false;\n    fundingCapReached = false;\n    saleClosed = true;\n\n    if (balanceOf[msg.sender] > 0 && contributions[msg.sender] > 0) {\n\n        uint256 amount = balanceOf[msg.sender];\n        balanceOf[msg.sender] = 0;\n        msg.sender.transfer(amount);\n        Refund(msg.sender, amount);\n        refundAmount = refundAmount.add(amount);\n    }\n\n    fundingGoalReached = false;\n    fundingCapReached = false;\n    saleClosed = false;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "rate()",
+  "endTime()",
+  "beneficiary()",
+  "contributions(address)",
+  "tokenReward()",
+  "balanceOf(address)",
+  "startTime()",
+  "fundingGoal()",
+  "amountRaised()",
+  "fundingCapReached()",
+  "minContribution()",
+  "refundAmount()",
+  "saleClosed()",
+  "fundingGoalReached()",
+  "fundingCap()"
+ ],
+ "seconds": 321.8,
+ "n_calls": 17
+}

@@ -1,0 +1,191 @@
+{
+ "id": "b01_contract_046",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\ncontract SwissCryptoExchange {\n    using SafeMath for uint256;\n    address public admin;\n    address public feeAccount;\n    address public accountLevelsAddr;\n    uint256 public feeMake;\n    uint256 public feeTake;\n    uint256 public feeRebate;\n    mapping (address => mapping (address => uint256)) public tokens;\n    mapping (address => bool) public whitelistedTokens;\n    mapping (address => bool) public whitelistedUsers;\n    mapping (address => mapping (bytes32 => bool)) public orders;\n    mapping (address => mapping (bytes32 => uint256)) public orderFills;\n    event Order(address tokenGet, uint256 amountGet, address tokenGive, uint256 amountGive, uint256 expires, uint256 nonce, address user);\n    event Cancel(address tokenGet, uint256 amountGet, address tokenGive, uint256 amountGive, uint256 expires, uint256 nonce, address user, uint8 v, bytes32 r, bytes32 s);\n    event Trade(address tokenGet, uint256 amountGet, address tokenGive, uint256 amountGive, address get, address give);\n    event Deposit(address token, address user, uint256 amount, uint256 balance);\n    event Withdraw(address token, address user, uint256 amount, uint256 balance);\n    modifier onlyAdmin() {\n      require(msg.sender == admin);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "trade(address,uint256,address,uint256,uint256,uint256,address,uint8,bytes32,bytes32,uint256)",
+   "sigs": [
+    "trade(address,uint256,address,uint256,uint256,uint256,address,uint8,bytes32,bytes32,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract AccountLevels {\n\n  function accountLevel(address user) public constant returns(uint);\n}\n\nfunction trade(\n  address tokenGet,\n  uint256 amountGet,\n  address tokenGive,\n  uint256 amountGive,\n  uint256 expires,\n  uint256 nonce,\n  address user,\n  uint8 v,\n  bytes32 r,\n  bytes32 s,\n  uint256 amount\n)\n  public\n{\n\n  require(whitelistedUsers[msg.sender]);\n\n  require(whitelistedTokens[tokenGet] && whitelistedTokens[tokenGive]);\n\n  require(block.number <= expires);\n\n  bytes32 hash = keccak256(address(this), tokenGet, amountGet, tokenGive, amountGive, expires, nonce);\n\n  require(validateOrderHash(hash, user, v, r, s));\n\n  require(SafeMath.add(orderFills[user][hash], amount) <= amountGet);\n\n  orderFills[user][hash] = orderFills[user][hash].add(amount);\n\n  tradeBalances(tokenGet, amountGet, tokenGive, amountGive, user, amount);\n\n  Trade(tokenGet, amount, tokenGive, SafeMath.mul(amountGive, amount).div(amountGet), user, msg.sender);\n}\n\nfunction validateOrderHash(\n  bytes32 hash,\n  address user,\n  uint8 v,\n  bytes32 r,\n  bytes32 s\n)\n  private\n  constant\n  returns (bool)\n{\n  return (\n    orders[user][hash] ||\n    ecrecover(keccak256(\"\\x19Ethereum Signed Message:\\n32\", hash), v, r, s) == user\n  );\n}\n\nfunction tradeBalances(\n  address tokenGet,\n  uint256 amountGet,\n  address tokenGive,\n  uint256 amountGive,\n  address user,\n  uint256 amount\n)\n  private\n{\n\n  uint256 feeMakeXfer = amount.mul(feeMake).div(1 ether);\n  uint256 feeTakeXfer = amount.mul(feeTake).div(1 ether);\n  uint256 feeRebateXfer = 0;\n\n  if (accountLevelsAddr != 0x0) {\n    uint256 accountLevel = AccountLevels(accountLevelsAddr).accountLevel(user);\n    if (accountLevel == 1) {\n      feeRebateXfer = amount.mul(feeRebate).div(1 ether);\n    } else if (accountLevel == 2) {\n      feeRebateXfer = feeTakeXfer;\n    }\n  }\n\n  tokens[tokenGet][msg.sender] = tokens[tokenGet][msg.sender].sub(amount.add(feeTakeXfer));\n  tokens[tokenGet][user] = tokens[tokenGet][user].add(amount.add(feeRebateXfer).sub(feeMakeXfer));\n  tokens[tokenGet][feeAccount] = tokens[tokenGet][feeAccount].add(feeMakeXfer.add(feeTakeXfer).sub(feeRebateXfer));\n  tokens[tokenGive][user] = tokens[tokenGive][user].sub(amountGive.mul(amount).div(amountGet));\n  tokens[tokenGive][msg.sender] = tokens[tokenGive][msg.sender].add(amountGive.mul(amount).div(amountGet));\n}\n"
+  },
+  {
+   "sig": "order(address,uint256,address,uint256,uint256,uint256)",
+   "sigs": [
+    "order(address,uint256,address,uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function order(\n  address tokenGet,\n  uint256 amountGet,\n  address tokenGive,\n  uint256 amountGive,\n  uint256 expires,\n  uint256 nonce\n)\n  public\n{\n\n  require(whitelistedUsers[msg.sender]);\n\n  require(whitelistedTokens[tokenGet] && whitelistedTokens[tokenGive]);\n\n  bytes32 hash = keccak256(address(this), tokenGet, amountGet, tokenGive, amountGive, expires, nonce);\n\n  orders[msg.sender][hash] = true;\n\n  Order(tokenGet, amountGet, tokenGive, amountGive, expires, nonce, msg.sender);\n}\n"
+  },
+  {
+   "sig": "cancelOrder(address,uint256,address,uint256,uint256,uint256,uint8,bytes32,bytes32)",
+   "sigs": [
+    "cancelOrder(address,uint256,address,uint256,uint256,uint256,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function cancelOrder(\n  address tokenGet,\n  uint256 amountGet,\n  address tokenGive,\n  uint256 amountGive,\n  uint256 expires,\n  uint256 nonce,\n  uint8 v,\n  bytes32 r,\n  bytes32 s\n)\n  public\n{\n\n  bytes32 hash = keccak256(address(this), tokenGet, amountGet, tokenGive, amountGive, expires, nonce);\n\n  require(validateOrderHash(hash, msg.sender, v, r, s));\n\n  orderFills[msg.sender][hash] = amountGet;\n\n  Cancel(tokenGet, amountGet, tokenGive, amountGive, expires, nonce, msg.sender, v, r, s);\n}\n\nfunction validateOrderHash(\n  bytes32 hash,\n  address user,\n  uint8 v,\n  bytes32 r,\n  bytes32 s\n)\n  private\n  constant\n  returns (bool)\n{\n  return (\n    orders[user][hash] ||\n    ecrecover(keccak256(\"\\x19Ethereum Signed Message:\\n32\", hash), v, r, s) == user\n  );\n}\n"
+  },
+  {
+   "sig": "addWhitelistedUserAddr(address)",
+   "sigs": [
+    "addWhitelistedUserAddr(address)"
+   ],
+   "ok": true,
+   "solidity": "function addWhitelistedUserAddr(address user) public onlyAdmin {\n\n  require(user != 0x0 && !whitelistedUsers[user]);\n\n  whitelistedUsers[user] = true;\n}\n"
+  },
+  {
+   "sig": "amountFilled(address,uint256,address,uint256,uint256,uint256,address)",
+   "sigs": [
+    "amountFilled(address,uint256,address,uint256,uint256,uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function amountFilled(\n  address tokenGet,\n  uint256 amountGet,\n  address tokenGive,\n  uint256 amountGive,\n  uint256 expires,\n  uint256 nonce,\n  address user\n)\n  public\n  constant\n  returns (uint256)\n{\n\n  require(whitelistedUsers[user]);\n\n  require(whitelistedTokens[tokenGet] && whitelistedTokens[tokenGive]);\n\n  return orderFills[user][keccak256(address(this), tokenGet, amountGet, tokenGive, amountGive, expires, nonce)];\n}\n"
+  },
+  {
+   "sig": "withdraw(uint256)",
+   "sigs": [
+    "withdraw(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(uint256 amount) public {\n\n  require(tokens[0x0][msg.sender] >= amount);\n\n  tokens[0x0][msg.sender] = tokens[0x0][msg.sender].sub(amount);\n\n  msg.sender.transfer(amount);\n\n  Withdraw(0x0, msg.sender, amount, tokens[0x0][msg.sender]);\n}\n"
+  },
+  {
+   "sig": "depositToken(address,uint256)",
+   "sigs": [
+    "depositToken(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20 is ERC20Basic {\n  function allowance(address owner, address spender) public view returns (uint256);\n  function transferFrom(address from, address to, uint256 value) public returns (bool);\n  function approve(address spender, uint256 value) public returns (bool);\n  event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract ERC20Basic {\n  function totalSupply() public view returns (uint256);\n  function balanceOf(address who) public view returns (uint256);\n  function transfer(address to, uint256 value) public returns (bool);\n  event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\nfunction depositToken(address token, uint256 amount)\n  public\n{\n\n  require(token != 0x0 && whitelistedTokens[token]);\n\n  require(whitelistedUsers[msg.sender]);\n\n  tokens[token][msg.sender] = tokens[token][msg.sender].add(amount);\n\n  require(ERC20(token).transferFrom(msg.sender, address(this), amount));\n\n  Deposit(token, msg.sender, amount, tokens[token][msg.sender]);\n}\n"
+  },
+  {
+   "sig": "changeFeeMake(uint256)",
+   "sigs": [
+    "changeFeeMake(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changeFeeMake(uint256 _feeMake) public onlyAdmin {\n\n  feeMake = _feeMake;\n}\n"
+  },
+  {
+   "sig": "changeFeeRebate(uint256)",
+   "sigs": [
+    "changeFeeRebate(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changeFeeRebate(uint256 _feeRebate) public onlyAdmin {\n\n  require(_feeRebate <= feeTake);\n\n  feeRebate = _feeRebate;\n}\n"
+  },
+  {
+   "sig": "removeWhitelistedTokenAddr(address)",
+   "sigs": [
+    "removeWhitelistedTokenAddr(address)"
+   ],
+   "ok": true,
+   "solidity": "function removeWhitelistedTokenAddr(address token) public onlyAdmin {\n\n  require(token != 0x0 && whitelistedTokens[token]);\n\n  whitelistedTokens[token] = false;\n}\n"
+  },
+  {
+   "sig": "testTrade(address,uint256,address,uint256,uint256,uint256,address,uint8,bytes32,bytes32,uint256,address)",
+   "sigs": [
+    "testTrade(address,uint256,address,uint256,uint256,uint256,address,uint8,bytes32,bytes32,uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function testTrade(\n  address tokenGet,\n  uint256 amountGet,\n  address tokenGive,\n  uint256 amountGive,\n  uint256 expires,\n  uint256 nonce,\n  address user,\n  uint8 v,\n  bytes32 r,\n  bytes32 s,\n  uint256 amount,\n  address sender\n)\n  public\n  constant\n  returns(bool)\n{\n\n  require(whitelistedUsers[user] && whitelistedUsers[sender]);\n\n  require(whitelistedTokens[tokenGet] && whitelistedTokens[tokenGive]);\n\n  require(tokens[tokenGet][sender] >= amount);\n\n  return availableVolume(tokenGet, amountGet, tokenGive, amountGive, expires, nonce, user, v, r, s) >= amount;\n}\n"
+  },
+  {
+   "sig": "changeFeeAccount(address)",
+   "sigs": [
+    "changeFeeAccount(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeFeeAccount(address _feeAccount) public onlyAdmin {\n\n  require(_feeAccount != 0x0);\n\n  feeAccount = _feeAccount;\n}\n"
+  },
+  {
+   "sig": "changeFeeTake(uint256)",
+   "sigs": [
+    "changeFeeTake(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changeFeeTake(uint256 _feeTake) public onlyAdmin {\n\n  require(_feeTake >= feeRebate);\n\n  feeTake = _feeTake;\n}\n"
+  },
+  {
+   "sig": "changeAdmin(address)",
+   "sigs": [
+    "changeAdmin(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeAdmin(address _admin) public onlyAdmin {\n\n  require(_admin != 0x0 && admin != _admin);\n\n  admin = _admin;\n}\n"
+  },
+  {
+   "sig": "addWhitelistedTokenAddr(address)",
+   "sigs": [
+    "addWhitelistedTokenAddr(address)"
+   ],
+   "ok": true,
+   "solidity": "function addWhitelistedTokenAddr(address token) public onlyAdmin {\n\n  require(token != 0x0 && !whitelistedTokens[token]);\n\n  whitelistedTokens[token] = true;\n}\n"
+  },
+  {
+   "sig": "withdrawToken(address,uint256)",
+   "sigs": [
+    "withdrawToken(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20 is ERC20Basic {\n  function allowance(address owner, address spender) public view returns (uint256);\n  function transferFrom(address from, address to, uint256 value) public returns (bool);\n  function approve(address spender, uint256 value) public returns (bool);\n  event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract ERC20Basic {\n  function totalSupply() public view returns (uint256);\n  function balanceOf(address who) public view returns (uint256);\n  function transfer(address to, uint256 value) public returns (bool);\n  event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\nfunction withdrawToken(address token, uint256 amount) public {\n\n  require(token != 0x0);\n\n  require(tokens[token][msg.sender] >= amount);\n\n  tokens[token][msg.sender] = tokens[token][msg.sender].sub(amount);\n\n  require(ERC20(token).transfer(msg.sender, amount));\n\n  Withdraw(token, msg.sender, amount, tokens[token][msg.sender]);\n}\n"
+  },
+  {
+   "sig": "removeWhitelistedUserAddr(address)",
+   "sigs": [
+    "removeWhitelistedUserAddr(address)"
+   ],
+   "ok": true,
+   "solidity": "function removeWhitelistedUserAddr(address user) public onlyAdmin {\n\n  require(user != 0x0 && whitelistedUsers[user]);\n\n  whitelistedUsers[user] = false;\n}\n"
+  },
+  {
+   "sig": "deposit()",
+   "sigs": [
+    "deposit()"
+   ],
+   "ok": true,
+   "solidity": "function deposit() public payable {\n\n  require(whitelistedUsers[msg.sender]);\n\n  tokens[0x0][msg.sender] = tokens[0x0][msg.sender].add(msg.value);\n\n  Deposit(0x0, msg.sender, msg.value, tokens[0x0][msg.sender]);\n}\n"
+  },
+  {
+   "sig": "changeAccountLevelsAddr(address)",
+   "sigs": [
+    "changeAccountLevelsAddr(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeAccountLevelsAddr(address _accountLevelsAddr) public onlyAdmin {\n\n  accountLevelsAddr = _accountLevelsAddr;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address,address)",
+   "sigs": [
+    "balanceOf(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address token, address user)\n  public\n  constant\n  returns (uint256)\n{\n  return tokens[token][user];\n}\n"
+  },
+  {
+   "sig": "availableVolume(address,uint256,address,uint256,uint256,uint256,address,uint8,bytes32,bytes32)",
+   "sigs": [
+    "availableVolume(address,uint256,address,uint256,uint256,uint256,address,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function availableVolume(\n  address tokenGet,\n  uint256 amountGet,\n  address tokenGive,\n  uint256 amountGive,\n  uint256 expires,\n  uint256 nonce,\n  address user,\n  uint8 v,\n  bytes32 r,\n  bytes32 s\n)\n  public\n  constant\n  returns (uint256)\n{\n\n  require(whitelistedUsers[user]);\n\n  require(whitelistedTokens[tokenGet] && whitelistedTokens[tokenGive]);\n\n  bytes32 hash = keccak256(address(this), tokenGet, amountGet, tokenGive, amountGive, expires, nonce);\n\n  if (!(validateOrderHash(hash, user, v, r, s) && block.number <= expires)) {\n    return 0;\n  }\n\n  if (SafeMath.sub(amountGet, orderFills[user][hash]) < SafeMath.mul(tokens[tokenGive][user], amountGet).div(amountGive)) {\n    return SafeMath.sub(amountGet, orderFills[user][hash]);\n  }\n\n  return SafeMath.mul(tokens[tokenGive][user], amountGet).div(amountGive);\n}\n\nfunction validateOrderHash(\n  bytes32 hash,\n  address user,\n  uint8 v,\n  bytes32 r,\n  bytes32 s\n)\n  private\n  constant\n  returns (bool)\n{\n  return (\n    orders[user][hash] ||\n    ecrecover(keccak256(\"\\x19Ethereum Signed Message:\\n32\", hash), v, r, s) == user\n  );\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "orderFills(address,bytes32)",
+  "tokens(address,address)",
+  "feeMake()",
+  "feeAccount()",
+  "feeRebate()",
+  "orders(address,bytes32)",
+  "feeTake()",
+  "whitelistedTokens(address)",
+  "accountLevelsAddr()",
+  "whitelistedUsers(address)",
+  "admin()"
+ ],
+ "n_functions": 21,
+ "seconds": 0.0,
+ "n_calls": 21
+}

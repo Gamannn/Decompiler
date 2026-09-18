@@ -1,0 +1,41 @@
+{
+ "id": "b01_contract_109",
+ "skeleton": "pragma solidity ^0.4.25;\n\ncontract DarknodeRewardVault {\n    using SafeMath for uint256;\n    using CompatibleERC20Functions for CompatibleERC20;\n    address public owner;\n    string public VERSION;\n    address constant public ETHEREUM = 0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;\n    DarknodeRegistry public darknodeRegistry;\n    mapping(address => mapping(address => uint256)) public darknodeBalances;\n    event OwnershipRenounced(address indexed previousOwner);\n    event OwnershipTransferred(\n      address indexed previousOwner,\n      address indexed newOwner\n    );\n    event LogDarknodeRegistryUpdated(DarknodeRegistry previousDarknodeRegistry, DarknodeRegistry nextDarknodeRegistry);\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "renounceOwnership()",
+   "ok": true,
+   "solidity": "function renounceOwnership() public onlyOwner {\n  emit OwnershipRenounced(owner);\n  owner = address(0);\n}\n"
+  },
+  {
+   "sig": "deposit(address,address,uint256)",
+   "ok": true,
+   "solidity": "function deposit(address _darknode, ERC20 _token, uint256 _value) public payable {\n    uint256 receivedValue = _value;\n    if (address(_token) == ETHEREUM) {\n        require(msg.value == _value, \"mismatched ether value\");\n    } else {\n        require(msg.value == 0, \"unexpected ether value\");\n        receivedValue = CompatibleERC20(_token).safeTransferFromWithFees(msg.sender, address(this), _value);\n    }\n    darknodeBalances[_darknode][_token] = darknodeBalances[_darknode][_token].add(receivedValue);\n}\n"
+  },
+  {
+   "sig": "updateDarknodeRegistry(address)",
+   "ok": true,
+   "solidity": "function updateDarknodeRegistry(DarknodeRegistry _newDarknodeRegistry) public onlyOwner {\n    emit LogDarknodeRegistryUpdated(darknodeRegistry, _newDarknodeRegistry);\n    darknodeRegistry = _newDarknodeRegistry;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "ok": true,
+   "solidity": "function transferOwnership(address _newOwner) public onlyOwner {\n  _transferOwnership(_newOwner);\n}\n"
+  },
+  {
+   "sig": "withdraw(address,address)",
+   "ok": true,
+   "solidity": "function withdraw(address _darknode, ERC20 _token) public {\n    address darknodeOwner = darknodeRegistry.getDarknodeOwner(address(_darknode));\n\n    require(darknodeOwner != 0x0, \"invalid darknode owner\");\n\n    uint256 value = darknodeBalances[_darknode][_token];\n    darknodeBalances[_darknode][_token] = 0;\n\n    if (address(_token) == ETHEREUM) {\n        darknodeOwner.transfer(value);\n    } else {\n        CompatibleERC20(_token).safeTransfer(darknodeOwner, value);\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "owner()",
+  "darknodeRegistry()",
+  "ETHEREUM()",
+  "VERSION()",
+  "fallback()",
+  "darknodeBalances(address,address)"
+ ],
+ "seconds": 0.0,
+ "n_calls": 5
+}

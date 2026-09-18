@@ -1,0 +1,121 @@
+{
+ "id": "b02_contract_019",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract Token {\n    using SafeMath for uint256;\n    string public constant name = \"Token\";\n    string public constant symbol = \"TKN\";\n    uint8 public constant decimals = 18;\n    uint256 public constant totalSupply = 100000000 * 10 ** uint256(decimals);\n    uint256 public totalUpgraded;\n    uint256 public totalProceeds;\n    uint256 public phase;\n    address public owner;\n    address public upgradeMaster;\n    address public upgradeAgent;\n    uint256 public preIcoOpeningTime;\n    uint256 public icoOpeningTime;\n    uint256 public closingTime;\n    uint256 public returnAllowedTime;\n    address public pauseMaster;\n    uint256 public pauseEnd;\n    address public bounty;\n    bool public pause;\n    mapping(address => uint256) balances;\n    mapping(address => mapping(address => uint256)) allowed;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event Pause();\n    event Unpause();\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n    modifier onlyUpgradeMaster() {\n      require(msg.sender == upgradeMaster);\n      _;\n    }\n    modifier onlyUpgradeAgent() {\n      require(msg.sender == upgradeAgent);\n      _;\n    }\n    modifier onlyPreIcoOpen() {\n      require(now >= preIcoOpeningTime);\n      _;\n    }\n    modifier onlyIcoOpen() {\n      require(now >= icoOpeningTime && now < closingTime);\n      _;\n    }\n    modifier onlyReturnAllowed() {\n      require(now >= returnAllowedTime);\n      _;\n    }\n    modifier onlyNotPaused() {\n      require(!pause);\n      _;\n    }\n    modifier onlyPaused() {\n      require(pause);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "name()",
+   "ok": true,
+   "solidity": "function name() public view returns(string) {\n  return \"Coined Token\";\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public onlyNotPaused onlyOwner onlyPhaseFour returns (bool) {\n  require(_value > 0);\n  require(allowed[msg.sender][_spender] == 0);\n\n  allowed[msg.sender][_spender] = _value;\n  emit Approval(msg.sender, _spender, _value);\n  return true;\n}\n"
+  },
+  {
+   "sig": "setPauseMaster(address)",
+   "ok": true,
+   "solidity": "function setPauseMaster(address newPauseMaster) onlyOwner public returns(bool success) {\n  require(newPauseMaster != address(0));\n  pauseMaster = newPauseMaster;\n  return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public onlyNotPaused onlyPreIcoOpen onlyOwnerOrPhaseFour returns (bool) {\n  return super.transferFrom(_from, _to, _value);\n}\n"
+  },
+  {
+   "sig": "withdraw()",
+   "ok": true,
+   "solidity": "function withdraw() external returns(bool) {\n  require(now > returnAllowedTime);\n  return _withdraw();\n}\n"
+  },
+  {
+   "sig": "returnWei()",
+   "ok": true,
+   "solidity": "function returnWei() external onlyOwner onlyPhase5 onlyReturnAllowed {\n  msg.sender.transfer(this.balance);\n}\n"
+  },
+  {
+   "sig": "upgrade(uint256)",
+   "ok": true,
+   "solidity": "function upgrade(uint256 _value) public onlyUpgradeAgent onlyNotPaused {\n  require(_value > 0);\n  require(balances[msg.sender] > 0);\n\n  balances[msg.sender] = balances[msg.sender].sub(_value);\n  balances[upgradeAgent] = balances[upgradeAgent].add(_value);\n  totalSupply = totalSupply.sub(_value);\n  totalUpgraded = totalUpgraded.add(_value);\n  upgradeAgent.upgradeTokens(msg.sender, _value);\n  emit Transfer(msg.sender, upgradeAgent, _value);\n}\n"
+  },
+  {
+   "sig": "decreaseApproval(address,uint256)",
+   "ok": true,
+   "solidity": "2222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public view returns (uint256) {\n  return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "symbol()",
+   "ok": true,
+   "solidity": "function symbol() public view returns(string) {\n  return symbol;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public onlyPreIcoOpen onlyNotPaused returns (bool) {\n  require(_to != address(0));\n  if (msg.sender == owner && phase > 4) {\n    return true;\n  }\n  return super.transfer(_to, _value);\n}\n"
+  },
+  {
+   "sig": "setUpgradeAgent(address,uint32)",
+   "ok": true,
+   "solidity": "function setUpgradeAgent(address agent, uint32 revision) onlyUpgradeMaster public {\n  require(agent != address(0));\n  require(upgradeAgent == address(0));\n  require(agent != address(this));\n\n  UpgradeAgent candidate = UpgradeAgent(agent);\n  require(candidate.isUpgradeAgent());\n  require(candidate.totalSupply() == totalSupply);\n\n  upgradeAgent = agent;\n  emit UpgradeAgentSet(upgradeAgent);\n}\n"
+  },
+  {
+   "sig": "setBounty(address)",
+   "ok": true,
+   "solidity": "function setBounty(address _bounty) onlyOwner public returns(bool success) {\n  require(_bounty != address(0));\n  bounty = _bounty;\n  return true;\n}\n"
+  },
+  {
+   "sig": "increaseApproval(address,uint256)",
+   "ok": true,
+   "solidity": "function increaseApproval(address _spender, uint _addedValue) public onlyPreIcoOpen onlyOwner returns (bool) {\n  require(phase == 4);\n  return super.increaseApproval(_spender, _addedValue);\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) public view returns (uint256) {\n  return allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "REVISION()",
+   "ok": true,
+   "solidity": "function REVISION() public view returns (address) {\n  return upgradeMaster;\n}\n"
+  },
+  {
+   "sig": "create()",
+   "ok": true,
+   "solidity": "function create() public onlyPreIcoOpen returns(bool success) {\n  uint256 amount = 1000000 * 10 ** uint256(decimals);\n  balances[msg.sender] = balances[msg.sender].add(amount);\n  totalSupply = totalSupply.add(amount);\n  emit Transfer(0x0, msg.sender, amount);\n  return true;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n  require(newOwner != address(0));\n  emit OwnershipTransferred(owner, newOwner);\n  owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "setUpgradeMaster(address)",
+   "ok": true,
+   "solidity": "function setUpgradeMaster(address newUpgradeMaster) onlyOwner public {\n  require(newUpgradeMaster != address(0));\n  upgradeMaster = newUpgradeMaster;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "totalSupply()",
+  "icoOpeningTime()",
+  "decimals()",
+  "closingTime()",
+  "upgradeAgent()",
+  "upgradeMaster()",
+  "pause()",
+  "owner()",
+  "bounty()",
+  "phase()",
+  "pauseMaster()",
+  "totalUpgraded()",
+  "pauseEnd()",
+  "totalProceeds()",
+  "preIcoOpeningTime()",
+  "returnAllowedTime()"
+ ],
+ "seconds": 273.9,
+ "n_calls": 20
+}

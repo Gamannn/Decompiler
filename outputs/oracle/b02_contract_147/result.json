@@ -1,0 +1,33 @@
+{
+ "id": "b02_contract_147",
+ "skeleton": "pragma solidity ^0.5.8;\n\ncontract EtherRouter {\n    DSAuthority  public  authority;\n    address      public  owner;\n    Resolver public resolver;\n    event LogSetAuthority (address indexed authority);\n    event LogSetOwner     (address indexed owner);\n    modifier auth {\n        require(isAuthorized(msg.sender, msg.sig), \"ds-auth-unauthorized\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setOwner(address)",
+   "ok": true,
+   "solidity": "function setOwner(address owner_)\n    public\n    auth\n{\n    owner = owner_;\n    emit LogSetOwner(owner);\n}\n"
+  },
+  {
+   "sig": "setResolver(address)",
+   "ok": true,
+   "solidity": "function setResolver(address _resolver) public\nauth\n{\n  resolver = Resolver(_resolver);\n}\n"
+  },
+  {
+   "sig": "setAuthority(address)",
+   "ok": true,
+   "solidity": "function setAuthority(DSAuthority authority_)\n    public\n    auth\n{\n    authority = authority_;\n    emit LogSetAuthority(address(authority));\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "ok": true,
+   "solidity": "function() external payable {\n  if (msg.sig == 0) {\n    return;\n  }\n\n  address destination = resolver.lookup(msg.sig);\n\n  assembly {\n    let size := extcodesize(destination)\n    if eq(size, 0) { revert(0,0) }\n\n    calldatacopy(mload(0x40), 0, calldatasize)\n    let result := delegatecall(gas, destination, mload(0x40), calldatasize, mload(0x40), 0)\n\n    returndatacopy(mload(0x40), 0, returndatasize)\n    switch result\n    case 1 { return(mload(0x40), returndatasize) }\n    default { revert(mload(0x40), returndatasize) }\n  }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "resolver()",
+  "owner()",
+  "authority()"
+ ],
+ "seconds": 0.0,
+ "n_calls": 4
+}

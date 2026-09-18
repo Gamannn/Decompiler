@@ -1,0 +1,63 @@
+{
+ "id": "b03_contract_007",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract GoodLuckCasino {\n    using SafeMath for uint;\n    address public owner;\n    bool public isStopped;\n    mapping (bytes32 => uint[]) depositList;\n    event OwnershipRenounced(address indexed previousOwner);\n    event OwnershipTransferred(\n      address indexed previousOwner,\n      address indexed newOwner\n    );\n    event LOG_Deposit(bytes32 userID, address walletAddr, uint amount);\n    event LOG_Withdraw(address user, uint amount);\n    event LOG_Bankroll(address sender, uint value);\n    event LOG_OwnerWithdraw(address _to, uint _val);\n    event LOG_ContractStopped();\n    event LOG_ContractResumed();\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n    modifier onlyIfNotStopped {\n        require(!isStopped);\n        _;\n    }\n    modifier onlyIfStopped {\n        require(isStopped);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "bankroll()",
+   "ok": true,
+   "solidity": "function bankroll() payable public onlyOwner {\n    emit LOG_Bankroll(msg.sender, msg.value);\n}\n"
+  },
+  {
+   "sig": "stopContract()",
+   "ok": true,
+   "solidity": "function stopContract() public onlyOwner onlyIfNotStopped {\n    isStopped = true;\n    emit LOG_ContractStopped();\n}\n"
+  },
+  {
+   "sig": "userDeposit(bytes32)",
+   "ok": true,
+   "solidity": "function userDeposit(bytes32 _userID) payable public onlyIfNotStopped {\n    depositList[_userID].push(msg.value);\n    emit LOG_Deposit(_userID, msg.sender, msg.value);\n}\n"
+  },
+  {
+   "sig": "userWithdraw(address,uint256)",
+   "ok": true,
+   "solidity": "function userWithdraw(address _to, uint _amount) public onlyOwner onlyIfNotStopped{\n    _to.transfer(_amount);\n    emit LOG_Withdraw(_to, _amount);\n}\n"
+  },
+  {
+   "sig": "renounceOwnership()",
+   "ok": true,
+   "solidity": "function renounceOwnership() public onlyOwner {\n  emit OwnershipRenounced(owner);\n  owner = address(0);\n}\n"
+  },
+  {
+   "sig": "resumeContract()",
+   "ok": true,
+   "solidity": "function resumeContract() public onlyOwner onlyIfStopped {\n    isStopped = false;\n    emit LOG_ContractResumed();\n}\n"
+  },
+  {
+   "sig": "ownerWithdraw(address,uint256)",
+   "ok": true,
+   "solidity": "function ownerWithdraw(address _to, uint _val) public onlyOwner{\n    require(address(this).balance > _val);\n    _to.transfer(_val);\n    emit LOG_OwnerWithdraw(_to, _val);\n}\n"
+  },
+  {
+   "sig": "getUserDeposit(bytes32)",
+   "ok": true,
+   "solidity": "function getUserDeposit(bytes32 _userID) view public returns (uint latestDepositValue, uint depositListLength) {\n    if(depositList[_userID].length == 0){\n        latestDepositValue = 0;\n        depositListLength = 0;\n    }else{\n        latestDepositValue = depositList[_userID][depositList[_userID].length.sub(1)];\n        depositListLength = depositList[_userID].length;\n    }\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "ok": true,
+   "solidity": "function transferOwnership(address _newOwner) public onlyOwner {\n  _transferOwnership(_newOwner);\n}\n"
+  },
+  {
+   "sig": "getUserDepositList(bytes32)",
+   "ok": true,
+   "solidity": "function getUserDepositList(bytes32 _userID) view public returns (uint[]) {\n    return depositList[_userID];\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "isStopped()",
+  "owner()",
+  "fallback()"
+ ],
+ "seconds": 0.0,
+ "n_calls": 10
+}

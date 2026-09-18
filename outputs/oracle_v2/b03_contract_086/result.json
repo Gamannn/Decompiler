@@ -1,0 +1,76 @@
+{
+ "id": "b03_contract_086",
+ "skeleton": "pragma solidity ^0.4.25;\n\nlibrary SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    if (a == 0) {\n      return 0;\n    }\n\n    uint256 c = a * b;\n    require(c / a == b);\n\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n    require(b > 0);\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    require(b <= a);\n    uint256 c = a - b;\n\n    return c;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    require(c >= a);\n\n    return c;\n  }\n}\n\ncontract Plus50 {\n    using SafeMath for uint;\n    mapping (address=>uint) public holding;\n    mapping (address=>uint) public percentage;\n    mapping (address=>uint) public time_stamp;\n    address public marketing_wallet = 0x82770c9dE54e316a9eba378516A3314Bc17FAcbe;\n    uint public marketing_percent = 8;\n    uint public max_contribution = 0.5 ether;\n    uint public max_percentage = 150;\n    uint public referral_percent = 2;\n    uint public hourly_percentage = 3125;\n    uint public payment_delay = 1 hours;\n    uint public count_investors = 0;\n}\n",
+ "functions": [
+  {
+   "sig": "max_contribution()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "holding(address)",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "getBonus(uint256)",
+   "ok": true,
+   "solidity": "function getBonus(uint _value)public pure  returns(uint) {\n    uint bonus = 0;\n    if(_value >= 10 ether && _value < 25 ether){\n        bonus = _value.mul(5).div(1000);\n    }else if(_value >= 25 ether && _value < 50 ether){\n        bonus = _value.mul(75).div(10000);\n    }else if(_value == 50 ether){\n        bonus = _value.mul(1).div(100);\n    }\n\n    return bonus;\n}\n"
+  },
+  {
+   "sig": "elapsedTime()",
+   "ok": true,
+   "solidity": "function elapsedTime()public view returns(uint) {\n    return now.sub(time_stamp[msg.sender]).div(payment_delay);\n}\n"
+  },
+  {
+   "sig": "time_stamp(address)",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "count_investors()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "max_percentage()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "percentage(address)",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "hourly_percentage()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "marketing_percent()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "referral_percent()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "payment_delay()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "fallback()",
+   "ok": true,
+   "solidity": "function() external payable {\n    if(msg.value > 0){\n        if(msg.value == 0.0000000001 ether){\n            reinvest();\n        }else{\n            deposit();\n        }\n    }else if(msg.value == 0){\n        require(holding[msg.sender] > 0);\n        pickUpCharges();\n    }\n}\n\nfunction reinvest()internal {\n    uint hours_passed = elapsedTime();\n    require(holding[msg.sender] > 0  && hours_passed > 0);\n    uint value = (holding[msg.sender].mul(hourly_percentage).div(1000000)).mul(hours_passed);\n    marketing_wallet.transfer(value.mul(marketing_percent).div(100));\n    holding[msg.sender] += value;\n    time_stamp[msg.sender] = now;\n}\n\nfunction deposit() internal {\n    uint sum_hold = holding[msg.sender].add(msg.value);\n\n    require(sum_hold <= max_contribution, 'Maximum Deposit 50 ether');\n\n    if(holding[msg.sender] > 0 && elapsedTime() > 0){\n        pickUpCharges();\n    }\n    if (msg.data.length == 20) {\n        address referral = bytesToAddress(bytes(msg.data));\n        if(referral != msg.sender){\n            referral.transfer(msg.value.mul(referral_percent).div(100));\n        }\n\n    }\n    if(holding[msg.sender] == 0){\n        count_investors+=1;\n    }\n    marketing_wallet.transfer(msg.value.mul(marketing_percent).div(100));\n    holding[msg.sender]+= msg.value.add(getBonus(msg.value));\n    time_stamp[msg.sender] = now;\n}\n\nfunction pickUpCharges() internal {\n    uint hours_passed = elapsedTime();\n\n    require(hours_passed > 0, 'You can receive payment 1 time per hour');\n\n    uint value = (holding[msg.sender].mul(hourly_percentage).div(1000000)).mul(hours_passed);\n    uint total_percent = percentage[msg.sender].add(value);\n    uint max_percent = holding[msg.sender].mul(max_percentage).div(100);\n    if(total_percent > max_percent){\n        uint rest = total_percent - max_percent;\n        holding[msg.sender] = 0;\n        time_stamp[msg.sender] = 0;\n        percentage[msg.sender] = 0;\n        msg.sender.transfer(total_percent.sub(rest));\n    }else{\n        percentage[msg.sender] += value;\n        time_stamp[msg.sender] = now;\n        msg.sender.transfer(value);\n    }\n}\n\nfunction bytesToAddress(bytes _data) internal pure returns(address referrer) {\n    assembly {\n        referrer := mload(add(_data,0x14))\n    }\n\n    return referrer;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "marketing_wallet()"
+ ],
+ "seconds": 0.0,
+ "n_calls": 13
+}

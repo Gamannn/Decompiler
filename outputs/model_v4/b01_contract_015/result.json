@@ -1,0 +1,170 @@
+{
+ "id": "b01_contract_015",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract AtomicSwap {\n    address public owner;\n    string public name;\n    string public symbol;\n    uint8 constant public decimals = 18;\n    uint8 constant internal dividendFee_ = 10;\n    uint8 constant internal launchFundFee_ = 5;\n    uint8 constant internal atomicSwapFee_ = 5;\n    uint256 constant internal tokenPriceInitial_ = 0.0000001 ether;\n    uint256 constant internal magnitude = 2 ** 64;\n    uint256 public totalSupply;\n    uint256 public totalFundCollected;\n    uint256 public totalLaunchFundCollected;\n    uint256 public totalDonation;\n    uint256 public totalPlayer;\n    address public owner;\n    address public approvedAddress1;\n    address public approvedAddress2;\n    address public distributionAddress;\n    address public atomicSwapAddress;\n    uint256 internal tokenPriceInitial_ = 0.0000001 ether;\n    uint256 internal magnitude_;\n    mapping(address => uint256) internal tokenBalanceLedger_;\n    mapping(address => uint256) internal referralBalance_;\n    mapping(address => int256) internal payoutsTo_;\n    mapping(address => uint256) public deposits;\n    mapping(address => uint256) public withdrawals;\n    bool public postLaunch = false;\n    event onTokenPurchase(\n        address indexed customerAddress,\n        uint256 incomingEthereum,\n        uint256 tokensMinted,\n        address referrer\n    );\n    event onTokenSell(\n        address indexed customerAddress,\n        uint256 tokensBurned,\n        uint256 ethereumEarned\n    );\n    event onReinvestment(\n        address indexed customerAddress,\n        uint256 ethereumReinvested,\n        uint256 tokensMinted\n    );\n    event onWithdraw(\n        address indexed customerAddress,\n        uint256 ethereumWithdrawn\n    );\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": " 0x1544\n  v91e = 0x1551\n  v921_0 = CALLPRIVATE 0x1551, v8fa_0, v1e03a_0, 0x921\n  v922 = 0x1551\n  v925_0 = CALLPRIVATE 0x1551, v1e03a_0, v6c9arg0, 0x925\n  v928 = 0x10000000000000000\n  v92b = MUL v925_0, 0x10000000000000000\n  v92e = 0x0\n  v930 = GT v921_0, 0x0\n  v932 = ISZERO v930\n  v933 = 0x94c\n  JUMPI 0x94c, v932\nblock 0x947\n  v937 = 0x14\n  v939 = SLOAD 0x14\n  v93a = 0x94f\n  v943_0 = CALLPRIVATE 0x1544, v939, v921_0, 0x94f\n  v944 = GT v943_0, v939\n  v945 = 0x94c\n  JUMP 0x94c\nblock 0x94c\n  0x94c_0x0: v94c_0 = PHI v932, v945\n  v946 = ISZERO v946_0\n  v947 = ISZERO v946\n  v948 = 0x957\n  JUMPI 0x957, v947\nblock 0x953\n  v953 = 0x0\n  REVERT 0x0, 0x0\nblock 0x957\n  v958 = 0x18\n  v95a = SLOAD 0x18\n  v95b = 0xff\n  v95d = AND 0xff, v95b\n  v95e = ISZERO v95d\n  v95f = ISZERO v95e\n  v960 = 0x98a\n  JUMPI 0x98a, v95f\nblock 0x964\n  v964 = 0x978\n  v966 = 0x14\n  sload(0x14)\n  v968 = 0x97b\n  v96d = 0x1544\n  v96f_0 = CALLPRIVATE 0x1544, v921_0, v966, 0x96f\n  v970 = 0x14\n  sstore(0x14, v968)\n  v973 = 0xf\n  v975 = sload(0xf)\n  v977 = 0x97a\n  v97c = 0x1544\n  v97f_1 = CALLPRIVATE(0x1544, v925_0, v977, 0x97f)\n  v980 = 0xf\n  sstore(0xf, v97c)\n  v983 = 0x0\n  v985 = 0x995\n  JUMP 0x995\nblock 0x995\n  v986 = 0x1\n  v988 = 0xa0\n  v98a = 0x2\n  v98c = EXP 0x2, 0xa0\n  v98e = SUB 0x10000000000000000000000000000000000000000, 0x1\n  v990 = AND v6c9arg1, \n"
+  },
+  {
+   "sig": "dividendsOf(address)+calculateTokensReceived(uint256)",
+   "sigs": [
+    "dividendsOf(address)",
+    "calculateTokensReceived(uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction dividendsOf(address _customerAddress)\n    view\n    public\n    returns (uint256)\n{\n    return (uint256) ((int256)(profitPerShare_ * tokenBalanceLedger_[_customerAddress]) - payoutsTo_[_customerAddress]) / magnitude;\n}\n\nfunction calculateTokensReceived(uint256 _ethereumToSpend)\n    public\n    view\n    returns (uint256)\n{\n    uint256 _dividends = SafeMath.div(SafeMath.mul(_ethereumToSpend, dividendFee_), 100);\n    uint256 _launchFund = SafeMath.div(SafeMath.mul(_ethereumToSpend, launchFundFee_), 100);\n    uint256 _atomicSwap = SafeMath.div(SafeMath.mul(_ethereumToSpend, atomicSwapFee_), 100);\n\n    uint256 _taxedEthereum = SafeMath.sub(_ethereumToSpend, SafeMath.add( _dividends, SafeMath.add(_launchFund, _atomicSwap)));\n\n    return purchaseTokens(_taxedEthereum, address(0x0));\n}\n\nfunction purchaseTokens(uint256 _incomingEthereum, address _referral)\n    internal\n    returns (uint256)\n{\n\n    address _customerAddress = msg.sender;\n    uint256 _undividedDividends = SafeMath.div(SafeMath.mul(_incomingEthereum, dividendFee_), 100);\n    uint256 _referralBonus = SafeMath.div(SafeMath.mul(_undividedDividends, 8), 10);\n    uint256 _dividends = SafeMath.sub(_undividedDividends, _referralBonus);\n    uint256 _taxedEthereum = SafeMath.sub(_incomingEthereum, _undividedDividends);\n    uint256 _amountOfTokens = ethereumToTokens_(_taxedEthereum);\n    uint256 _fee = _dividends * magnitude;\n\n    require(_amountOfTokens > 0 && (SafeMath.add(_amountOfTokens,tokenBalanceLedger_[_customerAddress]) > tokenBalanceLedger_[_customerAddress]));\n\n    if(\n\n        _referral != 0x0000000000000000000000000000000000000000 &&\n\n        _referral != _customerAddress &&\n\n        tokenBalanceLedger_[_referral] >= tokenPriceInitial_ &&\n\n        _referral != approvedAddress1 &&\n\n        _referral != approvedAddress2\n    ){\n\n        referralBalance_[_referral] = SafeMath.add(referralBalance_[_referral], _referralBonus);\n    } else {\n\n        _dividends = SafeMath.add(_dividends, _referralBonus);\n        _fee = _dividends * magnitude;\n    }\n\n    if(tokenSupply_ > 0){\n\n        tokenSupply_ = SafeMath.add(tokenSupply_, _amountOfTokens);\n\n        profitPerShare_ += (_dividends * magnitude / (tokenSupply_));\n\n        _fee = _fee - (_fee-(_amountOfTokens * (_dividends * magnitude / (tokenSupply_))));\n\n    } else {\n\n        tokenSupply_ = _amountOfTokens;\n    }\n\n    tokenBalanceLedger_[_customerAddress] = SafeMath.add(tokenBalanceLedger_[_customerAddress], _amountOfTokens);\n\n    int256 _updatedPayouts = (int256) ((profitPerShare_ * _amountOfTokens) - _fee);\n    payoutsTo_[_customerAddress] += _updatedPayouts;\n\n    onTokenPurchase(_customerAddress, _incomingEthereum, _amountOfTokens, _referral);\n\n    return _amountOfTokens;\n}\n\nfunction ethereumToTokens_(uint256 _ethereum)\n    internal\n    view\n    returns(uint256)\n{\n    return (_ethereum * 1000);\n}\n"
+  },
+  {
+   "sig": "distributeLaunchFund()+calculateEthereumReceived(uint256)",
+   "sigs": [
+    "distributeLaunchFund()",
+    "calculateEthereumReceived(uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction distributeLaunchFund()\n    onlyOwner\npublic\n{\n    require(totalLaunchFundCollected > 0 && !postLaunch && now >= startDate + 1 years);\n\n    uint256 _launchFund = SafeMath.div((totalLaunchFundCollected * 100), 100);\n    totalLaunchFundCollected = SafeMath.sub(totalLaunchFundCollected, _launchFund);\n    postLaunch = true;\n}\n\nfunction calculateEthereumReceived(uint256 _tokensToSell)\n    public\n    view\n    returns(uint256)\n{\n    require(_tokensToSell <= tokenBalanceLedger_[owner]);\n\n    uint256 _ethereum = tokensToEthereum_(SafeMath.mul(_tokensToSell, dividendFee_));\n    uint256 _dividends = SafeMath.div(SafeMath.mul(_ethereum, 60), 100);\n    uint256 _atomicSwap = SafeMath.div(SafeMath.mul(_ethereum, atomicSwapFee_), 100);\n\n    return SafeMath.sub(_ethereum, SafeMath.add(_dividends,_atomicSwap));\n}\n\nfunction tokensToEthereum_(uint256 _tokens)\ninternal\nview\nreturns(uint256)\n{\n    return (_tokens * tokenPriceInitial_);\n}\n"
+  },
+  {
+   "sig": "myDividends()+withdraw()",
+   "sigs": [
+    "myDividends()",
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction myDividends()\n    public\n    view\n    returns(uint256)\n{\n    address _customerAddress = msg.sender;\n    return dividendsOf(_customerAddress);\n}\n\nfunction withdraw()\n    public\n{\n    address _customerAddress = msg.sender;\n    uint256 _dividends = myDividends();\n    require(_dividends > 0);\n    payoutsTo_[_customerAddress] +=  (int256) (_dividends * magnitude);\n    _customerAddress.transfer(_dividends);\n    withdrawals[_customerAddress] += _dividends;\n    emit onWithdraw(_customerAddress, _dividends);\n}\n"
+  },
+  {
+   "sig": "setAtomicSwapAddress()+sellPrice()+totalEthereumBalance()",
+   "sigs": [
+    "setAtomicSwapAddress()",
+    "sellPrice()",
+    "totalEthereumBalance()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction setAtomicSwapAddress() public {\n    require(atomicSwapAddress != distributionAddress);\n    require(tx.origin == distributionAddress);\n    atomicSwapAddress = msg.sender;\n}\n\nfunction sellPrice()\n    public\n    view\n    returns(uint256)\n{\n    uint256 _ethereum = tokensToEthereum_(totalSupply);\n    uint256 _dividends = SafeMath.div(SafeMath.mul(_ethereum, dividendFee_), 100);\n    uint256 _launchfund = SafeMath.div(SafeMath.mul(_ethereum, launchFundFee_), 100);\n    uint256 _atomicSwap = SafeMath.div(SafeMath.mul(_ethereum, atomicSwapFee_), 100);\n\n    uint256 _taxedEthereum = SafeMath.sub(_ethereum, SafeMath.add(_dividends,SafeMath.add(_launchfund,_atomicSwap)));\n    return _taxedEthereum;\n}\n\nfunction tokensToEthereum_(uint256 _tokens) internal pure returns (uint256) {\n    return SafeMath.div(_tokens, tokenPriceInitial_);\n}\n\nfunction totalEthereumBalance()\n    public\n    view\n    returns(uint)\n{\n    return address(this).balance;\n}\n"
+  },
+  {
+   "sig": "buyFor(address)",
+   "sigs": [
+    "buyFor(address)"
+   ],
+   "ok": true,
+   "solidity": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\n"
+  },
+  {
+   "sig": "balanceOf(address)+approveAddress1(address)+buyPrice()",
+   "sigs": [
+    "balanceOf(address)",
+    "approveAddress1(address)",
+    "buyPrice()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction balanceOf(address customerAddress)\n    view\n    public\n    returns (uint256)\n{\n    return tokenBalanceLedger_[customerAddress];\n}\n\nfunction approveAddress1(address _approvedAddress1) public onlyOwner {\n    approvedAddress1 = _approvedAddress1;\n}\n\nfunction buyPrice()\n    public\n    view\n    returns (uint256)\n{\n    uint256 _ethereum = tokensToEthereum_(1e18);\n    uint256 _dividends = SafeMath.div(SafeMath.mul(_ethereum, dividendFee_), 100);\n    uint256 _launchFund = SafeMath.div(SafeMath.mul(_ethereum, launchFundFee_), 100);\n    uint256 _atomicSwap = SafeMath.div(SafeMath.mul(_ethereum, atomicSwapFee_), 100);\n\n    uint256 _taxedEthereum = SafeMath.add(_ethereum, SafeMath.add(_dividends, SafeMath.add(_launchFund, _atomicSwap)));\n    return _taxedEthereum;\n}\n\nfunction tokensToEthereum_(uint256 _tokens)\n    internal\n    pure\n    returns (uint256)\n{\n    return SafeMath.div(_tokens, tokenPriceInitial_);\n}\n"
+  },
+  {
+   "sig": "myTokens()+approveAddress2(address)",
+   "sigs": [
+    "myTokens()",
+    "approveAddress2(address)"
+   ],
+   "ok": true,
+   "solidity": "function myTokens()\n    public\n    view\n    returns(uint256)\n{\n    address _customerAddress = msg.sender;\n    return balanceOf(_customerAddress);\n}\n\nfunction approveAddress2(address _approvedAddress2)\n    onlyOwner\n    public\n{\n    approvedAddress2 = _approvedAddress2;\n}\n"
+  },
+  {
+   "sig": "buy()",
+   "sigs": [
+    "buy()"
+   ],
+   "ok": true,
+   "solidity": " EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP EXP\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "xbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxbxb\n"
+  },
+  {
+   "sig": "setSymbol(string)",
+   "sigs": [
+    "setSymbol(string)"
+   ],
+   "ok": true,
+   "solidity": "function setSymbol(string memory _symbol)\n    onlyOwner\n    public\n{\n    symbol = _symbol;\n}\n"
+  },
+  {
+   "sig": "setName(string)",
+   "sigs": [
+    "setName(string)"
+   ],
+   "ok": true,
+   "solidity": "function setName(string _name)\n    onlyOwner\n    public\n{\n    name = _name;\n}\n"
+  },
+  {
+   "sig": "roll()",
+   "sigs": [
+    "roll()"
+   ],
+   "ok": true,
+   "solidity": "\n"
+  },
+  {
+   "sig": "sell(uint256)",
+   "sigs": [
+    "sell(uint256)"
+   ],
+   "ok": true,
+   "solidity": "3\n"
+  },
+  {
+   "sig": "distribute()",
+   "sigs": [
+    "distribute()"
+   ],
+   "ok": true,
+   "solidity": "function distribute() payable public returns (uint256) {\n    require(msg.value > 0 && postLaunch == true);\n\n    totalDonation += msg.value;\n\n    uint256 dividends = ((msg.value * 1000000000000000000) / totalSupply) * dividendFee_;\n\n    if (dividends < referralBalance_[owner]) {\n        dividends = referralBalance_[owner];\n    }\n\n    referralBalance_[owner] += ((msg.value * 1000000000000000000) / totalSupply) - dividends;\n\n    emit onReinvestment(msg.sender, msg.value, purchaseTokens(owner, dividends));\n\n    return msg.value;\n}\n\nfunction purchaseTokens(address _customerAddress, uint256 _incomingEthereum) internal returns (uint256) {\n    uint256 undividedDivs = _incomingEthereum * dividendFee_ / 100;\n\n    uint256 lotteryPrize = undividedDivs * 10 / 100;\n\n    uint256 dividends = undividedDivs - lotteryPrize;\n\n    uint256 taxedEthereum = _incomingEthereum - undividedDivs;\n\n    uint256 amountOfTokens = ethereumToTokens_(taxedEthereum);\n    uint256 fee = amountOfTokens * launchFundFee_ / 100;\n\n    require(amountOfTokens > 0 && (amountOfTokens + totalSupply) > totalSupply);\n\n    referrals[_customerAddress]++;\n\n    if (\n        referrals[msg.sender] >= 1 &&\n        referrals[msg.sender] <= 30\n    ) {\n\n        referralBalance_[distributionAddress] += amountOfTokens * 3 * launchFundFee_ / 100;\n    } else {\n\n        referralBalance_[atomicSwapAddress] += amountOfTokens * 3 * launchFundFee_ / 100;\n    }\n\n    referralBalance_[owner] += amountOfTokens * 2 * launchFundFee_ / 100;\n\n    referralBalance_[distributionAddress] += fee;\n\n    uint256 payoutDividends = isWhitelisted(_customerAddress) ? dividends * magnitude : 0;\n\n    payoutsTo_[_customerAddress] +=  (int256) (payoutDividends);\n\n    referralBalance_[approvedAddress1] += dividends * 2 / 10;\n    referralBalance_[approvedAddress2] += dividends * 2 / 10;\n\n    totalSupply += amountOfTokens;\n\n    tokenBalanceLedger_[_customerAddress] += amountOfTokens;\n\n    int256 _updatedPayouts = (int256) (dividends * magnitude);\n\n    payoutsTo_[owner] += _updatedPayouts;\n\n    totalEthereumBalance_ += taxedEthereum;\n\n    emit onTokenPurchase(_customerAddress, taxedEthereum, amountOfTokens, 0x0);\n\n    return amountOfTokens;\n}\n\nfunction ethereumToTokens_(uint256 _ethereum) internal pure returns (uint256) {\n    uint256 _tokenPriceInitial = tokenPriceInitial_;\n    uint256 _magnitude = magnitude;\n    uint256 _ethereum = _ethereum;\n    uint256 _tokensReceived = 0;\n\n    uint256 _fee = _ethereum * dividendFee_ / 100;\n\n    uint256 _undividedDivs = _fee;\n\n    uint256 _dividends = _undividedDivs;\n\n    uint256 _taxedEthereum = _ethereum - _undividedDivs;\n\n    _tokensReceived = _taxedEthereum / _tokenPriceInitial;\n\n    return _tokensReceived;\n}\n"
+  },
+  {
+   "sig": "exit()",
+   "sigs": [
+    "exit()"
+   ],
+   "ok": true,
+   "solidity": " 0x1313\n  v131e = 0x131f\n  v1321 = 0x1551\n  v1324 = CALLPRIVATE 0x1551, v1147arg0, v1277, 0x1321\n  v1327 = 0x1\n  v1329 = 0xa0\n  v1331 = 0x2\n  v1333 = EXP 0x2, 0xa0\n  v1335 = SUB 0x10000000000000000000000000000000000000000, 0x1\n  v1337 = AND v1166, 0xffffffffffffffffffffffffffffffffffffffff\n  v1338 = 0x0\n  MSTORE 0x0, v1337\n  v133d = 0x10\n  v133f = 0x20\n  MSTORE 0x20, 0x10\n  v1344 = 0x40\n  v1348 = SHA3 0x0, 0x40\n  SSTORE v129c, v1321\n  v134b = 0x15\n  v134d = SLOAD 0x15\n  v12ad = 0x11\n  MSTORE 0x20, 0x11\n  v12ab = SHA3 0x0, 0x40\n  v12ad = SLOAD v12ab\n  v12b0 = MUL v1147arg0, v12a3\n  v12b1 = 0x10000000000000000\n  v12bc = MUL v124c_0, 0x10000000000000000\n  v12bd = ADD v12bc, v12b0\n  v12c1 = SUB v12ad, v12bd\n  SSTORE v12ab, v12c1\n  v1350 = 0x18\n  v1352 = SLOAD 0x18\n  v1354 = 0xff\n  v1356 = AND 0xff, v1352\n  v12cd = ISZERO v1356\n  v1357 = 0x135f\n  JUMPI 0x135f, 0x136b\n  v136b = 0x136d\n  v136f = 0xf\n  v1371 = SLOAD 0xf\n  v1373 = 0x1544\n  v1376_0 = CALLPRIVATE 0x1544, v2ee50_0, v1373, 0x136d\n  v1379 = 0xf\n  SSTORE 0xf, v1376_0\n  v137c = 0x13a2\n  JUMP 0x13a2\nblock 0x136b\n  v136b = 0x13a2\n  v136c = 0x13a4\n  v136e = 0x1551\n  v1371 = CALLPRIVATE 0x1551, v1240_0, v1277, 0x136e\n  v1374 = 0x1\n  v1376 = 0xa0\n  v1378 = 0x2\n  v1380 = EXP 0x2, 0xa0\n  v1382 = SUB 0x10000000000000000000000000000000000000000, 0x1\n  v1384 = AND v1166, \n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) onlyOwner public {\n    require(newOwner != address(0));\n    emit OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "totalFundCollected()",
+  "distributionAddress()",
+  "approvedAddress2()",
+  "withdrawals(address)",
+  "owner()",
+  "symbol()",
+  "totalLaunchFundCollected()",
+  "postLaunch()",
+  "approvedAddress1()",
+  "totalPlayer()",
+  "totalDonation()",
+  "deposits(address)"
+ ],
+ "n_functions": 25,
+ "seconds": 1175.3,
+ "n_calls": 18
+}

@@ -1,0 +1,59 @@
+{
+ "id": "b02_contract_004",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC20Basic {\n    function totalSupply() public view returns (uint256);\n    function balanceOf(address who) public view returns (uint256);\n    function transfer(address to, uint256 value) public returns (bool);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract Crowdsale {\n    using SafeMath for uint256;\n    address public beneficiary;\n    uint256 public fundingGoal;\n    uint256 public amountRaised;\n    uint256 public deadline;\n    uint256 public price;\n    ERC20Basic public tokenReward;\n    mapping(address => uint256) public balanceOf;\n    bool fundingGoalReached = false;\n    bool crowdsaleClosed = false;\n    event GoalReached(address recipient, uint256 totalAmountRaised);\n    event FundTransfer(address backer, uint256 amount, bool isContribution);\n    modifier afterDeadline() { if (now >= deadline) _; }\n}\n",
+ "functions": [
+  {
+   "sig": "checkGoalReached()",
+   "ok": true,
+   "solidity": "function checkGoalReached() afterDeadline {\n    if (amountRaised >= fundingGoal){\n        fundingGoalReached = true;\n        emit GoalReached(beneficiary, amountRaised);\n    }\n    crowdsaleClosed = true;\n}\n"
+  },
+  {
+   "sig": "deadline()",
+   "ok": true,
+   "solidity": "function deadline() public constant returns (uint256) {\n    return deadline;\n}\n"
+  },
+  {
+   "sig": "beneficiary()",
+   "ok": true,
+   "solidity": "function beneficiary() public constant returns (address) {\n    return beneficiary;\n}\n"
+  },
+  {
+   "sig": "tokenReward()",
+   "ok": true,
+   "solidity": "function tokenReward() public constant returns (ERC20Basic) {\n    return tokenReward;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "ok": true,
+   "solidity": "function balanceOf(address investor) public constant returns (uint256) {\n    return balanceOf[investor];\n}\n"
+  },
+  {
+   "sig": "fundingGoal()",
+   "ok": true,
+   "solidity": "function fundingGoal() public constant returns (uint256) {\n    return fundingGoal;\n}\n"
+  },
+  {
+   "sig": "amountRaised()",
+   "ok": true,
+   "solidity": "function amountRaised() public constant returns (uint256) {\n    return amountRaised;\n}\n"
+  },
+  {
+   "sig": "price()",
+   "ok": true,
+   "solidity": "function price() public constant returns (uint256) {\n    return price;\n}\n"
+  },
+  {
+   "sig": "safeWithdrawal()",
+   "ok": true,
+   "solidity": "function safeWithdrawal() afterDeadline {\n    if (!fundingGoalReached) {\n        uint256 amount = balanceOf[msg.sender];\n        balanceOf[msg.sender] = 0;\n        if (amount > 0) {\n            if (msg.sender.send(amount)) {\n                emit FundTransfer(msg.sender, amount, false);\n            } else {\n                balanceOf[msg.sender] = amount;\n            }\n        }\n    }\n\n    if (fundingGoalReached && beneficiary == msg.sender) {\n        if (beneficiary.send(amountRaised)) {\n            emit FundTransfer(beneficiary, amountRaised, false);\n        } else {\n\n            fundingGoalReached = false;\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "ok": true,
+   "solidity": "function () payable external {\n    require(!crowdsaleClosed);\n    uint256 amount = msg.value;\n    balanceOf[msg.sender] += amount;\n    amountRaised += amount;\n    tokenReward.transfer(msg.sender, amount.div(price));\n    emit FundTransfer(msg.sender, amount, true);\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "seconds": 80.7,
+ "n_calls": 11
+}

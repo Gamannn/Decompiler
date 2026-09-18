@@ -1,0 +1,69 @@
+{
+ "id": "b03_contract_141",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract EtherToken {\n    using SafeMath for uint256;\n    address owner;\n    ERC20 token;\n    uint256 spread;\n    event DepositETH(address indexed _from, uint256 _value);\n    event WithdrawETH(address indexed _to, uint256 _value);\n    event DepositToken(address indexed _from, uint256 _value);\n    event WithdrawToken(address indexed _to, uint256 _value);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "withdrawBoth(uint256,uint256)",
+   "ok": true,
+   "solidity": "function withdrawBoth(uint256 _ethAmount, uint256 _tokenAmount) external onlyOwner {\n    uint256 ethBalance = this.balance;\n    uint256 tokenBalance = token.balanceOf(this);\n\n    require(_tokenAmount <= tokenBalance && _ethAmount <= ethBalance);\n\n    msg.sender.transfer(_ethAmount);\n    token.transfer(msg.sender, _tokenAmount);\n}\n"
+  },
+  {
+   "sig": "depositBoth(uint256)",
+   "ok": true,
+   "solidity": "function depositBoth(uint256 _amount) external payable onlyOwner {\n    require(token.transferFrom(msg.sender, address(this), _amount));\n    assert(owner.send(msg.value));\n}\n"
+  },
+  {
+   "sig": "limitSell(uint256,uint256)",
+   "ok": true,
+   "solidity": "function limitSell(uint256 _amount, uint256 _price) public payable {\n\n    require(token.balanceOf(this) >= _amount);\n\n    uint256 offer = calcSELLoffer(_price);\n\n    require(offer > 0 && offer <= msg.value);\n\n    token.transfer(msg.sender, _amount);\n\n    msg.sender.transfer(offer);\n}\n"
+  },
+  {
+   "sig": "calcSELLoffer(uint256)",
+   "ok": true,
+   "solidity": "function calcSELLoffer(uint256 _amount) public view returns (uint256) {\n    require(owner != address(0));\n    require(token != address(0));\n    require(spread > 0 && _amount > 0);\n\n    uint256 ethBalance = this.balance.add(token.balanceOf(this));\n\n    return _amount.mul(ethBalance).mul(1000 - spread).div(_amount + ethBalance).div(1000);\n}\n"
+  },
+  {
+   "sig": "moveERC20Tokens(address,address,uint256)",
+   "ok": true,
+   "solidity": "function moveERC20Tokens(address _token, address _to, uint256 _amount) external onlyOwner {\n    require(_token != address(0));\n    ERC20(_token).transfer(_to, _amount);\n}\n"
+  },
+  {
+   "sig": "setSpread(uint256)",
+   "ok": true,
+   "solidity": "function setSpread(uint256 _spread) external onlyOwner {\n    require(_spread <= 32);\n    spread = _spread;\n}\n"
+  },
+  {
+   "sig": "limitBuy(uint256)",
+   "ok": true,
+   "solidity": "function limitBuy(uint256 _amount) payable public {\n    require(_amount > 0);\n    require(msg.value >= calcBUYoffer(msg.value, _amount));\n    uint256 excess = msg.value.sub(calcBUYoffer(msg.value, _amount));\n    if(excess > 0){\n        msg.sender.transfer(excess);\n    }\n    owner.transfer(this.balance.sub(_amount.mul(spread).div(1000)));\n    token.mint(msg.sender, _amount);\n}\n"
+  },
+  {
+   "sig": "moveERC721Tokens(address,address,uint256)",
+   "ok": true,
+   "solidity": "function moveERC721Tokens(address _tokenContract, address _to, uint256 _tokenId) external onlyOwner {\n    ERC721(_tokenContract).transferFrom(this, _to, _tokenId);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "ok": true,
+   "solidity": "function () payable public {}\n"
+  },
+  {
+   "sig": "calcBUYoffer(uint256,uint256)",
+   "ok": true,
+   "solidity": "function calcBUYoffer(uint256 _ethAmount, uint256 _tokenAmount) public view returns (uint256) {\n    require(_ethAmount <= address(this).balance);\n\n    uint256 ethLeft = address(this).balance.sub(_ethAmount);\n    uint256 tokens = token.balanceOf(this);\n    require(ethLeft > 0 && tokens > 0 && tokens >= _tokenAmount);\n\n    uint256 offer = _ethAmount.mul(tokens).div(ethLeft);\n    require(offer > 0 && offer < _tokenAmount);\n\n    return offer.mul(spread.sub(100)).div(spread);\n}\n"
+  },
+  {
+   "sig": "setOwner(address)",
+   "ok": true,
+   "solidity": "function setOwner(address newOwner) external onlyOwner {\n    owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "moveEther(address,uint256)",
+   "ok": true,
+   "solidity": "function moveEther(address _to, uint256 _value) external onlyOwner {\n    require(_value <= this.balance);\n    _to.transfer(_value);\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "seconds": 100.0,
+ "n_calls": 13
+}

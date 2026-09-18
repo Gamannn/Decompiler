@@ -1,0 +1,95 @@
+pragma solidity ^0.4.21;
+
+contract ECR20HoneycombToken {
+    address public owner;
+    bool public ownershipTransferAllowed = false;
+    string public name = "Honeycomb";
+    string public symbol = "COMB";
+    uint8 public decimals = 18;
+    uint256 private tokenFactor = 10 ** uint256(decimals);
+    uint256 private initialBuyPrice = 3141592650000000000000;
+    uint256 private buyConst1 = 10000 * tokenFactor;
+    uint256 private buyConst2 = 4;
+    uint256 public minimumPayout = 1000000000000000;
+    uint256 public totalSupply;
+    uint256 public sellPrice;
+    uint256 public buyPrice;
+    mapping (address => uint256) public balanceOf;
+    mapping (address => mapping (address => uint256)) public allowance;
+    event Transfer(address indexed from, address indexed to, uint256 value);
+    modifier onlyOwner {
+        require(msg.sender == owner);
+        _;
+    }
+
+    function () payable public {
+     buy();
+    }
+    function approve(address _spender, uint256 _value) public
+        returns (bool success) {
+        allowance[msg.sender][_spender] = _value;
+        return true;
+    }
+    function save(uint256 amount) public onlyOwner {
+        require( amount >= minimumPayout );
+        owner.transfer( amount);
+    }
+    function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {
+        require(_value <= allowance[_from][msg.sender]);
+        allowance[_from][msg.sender] -= _value;
+        _transfer(_from, _to, _value);
+        return true;
+    }
+    function setMinimumPayout(uint256 amount) public onlyOwner {
+    minimumPayout = amount;
+      }
+    function restore(uint256 amount) public onlyOwner {
+        uint256 newPrice = _newPrice(balanceOf[this] + amount);
+        _transfer(owner, this, amount );
+        _setPrices( newPrice );
+    }
+    function buy() payable public returns (uint256 amountToken){
+        amountToken = msg.value * buyPrice / tokenFactor;
+        uint256 newPrice = _newPrice(balanceOf[this] - amountToken);
+        require( (2*newPrice) > sellPrice);
+        _transfer(this, msg.sender, amountToken);
+        _setPrices( newPrice );
+        return amountToken;
+    }
+    function transfer(address _to, uint256 _value) public {
+        if ( _to  == address(this) )
+        {
+          sell(_value);
+        }
+        else
+        {
+          _transfer(msg.sender, _to, _value);
+        }
+    }
+    function allowTransferOwnership(bool flag ) public onlyOwner {
+      ownershipTransferAllowed = flag;
+    }
+    function approveAndCall(address _spender, uint256 _value, bytes _extraData) public returns (bool success) {
+        tokenRecipient spender = tokenRecipient(_spender);
+        if (approve(_spender, _value)) {
+            spender.receiveApproval(msg.sender, _value, this, _extraData);
+            return true;
+        }
+    }
+    function sell(uint256 amountToken) public returns (uint256 revenue){
+        revenue = amountToken * tokenFactor / sellPrice;
+        require( revenue >= minimumPayout );
+        uint256 newPrice = _newPrice(balanceOf[this] + amountToken);
+        require( newPrice < sellPrice );
+        _transfer(msg.sender, this, amountToken);
+        _setPrices( newPrice );
+        msg.sender.transfer(revenue);
+        return revenue;
+    }
+    function transferOwnership(address newOwner) public onlyOwner {
+        require( newOwner != 0x0 );
+        require( ownershipTransferAllowed );
+        owner = newOwner;
+        ownershipTransferAllowed = false;
+    }
+}

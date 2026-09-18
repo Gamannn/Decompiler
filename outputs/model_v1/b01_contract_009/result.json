@@ -1,0 +1,87 @@
+{
+ "id": "b01_contract_009",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract Token {\n    using SafeMath for uint256;\n    address constant public contractId = 0x55B86BC24F77738576716A36431588AE768D80D0;\n    mapping(address => uint256) balances;\n    uint256 totalSupply_;\n    mapping(address => mapping(address => uint256)) allowed;\n    AccessPolicy public accessPolicy;\n    string public constant name = \"Token\";\n    string public constant symbol = \"TKN\";\n    uint8 public constant decimals = 18;\n    string public constant version = \"1.0\";\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    modifier onlyOwner() {\n        require(accessPolicy.owner() == msg.sender);\n        _;\n    }\n    modifier onlyMinter() {\n        require(accessPolicy.minter() == msg.sender);\n        _;\n    }\n    modifier onlyBurner() {\n        require(accessPolicy.burner() == msg.sender);\n        _;\n    }\n    modifier onlyPauser() {\n        require(accessPolicy.pauser() == msg.sender);\n        _;\n    }\n    modifier onlyOperator() {\n        require(accessPolicy.operator() == msg.sender);\n        _;\n    }\n    modifier onlyAuthorized() {\n        require(accessPolicy.authorized(msg.sender));\n        _;\n    }\n    modifier onlyNotPaused() {\n        require(!accessPolicy.paused());\n        _;\n    }\n    modifier onlyPaused() {\n        require(accessPolicy.paused());\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool) {\n    require(_value == 0 || allowed[msg.sender][_spender] == 0);\n\n    allowed[msg.sender][_spender] = _value;\n    emit Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "totalSupply()",
+   "ok": true,
+   "solidity": "function totalSupply() public view returns (uint256) {\n    return totalSupply_;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n    allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n    _transfer(_from, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "withdraw(uint256)",
+   "ok": true,
+   "solidity": "function withdraw(uint256 amount) external {\n    require(balances[msg.sender] >= amount);\n    balances[msg.sender] = balances[msg.sender].sub(amount);\n    totalSupply_ = totalSupply_.sub(amount);\n    emit Transfer(msg.sender, address(0), amount);\n    msg.sender.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "setAccessPolicy(address,address)",
+   "ok": true,
+   "solidity": "function setAccessPolicy(AccessPolicy newAccessPolicy, address minter) public onlyOwner {\n    require(newAccessPolicy.initialize(minter, this));\n    accessPolicy = newAccessPolicy;\n    emit OwnershipTransferred(owner(), address(newAccessPolicy));\n}\n"
+  },
+  {
+   "sig": "withdrawAndSend(address,uint256)",
+   "ok": true,
+   "solidity": "function withdrawAndSend(address _to, uint256 _value) external payable {\n    if (_value < msg.value) revert(\"NF_ET_NO_DEPOSIT\");\n    if (_value > msg.value) _withdraw(_value.sub(msg.value));\n\n    emit Transfer(msg.sender, _to, _value);\n\n    _to.transfer(_value);\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public view returns (uint256) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "depositAndTransfer(address,uint256,bytes)",
+   "ok": true,
+   "solidity": "function depositAndTransfer(address _to, uint256 _value, bytes _data) public payable returns (bool success) {\n    deposit();\n    return transfer(_to, _value, _data);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool) {\n    require(_to != address(0));\n    require(super.transferFrom(msg.sender, _to, _value));\n    return true;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256,bytes)",
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value, bytes _data) public returns (bool success) {\n    return super.transfer(_to, _value).and(super.transferAndCall(_to, _value, _data));\n}\n"
+  },
+  {
+   "sig": "approveAndCall(address,uint256,bytes)",
+   "ok": true,
+   "solidity": "function approveAndCall(address _spender, uint256 _value, bytes _extraData) public returns (bool success) {\n    require(approve(_spender, _value));\n\n    ApproveAndCallFallBack(_spender).receiveApproval(msg.sender, _value, this, _extraData);\n    return true;\n}\n"
+  },
+  {
+   "sig": "deposit()",
+   "ok": true,
+   "solidity": "function deposit() payable public {\n    balances[msg.sender] = balances[msg.sender].add(msg.value);\n    totalSupply_ = totalSupply_.add(msg.value);\n    emit Transfer(0x0, msg.sender, msg.value);\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "ok": true,
+   "solidity": "function allowance(address owner, address spender) public view returns (uint256) {\n    return allowed[owner][spender];\n}\n"
+  },
+  {
+   "sig": "reclaim(address)",
+   "ok": true,
+   "solidity": "\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "name()",
+  "decimals()",
+  "version()",
+  "contractId()",
+  "symbol()",
+  "accessPolicy()"
+ ],
+ "seconds": 171.5,
+ "n_calls": 15
+}

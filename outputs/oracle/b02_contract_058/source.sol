@@ -1,0 +1,93 @@
+pragma solidity^0.4.24;
+
+contract NicknameRegistrar {
+    DSAuthority  public  authority;
+    address      public  owner;
+    uint public namePrice = 10 finney;
+    mapping (address => string) public names;
+    mapping (bytes32 => address) internal _addresses;
+    mapping (address => string) public pendingNameTransfers;
+    mapping (bytes32 => bool) internal _inTransfer;
+    event LogSetAuthority (address indexed authority);
+    event LogSetOwner     (address indexed owner);
+    event NameSet(address addr, string name);
+    event NameUnset(address addr);
+    event NameTransferRequested(address from, address to, string name);
+    event NameTransferAccepted(address by, string name);
+    modifier auth {
+        require(isAuthorized(msg.sender, msg.sig));
+        _;
+    }
+    modifier onlyUniqueName(string name) {
+        require(!nameTaken(name), "Name taken!");
+        _;
+    }
+    modifier onlyPaid() {
+        require(msg.value >= namePrice, "Not enough value sent!");
+        _;
+    }
+    modifier limitedLength(string s) {
+        require(bytes(s).length <= 32, "Name too long!");
+        require(bytes(s).length >= 1, "Name too short!");
+        _;
+    }
+
+    function transferMyName(address to) public payable onlyPaid {
+        require(hasName(msg.sender), "You don't have a name to transfer!");
+        pendingNameTransfers[to] = names[msg.sender];
+        _inTransfer[stringToBytes32(names[msg.sender])] = true;
+
+        emit NameTransferRequested(msg.sender, to, names[msg.sender]);
+        names[msg.sender] = "";
+    }
+    function setAuthority(DSAuthority authority_)
+        public
+        auth
+    {
+        authority = authority_;
+        emit LogSetAuthority(authority);
+    }
+    function nameTaken(string name) public view returns(bool) {
+        return _addresses[stringToBytes32(name)] != address(0x0) ||
+        _inTransfer[stringToBytes32(name)];
+    }
+    function getMoney() public auth {
+        owner.transfer(address(this).balance);
+    }
+    function acceptNameTranfer() public
+    limitedLength(pendingNameTransfers[msg.sender]) {
+        names[msg.sender] = pendingNameTransfers[msg.sender];
+        _addresses[stringToBytes32(pendingNameTransfers[msg.sender])] = msg.sender;
+
+        _inTransfer[stringToBytes32(pendingNameTransfers[msg.sender])] = false;
+        pendingNameTransfers[msg.sender] = "";
+        emit NameTransferAccepted(msg.sender, names[msg.sender]);
+    }
+    function hasName(address addr) public view returns(bool) {
+        return bytes(names[addr]).length > 0;
+    }
+    function addresses(string name) public view returns(address) {
+        return _addresses[stringToBytes32(name)];
+    }
+    function setMyName(string newName) public payable
+    onlyUniqueName(newName)
+    limitedLength(newName)
+    onlyPaid
+    {
+        names[msg.sender] = newName;
+        _addresses[stringToBytes32(newName)] = msg.sender;
+        emit NameSet(msg.sender, newName);
+    }
+    function unsetMyName() public {
+        _addresses[stringToBytes32(names[msg.sender])] = address(0x0);
+        names[msg.sender] = "";
+        emit NameUnset(msg.sender);
+    }
+    function setOwner(address owner_)
+        public
+        auth
+    {
+        owner = owner_;
+        emit LogSetOwner(owner);
+    }
+}

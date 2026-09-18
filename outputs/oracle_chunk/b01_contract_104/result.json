@@ -1,0 +1,93 @@
+{
+ "id": "b01_contract_104",
+ "skeleton": "pragma solidity 0.4.24;\n\nlibrary SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n\n    if (a == 0) {\n      return 0;\n    }\n\n    c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    return a / b;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nlibrary CompatibleERC20Functions {\n    using SafeMath for uint256;\n\n    function safeTransfer(address token, address to, uint256 amount) internal {\n        CompatibleERC20(token).transfer(to, amount);\n        require(previousReturnValue(), \"transfer failed\");\n    }\n\n    function safeTransferFrom(address token, address from, address to, uint256 amount) internal {\n        CompatibleERC20(token).transferFrom(from, to, amount);\n        require(previousReturnValue(), \"transferFrom failed\");\n    }\n\n    function safeApprove(address token, address spender, uint256 amount) internal {\n        CompatibleERC20(token).approve(spender, amount);\n        require(previousReturnValue(), \"approve failed\");\n    }\n\n    function safeTransferFromWithFees(address token, address from, address to, uint256 amount) internal returns (uint256) {\n        uint256 balancesBefore = CompatibleERC20(token).balanceOf(to);\n        CompatibleERC20(token).transferFrom(from, to, amount);\n        require(previousReturnValue(), \"transferFrom failed\");\n        uint256 balancesAfter = CompatibleERC20(token).balanceOf(to);\n        return Math.min256(amount, balancesAfter.sub(balancesBefore));\n    }\n\n    function previousReturnValue() private pure returns (bool)\n    {\n        uint256 returnData = 0;\n\n        assembly {\n\n            switch returndatasize\n\n            case 0 {\n                returnData := 1\n            }\n\n            case 32 {\n\n                returndatacopy(0x0, 0x0, 32)\n\n                returnData := mload(0x0)\n            }\n\n            default { }\n        }\n\n        return returnData != 0;\n    }\n}\n\ninterface CompatibleERC20 {\n\n    function transfer(address to, uint256 value) external;\n    function transferFrom(address from, address to, uint256 value) external;\n    function approve(address spender, uint256 value) external;\n\n    function totalSupply() external view returns (uint256);\n    function balanceOf(address who) external view returns (uint256);\n    function allowance(address owner, address spender) external view returns (uint256);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract RenExBrokerVerifier is Ownable {\n    string public VERSION;\n\n    event LogBalancesContractUpdated(address previousBalancesContract, address nextBalancesContract);\n    event LogBrokerRegistered(address broker);\n    event LogBrokerDeregistered(address broker);\n\n    mapping(address => bool) public brokers;\n    mapping(address => uint256) public traderNonces;\n\n    address public balancesContract;\n\n    modifier onlyBalancesContract() {\n        require(msg.sender == balancesContract, \"not authorized\");\n        _;\n    }\n\n    constructor(string _VERSION) public {\n        VERSION = _VERSION;\n    }\n\n    function updateBalancesContract(address _balancesContract) external onlyOwner {\n        emit LogBalancesContractUpdated(balancesContract, _balancesContract);\n\n        balancesContract = _balancesContract;\n    }\n\n    function registerBroker(address _broker) external onlyOwner {\n        require(!brokers[_broker], \"already registered\");\n        brokers[_broker] = true;\n        emit LogBrokerRegistered(_broker);\n    }\n\n    function deregisterBroker(address _broker) external onlyOwner {\n        require(brokers[_broker], \"not registered\");\n        brokers[_broker] = false;\n        emit LogBrokerDeregistered(_broker);\n    }\n\n    function verifyOpenSignature(\n        address _trader,\n        bytes _signature,\n        bytes32 _orderID\n    ) external view returns (bool) {\n        bytes memory data = abi.encodePacked(\"Republic Protocol: open: \", _trader, _orderID);\n        address signer = Utils.addr(data, _signature);\n        return (brokers[signer] == true);\n    }\n\n    function verifyWithdrawSignature(\n        address _trader,\n        bytes _signature\n    ) external onlyBalancesContract returns (bool) {\n        bytes memory data = abi.encodePacked(\"Republic Protocol: withdraw: \", _trader, traderNonces[_trader]);\n        address signer = Utils.addr(data, _signature);\n        if (brokers[signer]) {\n            traderNonces[_trader] += 1;\n            return true;\n        }\n        return false;\n    }\n}\n\ncontract DarknodeRewardVault is Ownable {\n    using SafeMath for uint256;\n    using CompatibleERC20Functions for CompatibleERC20;\n\n    string public VERSION;\n\n    address constant public ETHEREUM = 0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;\n\n    DarknodeRegistry public darknodeRegistry;\n\n    mapping(address => mapping(address => uint256)) public darknodeBalances;\n\n    event LogDarknodeRegistryUpdated(DarknodeRegistry previousDarknodeRegistry, DarknodeRegistry nextDarknodeRegistry);\n\n    constructor(string _VERSION, DarknodeRegistry _darknodeRegistry) public {\n        VERSION = _VERSION;\n        darknodeRegistry = _darknodeRegistry;\n    }\n\n    function updateDarknodeRegistry(DarknodeRegistry _newDarknodeRegistry) public onlyOwner {\n        emit LogDarknodeRegistryUpdated(darknodeRegistry, _newDarknodeRegistry);\n        darknodeRegistry = _newDarknodeRegistry;\n    }\n\n    function deposit(address _darknode, ERC20 _token, uint256 _value) public payable {\n        uint256 receivedValue = _value;\n        if (address(_token) == ETHEREUM) {\n            require(msg.value == _value, \"mismatched ether value\");\n        } else {\n            require(msg.value == 0, \"unexpected ether value\");\n            receivedValue = CompatibleERC20(_token).safeTransferFromWithFees(msg.sender, address(this), _value);\n        }\n        darknodeBalances[_darknode][_token] = darknodeBalances[_darknode][_token].add(receivedValue);\n    }\n\n    function withdraw(address _darknode, ERC20 _token) public {\n        address darknodeOwner = darknodeRegistry.getDarknodeOwner(address(_darknode));\n\n        require(darknodeOwner != 0x0, \"invalid darknode owner\");\n\n        uint256 value = darknodeBalances[_darknode][_token];\n        darknodeBalances[_darknode][_token] = 0;\n\n        if (address(_token) == ETHEREUM) {\n            darknodeOwner.transfer(value);\n        } else {\n            CompatibleERC20(_token).safeTransfer(darknodeOwner, value);\n        }\n    }\n\n}\n\ncontract ERC20 is ERC20Basic {\n  function allowance(address owner, address spender)\n    public view returns (uint256);\n\n  function transferFrom(address from, address to, uint256 value)\n    public returns (bool);\n\n  function approve(address spender, uint256 value) public returns (bool);\n  event Approval(\n    address indexed owner,\n    address indexed spender,\n    uint256 value\n  );\n}\n\nlibrary Math {\n  function max64(uint64 a, uint64 b) internal pure returns (uint64) {\n    return a >= b ? a : b;\n  }\n\n  function min64(uint64 a, uint64 b) internal pure returns (uint64) {\n    return a < b ? a : b;\n  }\n\n  function max256(uint256 a, uint256 b) internal pure returns (uint256) {\n    return a >= b ? a : b;\n  }\n\n  function min256(uint256 a, uint256 b) internal pure returns (uint256) {\n    return a < b ? a : b;\n  }\n}\n\nlibrary Utils {\n\n    function uintToBytes(uint256 _v) internal pure returns (bytes) {\n        uint256 v = _v;\n        if (v == 0) {\n            return \"0\";\n        }\n\n        uint256 digits = 0;\n        uint256 v2 = v;\n        while (v2 > 0) {\n            v2 /= 10;\n            digits += 1;\n        }\n\n        bytes memory result = new bytes(digits);\n\n        for (uint256 i = 0; i < digits; i++) {\n            result[digits - i - 1] = bytes1((v % 10) + 48);\n            v /= 10;\n        }\n\n        return result;\n    }\n\n    function addr(bytes _hash, bytes _signature) internal pure returns (address) {\n        bytes memory prefix = \"\\x19Ethereum Signed Message:\\n\";\n        bytes memory encoded = abi.encodePacked(prefix, uintToBytes(_hash.length), _hash);\n        bytes32 prefixedHash = keccak256(encoded);\n\n        return ECRecovery.recover(prefixedHash, _signature);\n    }\n\n}\n\ncontract ERC20Basic {\n  function totalSupply() public view returns (uint256);\n  function balanceOf(address who) public view returns (uint256);\n  function transfer(address to, uint256 value) public returns (bool);\n  event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\nlibrary ECRecovery {\n\n  function recover(bytes32 hash, bytes sig)\n    internal\n    pure\n    returns (address)\n  {\n    bytes32 r;\n    bytes32 s;\n    uint8 v;\n\n    if (sig.length != 65) {\n      return (address(0));\n    }\n\n    assembly {\n      r := mload(add(sig, 32))\n      s := mload(add(sig, 64))\n      v := byte(0, mload(add(sig, 96)))\n    }\n\n    if (v < 27) {\n      v += 27;\n    }\n\n    if (v != 27 && v != 28) {\n      return (address(0));\n    } else {\n\n      return ecrecover(hash, v, r, s);\n    }\n  }\n\n  function toEthSignedMessageHash(bytes32 hash)\n    internal\n    pure\n    returns (bytes32)\n  {\n\n    return keccak256(\n      abi.encodePacked(\"\\x19Ethereum Signed Message:\\n32\", hash)\n    );\n  }\n}\n\ncontract RenExBalances {\n    using SafeMath for uint256;\n    using CompatibleERC20Functions for CompatibleERC20;\n    address public owner;\n    string public VERSION;\n    RenExSettlement public settlementContract;\n    RenExBrokerVerifier public brokerVerifierContract;\n    DarknodeRewardVault public rewardVaultContract;\n    address constant public ETHEREUM = address(0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE);\n    uint256 constant public SIGNAL_DELAY = 48 hours;\n    mapping(address => mapping(address => uint256)) public traderBalances;\n    mapping(address => mapping(address => uint256)) public traderWithdrawalSignals;\n    event OwnershipRenounced(address indexed previousOwner);\n    event OwnershipTransferred(\n      address indexed previousOwner,\n      address indexed newOwner\n    );\n    event LogBalanceDecreased(address trader, ERC20 token, uint256 value);\n    event LogBalanceIncreased(address trader, ERC20 token, uint256 value);\n    event LogRenExSettlementContractUpdated(address previousRenExSettlementContract, address newRenExSettlementContract);\n    event LogRewardVaultContractUpdated(address previousRewardVaultContract, address newRewardVaultContract);\n    event LogBrokerVerifierContractUpdated(address previousBrokerVerifierContract, address newBrokerVerifierContract);\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n    modifier onlyRenExSettlementContract() {\n        require(msg.sender == address(settlementContract), \"not authorized\");\n        _;\n    }\n    modifier withBrokerSignatureOrSignal(address _token, bytes _signature) {\n        address trader = msg.sender;\n\n        if (_signature.length > 0) {\n            require (brokerVerifierContract.verifyWithdrawSignature(trader, _signature), \"invalid signature\");\n        } else  {\n            require(traderWithdrawalSignals[trader][_token] != 0, \"not signalled\");\n\n            require((now - traderWithdrawalSignals[trader][_token]) > SIGNAL_DELAY, \"signal time remaining\");\n            traderWithdrawalSignals[trader][_token] = 0;\n        }\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "updateRenExSettlementContract(address)",
+   "sigs": [
+    "updateRenExSettlementContract(address)"
+   ],
+   "ok": true,
+   "solidity": "function updateRenExSettlementContract(RenExSettlement _newSettlementContract) external onlyOwner {\n    emit LogRenExSettlementContractUpdated(settlementContract, _newSettlementContract);\n    settlementContract = _newSettlementContract;\n}\n"
+  },
+  {
+   "sig": "withdraw(address,uint256,bytes)",
+   "sigs": [
+    "withdraw(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(ERC20 _token, uint256 _value, bytes _signature) external withBrokerSignatureOrSignal(_token, _signature) {\n    address trader = msg.sender;\n\n    privateDecrementBalance(trader, _token, _value);\n    if (address(_token) == ETHEREUM) {\n        trader.transfer(_value);\n    } else {\n        CompatibleERC20(_token).safeTransfer(trader, _value);\n    }\n}\n\nfunction privateDecrementBalance(address _trader, ERC20 _token, uint256 _value) private {\n    require(traderBalances[_trader][_token] >= _value, \"insufficient funds\");\n    traderBalances[_trader][_token] = traderBalances[_trader][_token].sub(_value);\n\n    emit LogBalanceDecreased(_trader, _token, _value);\n}\n"
+  },
+  {
+   "sig": "transferBalanceWithFee(address,address,address,uint256,uint256,address)",
+   "sigs": [
+    "transferBalanceWithFee(address,address,address,uint256,uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function transferBalanceWithFee(address _traderFrom, address _traderTo, address _token, uint256 _value, uint256 _fee, address _feePayee)\nexternal onlyRenExSettlementContract {\n    require(traderBalances[_traderFrom][_token] >= _fee, \"insufficient funds for fee\");\n\n    if (address(_token) == ETHEREUM) {\n        rewardVaultContract.deposit.value(_fee)(_feePayee, ERC20(_token), _fee);\n    } else {\n        CompatibleERC20(_token).safeApprove(rewardVaultContract, _fee);\n        rewardVaultContract.deposit(_feePayee, ERC20(_token), _fee);\n    }\n    privateDecrementBalance(_traderFrom, ERC20(_token), _value + _fee);\n    if (_value > 0) {\n        privateIncrementBalance(_traderTo, ERC20(_token), _value);\n    }\n}\n\nfunction privateDecrementBalance(address _trader, ERC20 _token, uint256 _value) private {\n    require(traderBalances[_trader][_token] >= _value, \"insufficient funds\");\n    traderBalances[_trader][_token] = traderBalances[_trader][_token].sub(_value);\n\n    emit LogBalanceDecreased(_trader, _token, _value);\n}\n\nfunction privateIncrementBalance(address _trader, ERC20 _token, uint256 _value) private {\n    traderBalances[_trader][_token] = traderBalances[_trader][_token].add(_value);\n\n    emit LogBalanceIncreased(_trader, _token, _value);\n}\n"
+  },
+  {
+   "sig": "deposit(address,uint256)",
+   "sigs": [
+    "deposit(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function deposit(ERC20 _token, uint256 _value) external payable {\n    address trader = msg.sender;\n\n    uint256 receivedValue = _value;\n    if (address(_token) == ETHEREUM) {\n        require(msg.value == _value, \"mismatched value parameter and tx value\");\n    } else {\n        require(msg.value == 0, \"unexpected ether transfer\");\n        receivedValue = CompatibleERC20(_token).safeTransferFromWithFees(trader, this, _value);\n    }\n    privateIncrementBalance(trader, _token, receivedValue);\n}\n\nfunction privateIncrementBalance(address _trader, ERC20 _token, uint256 _value) private {\n    traderBalances[_trader][_token] = traderBalances[_trader][_token].add(_value);\n\n    emit LogBalanceIncreased(_trader, _token, _value);\n}\n"
+  },
+  {
+   "sig": "updateBrokerVerifierContract(address)",
+   "sigs": [
+    "updateBrokerVerifierContract(address)"
+   ],
+   "ok": true,
+   "solidity": "function updateBrokerVerifierContract(RenExBrokerVerifier _newBrokerVerifierContract) external onlyOwner {\n    emit LogBrokerVerifierContractUpdated(brokerVerifierContract, _newBrokerVerifierContract);\n    brokerVerifierContract = _newBrokerVerifierContract;\n}\n"
+  },
+  {
+   "sig": "renounceOwnership()",
+   "sigs": [
+    "renounceOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function renounceOwnership() public onlyOwner {\n  emit OwnershipRenounced(owner);\n  owner = address(0);\n}\n"
+  },
+  {
+   "sig": "signalBackupWithdraw(address)",
+   "sigs": [
+    "signalBackupWithdraw(address)"
+   ],
+   "ok": true,
+   "solidity": "function signalBackupWithdraw(address _token) external {\n\n    traderWithdrawalSignals[msg.sender][_token] = now;\n}\n"
+  },
+  {
+   "sig": "updateRewardVaultContract(address)",
+   "sigs": [
+    "updateRewardVaultContract(address)"
+   ],
+   "ok": true,
+   "solidity": "function updateRewardVaultContract(DarknodeRewardVault _newRewardVaultContract) external onlyOwner {\n    emit LogRewardVaultContractUpdated(rewardVaultContract, _newRewardVaultContract);\n    rewardVaultContract = _newRewardVaultContract;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address _newOwner) public onlyOwner {\n  _transferOwnership(_newOwner);\n}\n\nfunction _transferOwnership(address _newOwner) internal {\n  require(_newOwner != address(0));\n  emit OwnershipTransferred(owner, _newOwner);\n  owner = _newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "rewardVaultContract()",
+  "owner()",
+  "traderBalances(address,address)",
+  "SIGNAL_DELAY()",
+  "settlementContract()",
+  "ETHEREUM()",
+  "traderWithdrawalSignals(address,address)",
+  "VERSION()",
+  "fallback()",
+  "brokerVerifierContract()"
+ ],
+ "n_functions": 9,
+ "seconds": 0.0,
+ "n_calls": 9
+}

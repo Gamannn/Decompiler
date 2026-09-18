@@ -1,0 +1,32 @@
+{
+ "id": "b03_contract_159",
+ "skeleton": "pragma solidity ^0.5.13;\n\ncontract Percentages {\n    mapping (address => uint16) public percentages;\n}\n\ncontract Withdraws {\n    mapping (address => uint256) public withdraws;\n}\n\ncontract Wallet {\n    Percentages private percentagesContract;\n    Withdraws private withdrawsContract;\n    address payable private wallet;\n    event Withdraw(address indexed user, uint256 amount);\n    modifier onlyPercentagesContract() {\n        require(msg.sender == address(percentagesContract));\n        _;\n    }\n    modifier onlyWithdrawsContract() {\n        require(msg.sender == address(withdrawsContract));\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "ok": true,
+   "solidity": "function () external payable {\n    wallet += msg.value;\n}\n"
+  },
+  {
+   "sig": "withdraw()",
+   "ok": true,
+   "solidity": "function withdraw() external {\n    require(percentages[msg.sender] != 0, \"You are not a member\");\n    uint256 amount = msg.sender.balance * percentage() / 10000;\n    require(amount > withdraws[msg.sender]);\n    withdraws[msg.sender] += amount;\n    msg.sender.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "ok": true,
+   "solidity": "function balanceOf(address user) external view returns (uint256) {\n    if (percentagesContract.percentages(user) == 0) {\n        return 0;\n    } else if (withdrawsContract.withdraws(user) >= percentagesContract.percentages(user)) {\n        return 0;\n    } else {\n        return percentagesContract.percentages(user) - withdrawsContract.withdraws(user);\n    }\n}\n"
+  },
+  {
+   "sig": "changeWallet(address)",
+   "ok": true,
+   "solidity": "function changeWallet(address newWallet) external {\n    require(percentages[msg.sender] > 0, \"You are not a member\");\n    require(newWallet != address(0), \"Zero address\");\n\n    percentages[newWallet] = percentages[msg.sender];\n    withdraws[newWallet] = withdraws[msg.sender];\n    percentages[msg.sender] = 0;\n    withdraws[msg.sender] = 0;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "percentages(address)",
+  "withdraws(address)"
+ ],
+ "seconds": 37.5,
+ "n_calls": 5
+}

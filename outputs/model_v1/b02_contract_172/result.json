@@ -1,0 +1,62 @@
+{
+ "id": "b02_contract_172",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract TokenSale {\n    using SafeMath for uint256;\n    address public token;\n    uint256 public startTime;\n    uint256 public endTime;\n    address public wallet;\n    uint256 public rate;\n    uint256 public weiRaised;\n    address public owner;\n    string[] public messages;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n    modifier afterStart() {\n        require(now >= startTime);\n        _;\n    }\n    modifier beforeEnd() {\n        require(now <= endTime);\n        _;\n    }\n    modifier onlyWallet() {\n        require(msg.sender == wallet);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "getMessageCount()",
+   "ok": true,
+   "solidity": "function getMessageCount() public view returns (uint256) {\n    return messages.length;\n}\n"
+  },
+  {
+   "sig": "leaveMessage(string)",
+   "ok": true,
+   "solidity": "function leaveMessage(string message) public returns(bool success) {\n    messages = add(messages, message);\n    return true;\n}\n"
+  },
+  {
+   "sig": "changeDekzAddress(address)",
+   "ok": true,
+   "solidity": "function changeDekzAddress(address _newDekzAddress) external onlyWallet {\n    token = _newDekzAddress;\n}\n"
+  },
+  {
+   "sig": "takeAllTheMoney(address)",
+   "ok": true,
+   "solidity": "function takeAllTheMoney(address beneficiary) external onlyWallet {\n    require(hasEnded());\n    beneficiary.transfer(this.balance);\n    Token t = Token(token);\n    t.mint(beneficiary, weiRaised.mul(1 ether).div(rate));\n    emit Transfer(beneficiary, address(t), weiRaised.mul(1 ether).div(rate));\n    return true;\n}\n"
+  },
+  {
+   "sig": "getMessage(uint256)",
+   "ok": true,
+   "solidity": "function getMessage(uint256 index) public view returns (string) {\n    require(index < messages.length);\n    return messages[index];\n}\n"
+  },
+  {
+   "sig": "buyTokens(address)",
+   "ok": true,
+   "solidity": "function buyTokens(address beneficiary) payable public afterStart beforeEnd {\n    require(beneficiary != address(0));\n    uint256 amount = msg.value.mul(rate);\n    weiRaised = weiRaised.add(amount);\n    Token(token).transfer(beneficiary, amount);\n    emit Transfer(msg.sender, beneficiary, amount);\n    takeAllTheMoney(owner);\n}\n"
+  },
+  {
+   "sig": "hasEnded()",
+   "ok": true,
+   "solidity": "function hasEnded() public view returns(bool) {\n    return now > endTime;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n  require(newOwner != address(0));\n  emit OwnershipTransferred(owner, newOwner);\n  owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "ok": true,
+   "solidity": "function () payable external {\n    require(msg.sender != address(0));\n    require(isActive());\n    uint256 tokens = msg.value.mul(rate);\n    weiRaised = weiRaised.add(msg.value);\n    ERC20(token).transfer(msg.sender, tokens);\n    emit Purchase(msg.sender, msg.value, tokens);\n    updateMessages();\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "endTime()",
+  "weiRaised()",
+  "wallet()",
+  "startTime()",
+  "owner()",
+  "token()",
+  "rate()"
+ ],
+ "seconds": 67.6,
+ "n_calls": 10
+}

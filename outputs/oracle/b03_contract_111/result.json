@@ -1,0 +1,85 @@
+{
+ "id": "b03_contract_111",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract RiceFarmer {\n    uint256 public SEEDS_TO_HATCH_1RICE=86400;\n    uint256 public STARTING_RICE=300;\n    uint256 PSN=10000;\n    uint256 PSNH=5000;\n    bool public initialized=false;\n    address public ceoAddress;\n    mapping (address => uint256) public hatcheryRice;\n    mapping (address => uint256) public claimedSeeds;\n    mapping (address => uint256) public lastHatch;\n    mapping (address => address) public referrals;\n    uint256 public marketSeeds;\n    Lucky8DInterface constant private Divies = Lucky8DInterface(0xe7BBBC53d2D1B9e1099BeF0E3E2F2C74cd1D2B98);\n}\n",
+ "functions": [
+  {
+   "sig": "buySeeds()",
+   "ok": true,
+   "solidity": "function buySeeds() public payable{\n    require(initialized);\n    uint256 eggsBought=calculateSeedBuy(msg.value,SafeMath.sub(this.balance,msg.value));\n    eggsBought=SafeMath.sub(eggsBought,devFee(eggsBought));\n\n    Divies.redistribution.value(devFee(msg.value))();\n\n    claimedSeeds[msg.sender]=SafeMath.add(claimedSeeds[msg.sender],eggsBought);\n}\n"
+  },
+  {
+   "sig": "getSeedsSinceLastHatch(address)",
+   "ok": true,
+   "solidity": "function getSeedsSinceLastHatch(address adr) public view returns(uint256){\n    uint256 secondsPassed=min(SEEDS_TO_HATCH_1RICE,SafeMath.sub(now,lastHatch[adr]));\n    return SafeMath.mul(secondsPassed,hatcheryRice[adr]);\n}\n"
+  },
+  {
+   "sig": "getBalance()",
+   "ok": true,
+   "solidity": "function getBalance() public view returns(uint256){\n    return this.balance;\n}\n"
+  },
+  {
+   "sig": "sellSeeds()",
+   "ok": true,
+   "solidity": "function sellSeeds() public{\n    require(initialized);\n    uint256 hasSeeds=getMySeeds();\n    uint256 eggValue=calculateSeedSell(hasSeeds);\n    uint256 fee=devFee(eggValue);\n    claimedSeeds[msg.sender]=0;\n    lastHatch[msg.sender]=now;\n    marketSeeds=SafeMath.add(marketSeeds,hasSeeds);\n\n    Divies.redistribution.value(fee)();\n\n    msg.sender.transfer(SafeMath.sub(eggValue,fee));\n}\n"
+  },
+  {
+   "sig": "calculateTrade(uint256,uint256,uint256)",
+   "ok": true,
+   "solidity": "function calculateTrade(uint256 rt,uint256 rs, uint256 bs) public view returns(uint256){\n\n    return SafeMath.div(SafeMath.mul(PSN,bs),SafeMath.add(PSNH,SafeMath.div(SafeMath.add(SafeMath.mul(PSN,rs),SafeMath.mul(PSNH,rt)),rt)));\n}\n"
+  },
+  {
+   "sig": "calculateSeedSell(uint256)",
+   "ok": true,
+   "solidity": "function calculateSeedSell(uint256 eggs) public view returns(uint256){\n    return calculateTrade(eggs,marketSeeds,this.balance);\n}\n"
+  },
+  {
+   "sig": "seedMarket(uint256)",
+   "ok": true,
+   "solidity": "function seedMarket(uint256 eggs) public payable{\n    require(marketSeeds==0);\n    initialized=true;\n    marketSeeds=eggs;\n}\n"
+  },
+  {
+   "sig": "devFee(uint256)",
+   "ok": true,
+   "solidity": "function devFee(uint256 amount) public view returns(uint256){\n    return SafeMath.div(SafeMath.mul(amount,5),100);\n}\n"
+  },
+  {
+   "sig": "getMySeeds()",
+   "ok": true,
+   "solidity": "function getMySeeds() public view returns(uint256){\n    return SafeMath.add(claimedSeeds[msg.sender],getSeedsSinceLastHatch(msg.sender));\n}\n"
+  },
+  {
+   "sig": "calculateSeedBuy(uint256,uint256)",
+   "ok": true,
+   "solidity": "function calculateSeedBuy(uint256 eth,uint256 contractBalance) public view returns(uint256){\n    return calculateTrade(eth,contractBalance,marketSeeds);\n}\n"
+  },
+  {
+   "sig": "hatchSeeds(address)",
+   "ok": true,
+   "solidity": "function hatchSeeds(address ref) public{\n    require(initialized);\n    if(referrals[msg.sender]==0 && referrals[msg.sender]!=msg.sender){\n        referrals[msg.sender]=ref;\n    }\n    uint256 eggsUsed=getMySeeds();\n    uint256 newRice=SafeMath.div(eggsUsed,SEEDS_TO_HATCH_1RICE);\n    hatcheryRice[msg.sender]=SafeMath.add(hatcheryRice[msg.sender],newRice);\n    claimedSeeds[msg.sender]=0;\n    lastHatch[msg.sender]=now;\n\n    claimedSeeds[referrals[msg.sender]]=SafeMath.add(claimedSeeds[referrals[msg.sender]],SafeMath.div(eggsUsed,5));\n\n    marketSeeds=SafeMath.add(marketSeeds,SafeMath.div(eggsUsed,10));\n}\n"
+  },
+  {
+   "sig": "getMyRice()",
+   "ok": true,
+   "solidity": "function getMyRice() public view returns(uint256){\n    return hatcheryRice[msg.sender];\n}\n"
+  },
+  {
+   "sig": "calculateSeedBuySimple(uint256)",
+   "ok": true,
+   "solidity": "function calculateSeedBuySimple(uint256 eth) public view returns(uint256){\n    return calculateSeedBuy(eth,this.balance);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "ceoAddress()",
+  "initialized()",
+  "STARTING_RICE()",
+  "SEEDS_TO_HATCH_1RICE()",
+  "lastHatch(address)",
+  "claimedSeeds(address)",
+  "referrals(address)",
+  "hatcheryRice(address)",
+  "marketSeeds()"
+ ],
+ "seconds": 0.0,
+ "n_calls": 13
+}

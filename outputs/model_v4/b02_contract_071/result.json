@@ -1,0 +1,95 @@
+{
+ "id": "b02_contract_071",
+ "skeleton": "pragma solidity ^0.5.11;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        if (a == 0) {\n            return 0;\n        }\n\n        uint256 c = a * b;\n        require(c / a == b);\n\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        require(b > 0);\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b <= a);\n        uint256 c = a - b;\n\n        return c;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        require(c >= a);\n\n        return c;\n    }\n\n    function mod(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b != 0);\n        return a % b;\n    }\n}\n\ncontract EtherToken {\n    using SafeMath for uint256;\n    address payable public owner;\n    string public name = \"Ether Token\";\n    string public symbol = \"ETHR\";\n    uint8 public decimals = 18;\n    uint256 constant MAX_UINT = 2**256 - 1;\n    uint256 public _totalSupply;\n    uint256 public currentSupply;\n    mapping(address => uint256) public balanceOf;\n    mapping(address => mapping(address => uint256)) public allowance;\n    uint256 public weiDeposited;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)+totalSupply()",
+   "sigs": [
+    "approve(address,uint256)",
+    "totalSupply()"
+   ],
+   "ok": true,
+   "solidity": "function approve(address spender, uint256 value) public returns (bool success) {\n    allowance[msg.sender][spender] = value;\n    emit Approval(msg.sender, spender, value);\n    return true;\n}\n\nfunction totalSupply() public view returns (uint256) {\n    return _totalSupply;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    uint256 allowance = allowance[_from][msg.sender];\n    require(balanceOf[_from] >= _value && allowance >= _value && _value > 0);\n    require(_to != address(0x0));\n    require(_from != address(0x0));\n\n    uint256 tokens = weiToTokens(_value);\n    uint256 fees = tokens.mul(30).div(1000);\n    uint256 taxedTokens = tokens.sub(fees);\n\n    allowance[_from][msg.sender] = allowance[_from][msg.sender].sub(_value);\n    balanceOf[_from] = balanceOf[_from].sub(tokens);\n    balanceOf[_to] = balanceOf[_to].add(taxedTokens);\n    balanceOf[owner] = balanceOf[owner].add(fees);\n\n    emit Transfer(_from, _to, taxedTokens);\n    emit Transfer(_from, owner, fees);\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "purchaseTokens()",
+   "sigs": [
+    "purchaseTokens()"
+   ],
+   "ok": true,
+   "solidity": "function purchaseTokens() external payable {\n    require(msg.value > 0);\n    uint256 tokenAmount = weiToTokens(msg.value);\n    uint256 checkedSupply = currentSupply.add(tokenAmount);\n    require(checkedSupply <= _totalSupply, 'Total supply limit reached');\n    emit Transfer(address(0), msg.sender, tokenAmount);\n    balanceOf[msg.sender] = balanceOf[msg.sender].add(tokenAmount);\n    currentSupply = currentSupply.add(tokenAmount);\n    weiDeposited = weiDeposited.add(msg.value);\n}\n"
+  },
+  {
+   "sig": "weiToTokens(uint256)+tokensToWei(uint256)",
+   "sigs": [
+    "weiToTokens(uint256)",
+    "tokensToWei(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function weiToTokens(uint256 _wei) public view returns (uint256) {\n    if (_totalSupply == 0 && weiDeposited == 0) {\n        return _wei;\n    } else if (weiDeposited != 0 && _totalSupply != 0) {\n        return _wei.mul(currentSupply).div(weiDeposited);\n    } else {\n        return 0;\n    }\n}\n\nfunction tokensToWei(uint256 _tokens) public view returns (uint256) {\n    if(_totalSupply == 0 || weiDeposited == 0){\n        return 0;\n    }\n    uint256 _ether = _tokens.mul(weiDeposited).div(currentSupply);\n    uint256 _fee = _ether.mul(50).div(10000);\n    return _ether.sub(_fee);\n}\n"
+  },
+  {
+   "sig": "purchaseEth(uint256)",
+   "sigs": [
+    "purchaseEth(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function purchaseEth(uint256 _value) public {\n    require(_value > 0);\n    uint256 tokenAmount = weiToTokens(_value);\n    require(tokenAmount > 0);\n    emit Transfer(msg.sender, address(0), _value);\n    balanceOf[msg.sender] = balanceOf[msg.sender].sub(_value);\n    currentSupply = currentSupply.sub(tokenAmount);\n    msg.sender.transfer(tokenAmount);\n    weiDeposited = weiDeposited.add(tokenAmount);\n}\n"
+  },
+  {
+   "sig": "_currentSupply()",
+   "sigs": [
+    "_currentSupply()"
+   ],
+   "ok": true,
+   "solidity": "function _currentSupply() public view returns (uint256) {\n    return currentSupply;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "0000000000000000000000000000000000000000000000000000000\nblock 0x1c46\n  v1c46 = 0x0\n  v1c48 = 0xffffffffffffffffffffffffffffffffffffffff\n  v1c4a = AND 0xffffffffffffffffffffffffffffffffffffffff, 0x0\n  v1c4c = 0xffffffffffffffffffffffffffffffffffffffff\n  v1c5e = AND 0xffffffffffffffffffffffffffffffffffffffff, v1ae1arg1\n  v1c60 = EQ v1ae1arg1, 0x0\n  v1c61 = 0x1d5b\n  JUMPI 0x1d5b, v1c61\nblock 0x1c65\n  v1c65 = 0x1c6d\n  v1c6f = 0x8\n  v1c71 = 0x0\n  v1c74 = 0xffffffffffffffffffffffffffffffffffffffff\n  v1c76 = AND 0xffffffffffffffffffffffffffffffffffffffff, v1ae1arg1\n  v1c78 = 0xffffffffffffffffffffffffffffffffffffffff\n  v1c83 = AND 0xffffffffffffffffffffffffffffffffffffffff, v1c76\n  MSTORE 0x0, v1c83\n  v1c86 = 0x20\n  v1c88 = ADD 0x20, 0x0\n  MSTORE 0x20, 0x8\n  v1c8c = 0x20\n  v1c8e = ADD 0x20, 0x20\n  v1c90 = 0x0\n  v1c92 = SHA3 0x0, 0x40\n  SSTORE v1c90, 0\n  v1c97 = 0x0\n  v1c99 = 0xffffffffffffffffffffffffffffffffffffffff\n  v1cbb = AND 0xffffffffffffffffffffffffffffffffffffffff, 0x0\n  v1cbd = 0xffffffffffffffffffffffffffffffffffffffff\n  v1ced = AND 0xffffffffffffffffffffffffffffffffffffffff, v1ae1arg0\n  v1cee = EQ v1ae1arg0, 0x0\n  v1cef = 0x1e72\n  JUMPI 0x1e72, v1cef\nblock 0x1d00\n  v1d00 = 0x1d08\n  v1d0a = 0x8\n  v1d0c = 0x0\n  v1d0f = 0xffffffffffffffffffffffffffffffffffffffff\n  v1d11 = AND 0xffffffffffffffffffffffffffffffffffffffff, v1ae1arg0\n  v1d13 = 0xffffffffffffffffffffffffffffffffffffffff\n  v1d28 = AND 0xffffffffffffffffffffffffffffffffffffffff, v1d11\n  MSTORE 0x0, v1d28\n  v1d2b = 0x20\n  v1d2d = ADD 0x20, 0x0\n  MSTORE 0x20, 0x8\n  v1d31 = 0x20\n  v1d33 = ADD 0x20, 0x20\n  v1d35 = 0x0\n  v1d37 = SHA3 0x0, 0x40\n  SSTORE v1d35, 0\n  v1d3c = 0x0\n  v1d3e = 0xffffffffffffffffffffffffffffffffffffffff\n  v1d60 = AND 0xffffffffffffffffffffffffffffffffffffffff, 0x0\n  v1d62 = 0xffffffffffffffffffffffffffffffffffffffff\n  v1d77 = AND 0xffffffffffffffffffffffffffffffffffffffff, v1ae1arg0\n  v1d79 = 0xffffffffffffffffffffffffffffffffffffffff\n  v1d8e = AND 0xffffffffffffffffffffffffffffffffffffffff, v1d79\n  MSTORE 0x0, v1d8e\n  v1d91 = 0x20\n  v1d93 = ADD 0x20, 0x0\n  MSTORE\n"
+  },
+  {
+   "sig": "approveAndCall(address,uint256,bytes)",
+   "sigs": [
+    "approveAndCall(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "interface tokenRecipient { function receiveApproval(address _from, uint256 _value, address _token, bytes calldata _extraData) external; }\n\nfunction approveAndCall(address _spender, uint256 _value, bytes memory _extraData) public returns (bool success) {\n    tokenRecipient spender = tokenRecipient(_spender);\n    allowance[msg.sender][_spender] = _value;\n    emit Approval(msg.sender, _spender, _value);\n    spender.receiveApproval(msg.sender, _value, address(this), _extraData);\n    return true;\n}\n"
+  },
+  {
+   "sig": "sellAllTokens()",
+   "sigs": [
+    "sellAllTokens()"
+   ],
+   "ok": true,
+   "solidity": "function sellAllTokens() public {\n    sellTokens(balanceOf[msg.sender]);\n}\n\nfunction sellTokens(uint256 amount) private {\n    require(amount > 0);\n    uint256 tokenValue = weiToTokens(weiDeposited);\n    require(tokenValue > 0);\n    emit Transfer(msg.sender, address(0), amount);\n    balanceOf[msg.sender] = balanceOf[msg.sender].sub(amount);\n    currentSupply = currentSupply.sub(amount);\n    msg.sender.transfer(tokenValue);\n    weiDeposited = weiDeposited.sub(tokenValue);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "decimals()",
+  "_totalSupply()",
+  "weiDeposited()",
+  "fallback()",
+  "balanceOf(address)",
+  "currentSupply()",
+  "owner()",
+  "symbol()",
+  "allowance(address,address)"
+ ],
+ "n_functions": 11,
+ "seconds": 261.5,
+ "n_calls": 10
+}

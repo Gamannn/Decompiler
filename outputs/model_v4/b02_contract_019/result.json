@@ -1,0 +1,165 @@
+{
+ "id": "b02_contract_019",
+ "skeleton": "pragma solidity ^0.4.11;\n\nlibrary SafeMath {\n  function mul(uint256 a, uint256 b) internal constant returns (uint256) {\n    uint256 c = a * b;\n    assert(a == 0 || c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal constant returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal constant returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal constant returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\ncontract MintableToken is StandardToken, Ownable {\n  using SafeMath for uint256;\n  event Mint(address indexed to, uint256 amount);\n  event MintFinished();\n\n  bool public mintingFinished = false;\n\n  modifier canMint() {\n    require(!mintingFinished);\n    _;\n  }\n\n  function mint(address _to, uint256 _amount) onlyOwner canMint returns (bool) {\n    totalSupply = totalSupply.add(_amount);\n    balances[_to] = balances[_to].add(_amount);\n    Mint(_to, _amount);\n    Transfer(0x0, _to, _amount);\n    return true;\n  }\n\n  function finishMinting() onlyOwner returns (bool) {\n    mintingFinished = true;\n    MintFinished();\n    return true;\n  }\n}\n\ncontract StandardToken is ERC20, BasicToken {\n\n  mapping (address => mapping (address => uint256)) allowed;\n\n  function transferFrom(address _from, address _to, uint256 _value) returns (bool) {\n    var _allowance = allowed[_from][msg.sender];\n\n    balances[_to] = balances[_to].add(_value);\n    balances[_from] = balances[_from].sub(_value);\n    allowed[_from][msg.sender] = _allowance.sub(_value);\n    Transfer(_from, _to, _value);\n    return true;\n  }\n\n  function approve(address _spender, uint256 _value) returns (bool) {\n\n    require((_value == 0) || (allowed[msg.sender][_spender] == 0));\n\n    allowed[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n    return true;\n  }\n\n  function allowance(address _owner, address _spender) constant returns (uint256 remaining) {\n    return allowed[_owner][_spender];\n  }\n\n}\n\ncontract ERC20 is ERC20Basic {\n  function allowance(address owner, address spender) constant returns (uint256);\n  function transferFrom(address from, address to, uint256 value) returns (bool);\n  function approve(address spender, uint256 value) returns (bool);\n  event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract BasicToken is ERC20Basic {\n  using SafeMath for uint256;\n\n  mapping(address => uint256) balances;\n\n  function transfer(address _to, uint256 _value) returns (bool) {\n    balances[msg.sender] = balances[msg.sender].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    Transfer(msg.sender, _to, _value);\n    return true;\n  }\n\n  function balanceOf(address _owner) constant returns (uint256 balance) {\n    return balances[_owner];\n  }\n\n}\n\ncontract ERC20Basic {\n  uint256 public totalSupply;\n  function balanceOf(address who) constant returns (uint256);\n  function transfer(address to, uint256 value) returns (bool);\n  event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract ICO is MintableToken, Pausable, Upgradable {\n    using SafeMath for uint;\n    uint public totalSupply = 1000000000 * 1 ether;\n    mapping (address => uint256) balances;\n    mapping (address => mapping (address => uint256)) allowed;\n    address public owner;\n    uint public constant decimals = 18;\n    string public constant name = \"Sovryn\";\n    string public constant symbol = \"SOV\";\n    address public upgradeMaster;\n    address public upgradeAgent;\n    uint public totalUpgraded;\n    address public pauseMaster;\n    uint public pauseEnd;\n    mapping (address => uint) balancesForUpgrade;\n    uint public constant REVISION = 1;\n    uint public bounty;\n    Phase public phase = Phase.PREICO;\n    enum Phase { PREICO, ICO, PAUSE, CLOSED }\n    uint public icoOpeningTime;\n    uint public returnAllowedTime;\n    uint public closingTime;\n    uint public totalProceeds;\n    event Pause();\n    event Unpause();\n    event Create(address indexed creator, uint256 value);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event Upgrade(address indexed from, address indexed to, uint256 value);\n    event BountyTransfer(address indexed from, address indexed to, uint256 value);\n    event Withdraw(address indexed receiver, uint256 value);\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n    modifier onlyUpgradeMaster() {\n      require(msg.sender == upgradeMaster);\n      _;\n    }\n    modifier onlyUpgradeAgent() {\n      require(msg.sender == upgradeAgent);\n      _;\n    }\n    modifier onlyPauseMaster() {\n      require(msg.sender == pauseMaster);\n      _;\n    }\n    modifier atPhase(Phase _phase) {\n      if (phase != _phase) throw;\n      _;\n    }\n    modifier beforeOrAtPhase(Phase _phase) {\n      if (phase > _phase) throw;\n      _;\n    }\n    modifier afterOrAtPhase(Phase _phase) {\n      if (phase < _phase) throw;\n      _;\n    }\n    modifier whenPaused() {\n      require(Pausable.isPaused());\n      _;\n    }\n    modifier whenNotPaused() {\n      require(!Pausable.isPaused());\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "name()",
+   "sigs": [
+    "name()"
+   ],
+   "ok": true,
+   "solidity": "function name() constant returns (string) {\n  return name;\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) whenPaused onlyOwner atPhase(Phase.CLOSED) returns (bool) {\n  return super.approve(_spender, _value);\n}\n"
+  },
+  {
+   "sig": "setPauseMaster(address)",
+   "sigs": [
+    "setPauseMaster(address)"
+   ],
+   "ok": true,
+   "solidity": "function setPauseMaster(address newPauseMaster) onlyOwner external returns (bool) {\n  require(newPauseMaster != address(0));\n  pauseMaster = newPauseMaster;\n  return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "1\nJUMP 0x1d71\nblock 0x1d71\n  TRANSFER _from, _to, _value\n  return true\n}\n```\n"
+  },
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() external returns(bool) {\n  require(now > pauseEnd);\n\n  return super.withdraw();\n}\n"
+  },
+  {
+   "sig": "returnWei()",
+   "sigs": [
+    "returnWei()"
+   ],
+   "ok": true,
+   "solidity": "function returnWei() external onlyOwner afterOrAtPhase(Phase.CLOSED) {\n  require(now > returnAllowedTime);\n\n  owner.transfer(this.balance);\n}\n"
+  },
+  {
+   "sig": "upgrade(uint256)",
+   "sigs": [
+    "upgrade(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function upgrade(uint _value) external {\n  require(upgradeAgent != 0);\n  require(_value > 0);\n  require(balances[msg.sender] > 0);\n\n  balances[msg.sender] = balances[msg.sender].sub(_value);\n  totalSupply = totalSupply.sub(_value);\n  totalUpgraded = totalUpgraded.add(_value);\n\n  Upgrade(msg.sender, upgradeAgent, _value);\n}\n"
+  },
+  {
+   "sig": "decreaseApproval(address,uint256)",
+   "sigs": [
+    "decreaseApproval(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\n"
+  },
+  {
+   "sig": "balanceOf(address)+pause()",
+   "sigs": [
+    "balanceOf(address)",
+    "pause()"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) constant returns (uint256 balance) {\n  return balances[_owner];\n}\n\nfunction pause() onlyPauseMaster whenNotPaused returns (bool) {\n  pauseEnd = now + 1 weeks;\n  Pausable.pause();\n  return true;\n}\n"
+  },
+  {
+   "sig": "symbol()",
+   "sigs": [
+    "symbol()"
+   ],
+   "ok": true,
+   "solidity": "function symbol() constant returns (string) {\n  return symbol;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "f, 0x19f0\nblock 0x19f0\n  v19f1 = 0x0\n  v19f5 = LEQ v19f0arg0, v19f0arg1\n  v19f6 = 0x19f9\n  JUMPI 0x19f9, v19f6\nblock 0x19f7\n  v19f7 = 0x0\n  REVERT 0x0, 0x0\nblock 0x19f9\n  v19f9 = v19f0arg0\n  v19fa = v19f0arg1\n  v19fb = v19f0arg0.add(v19f0arg1)\n  v19fc = v19f0arg0.sub(v19f0arg1)\n  v19fd = v19f0arg0.mul(v19f0arg1)\n  v19fe = v19f0arg0.div(v19f0arg1)\n  return v19f9\n}\n\nfunction 0x18c5(v18c5arg0, v18c5arg1, v18c5arg2) private {\nblock 0x18c5\n  v18c6 = 0x0\n  v18ca = GT v18c5arg0, v18c5arg1\n  v18cb = 0x18ce\n  JUMPI 0x18ce, v18cb\nblock 0x18cc\n  v18cc = 0x0\n  REVERT 0x0, 0x0\nblock 0x18ce\n  v18ce = v18c5arg0\n  v18cf = v18c5arg1\n  v18d0 = v18c5arg0.add(v18c5arg1)\n  v18d1 = v18c5arg0.sub(v18c5arg1)\n  v18d2 = v18c5arg0.mul(v18c5arg1)\n  v18d3 = v18c5arg0.div(v18c5arg1)\n  return v18ce\n}\n\nfunction 0x19f0(v19f0arg0, v19f0arg1, v19f0arg2) private {\nblock 0x19f0\n  v19f1 = 0x0\n  v19f5 = GT v19f0arg0, v19f0arg1\n  v19f6 = 0x19f9\n  JUMPI 0x19f9, v19f6\nblock 0x19f7\n  v19f7 = 0x0\n  REVERT 0x0, 0x0\nblock 0x19f9\n  v19f9 = v19f0arg0\n  v19fa = v19f0arg1\n  v19fb = v19f0arg0.add(v19f0arg1)\n  v19fc = v19f0arg0.sub(v19f0arg1)\n  v19fd = v19f0arg0.mul(v19f0arg1)\n  v19fe = v19f0arg0.div(v19f0arg1)\n  return v19f9\n}\n\nfunction 0x18c5(v18c5arg0, v18c5arg1, v18c5arg2) private {\nblock 0x18c5\n  v18c6 = 0x0\n  v18ca = GT v18c5arg0, v18c5arg1\n  v18cb = 0x18ce\n  JUMPI 0x18ce, v18cb\nblock 0x18cc\n  v18cc = 0x0\n  REVERT 0x0, 0x0\nblock 0x18ce\n  v18ce = v18c5arg0\n  v18cf = v18c5arg1\n  v18d0 = v18c5arg0.add(v18c5arg1)\n  v18d1 = v18c5\n"
+  },
+  {
+   "sig": "setUpgradeAgent(address,uint32)",
+   "sigs": [
+    "setUpgradeAgent(address,uint32)"
+   ],
+   "ok": true,
+   "solidity": "\n"
+  },
+  {
+   "sig": "setBounty(address)",
+   "sigs": [
+    "setBounty(address)"
+   ],
+   "ok": true,
+   "solidity": "function setBounty(address _addr) onlyOwner external returns (bool) {\n  require(_addr != address(0));\n  bounty = _addr;\n  return true;\n}\n"
+  },
+  {
+   "sig": "increaseApproval(address,uint256)",
+   "sigs": [
+    "increaseApproval(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function increaseApproval (address _spender, uint _addedValue)\n  onlyPauseMaster\n  returns (bool success) {\n  return super.increaseApproval(_spender, _addedValue);\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)+create()",
+   "sigs": [
+    "allowance(address,address)",
+    "create()"
+   ],
+   "ok": true,
+   "solidity": "```solidity\nfunction allowance(address _owner, address _spender) constant returns (uint256 remaining) {\n  return allowed[_owner][_spender];\n}\n\nfunction create() payable returns(bool success) {\n  if (msg.value == 0) throw;\n  uint tokens;\n  uint weiAmount = msg.value;\n  uint bonusTokens = 0;\n  uint bountyTokens = 0;\n  uint referralBonusTokens = 0;\n  uint referrerBonusTokens = 0;\n  address referrer = 0x0;\n  address sender = msg.sender;\n  if (now >= preIcoOpeningTime && now < 1514736000) {\n    if (weiAmount >= 0.001 ether) {\n      tokens = weiAmount.mul(1000);\n      bonusTokens = weiAmount.mul(100);\n      if (referralBonusTokens > 0) {\n        referrerBonusTokens = weiAmount.mul(10);\n      }\n    } else if (weiAmount >= 0.0005 ether) {\n      tokens = weiAmount.mul(1000);\n      bonusTokens = weiAmount.mul(100);\n      if (referralBonusTokens > 0) {\n        referrerBonusTokens = weiAmount.mul(10);\n      }\n    } else if (weiAmount >= 0.0001 ether) {\n      tokens = weiAmount.mul(1000);\n      bonusTokens = weiAmount.mul(100);\n      if (referralBonusTokens > 0) {\n        referrerBonusTokens = weiAmount.mul(10);\n      }\n    } else if (weiAmount >= 0.00001 ether) {\n      tokens = weiAmount.mul(1000);\n      bonusTokens = weiAmount.mul(100);\n      if (referralBonusTokens > 0) {\n        referrerBonusTokens = weiAmount.mul(10);\n      }\n    }\n  } else if (now >= icoOpeningTime && now < 1517414400) {\n    if (weiAmount >= 0.001 ether) {\n      tokens = weiAmount.mul(1000);\n      bonusTokens = weiAmount.mul(100);\n      if (referralBonusTokens > 0) {\n        referrerBonusTokens = weiAmount.mul(10);\n      }\n    } else if (weiAmount >= 0.0005 ether) {\n      tokens = weiAmount.mul(1000);\n      bonusTokens = weiAmount.mul(100);\n      if (referralBonusTokens > 0) {\n        referrerBonusTokens = weiAmount.mul(10);\n      }\n    } else if (weiAmount >= 0.0001 ether) {\n      tokens = weiAmount.mul(1000);\n      bonusTokens = weiAmount.mul(100);\n      if (referralBonusTokens > 0) {\n        referrerBonusTokens = weiAmount.mul(10);\n      }\n    } else if (weiAmount >= 0.00001 ether) {\n      tokens = weiAmount.mul(1000);\n      bonusTokens = weiAmount.mul(100);\n      if (referralBonusTokens > 0) {\n        referrerBonusTokens = weiAmount.mul(10);\n      }\n    }\n  } else {\n    throw;\n  }\n  if (referrerBonusTokens > 0) {\n    referralBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referralBonusTokens.div(100).mul(10);\n    referrerBonusTokens = referral\n"
+  },
+  {
+   "sig": "transferOwnership(address)+preIcoOpeningTime()",
+   "sigs": [
+    "transferOwnership(address)",
+    "preIcoOpeningTime()"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) onlyOwner {\n  require(newOwner != address(0));\n  OwnershipTransferred(owner, newOwner);\n  owner = newOwner;\n}\n\nfunction preIcoOpeningTime() constant returns (uint) {\n  return icoOpeningTime;\n}\n"
+  },
+  {
+   "sig": "setUpgradeMaster(address)",
+   "sigs": [
+    "setUpgradeMaster(address)"
+   ],
+   "ok": true,
+   "solidity": "function setUpgradeMaster(address master) external onlyOwner {\n  require(master != 0);\n  upgradeMaster = master;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "totalSupply()",
+  "icoOpeningTime()",
+  "decimals()",
+  "closingTime()",
+  "upgradeAgent()",
+  "upgradeMaster()",
+  "owner()",
+  "bounty()",
+  "phase()",
+  "pauseMaster()",
+  "totalUpgraded()",
+  "pauseEnd()",
+  "REVISION()",
+  "totalProceeds()",
+  "returnAllowedTime()"
+ ],
+ "n_functions": 20,
+ "seconds": 746.2,
+ "n_calls": 18
+}

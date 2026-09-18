@@ -1,0 +1,81 @@
+{
+ "id": "b02_contract_117",
+ "skeleton": "pragma solidity ^0.4.21;\n\ncontract ECR20HoneycombToken {\n    address public owner;\n    bool public ownershipTransferAllowed = false;\n    string public name = \"Honeycomb\";\n    string public symbol = \"COMB\";\n    uint8 public decimals = 18;\n    uint256 private tokenFactor = 10 ** uint256(decimals);\n    uint256 private initialBuyPrice = 3141592650000000000000;\n    uint256 private buyConst1 = 10000 * tokenFactor;\n    uint256 private buyConst2 = 4;\n    uint256 public minimumPayout = 1000000000000000;\n    uint256 public totalSupply;\n    uint256 public sellPrice;\n    uint256 public buyPrice;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "ok": true,
+   "solidity": "function () payable public {\n buy();\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public\n    returns (bool success) {\n    allowance[msg.sender][_spender] = _value;\n    return true;\n}\n"
+  },
+  {
+   "sig": "save(uint256)",
+   "ok": true,
+   "solidity": "function save(uint256 amount) public onlyOwner {\n    require( amount >= minimumPayout );\n    owner.transfer( amount);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    require(_value <= allowance[_from][msg.sender]);\n    allowance[_from][msg.sender] -= _value;\n    _transfer(_from, _to, _value);\n    return true;\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n\n    require(_to != 0x0);\n\n    require(balanceOf[_from] >= _value);\n\n    require(balanceOf[_to] + _value > balanceOf[_to]);\n\n    uint previousBalances = balanceOf[_from] + balanceOf[_to];\n\n    balanceOf[_from] -= _value;\n\n    balanceOf[_to] += _value;\n    emit Transfer(_from, _to, _value);\n\n    assert(balanceOf[_from] + balanceOf[_to] == previousBalances);\n}\n"
+  },
+  {
+   "sig": "setMinimumPayout(uint256)",
+   "ok": true,
+   "solidity": "function setMinimumPayout(uint256 amount) public onlyOwner {\nminimumPayout = amount;\n  }\n"
+  },
+  {
+   "sig": "restore(uint256)",
+   "ok": true,
+   "solidity": "function restore(uint256 amount) public onlyOwner {\n    uint256 newPrice = _newPrice(balanceOf[this] + amount);\n    _transfer(owner, this, amount );\n    _setPrices( newPrice );\n}\n\nfunction _newPrice(uint256 tokenLeft) internal view returns (uint256 newPrice) {\n    newPrice = initialBuyPrice\n        * ( tokenLeft * buyConst1 )\n        / ( totalSupply*buyConst1 + totalSupply*tokenLeft/buyConst2 - tokenLeft*tokenLeft/buyConst2 );\n    return newPrice;\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n\n    require(_to != 0x0);\n\n    require(balanceOf[_from] >= _value);\n\n    require(balanceOf[_to] + _value > balanceOf[_to]);\n\n    uint previousBalances = balanceOf[_from] + balanceOf[_to];\n\n    balanceOf[_from] -= _value;\n\n    balanceOf[_to] += _value;\n    emit Transfer(_from, _to, _value);\n\n    assert(balanceOf[_from] + balanceOf[_to] == previousBalances);\n}\n\nfunction _setPrices(uint256 newPrice) internal {\n    buyPrice = newPrice;\n    sellPrice = buyPrice * 141421356 / 100000000;\n}\n"
+  },
+  {
+   "sig": "buy()",
+   "ok": true,
+   "solidity": "function buy() payable public returns (uint256 amountToken){\n    amountToken = msg.value * buyPrice / tokenFactor;\n    uint256 newPrice = _newPrice(balanceOf[this] - amountToken);\n    require( (2*newPrice) > sellPrice);\n    _transfer(this, msg.sender, amountToken);\n    _setPrices( newPrice );\n    return amountToken;\n}\n\nfunction _newPrice(uint256 tokenLeft) internal view returns (uint256 newPrice) {\n    newPrice = initialBuyPrice\n        * ( tokenLeft * buyConst1 )\n        / ( totalSupply*buyConst1 + totalSupply*tokenLeft/buyConst2 - tokenLeft*tokenLeft/buyConst2 );\n    return newPrice;\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n\n    require(_to != 0x0);\n\n    require(balanceOf[_from] >= _value);\n\n    require(balanceOf[_to] + _value > balanceOf[_to]);\n\n    uint previousBalances = balanceOf[_from] + balanceOf[_to];\n\n    balanceOf[_from] -= _value;\n\n    balanceOf[_to] += _value;\n    emit Transfer(_from, _to, _value);\n\n    assert(balanceOf[_from] + balanceOf[_to] == previousBalances);\n}\n\nfunction _setPrices(uint256 newPrice) internal {\n    buyPrice = newPrice;\n    sellPrice = buyPrice * 141421356 / 100000000;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public {\n    if ( _to  == address(this) )\n    {\n      sell(_value);\n    }\n    else\n    {\n      _transfer(msg.sender, _to, _value);\n    }\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n\n    require(_to != 0x0);\n\n    require(balanceOf[_from] >= _value);\n\n    require(balanceOf[_to] + _value > balanceOf[_to]);\n\n    uint previousBalances = balanceOf[_from] + balanceOf[_to];\n\n    balanceOf[_from] -= _value;\n\n    balanceOf[_to] += _value;\n    emit Transfer(_from, _to, _value);\n\n    assert(balanceOf[_from] + balanceOf[_to] == previousBalances);\n}\n"
+  },
+  {
+   "sig": "allowTransferOwnership(bool)",
+   "ok": true,
+   "solidity": "function allowTransferOwnership(bool flag ) public onlyOwner {\n  ownershipTransferAllowed = flag;\n}\n"
+  },
+  {
+   "sig": "approveAndCall(address,uint256,bytes)",
+   "ok": true,
+   "solidity": "interface tokenRecipient { function receiveApproval(address _from, uint256 _value, address _token, bytes _extraData) external; }\n\nfunction approveAndCall(address _spender, uint256 _value, bytes _extraData) public returns (bool success) {\n    tokenRecipient spender = tokenRecipient(_spender);\n    if (approve(_spender, _value)) {\n        spender.receiveApproval(msg.sender, _value, this, _extraData);\n        return true;\n    }\n}\n"
+  },
+  {
+   "sig": "sell(uint256)",
+   "ok": true,
+   "solidity": "function sell(uint256 amountToken) public returns (uint256 revenue){\n    revenue = amountToken * tokenFactor / sellPrice;\n    require( revenue >= minimumPayout );\n    uint256 newPrice = _newPrice(balanceOf[this] + amountToken);\n    require( newPrice < sellPrice );\n    _transfer(msg.sender, this, amountToken);\n    _setPrices( newPrice );\n    msg.sender.transfer(revenue);\n    return revenue;\n}\n\nfunction _newPrice(uint256 tokenLeft) internal view returns (uint256 newPrice) {\n    newPrice = initialBuyPrice\n        * ( tokenLeft * buyConst1 )\n        / ( totalSupply*buyConst1 + totalSupply*tokenLeft/buyConst2 - tokenLeft*tokenLeft/buyConst2 );\n    return newPrice;\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n\n    require(_to != 0x0);\n\n    require(balanceOf[_from] >= _value);\n\n    require(balanceOf[_to] + _value > balanceOf[_to]);\n\n    uint previousBalances = balanceOf[_from] + balanceOf[_to];\n\n    balanceOf[_from] -= _value;\n\n    balanceOf[_to] += _value;\n    emit Transfer(_from, _to, _value);\n\n    assert(balanceOf[_from] + balanceOf[_to] == previousBalances);\n}\n\nfunction _setPrices(uint256 newPrice) internal {\n    buyPrice = newPrice;\n    sellPrice = buyPrice * 141421356 / 100000000;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n    require( newOwner != 0x0 );\n    require( ownershipTransferAllowed );\n    owner = newOwner;\n    ownershipTransferAllowed = false;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "minimumPayout()",
+  "decimals()",
+  "sellPrice()",
+  "balanceOf(address)",
+  "buyPrice()",
+  "owner()",
+  "symbol()",
+  "ownershipTransferAllowed()",
+  "allowance(address,address)"
+ ],
+ "seconds": 0.0,
+ "n_calls": 12
+}

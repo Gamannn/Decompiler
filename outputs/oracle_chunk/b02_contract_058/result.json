@@ -1,0 +1,97 @@
+{
+ "id": "b02_contract_058",
+ "skeleton": "pragma solidity^0.4.24;\n\ncontract DSAuthority {\n    function canCall(\n        address src, address dst, bytes4 sig\n    ) public view returns (bool);\n}\n\ncontract NicknameRegistrar {\n    DSAuthority  public  authority;\n    address      public  owner;\n    uint public namePrice = 10 finney;\n    mapping (address => string) public names;\n    mapping (bytes32 => address) internal _addresses;\n    mapping (address => string) public pendingNameTransfers;\n    mapping (bytes32 => bool) internal _inTransfer;\n    event LogSetAuthority (address indexed authority);\n    event LogSetOwner     (address indexed owner);\n    event NameSet(address addr, string name);\n    event NameUnset(address addr);\n    event NameTransferRequested(address from, address to, string name);\n    event NameTransferAccepted(address by, string name);\n    modifier auth {\n        require(isAuthorized(msg.sender, msg.sig));\n        _;\n    }\n    modifier onlyUniqueName(string name) {\n        require(!nameTaken(name), \"Name taken!\");\n        _;\n    }\n    modifier onlyPaid() {\n        require(msg.value >= namePrice, \"Not enough value sent!\");\n        _;\n    }\n    modifier limitedLength(string s) {\n        require(bytes(s).length <= 32, \"Name too long!\");\n        require(bytes(s).length >= 1, \"Name too short!\");\n        _;\n    }\n    function isAuthorized(address src, bytes4 sig) internal view returns (bool) {\n        if (src == address(this)) {\n            return true;\n        } else if (src == owner) {\n            return true;\n        } else if (authority == DSAuthority(0)) {\n            return false;\n        } else {\n            return authority.canCall(src, this, sig);\n        }\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "transferMyName(address)",
+   "sigs": [
+    "transferMyName(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferMyName(address to) public payable onlyPaid {\n    require(hasName(msg.sender), \"You don't have a name to transfer!\");\n    pendingNameTransfers[to] = names[msg.sender];\n    _inTransfer[stringToBytes32(names[msg.sender])] = true;\n\n    emit NameTransferRequested(msg.sender, to, names[msg.sender]);\n    names[msg.sender] = \"\";\n}\n\nfunction stringToBytes32(string memory source) internal pure returns (bytes32 result) {\n    bytes memory tempEmptyStringTest = bytes(source);\n    if (tempEmptyStringTest.length == 0) {\n        return 0x0;\n    }\n\n    assembly {\n        result := mload(add(source, 32))\n    }\n}\n"
+  },
+  {
+   "sig": "setAuthority(address)",
+   "sigs": [
+    "setAuthority(address)"
+   ],
+   "ok": true,
+   "solidity": "function setAuthority(DSAuthority authority_)\n    public\n    auth\n{\n    authority = authority_;\n    emit LogSetAuthority(authority);\n}\n"
+  },
+  {
+   "sig": "nameTaken(string)",
+   "sigs": [
+    "nameTaken(string)"
+   ],
+   "ok": true,
+   "solidity": "function nameTaken(string name) public view returns(bool) {\n    return _addresses[stringToBytes32(name)] != address(0x0) ||\n    _inTransfer[stringToBytes32(name)];\n}\n\nfunction stringToBytes32(string memory source) internal pure returns (bytes32 result) {\n    bytes memory tempEmptyStringTest = bytes(source);\n    if (tempEmptyStringTest.length == 0) {\n        return 0x0;\n    }\n\n    assembly {\n        result := mload(add(source, 32))\n    }\n}\n"
+  },
+  {
+   "sig": "getMoney()",
+   "sigs": [
+    "getMoney()"
+   ],
+   "ok": true,
+   "solidity": "function getMoney() public auth {\n    owner.transfer(address(this).balance);\n}\n"
+  },
+  {
+   "sig": "acceptNameTranfer()",
+   "sigs": [
+    "acceptNameTranfer()"
+   ],
+   "ok": true,
+   "solidity": "function acceptNameTranfer() public\nlimitedLength(pendingNameTransfers[msg.sender]) {\n    names[msg.sender] = pendingNameTransfers[msg.sender];\n    _addresses[stringToBytes32(pendingNameTransfers[msg.sender])] = msg.sender;\n\n    _inTransfer[stringToBytes32(pendingNameTransfers[msg.sender])] = false;\n    pendingNameTransfers[msg.sender] = \"\";\n    emit NameTransferAccepted(msg.sender, names[msg.sender]);\n}\n\nfunction stringToBytes32(string memory source) internal pure returns (bytes32 result) {\n    bytes memory tempEmptyStringTest = bytes(source);\n    if (tempEmptyStringTest.length == 0) {\n        return 0x0;\n    }\n\n    assembly {\n        result := mload(add(source, 32))\n    }\n}\n"
+  },
+  {
+   "sig": "hasName(address)",
+   "sigs": [
+    "hasName(address)"
+   ],
+   "ok": true,
+   "solidity": "function hasName(address addr) public view returns(bool) {\n    return bytes(names[addr]).length > 0;\n}\n"
+  },
+  {
+   "sig": "addresses(string)",
+   "sigs": [
+    "addresses(string)"
+   ],
+   "ok": true,
+   "solidity": "function addresses(string name) public view returns(address) {\n    return _addresses[stringToBytes32(name)];\n}\n\nfunction stringToBytes32(string memory source) internal pure returns (bytes32 result) {\n    bytes memory tempEmptyStringTest = bytes(source);\n    if (tempEmptyStringTest.length == 0) {\n        return 0x0;\n    }\n\n    assembly {\n        result := mload(add(source, 32))\n    }\n}\n"
+  },
+  {
+   "sig": "setMyName(string)",
+   "sigs": [
+    "setMyName(string)"
+   ],
+   "ok": true,
+   "solidity": "function setMyName(string newName) public payable\nonlyUniqueName(newName)\nlimitedLength(newName)\nonlyPaid\n{\n    names[msg.sender] = newName;\n    _addresses[stringToBytes32(newName)] = msg.sender;\n    emit NameSet(msg.sender, newName);\n}\n\nfunction stringToBytes32(string memory source) internal pure returns (bytes32 result) {\n    bytes memory tempEmptyStringTest = bytes(source);\n    if (tempEmptyStringTest.length == 0) {\n        return 0x0;\n    }\n\n    assembly {\n        result := mload(add(source, 32))\n    }\n}\n"
+  },
+  {
+   "sig": "unsetMyName()",
+   "sigs": [
+    "unsetMyName()"
+   ],
+   "ok": true,
+   "solidity": "function unsetMyName() public {\n    _addresses[stringToBytes32(names[msg.sender])] = address(0x0);\n    names[msg.sender] = \"\";\n    emit NameUnset(msg.sender);\n}\n\nfunction stringToBytes32(string memory source) internal pure returns (bytes32 result) {\n    bytes memory tempEmptyStringTest = bytes(source);\n    if (tempEmptyStringTest.length == 0) {\n        return 0x0;\n    }\n\n    assembly {\n        result := mload(add(source, 32))\n    }\n}\n"
+  },
+  {
+   "sig": "setOwner(address)",
+   "sigs": [
+    "setOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function setOwner(address owner_)\n    public\n    auth\n{\n    owner = owner_;\n    emit LogSetOwner(owner);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "pendingNameTransfers(address)",
+  "names(address)",
+  "owner()",
+  "namePrice()",
+  "authority()",
+  "fallback()"
+ ],
+ "n_functions": 10,
+ "seconds": 0.0,
+ "n_calls": 10
+}

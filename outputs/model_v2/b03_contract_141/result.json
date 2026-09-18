@@ -1,0 +1,69 @@
+{
+ "id": "b03_contract_141",
+ "skeleton": "```solidity\npragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC20 is Ownable {\n    using SafeMath for uint256;\n    mapping (address => uint256) balances;\n    mapping (address => mapping (address => uint256)) allowed;\n    uint256 totalSupply_;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    function totalSupply() public view returns (uint256) {\n        return totalSupply_;\n    }\n    function balanceOf(address _owner) public view returns (uint256) {\n        return balances[_owner];\n    }\n    function transfer(address _to, uint256 _value) public returns (bool) {\n        require(_to != address(0));\n        require(_value <= balances[msg.sender]);\n\n        balances[msg.sender] = balances[msg.sender].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        emit Transfer(msg.sender, _to, _value);\n        return true;\n    }\n    function allowance(address _owner, address _spender) public view returns (uint256) {\n        return allowed[_owner][_spender];\n    }\n    function approve(address _spender, uint256 _value) public returns (bool) {\n        require((_value == 0) || (allowed[msg.sender][_spender] == 0));\n\n        allowed[msg.sender][_spender] = _value;\n        emit Approval(msg.sender, _spender, _value);\n        return true;\n    }\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n        require(_to != address(0));\n        require(_value <= balances[_from]);\n        require(_value <= allowed[_from][msg.sender]);\n\n        balances[_from] = balances[_from].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n        emit Transfer(_from, _to, _value);\n        return true;\n    }\n}\n\ncontract ERC721 is Ownable {\n    using SafeMath for uint256;\n    mapping (address => uint256[]) private ownedTokens;\n    mapping (uint256 => address) private tokenIndexToOwner;\n    mapping (uint256 => address) public operatorApprovals;\n    mapping (uint256 => address) public approvedAddresses;\n    mapping (uint256 => bool) public exists;\n    uint256[] allTokens;\n    event Transfer(address from, address to, uint256 tokenId);\n    event Approval(address owner, address approved, uint256 tokenId);\n    event ApprovalForAll(address owner, address operator, bool approved);\n    function totalSupply() public view returns (uint256) {\n        return allTokens.length;\n    }\n    function balanceOf(address _owner) public view returns (uint256) {\n        return ownedTokens[_owner].length;\n    }\n    function ownerOf(uint256 _tokenId) external view returns (address) {\n        address owner = tokenIndexToOwner[_tokenId];\n        require(owner != address(0));\n        return owner;\n    }\n    function tokensOfOwner(address _owner) external view returns (uint256[]) {\n        return ownedTokens[_owner];\n    }\n    function transfer(address _to, uint256 _tokenId) external payable {\n        require(isApprovedOrOwner(msg.sender, _tokenId));\n        clearApprovalAndTransfer(msg.sender, _to, _tokenId);\n    }\n    function approve(address _to, uint256 _tokenId) external payable {\n        address owner = ownerOf(_tokenId);\n        require(_to != owner);\n        require(msg.sender == owner || isApprovedForAll(owner, msg.sender));\n        if (getApproved(_tokenId) != _to) {\n            require(_to != address(0));\n            require(approvedAddresses[_tokenId] != _to);\n            require(operatorApprovals[owner] != _to);\n\n            if (approvedAddresses[_tokenId] != address(0)) {\n                clearApproval(owner, _tokenId);\n            }\n\n            if (_to != address(0)) {\n                if (operatorApprovals[owner] != _to) {\n                    require(approvedAddresses[_tokenId] == address(0));\n                    setApprovalForAll(owner, _to, false);\n                }\n                approvedAddresses[_tokenId] = _to;\n            }\n            emit Approval(owner, _to, _tokenId);\n        }\n    }\n    function setApprovalForAll(address _to, bool _approved) external payable {\n        require(_to != msg.sender);\n        operatorApprovals[msg.sender] = _approved;\n        emit ApprovalForAll(msg.sender, _to, _approved);\n    }\n    function getApproved(uint256 _tokenId) public view returns (address) {\n        return approvedAddresses[_tokenId];\n    }\n    function isApprovedForAll(address _owner, address _operator) public view returns (bool) {\n        return operatorApprovals[_owner] == _operator;\n    }\n    function isApprovedOrOwner(address _spender, uint256 _tokenId) internal view returns (bool) {\n        address owner = ownerOf(_tokenId);\n        return _spender == owner || getApproved(_tokenId) == _spender || isApprovedForAll(owner, _spender);\n    }\n    function clearApproval(address _owner, uint256 _tokenId) internal {\n        require(ownerOf(_tokenId) == _owner);\n        if (approvedAddresses[_tokenId] != address(0)) {\n            delete approvedAddresses[_tokenId];\n            emit Approval(_owner, address(0), _tokenId);\n        }\n    }\n    function clearApprovalAndTransfer(address _from, address _to, uint256 _tokenId) internal {\n        require(isApprovedOrOwner(msg.sender, _tokenId));\n        clearApproval(_from, _tokenId);\n        removeToken(_from, _tokenId);\n        addToken(_to, _tokenId);\n        emit Transfer(_from, _to, _tokenId);\n    }\n   \n",
+ "functions": [
+  {
+   "sig": "withdrawBoth(uint256,uint256)",
+   "ok": true,
+   "solidity": "function withdrawBoth(uint256 _etherAmount, uint256 _tokenAmount) public {\n    require(msg.sender == owner);\n    ERC20 erc20 = ERC20(tokenAddress);\n    require(_tokenAmount <= erc20.balanceOf(this));\n    require(_etherAmount <= address(this).balance);\n    msg.sender.transfer(_etherAmount);\n    erc20.transfer(msg.sender, _tokenAmount);\n}\n"
+  },
+  {
+   "sig": "depositBoth(uint256)",
+   "ok": true,
+   "solidity": "function depositBoth(uint256 amount) public {\n    require(msg.sender == owner);\n    ERC20(token).transferFrom(msg.sender, address(this), amount);\n}\n"
+  },
+  {
+   "sig": "limitSell(uint256,uint256)",
+   "ok": true,
+   "solidity": " v7b2\n```\n"
+  },
+  {
+   "sig": "calcSELLoffer(uint256)",
+   "ok": true,
+   "solidity": "function calcSELLoffer(uint256 _amount) public view returns (uint256) {\n    uint256 etherBalance = address(this).balance;\n    uint256 tokenPrice = ERC20(tokenContractAddress).totalSupply();\n    require(etherBalance > 0 && tokenPrice > 0);\n    uint256 offer = _amount.add(tokenPrice);\n    require(offer < tokenPrice);\n    uint256 spread = offer.mul(etherBalance).div(tokenPrice);\n    return spread.mul((1000 - spreadPercent)).div(1000);\n}\n"
+  },
+  {
+   "sig": "moveERC20Tokens(address,address,uint256)",
+   "ok": true,
+   "solidity": "function moveERC20Tokens(address _tokenContract, address _to, uint256 _amount) public {\n    require(msg.sender == owner);\n    ERC20(_tokenContract).transfer(_to, _amount);\n}\n"
+  },
+  {
+   "sig": "setSpread(uint256)",
+   "ok": true,
+   "solidity": "function setSpread(uint256 _spread) public {\n    require(msg.sender == owner);\n    require(_spread <= 50);\n    spread = _spread;\n}\n"
+  },
+  {
+   "sig": "limitBuy(uint256)",
+   "ok": true,
+   "solidity": " 0x0: PUSH 0x0\n  0x1: PUSH 0x0\n  0x2: PUSH 0x0\n  0x3: PUSH 0x0\n  0x4: PUSH 0x0\n  0x5: PUSH 0x0\n  0x6: PUSH 0x0\n  0x7: PUSH 0x0\n  0x8: PUSH 0x0\n  0x9: PUSH 0x0\n  0xa: PUSH 0x0\n  0xb: PUSH 0x0\n  0xc: PUSH 0x0\n  0xd: PUSH 0x0\n  0xe: PUSH 0x0\n  0xf: PUSH 0x0\n  0x10: PUSH 0x0\n  0x11: PUSH 0x0\n  0x12: PUSH 0x0\n  0x13: PUSH 0x0\n  0x14: PUSH 0x0\n  0x15: PUSH 0x0\n  0x16: PUSH 0x0\n  0x17: PUSH 0x0\n  0x18: PUSH 0x0\n  0x19: PUSH 0x0\n  0x1a: PUSH 0x0\n  0x1b: PUSH 0x0\n  0x1c: PUSH 0x0\n  0x1d: PUSH 0x0\n  0x1e: PUSH 0x0\n  0x1f: PUSH 0x0\n  0x20: PUSH 0x0\n  0x21: PUSH 0x0\n  0x22: PUSH 0x0\n  0x23: PUSH 0x0\n  0x24: PUSH 0x0\n  0x25: PUSH 0x0\n  0x26: PUSH 0x0\n  0x27: PUSH 0x0\n  0x28: PUSH 0x0\n  0x29: PUSH 0x0\n  0x2a: PUSH 0x0\n  0x2b: PUSH 0x0\n  0x2c: PUSH 0x0\n  0x2d: PUSH 0x0\n  0x2e: PUSH 0x0\n  0x2f: PUSH 0x0\n  0x30: PUSH 0x0\n  0x31: PUSH 0x0\n  0x32: PUSH 0x0\n  0x33: PUSH 0x0\n  0x34: PUSH 0x0\n  0x35: PUSH 0x0\n  0x36: PUSH 0x0\n  0x37: PUSH 0x0\n  0x38: PUSH 0x0\n  0x39: PUSH 0x0\n  0x3a: PUSH 0x0\n  0x3b: PUSH 0x0\n  0x3c: PUSH 0x0\n  0x3d: PUSH 0x0\n  0x3e: PUSH 0x0\n  0x3f: PUSH 0x0\n  0x40: PUSH 0x0\n  0x41: PUSH 0x0\n  0x42: PUSH 0x0\n  0x43: PUSH 0x0\n  0x44: PUSH 0x0\n  0x45: PUSH 0x0\n  0x46: PUSH 0x0\n  0x47: PUSH 0x0\n  0x48: PUSH 0x0\n  0x49: PUSH 0x0\n  0x4a: PUSH 0x0\n  0x4b: PUSH 0x0\n  0x4c: PUSH 0x0\n  0x4d: PUSH 0x0\n  0x4e: PUSH 0x0\n  0x4f: PUSH 0x0\n  0x50:\n"
+  },
+  {
+   "sig": "moveERC721Tokens(address,address,uint256)",
+   "ok": true,
+   "solidity": "function moveERC721Tokens(address _tokenContract, address _to, uint256 _tokenId) public {\n    require(_tokenContract == address(this));\n    ERC721(_tokenContract).transfer(_to, _tokenId);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "ok": true,
+   "solidity": "function () external payable {}\n"
+  },
+  {
+   "sig": "calcBUYoffer(uint256,uint256)",
+   "ok": true,
+   "solidity": "function calcBUYoffer(uint256 _amount, uint256 _price) public view returns (uint256) {\n    require(this.balance > _amount);\n    uint256 etherBalance = address(this).balance.sub(_amount);\n    uint256 offer = ERC20(tokenAddress).totalSupply().mul(etherBalance).div(ERC20(tokenAddress).totalSupply().sub(_amount)).sub(spread);\n    return offer;\n}\n"
+  },
+  {
+   "sig": "setOwner(address)",
+   "ok": true,
+   "solidity": "function setOwner(address newOwner) public {\n    require(newOwner != address(this));\n    owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "moveEther(address,uint256)",
+   "ok": true,
+   "solidity": "function moveEther(address _to, uint256 _amount) public {\n    require(msg.sender == owner);\n    require(_amount <= address(this).balance);\n    _to.transfer(_amount);\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "seconds": 399.5,
+ "n_calls": 13
+}

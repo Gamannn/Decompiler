@@ -1,0 +1,31 @@
+{
+ "id": "b02_contract_160",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract DepositWithdrawal {\n    address public authorizer;\n    mapping(address => uint256) public authorizations;\n    event AuthorizationGranted(address indexed grantee, uint256 amount);\n    event Withdrawal(address indexed recipient, uint256 amount);\n    modifier onlyAuthorized(uint256 amount) {\n        require(authorizations[msg.sender] >= amount);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "authorize(address,uint256)",
+   "ok": true,
+   "solidity": "function authorize(address grantee, uint256 amount) public payable {\n    require(msg.sender == authorizer);\n    require(this.balance < amount);\n\n    authorizations[grantee] = amount;\n}\n"
+  },
+  {
+   "sig": "deposit()",
+   "ok": true,
+   "solidity": "function deposit() external payable {\n    require(msg.sender == authorizer);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "ok": true,
+   "solidity": "function () payable external onlyAuthorized(msg.value) {\n    uint256 amount = msg.value + (authorizations[msg.sender] * 1 ether);\n    authorizations[msg.sender] = 0;\n    msg.sender.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "withdraw(uint256)",
+   "ok": true,
+   "solidity": "function withdraw(uint256 amount) public {\n    require(msg.sender == authorizer);\n    assert(authorizer.send(amount));\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "authorizations(address)"
+ ],
+ "seconds": 20.9,
+ "n_calls": 5
+}

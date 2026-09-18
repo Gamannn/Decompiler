@@ -1,0 +1,125 @@
+{
+ "id": "b01_contract_006",
+ "skeleton": "pragma solidity 0.4.24;\n\nlibrary SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\ncontract WrapperLockEth {\n    using SafeMath for uint256;\n    mapping(address => uint256) balances;\n    uint256 totalSupply_;\n    address public owner;\n    address public TRANSFER_PROXY_VEFX = 0x7e03d2b8edc3585ecd8a5807661fff0830a0b603;\n    address public TRANSFER_PROXY_V2 = 0x2240Dab907db71e64d3E0dbA4800c83B5C502d4E;\n    mapping (address => bool) public isSigner;\n    string public name;\n    string public symbol;\n    uint public decimals;\n    address public originalToken = 0x00;\n    mapping (address => uint) public depositLock;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "totalSupply()",
+   "sigs": [
+    "totalSupply()"
+   ],
+   "ok": true,
+   "solidity": "function totalSupply() public view returns (uint256) {\n  return totalSupply_;\n}\n"
+  },
+  {
+   "sig": "withdraw(uint256,uint8,bytes32,bytes32,uint256)",
+   "sigs": [
+    "withdraw(uint256,uint8,bytes32,bytes32,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(\n    uint _value,\n    uint8 v,\n    bytes32 r,\n    bytes32 s,\n    uint signatureValidUntilBlock\n)\n    public\n    returns\n    (bool)\n{\n    require(balanceOf(msg.sender) >= _value);\n    if (now > depositLock[msg.sender]) {\n        balances[msg.sender] = balances[msg.sender].sub(_value);\n        totalSupply_ = totalSupply_.sub(msg.value);\n        msg.sender.transfer(_value);\n    } else {\n        require(block.number < signatureValidUntilBlock);\n        require(isValidSignature(keccak256(msg.sender, address(this), signatureValidUntilBlock), v, r, s));\n        balances[msg.sender] = balances[msg.sender].sub(_value);\n        totalSupply_ = totalSupply_.sub(msg.value);\n        depositLock[msg.sender] = 0;\n        msg.sender.transfer(_value);\n    }\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint _value) public {\n    require(isSigner[_to] || isSigner[_from]);\n    assert(msg.sender == TRANSFER_PROXY_VEFX || msg.sender == TRANSFER_PROXY_V2);\n    balances[_to] = balances[_to].add(_value);\n    depositLock[_to] = depositLock[_to] > now ? depositLock[_to] : now + 1 hours;\n    balances[_from] = balances[_from].sub(_value);\n    Transfer(_from, _to, _value);\n}\n"
+  },
+  {
+   "sig": "balances(address)",
+   "sigs": [
+    "balances(address)"
+   ],
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public constant returns (uint256) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "keccak(address,address,uint256)",
+   "sigs": [
+    "keccak(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function keccak(address _sender, address _wrapper, uint _validTill) public constant returns(bytes32) {\n    return keccak256(_sender, _wrapper, _validTill);\n}\n"
+  },
+  {
+   "sig": "isValidSignature(bytes32,uint8,bytes32,bytes32)",
+   "sigs": [
+    "isValidSignature(bytes32,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function isValidSignature(\n    bytes32 hash,\n    uint8 v,\n    bytes32 r,\n    bytes32 s)\n    public\n    constant\n    returns (bool)\n{\n    return isSigner[ecrecover(\n        keccak256(\"\\x19Ethereum Signed Message:\\n32\", hash),\n        v,\n        r,\n        s\n    )];\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool) {\n    return false;\n}\n"
+  },
+  {
+   "sig": "withdrawDifferentToken(address,bool)",
+   "sigs": [
+    "withdrawDifferentToken(address,bool)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20 is ERC20Basic {\n  function allowance(address owner, address spender) public view returns (uint256);\n  function transferFrom(address from, address to, uint256 value) public returns (bool);\n  function approve(address spender, uint256 value) public returns (bool);\n  event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract ERC20Old is ERC20OldBasic {\n  function allowance(address owner, address spender) public view returns (uint256);\n  function transferFrom(address from, address to, uint256 value) public;\n  function approve(address spender, uint256 value) public returns (bool);\n  event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract ERC20OldBasic {\n  function totalSupply() public view returns (uint256);\n  function balanceOf(address who) public view returns (uint256);\n  function transfer(address to, uint256 value) public;\n  event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\nfunction withdrawDifferentToken(address _token, bool _erc20old) public onlyOwner returns (bool) {\n    require(ERC20(_token).balanceOf(address(this)) > 0);\n    if (_erc20old) {\n        ERC20Old(_token).transfer(msg.sender, ERC20(_token).balanceOf(address(this)));\n    } else {\n        ERC20(_token).transfer(msg.sender, ERC20(_token).balanceOf(address(this)));\n    }\n    return true;\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) public constant returns (uint) {\n    if (_spender == TRANSFER_PROXY_VEFX || _spender == TRANSFER_PROXY_V2) {\n        return 2**256 - 1;\n    }\n}\n"
+  },
+  {
+   "sig": "deposit(uint256,uint256)",
+   "sigs": [
+    "deposit(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function deposit(uint _value, uint _forTime) public payable returns (bool success) {\n    require(_forTime >= 1);\n    require(now + _forTime * 1 hours >= depositLock[msg.sender]);\n    balances[msg.sender] = balances[msg.sender].add(msg.value);\n    totalSupply_ = totalSupply_.add(msg.value);\n    depositLock[msg.sender] = now + _forTime * 1 hours;\n    return true;\n}\n"
+  },
+  {
+   "sig": "addSigner(address)",
+   "sigs": [
+    "addSigner(address)"
+   ],
+   "ok": true,
+   "solidity": "function addSigner(address _newSigner) public {\n    require(isSigner[msg.sender]);\n    isSigner[_newSigner] = true;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n  require(newOwner != address(0));\n  OwnershipTransferred(owner, newOwner);\n  owner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "name()",
+  "originalToken()",
+  "decimals()",
+  "TRANSFER_PROXY_VEFX()",
+  "isSigner(address)",
+  "owner()",
+  "symbol()",
+  "TRANSFER_PROXY_V2()",
+  "depositLock(address)"
+ ],
+ "n_functions": 13,
+ "seconds": 0.0,
+ "n_calls": 13
+}

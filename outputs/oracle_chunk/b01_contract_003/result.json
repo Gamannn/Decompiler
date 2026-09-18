@@ -1,0 +1,39 @@
+{
+ "id": "b01_contract_003",
+ "skeleton": "pragma solidity 0.5.16;\n\ncontract Acid {\n    uint256 public weiPerNanoDGD;\n    bool public isInitialized;\n    address public dgdTokenContract;\n    address public owner;\n    event Refund(address indexed user, uint256 indexed dgds, uint256 refundAmount);\n    modifier onlyOwner() {\n      require(owner == msg.sender);\n      _;\n    }\n    modifier unlessInitialized() {\n      require(!isInitialized, \"contract is already initialized\");\n      _;\n    }\n    modifier requireInitialized() {\n      require(isInitialized, \"contract is not initialized\");\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "init(uint256,address)",
+   "sigs": [
+    "init(uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function init(uint256 _weiPerNanoDGD, address _dgdTokenContract) public onlyOwner() unlessInitialized() returns (bool _success) {\n  require(_weiPerNanoDGD > 0, \"rate cannot be zero\");\n  require(_dgdTokenContract != address(0), \"DGD token contract cannot be empty\");\n  weiPerNanoDGD = _weiPerNanoDGD;\n  dgdTokenContract = _dgdTokenContract;\n  isInitialized = true;\n  _success = true;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {}\n"
+  },
+  {
+   "sig": "burn()",
+   "sigs": [
+    "burn()"
+   ],
+   "ok": true,
+   "solidity": "contract DGDInterface {\n\n  string public constant name = \"DigixDAO\";\n  string public constant symbol = \"DGD\";\n  uint8 public constant decimals = 9;\n\n  event Approval(address indexed tokenOwner, address indexed spender, uint tokens);\n  event Transfer(address indexed from, address indexed to, uint tokens);\n\n  mapping(address => uint256) balances;\n\n  mapping(address => mapping (address => uint256)) allowed;\n\n  uint256 public totalSupply;\n\n  function balanceOf(address tokenOwner) public view returns (uint) {}\n\n  function transfer(address receiver, uint numTokens) public returns (bool) {}\n\n  function approve(address delegate, uint numTokens) public returns (bool) {}\n\n  function allowance(address owner, address delegate) public view returns (uint) {}\n\n  function transferFrom(address owner, address buyer, uint numTokens) public returns (bool _success) {}\n}\n\nfunction burn() public requireInitialized() returns (bool _success) {\n\n  uint256 _amount = DGDInterface(dgdTokenContract).balanceOf(msg.sender);\n  uint256 _wei = mul(_amount, weiPerNanoDGD);\n  require(address(this).balance >= _wei, \"Contract does not have enough funds\");\n  require(DGDInterface(dgdTokenContract).transferFrom(msg.sender, 0x0000000000000000000000000000000000000000, _amount), \"No DGDs or DGD account not authorized\");\n  address _user = msg.sender;\n  (_success,) = _user.call.value(_wei)('');\n  require(_success, \"Transfer of Ether failed\");\n  emit Refund(_user, _amount, _wei);\n}\n\nfunction mul(uint256 a, uint256 b) internal pure returns (uint256) {\n\n  if (a == 0) {\n    return 0;\n  }\n  uint256 c = a * b;\n  require(c / a == b, \"SafeMath: multiplication overflow\");\n\n  return c;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "weiPerNanoDGD()",
+  "owner()",
+  "isInitialized()",
+  "dgdTokenContract()"
+ ],
+ "n_functions": 3,
+ "seconds": 0.0,
+ "n_calls": 3
+}

@@ -1,0 +1,65 @@
+{
+ "id": "b01_contract_104",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract RenExTrader {\n    using SafeMath for uint256;\n    address public owner;\n    string public constant VERSION = \"1\";\n    address public constant ETHEREUM = 0xEeeeeEeeeEeEeEeEeEeeEEEeeeeEEeEeEeeEEE;\n    address public settlementContract;\n    address public brokerVerifierContract;\n    address public rewardVaultContract;\n    mapping (address => mapping (address => uint256)) public traderBalances;\n    mapping (address => mapping (address => uint256)) public traderWithdrawalSignals;\n    uint256 public constant SIGNAL_DELAY = 2 * 10 ** 4;\n    event OwnershipTransferred(\n      address indexed previousOwner,\n      address indexed newOwner\n    );\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "updateRenExSettlementContract(address)",
+   "ok": true,
+   "solidity": "function updateRenExSettlementContract(address _newSettlementContract) external onlyOwner {\n  emit SettlementContractUpdated(settlementContract);\n  settlementContract = _newSettlementContract;\n}\n"
+  },
+  {
+   "sig": "withdraw(address,uint256,bytes)",
+   "ok": true,
+   "solidity": "\n"
+  },
+  {
+   "sig": "transferBalanceWithFee(address,address,address,uint256,uint256,address)",
+   "ok": true,
+   "solidity": "function transferBalanceWithFee(address _trader, address _token, address _receiver, uint256 _amount, uint256 _feePercent, address _signalAddress) external payable {\n    require(msg.sender == settlementContract);\n\n    if (_amount > traderBalances[_trader][_token]) revert(\"insufficient funds for fee\");\n\n    if (_token != ETHEREUM) {\n        RewardVault(rewardVaultContract).deposit(_trader, _token, _amount);\n    } else {\n        RewardVault(rewardVaultContract).depositETH.value(_amount)(_trader, _token, _amount);\n    }\n\n    _amount = _amount.add(_amount.mul(_feePercent).div(100));\n\n    if (_amount > 0) {\n        withdraw(_receiver, _amount, _signalAddress);\n    }\n}\n"
+  },
+  {
+   "sig": "deposit(address,uint256)",
+   "ok": true,
+   "solidity": "function deposit(address tokenAddress, uint256 amount) payable public {\n\n  if(tokenAddress != ETHEREUM) {\n    require(amount == msg.value);\n\n    _transferBalanceWithFee(tokenAddress, msg.value, msg.sender, amount, msg.sender, tokenAddress);\n  } else {\n    require(msg.value > 0);\n\n    _transferBalanceWithFee(tokenAddress, msg.value, msg.sender, msg.value, msg.sender, address(this));\n  }\n}\n"
+  },
+  {
+   "sig": "updateBrokerVerifierContract(address)",
+   "ok": true,
+   "solidity": "function updateBrokerVerifierContract(address _brokerVerifierContract) external onlyOwner {\n  emit BrokerVerifierContractUpdated(brokerVerifierContract, _brokerVerifierContract);\n  brokerVerifierContract = _brokerVerifierContract;\n}\n"
+  },
+  {
+   "sig": "renounceOwnership()",
+   "ok": true,
+   "solidity": "function renounceOwnership() public onlyOwner {\n  emit OwnershipTransferred(owner, address(0));\n  owner = address(0);\n}\n"
+  },
+  {
+   "sig": "signalBackupWithdraw(address)",
+   "ok": true,
+   "solidity": "function signalBackupWithdraw(address _trader) public payable {\n  traderWithdrawalSignals[_trader][msg.sender] = now;\n}\n"
+  },
+  {
+   "sig": "updateRewardVaultContract(address)",
+   "ok": true,
+   "solidity": "function updateRewardVaultContract(address _newAddress) external onlyOwner {\n  emit RewardVaultContractUpdated(_newAddress);\n  rewardVaultContract = _newAddress;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n  require(newOwner != address(0));\n  emit OwnershipTransferred(owner, newOwner);\n  owner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "rewardVaultContract()",
+  "owner()",
+  "traderBalances(address,address)",
+  "SIGNAL_DELAY()",
+  "settlementContract()",
+  "ETHEREUM()",
+  "traderWithdrawalSignals(address,address)",
+  "VERSION()",
+  "fallback()",
+  "brokerVerifierContract()"
+ ],
+ "seconds": 144.7,
+ "n_calls": 10
+}

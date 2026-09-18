@@ -1,0 +1,89 @@
+{
+ "id": "b01_contract_090",
+ "skeleton": "pragma solidity ^0.4.21;\n\ncontract CQSSale {\n    using SafeMath for uint256;\n    address public beneficiary;\n    uint public fundingGoal;\n    uint public fundingCap;\n    uint public minContribution;\n    bool public fundingGoalReached = false;\n    bool public fundingCapReached = false;\n    bool public saleClosed = false;\n    uint public startTime;\n    uint public endTime;\n    address public owner;\n    uint public amountRaised;\n    uint public refundAmount;\n    uint public rate = 50000;\n    uint public constant LOW_RANGE_RATE = 1;\n    uint public constant HIGH_RANGE_RATE = 500000;\n    bool private rentrancy_lock = false;\n    bool public paused = false;\n    CQSToken public tokenReward;\n    mapping(address => uint256) public balanceOf;\n    mapping(address => uint256) public contributions;\n    event GoalReached(address _beneficiary, uint _amountRaised);\n    event CapReached(address _beneficiary, uint _amountRaised);\n    event FundTransfer(address _backer, uint _amount, bool _isContribution);\n    event Pause();\n    event Unpause();\n    modifier beforeDeadline()   {require (currentTime() < endTime); _;}\n    modifier afterDeadline()    {require (currentTime() >= endTime); _;}\n    modifier afterStartTime()    {require (currentTime() >= startTime); _;}\n    modifier saleNotClosed()    {require (!saleClosed); _;}\n    modifier nonReentrant() {\n        require(!rentrancy_lock);\n        rentrancy_lock = true;\n        _;\n        rentrancy_lock = false;\n    }\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier whenNotPaused() {\n        require(!paused);\n        _;\n    }\n    modifier whenPaused() {\n        require(paused);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "ok": true,
+   "solidity": "function () external payable whenNotPaused beforeDeadline afterStartTime saleNotClosed nonReentrant {\n    require(msg.value >= minContribution);\n\n    uint amount = msg.value;\n    uint currentBalance = balanceOf[msg.sender];\n    balanceOf[msg.sender] = currentBalance.add(amount);\n    amountRaised = amountRaised.add(amount);\n\n    uint numTokens = amount.mul(rate);\n\n    if (tokenReward.transferFrom(tokenReward.owner(), msg.sender, numTokens)) {\n        emit FundTransfer(msg.sender, amount, true);\n        contributions[msg.sender] = contributions[msg.sender].add(amount);\n\n        checkFundingGoal();\n        checkFundingCap();\n    }\n    else {\n        revert();\n    }\n}\n"
+  },
+  {
+   "sig": "terminate()",
+   "ok": true,
+   "solidity": "function terminate() external onlyOwner {\n    saleClosed = true;\n    tokenReward.stopICO();\n}\n"
+  },
+  {
+   "sig": "ownerUnlockFund()",
+   "ok": true,
+   "solidity": "function ownerUnlockFund() external afterDeadline onlyOwner {\n    fundingGoalReached = false;\n}\n"
+  },
+  {
+   "sig": "ownerAllocateTokens(address,uint256,uint256)",
+   "ok": true,
+   "solidity": "function ownerAllocateTokens(address _to, uint amountWei, uint amountMiniCQS) external\n        onlyOwner nonReentrant\n{\n    if (!tokenReward.transferFrom(tokenReward.owner(), _to, amountMiniCQS)) {\n        revert();\n    }\n    balanceOf[_to] = balanceOf[_to].add(amountWei);\n    amountRaised = amountRaised.add(amountWei);\n    emit FundTransfer(_to, amountWei, true);\n    checkFundingGoal();\n    checkFundingCap();\n}\n"
+  },
+  {
+   "sig": "changeEndTime(uint256)",
+   "ok": true,
+   "solidity": "function changeEndTime(uint256 _endTime) external onlyOwner {endTime = _endTime;}\n"
+  },
+  {
+   "sig": "setRate(uint256)",
+   "ok": true,
+   "solidity": "function setRate(uint _rate) external onlyOwner {\n    require(_rate >= LOW_RANGE_RATE && _rate <= HIGH_RANGE_RATE);\n    rate = _rate;\n}\n"
+  },
+  {
+   "sig": "unpause()",
+   "ok": true,
+   "solidity": "function unpause() onlyOwner whenPaused public {\n    paused = false;\n    tokenReward.startICO();\n    emit Unpause();\n}\n"
+  },
+  {
+   "sig": "ownerSafeWithdrawal()",
+   "ok": true,
+   "solidity": "function ownerSafeWithdrawal() external onlyOwner nonReentrant {\n    require(fundingGoalReached);\n    uint balanceToSend = address(this).balance;\n    beneficiary.transfer(balanceToSend);\n    emit FundTransfer(beneficiary, balanceToSend, false);\n}\n"
+  },
+  {
+   "sig": "pause()",
+   "ok": true,
+   "solidity": "function pause() onlyOwner whenNotPaused public {\n    paused = true;\n    tokenReward.stopICO();\n    emit Pause();\n}\n"
+  },
+  {
+   "sig": "changeStartTime(uint256)",
+   "ok": true,
+   "solidity": "function changeStartTime(uint256 _startTime) external onlyOwner {startTime = _startTime;}\n"
+  },
+  {
+   "sig": "currentTime()",
+   "ok": true,
+   "solidity": "function currentTime() public view returns (uint _currentTime) {\n    return block.timestamp;\n}\n"
+  },
+  {
+   "sig": "safeWithdrawal()",
+   "ok": true,
+   "solidity": "function safeWithdrawal() external afterDeadline nonReentrant {\n    if (!fundingGoalReached) {\n        uint amount = balanceOf[msg.sender];\n        balanceOf[msg.sender] = 0;\n        if (amount > 0) {\n            msg.sender.transfer(amount);\n            emit FundTransfer(msg.sender, amount, false);\n            refundAmount = refundAmount.add(amount);\n        }\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "rate()",
+  "endTime()",
+  "beneficiary()",
+  "contributions(address)",
+  "paused()",
+  "tokenReward()",
+  "balanceOf(address)",
+  "startTime()",
+  "fundingGoal()",
+  "amountRaised()",
+  "fundingCapReached()",
+  "owner()",
+  "minContribution()",
+  "refundAmount()",
+  "saleClosed()",
+  "fundingGoalReached()",
+  "fundingCap()",
+  "LOW_RANGE_RATE()",
+  "HIGH_RANGE_RATE()"
+ ],
+ "seconds": 0.0,
+ "n_calls": 12
+}

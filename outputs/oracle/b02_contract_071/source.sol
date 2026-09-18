@@ -1,0 +1,117 @@
+pragma solidity >= 0.5 .0 < 0.7 .0;
+
+library SafeMath {
+    function mul(uint256 a, uint256 b) internal pure returns (uint256) { if (a == 0) { return 0; } uint256 c = a * b; require(c / a == b); return c; }
+    function div(uint256 a, uint256 b) internal pure returns (uint256) { require(b > 0); uint256 c = a / b; return c; }
+    function sub(uint256 a, uint256 b) internal pure returns (uint256) { require(b <= a); uint256 c = a - b; return c; }
+    function add(uint256 a, uint256 b) internal pure returns (uint256) { uint256 c = a + b; require(c >= a); return c; }
+}
+
+contract _HERTZ {
+    using SafeMath
+    for uint;
+    address public owner;
+    string public symbol;
+    string public name;
+    uint8 public decimals;
+    uint private _DECIMALSCONSTANT;
+    uint public _totalSupply;
+    uint public _currentSupply;
+    bool constructorLocked = false;
+    mapping(address => uint) balances;
+    mapping(address => mapping(address => uint)) allowed;
+    uint public weiDeposited;
+    event Transfer(address indexed from, address indexed to, uint tokens);
+    event Approval(address indexed tokenOwner, address indexed spender, uint tokens);
+    event OwnershipTransferred(address indexed _from, address indexed _to);
+    modifier onlyOwner {
+        require(msg.sender == owner);
+        _;
+    }
+
+    function approve(address spender, uint tokens) public returns(bool success) {
+        allowed[msg.sender][spender] = tokens;
+        emit Approval(msg.sender, spender, tokens);
+        return true;
+    }
+    function totalSupply() public view returns(uint) {
+        return _totalSupply;
+    }
+    function transferFrom(address from, address to, uint tokens) public returns(bool) {
+        require(balances[from] >= tokens && allowed[from][msg.sender] >= tokens && tokens > 0, "Zero transfer or not enough (allowed) funds");
+        require(address(to) != address(0), "No burning allowed");
+        require(address(from) != address(0), "You can't mint this token, purchase it instead");
+
+        uint burn = tokens.div(50);
+        uint send = tokens.sub(burn);
+        _transferFrom(from, to, send);
+        _transferFrom(from, address(0), burn);
+    }
+    function purchaseTokens() external payable {
+        require(msg.value>0);
+
+        uint tokens = weiToTokens(msg.value);
+        require(_currentSupply.add(tokens)<=_totalSupply,"We have reached our contract limit");
+        require(tokens>0);
+
+        emit Transfer(address(0), msg.sender, tokens);
+
+        balances[msg.sender] = balances[msg.sender].add(tokens);
+        _currentSupply = _currentSupply.add(tokens);
+
+        weiDeposited = weiDeposited.add(msg.value);
+    }
+    function weiToTokens(uint weiPurchase) public view returns(uint) {
+        if(_currentSupply==0 && weiDeposited==0 ) return weiPurchase;
+        if(weiDeposited==0 || _currentSupply==0 || weiPurchase==0) return 0;
+
+        uint ret = (weiPurchase.mul(_currentSupply)).div(weiDeposited);
+        return ret;
+    }
+    function balanceOf(address tokenOwner) public view returns(uint balance) {
+        return balances[tokenOwner];
+    }
+    function tokensToWei(uint tokens) public view returns(uint){
+        if(tokens==0 || weiDeposited==0 || _currentSupply==0) return 0;
+        uint ret = (weiDeposited.mul(tokens)).div(_currentSupply);
+        ret = ret.sub(ret.div(50));
+        return ret;
+    }
+    function purchaseEth(uint tokens) public {
+        require(tokens>0);
+        uint getWei = tokensToWei(tokens);
+        require(getWei>0);
+
+        emit Transfer(msg.sender, address(0), tokens);
+        balances[msg.sender] = balances[msg.sender].sub(tokens);
+        _currentSupply = _currentSupply.sub(tokens);
+        address(msg.sender).transfer(getWei);
+        weiDeposited = weiDeposited.sub(getWei);
+    }
+    function currentSupply() public view returns(uint) {
+        return _currentSupply;
+    }
+    function transfer(address to, uint tokens) public returns(bool success) {
+        require(balances[msg.sender] >= tokens && tokens > 0, "Zero transfer or not enough funds");
+        require(address(to) != address(0), "No burning allowed");
+        require(address(msg.sender) != address(0), "You can't mint this token, purchase it instead");
+
+        uint burn = tokens.div(50);
+        uint send = tokens.sub(burn);
+        _transfer(to, send);
+        _transfer(address(0), burn);
+        return true;
+    }
+    function approveAndCall(address spender, uint tokens, bytes memory data) public returns(bool) {
+        allowed[msg.sender][spender] = tokens;
+        emit Approval(msg.sender, spender, tokens);
+        ApproveAndCallFallBack(spender).receiveApproval(msg.sender, tokens, address(this), data);
+        return true;
+    }
+    function allowance(address tokenOwner, address spender) public view returns(uint remaining) {
+        return allowed[tokenOwner][spender];
+    }
+    function sellAllTokens() public {
+        purchaseEth(balances[msg.sender]);
+    }
+}

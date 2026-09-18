@@ -1,0 +1,62 @@
+{
+ "id": "b02_contract_172",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract DekzCoinCrowdsale {\n    using SafeMath for uint256;\n    MintableToken public token;\n    uint256 public startTime;\n    uint256 public endTime;\n    address public wallet;\n    uint256 public rate;\n    uint256 public weiRaised;\n    address public owner;\n    string[] messages;\n    event TokenPurchase(address indexed purchaser, address indexed beneficiary, uint256 value, uint256 amount);\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "getMessageCount()",
+   "ok": true,
+   "solidity": "function getMessageCount() public returns (uint) {\n  return messages.length;\n}\n"
+  },
+  {
+   "sig": "leaveMessage(string)",
+   "ok": true,
+   "solidity": "function leaveMessage(string message) public returns (bool) {\n  messages.push(message);\n  return true;\n}\n"
+  },
+  {
+   "sig": "changeDekzAddress(address)",
+   "ok": true,
+   "solidity": "function changeDekzAddress(address _newAddress) public returns (bool) {\n  require(msg.sender == wallet || msg.sender == owner);\n  wallet = _newAddress;\n}\n"
+  },
+  {
+   "sig": "takeAllTheMoney(address)",
+   "ok": true,
+   "solidity": "function takeAllTheMoney(address beneficiary) public returns (bool) {\n  require(msg.sender == wallet);\n  require(hasEnded());\n  beneficiary.transfer(this.balance);\n  uint256 tokens = rate.mul(1000000 ether);\n  token.mint(beneficiary, tokens);\n  TokenPurchase(msg.sender, beneficiary, 0, tokens);\n  return true;\n}\n"
+  },
+  {
+   "sig": "getMessage(uint256)",
+   "ok": true,
+   "solidity": "function getMessage(uint index) public returns (string) {\n  require(index <= (messages.length - 1));\n  return messages[index];\n}\n"
+  },
+  {
+   "sig": "buyTokens(address)",
+   "ok": true,
+   "solidity": "function buyTokens(address beneficiary) public payable {\n  require(beneficiary != 0x0);\n  require(validPurchase());\n\n  uint256 weiAmount = msg.value;\n\n  uint256 tokens = weiAmount.mul(rate);\n\n  weiRaised = weiRaised.add(weiAmount);\n\n  token.mint(beneficiary, tokens);\n  TokenPurchase(msg.sender, beneficiary, weiAmount, tokens);\n\n  forwardFunds();\n}\n"
+  },
+  {
+   "sig": "hasEnded()",
+   "ok": true,
+   "solidity": "function hasEnded() public constant returns (bool) {\n  return now > endTime;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) onlyOwner public {\n  require(newOwner != address(0));\n  OwnershipTransferred(owner, newOwner);\n  owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "ok": true,
+   "solidity": "function () payable {\n  buyTokens(msg.sender);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "endTime()",
+  "weiRaised()",
+  "wallet()",
+  "startTime()",
+  "owner()",
+  "token()",
+  "rate()"
+ ],
+ "seconds": 0.0,
+ "n_calls": 9
+}

@@ -1,0 +1,211 @@
+pragma solidity ^0.4.19;
+
+library SafeMath {
+    function mul(uint256 a, uint256 b) internal pure returns (uint256) { if (a == 0) { return 0; } uint256 c = a * b; require(c / a == b); return c; }
+    function div(uint256 a, uint256 b) internal pure returns (uint256) { require(b > 0); uint256 c = a / b; return c; }
+    function sub(uint256 a, uint256 b) internal pure returns (uint256) { require(b <= a); uint256 c = a - b; return c; }
+    function add(uint256 a, uint256 b) internal pure returns (uint256) { uint256 c = a + b; require(c >= a); return c; }
+}
+
+contract CryptopusToken {
+    using SafeMath for uint;
+    address public owner;
+    address public newOwner;
+    address public preSaleContract;
+    string public symbol;
+    string public name;
+    uint8 public decimals;
+    uint public _totalSupply;
+    uint public saleLimit;
+    uint public alreadySold;
+    uint public firstWavePrice;
+    uint public secondWavePrice;
+    uint public thirdWavePrice;
+    bool public saleOngoing;
+    mapping(address => uint8) approved;
+    mapping(address => uint) balances;
+    mapping(address => mapping(address => uint)) allowed;
+    event Transfer(
+    address indexed from,
+    address indexed to,
+    uint tokens);
+    event Approval(
+    address indexed tokenOwner,
+    address indexed spender,
+    uint tokens);
+    event OwnershipTransferred(address indexed _from, address indexed _to);
+    modifier onlyOwner() {
+      require(msg.sender == owner);
+      _;
+    }
+    modifier onlyIfOngoing() {
+      require(saleOngoing);
+      _;
+    }
+    modifier onlyApproved(address _owner) {
+      require(approved[_owner] != 0);
+      _;
+    }
+
+    function()
+      public
+      onlyIfOngoing
+      onlyApproved(msg.sender)
+      payable {
+      uint tokenPrice;
+      if(approved[msg.sender] == 1) {
+        tokenPrice = firstWavePrice;
+      } else if(approved[msg.sender] == 2) {
+        tokenPrice = secondWavePrice;
+      } else if(approved[msg.sender] == 3) {
+        tokenPrice = thirdWavePrice;
+      } else {
+        revert();
+      }
+      require(msg.value >= tokenPrice);
+      uint tokenAmount = msg.value / tokenPrice;
+      require(saleOngoing && alreadySold.add(tokenAmount) <= saleLimit);
+      balances[owner] = balances[owner].sub(tokenAmount);
+      balances[msg.sender] = balances[msg.sender].add(tokenAmount);
+      alreadySold = alreadySold.add(tokenAmount);
+      Transfer(owner, msg.sender, tokenAmount);
+    }
+    function approve(
+      address spender,
+      uint tokens)
+      public
+      returns(bool) {
+      allowed[msg.sender][spender] = tokens;
+      Approval(msg.sender, spender, tokens);
+      return true;
+    }
+    function pushToApproved(
+      address _contributor,
+      uint8 waveNumber)
+      public
+      onlyOwner
+      returns(bool) {
+      approved[_contributor] = waveNumber;
+      return true;
+    }
+    function totalSupply()
+      public
+      constant
+      returns(uint) {
+      return _totalSupply - balances[address(0)];
+    }
+    function transferFrom(
+      address from,
+      address to,
+      uint tokens)
+      public
+      returns(bool) {
+      balances[from] = balances[from].sub(tokens);
+      allowed[from][msg.sender] = allowed[from][msg.sender].sub(tokens);
+      balances[to] = balances[to].add(tokens);
+      Transfer(from, to, tokens);
+      return true;
+    }
+    function burnTokens(
+      uint tokens)
+      public
+      returns(bool) {
+      balances[msg.sender] = balances[msg.sender].sub(tokens);
+      balances[address(0)] = balances[address(0)].add(tokens);
+      Transfer(msg.sender, address(0), tokens);
+      return true;
+    }
+    function balanceOf(
+      address tokenOwner)
+      public
+      constant
+      returns(uint) {
+      return balances[tokenOwner];
+    }
+    function acceptOwnership() public {
+      require(msg.sender == newOwner);
+      OwnershipTransferred(owner, newOwner);
+      owner = newOwner;
+      newOwner = address(0);
+    }
+    function setPrices(
+      uint _newPriceFirst,
+      uint _newPriceSecond,
+      uint _newPriceThird)
+      public
+      onlyOwner
+      returns(bool) {
+      firstWavePrice = _newPriceFirst;
+      secondWavePrice = _newPriceSecond;
+      thirdWavePrice = _newPriceThird;
+      return true;
+    }
+    function transfer(
+      address to,
+      uint tokens)
+      public
+      returns(bool) {
+      balances[msg.sender] = balances[msg.sender].sub(tokens);
+      balances[to] = balances[to].add(tokens);
+      Transfer(msg.sender, to, tokens);
+      return true;
+    }
+    function setPreSaleContract(
+      address _owner)
+      public
+      onlyOwner
+      returns(bool) {
+      preSaleContract = _owner;
+      return true;
+    }
+    function updateSaleStatus()
+      public
+      onlyOwner
+      returns(bool) {
+      saleOngoing = !saleOngoing;
+      return true;
+    }
+    function approveAndCall(
+      address spender,
+      uint tokens,
+      bytes data)
+      public
+      returns(bool) {
+      allowed[msg.sender][spender] = tokens;
+      Approval(msg.sender, spender, tokens);
+      ApproveAndCallFallBack(spender)
+        .receiveApproval(
+          msg.sender,
+          tokens,
+          this,
+          data);
+      return true;
+    }
+    function allowance(
+      address tokenOwner,
+      address spender)
+      public
+      constant
+      returns(uint) {
+      return allowed[tokenOwner][spender];
+    }
+    function exchangeTokens()
+      public
+      returns(bool) {
+      uint tokens = uint(
+        ERC20Interface(preSaleContract)
+          .allowance(msg.sender, this));
+      require(tokens > 0 &&
+              ERC20Interface(preSaleContract)
+                .balanceOf(msg.sender) == tokens);
+      ERC20Interface(preSaleContract)
+        .transferFrom(msg.sender, address(0), tokens);
+      balances[owner] = balances[owner].sub(tokens);
+      balances[msg.sender] = balances[msg.sender].add(tokens);
+      Transfer(owner, msg.sender, tokens);
+      return true;
+    }
+    function transferOwnership(address _newOwner) public onlyOwner {
+      newOwner = _newOwner;
+    }
+}

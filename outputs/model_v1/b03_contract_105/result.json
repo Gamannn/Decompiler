@@ -1,0 +1,80 @@
+{
+ "id": "b03_contract_105",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract CryptoCoin {\n    using SafeMath for uint256;\n    address public owner;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    uint256 public totalSupply;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    uint256 public sellPrice;\n    uint256 public buyPrice;\n    mapping (address => bool) public frozenAccount;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed _owner, address indexed spender, uint256 value);\n    event FrozenFunds(address target, bool frozen);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier checkIfNotFrozen(address _target) {\n        require(!frozenAccount[_target]);\n        _;\n    }\n    modifier checkIfFrozen(address _target) {\n        require(frozenAccount[_target]);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setPrices(uint256,uint256)",
+   "ok": true,
+   "solidity": "function setPrices(uint256 newSellPrice, uint256 newBuyPrice) onlyOwner public {\n    sellPrice = newSellPrice;\n    buyPrice = newBuyPrice;\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool success) {\n    allowance[msg.sender][_spender] = _value;\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    require(_value <= allowance[_from][msg.sender]);\n    allowance[_from][msg.sender] -= _value;\n    _transfer(_from, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "burn(uint256)",
+   "ok": true,
+   "solidity": "function burn(uint256 _value) public returns (bool success) {\n    require(balanceOf[msg.sender] >= _value);\n    balanceOf[msg.sender] -= _value;\n    totalSupply -= _value;\n    Burn(msg.sender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "mintToken(address,uint256)",
+   "ok": true,
+   "solidity": "function mintToken(address target, uint256 mintedAmount) onlyOwner public {\n    balanceOf[target] = balanceOf[target].add(mintedAmount);\n    totalSupply = totalSupply.add(mintedAmount);\n    Transfer(this, target, mintedAmount);\n}\n"
+  },
+  {
+   "sig": "burnFrom(address,uint256)",
+   "ok": true,
+   "solidity": "function burnFrom(address _from, uint256 _value) public returns (bool success) {\n    require(balanceOf[_from] >= _value);\n    require(_value <= allowance[_from][msg.sender]);\n\n    balanceOf[_from] = balanceOf[_from].sub(_value);\n    allowance[_from][msg.sender] = allowance[_from][msg.sender].sub(_value);\n    totalSupply = totalSupply.sub(_value);\n    Burn(_from, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "buy()",
+   "ok": true,
+   "solidity": "function buy() payable public {\n    uint amount = msg.value.div(buyPrice);\n    _transfer(owner, msg.sender, amount);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool success) {\n    return super.transfer(_to, _value);\n}\n"
+  },
+  {
+   "sig": "approveAndCall(address,uint256,bytes)",
+   "ok": true,
+   "solidity": "function approveAndCall(address _spender, uint256 _value, bytes _extraData)\n    public\n    returns (bool success) {\n    tokenRecipient spender = tokenRecipient(_spender);\n    if (approve(_spender, _value)) {\n        spender.receiveApproval(msg.sender, _value, this, _extraData);\n        return true;\n    }\n}\n"
+  },
+  {
+   "sig": "sell(uint256)",
+   "ok": true,
+   "solidity": "function sell(uint256 amount) public checkIfNotFrozen(msg.sender) {\n    require(this.balance >= amount * sellPrice);\n    _transfer(msg.sender, this, amount);\n    msg.sender.transfer(amount * sellPrice);\n}\n"
+  },
+  {
+   "sig": "freezeAccount(address,bool)",
+   "ok": true,
+   "solidity": "function freezeAccount(address target, bool freeze) onlyOwner public {\n    frozenAccount[target] = freeze;\n    emit FrozenFunds(target, freeze);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) onlyOwner public {\n    owner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "sellPrice()",
+  "balanceOf(address)",
+  "buyPrice()",
+  "owner()",
+  "symbol()",
+  "frozenAccount(address)",
+  "allowance(address,address)"
+ ],
+ "seconds": 105.8,
+ "n_calls": 13
+}

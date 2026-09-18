@@ -1,0 +1,104 @@
+pragma solidity ^0.4.18;
+
+library SafeMath {
+
+    function mul(uint256 a, uint256 b) internal pure returns (uint256) {
+        if (a == 0) {
+            return 0;
+        }
+        uint256 c = a * b;
+        assert(c / a == b);
+        return c;
+    }
+
+    function div(uint256 a, uint256 b) internal pure returns (uint256) {
+
+        uint256 c = a / b;
+
+        return c;
+    }
+
+    function sub(uint256 a, uint256 b) internal pure returns (uint256) {
+        assert(b <= a);
+        return a - b;
+    }
+
+    function add(uint256 a, uint256 b) internal pure returns (uint256) {
+        uint256 c = a + b;
+        assert(c >= a);
+        return c;
+    }
+}
+
+contract PotatoCoin {
+    using SafeMath for uint256;
+    address public owner;
+    mapping(address => uint256) balances;
+    uint256 public totalSupply;
+    uint256 public mulFactor;
+    mapping (address => mapping (address => uint256)) allowed;
+    string public name;
+    string public symbol;
+    uint256 public decimals;
+    uint256 public INITIAL_SUPPLY;
+    uint256 public INITIAL_mulFactor;
+    event Transfer(address indexed from, address indexed to, uint256 value);
+    event Approval(address indexed owner, address indexed spender, uint256 value);
+    modifier onlyOwner() {
+      require(msg.sender == owner);
+      _;
+    }
+
+    function approve(address _spender, uint256 _value) public returns (bool) {
+        allowed[msg.sender][_spender] = _value;
+        Approval(msg.sender, _spender, _value);
+        return true;
+    }
+    function addNewPotatoCoinsForSale(uint256 _amount) external onlyOwner{
+        balances[owner] -= _amount;
+        balances[this] += _amount;
+    }
+    function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {
+        var _allowance = allowed[_from][msg.sender];
+
+        balances[_from] = balances[_from].sub(_value);
+        balances[_to] = balances[_to].add(_value);
+        allowed[_from][msg.sender] = _allowance.sub(_value);
+        Transfer(_from, _to, _value);
+        return true;
+    }
+    function balanceOf(address _owner) public view returns (uint256 balance) {
+        return balances[_owner];
+    }
+    function destroy() external onlyOwner {
+        selfdestruct(owner);
+    }
+    function transferFunds(address _to, uint256 _value) external onlyOwner {
+    	_transfer(_msgSender(), _to, _value);
+    }
+    function _transfer(address _from, address _to, uint _value) internal {
+        balances[_from] = balances[_from].sub(_value);
+        balances[_to] = balances[_to].add(_value);
+        Transfer(_from, _to, _value);
+    }
+    function buy() payable public {
+        uint amount = msg.value.mul(mulFactor).div(1 ether);
+        balances[this] -= amount;
+        _transfer(this, msg.sender, amount);
+    }
+    function transfer(address _to, uint256 _value) public returns (bool) {
+        balances[msg.sender] = balances[msg.sender].sub(_value);
+        balances[_to] = balances[_to].add(_value);
+        Transfer(msg.sender, _to, _value);
+        return true;
+    }
+    function setMulFactor(uint256 _mulFactor) external onlyOwner {
+    	mulFactor = _mulFactor;
+    }
+    function allowance(address _owner, address _spender) public view returns (uint256) {
+      return allowed[_owner][_spender];
+    }
+    function transferOwnership(address newOwner) public onlyOwner {
+      owner = newOwner;
+    }
+}

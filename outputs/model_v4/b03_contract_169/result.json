@@ -1,0 +1,61 @@
+{
+ "id": "b03_contract_169",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract EtherCrispToken {\n    string public name;\n    uint8 public decimals;\n    string public symbol;\n    address public _owner;\n    address public dev;\n    uint256 public _totalSupply;\n    uint256 public tokens;\n    uint256 payRate;\n    mapping (address => uint256) public balanceOf;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    modifier onlyOwner {\n        require(msg.sender == _owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "updateTokenBalance(uint256)+changeOwner(address)",
+   "sigs": [
+    "updateTokenBalance(uint256)",
+    "changeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function updateTokenBalance(uint256 newTokens) onlyOwner public {\n    add(payRate,newTokens);\n}\n\nfunction add(uint256 x, uint256 y) internal pure returns (uint256 z) {\n    assert((z = x + y) >= x);\n}\n\nfunction changeOwner(address addr) onlyOwner public {\n    _owner = addr;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) {\n\n    require(balanceOf[msg.sender] >= _value);\n\n    var fee = safeSub(_value, safeMul(_value, payRate)/100);\n\n    balanceOf[msg.sender] = safeSub(balanceOf[msg.sender], _value);\n\n    balanceOf[_to] = safeAdd(balanceOf[_to], fee);\n\n    Transfer(msg.sender, _to, _value);\n}\n\nfunction safeSub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction safeMul(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a * b;\n    assert(a == 0 || c / a == b);\n    return c;\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal pure returns(uint256) {\n    uint256 z = x + y;\n    assert((z >= x) && (z >= y));\n    return z;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256,bytes)",
+   "sigs": [
+    "transfer(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value, bytes _data) {\n\n    require(balanceOf[msg.sender] >= _value);\n\n    var codeLength = _to.code.length;\n\n    balanceOf[msg.sender] = SafeMath.safeSub(balanceOf[msg.sender], _value);\n    balanceOf[_to] = SafeMath.safeAdd(balanceOf[_to], _value);\n\n    if(codeLength>0 && !_to.call(bytes4(sha3(\"receiveEtherCrisp(uint256,bytes)\")), _value, _data)) {\n      revert();\n    }\n\n    Transfer(msg.sender, _to, _value);\n}\n\nfunction safeSub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction safeAdd(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c>=a && c>=b);\n    return c;\n}\n\nfunction assert(bool assertion) internal {\n    if (!assertion) {\n        throw;\n    }\n}\n"
+  },
+  {
+   "sig": "safeWithdrawal(address,uint256)+changePayRate(uint256)",
+   "sigs": [
+    "safeWithdrawal(address,uint256)",
+    "changePayRate(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function safeWithdrawal(address target, uint256 amount) onlyOwner {\n    uint256 crispAmount = amount * 1 ether;\n    require(crispAmount >= this.balance);\n    target.transfer(crispAmount);\n}\n\nfunction changePayRate(uint256 newRate) onlyOwner {\n    require(newRate >= 0);\n    payRate = newRate;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable external {\n\n    if (msg.value <= 0){\n        revert();\n    }\n\n    tokens = msg.value / 1 ether;\n    uint256 amount = tokens * _totalSupply;\n\n    require(payRate >= amount);\n\n    payRate = sub(payRate,amount);\n    balanceOf[msg.sender] = add(balanceOf[msg.sender],tokens);\n    Transfer(this, msg.sender, tokens);\n}\n\nfunction sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c>=a && c>=b);\n    return c;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "decimals()",
+  "_totalSupply()",
+  "balanceOf(address)",
+  "dev()",
+  "symbol()",
+  "tokens()",
+  "_owner()"
+ ],
+ "n_functions": 7,
+ "seconds": 93.9,
+ "n_calls": 6
+}

@@ -1,0 +1,88 @@
+{
+ "id": "b03_contract_120",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract Presale {\n    using SafeMath for uint256;\n    enum State { Presale, Crowdsale }\n    State public currentState;\n    uint256 public totalSupply;\n    address public escrow;\n    TokenManager public tokenManager;\n    CrowdsaleManager public crowdsaleManager;\n    uint256 constant public TOKEN_SUPPLY_LIMIT = 10**18 * 10000000;\n    uint256 constant public PRICE = 10**18 * 1000;\n    uint256 constant public decimals = 18;\n    string constant public name = \"GigaHorse\";\n    string constant public symbol = \"GH\";\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n    event Burn(address indexed burner, uint256 value);\n    event Withdrawal(address indexed beneficiary, uint256 amount);\n    event PresaleStarted();\n    event CrowdsaleStarted();\n    modifier onlyCrowdsaleManager {\n        require(msg.sender == crowdsaleManager.getCrowdsaleManager());\n        _;\n    }\n    modifier onlyTokenManager {\n        require(msg.sender == tokenManager.getTokenManager());\n        _;\n    }\n    modifier onlyEscrow {\n        require(msg.sender == escrow);\n        _;\n    }\n    modifier onlyPresale {\n        require(currentState == State.Presale);\n        _;\n    }\n    modifier onlyCrowdsale {\n        require(currentState == State.Crowdsale);\n        _;\n    }\n    modifier onlyValidAddress(address _addr) {\n        require(_addr != address(0));\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "name()",
+   "ok": true,
+   "solidity": "function name() public view returns(string) {\n    return \"Superex Private Reserve Stock Token\";\n}\n"
+  },
+  {
+   "sig": "getCurrentState()",
+   "ok": true,
+   "solidity": "function getCurrentState() public view returns(State) {\n    return currentState;\n}\n"
+  },
+  {
+   "sig": "setCrowdsaleManager(address)",
+   "ok": true,
+   "solidity": "function setCrowdsaleManager(address _newCrowdsaleManager) external onlyTokenManager onlyCrowdsale {\n    crowdsaleManager = CrowdsaleManager(_newCrowdsaleManager);\n}\n"
+  },
+  {
+   "sig": "getCrowdsaleManager()",
+   "ok": true,
+   "solidity": "function getCrowdsaleManager() external view returns (address) {\n    return crowdsaleManager.getCrowdsaleManager();\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public view returns (uint256) {\n    return tokenManager.balanceOf(_owner);\n}\n"
+  },
+  {
+   "sig": "withdrawEther()",
+   "ok": true,
+   "solidity": "function withdrawEther() external onlyCrowdsaleManager {\n    if (this.balance > 0) {\n        escrow.transfer(this.balance);\n    }\n}\n"
+  },
+  {
+   "sig": "setTokenManager(address)",
+   "ok": true,
+   "solidity": "function setTokenManager(address _tokenManager) external onlyTokenManager {\n    tokenManager = TokenManager(_tokenManager);\n}\n"
+  },
+  {
+   "sig": "symbol()",
+   "ok": true,
+   "solidity": "function symbol() public view returns(string) {\n    return symbol;\n}\n"
+  },
+  {
+   "sig": "getPrice()",
+   "ok": true,
+   "solidity": "function getPrice() public view returns (uint256) {\n    return PRICE;\n}\n"
+  },
+  {
+   "sig": "setPresaleState(uint8)",
+   "ok": true,
+   "solidity": "function setPresaleState(State newState) external onlyCrowdsaleManager {\n    require(newState > State.Presale && newState <= State.Crowdsale);\n    require(crowdsaleManager.getCurrentState() == State.Presale || crowdsaleManager.getCurrentState() == State.Crowdsale);\n    require(totalSupply == 0);\n\n    if (currentState == State.Presale) {\n        require(newState == State.Crowdsale);\n    } else if (currentState == State.Crowdsale) {\n        require(newState == State.Presale);\n    }\n\n    currentState = newState;\n\n    if (newState == State.Presale) {\n        PresaleStarted();\n    } else if (newState == State.Crowdsale) {\n        CrowdsaleStarted();\n    }\n}\n"
+  },
+  {
+   "sig": "getTokenManager()",
+   "ok": true,
+   "solidity": "function getTokenManager() public view returns (TokenManager) {\n    return tokenManager;\n}\n"
+  },
+  {
+   "sig": "burnTokens(address)",
+   "ok": true,
+   "solidity": "function burnTokens(address _burner) external onlyTokenManager onlyPresale {\n    require(balanceOf(_burner) > 0);\n\n    balances[_burner] = 0;\n    totalSupply = totalSupply.sub(burnedTokens);\n    burnedTokens = burnedTokens.add(burnedTokens);\n    Burn(_burner, burnedTokens);\n    if(totalSupply == 0){\n        currentState = State.Presale;\n        PresaleStarted();\n    }\n}\n"
+  },
+  {
+   "sig": "getTotalSupply()",
+   "ok": true,
+   "solidity": "function getTotalSupply() public view returns (uint256) {\n    return totalSupply;\n}\n"
+  },
+  {
+   "sig": "buyTokens(address)",
+   "ok": true,
+   "solidity": "function buyTokens(address _beneficiary) payable public onlyPresale onlyValidAddress(_beneficiary) {\n    require(msg.value > 0);\n\n    uint256 tokens = msg.value.mul(PRICE).div(10**decimals);\n    require(totalSupply.add(tokens) <= TOKEN_SUPPLY_LIMIT);\n\n    balances[_beneficiary] = balances[_beneficiary].add(tokens);\n    totalSupply = totalSupply.add(tokens);\n    Transfer(this, _beneficiary, tokens);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "currentState()",
+  "totalSupply()",
+  "TOKEN_SUPPLY_LIMIT()",
+  "tokenManager()",
+  "decimals()",
+  "crowdsaleManager()",
+  "PRICE()",
+  "escrow()"
+ ],
+ "seconds": 109.1,
+ "n_calls": 15
+}

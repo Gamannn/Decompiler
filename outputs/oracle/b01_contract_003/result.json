@@ -1,0 +1,29 @@
+{
+ "id": "b01_contract_003",
+ "skeleton": "pragma solidity 0.5.16;\n\ncontract Acid {\n    uint256 public weiPerNanoDGD;\n    bool public isInitialized;\n    address public dgdTokenContract;\n    address public owner;\n    event Refund(address indexed user, uint256 indexed dgds, uint256 refundAmount);\n    modifier onlyOwner() {\n      require(owner == msg.sender);\n      _;\n    }\n    modifier unlessInitialized() {\n      require(!isInitialized, \"contract is already initialized\");\n      _;\n    }\n    modifier requireInitialized() {\n      require(isInitialized, \"contract is not initialized\");\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "init(uint256,address)",
+   "ok": true,
+   "solidity": "function init(uint256 _weiPerNanoDGD, address _dgdTokenContract) public onlyOwner() unlessInitialized() returns (bool _success) {\n  require(_weiPerNanoDGD > 0, \"rate cannot be zero\");\n  require(_dgdTokenContract != address(0), \"DGD token contract cannot be empty\");\n  weiPerNanoDGD = _weiPerNanoDGD;\n  dgdTokenContract = _dgdTokenContract;\n  isInitialized = true;\n  _success = true;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "ok": true,
+   "solidity": "function () external payable {}\n"
+  },
+  {
+   "sig": "burn()",
+   "ok": true,
+   "solidity": "function burn() public requireInitialized() returns (bool _success) {\n\n  uint256 _amount = DGDInterface(dgdTokenContract).balanceOf(msg.sender);\n  uint256 _wei = mul(_amount, weiPerNanoDGD);\n  require(address(this).balance >= _wei, \"Contract does not have enough funds\");\n  require(DGDInterface(dgdTokenContract).transferFrom(msg.sender, 0x0000000000000000000000000000000000000000, _amount), \"No DGDs or DGD account not authorized\");\n  address _user = msg.sender;\n  (_success,) = _user.call.value(_wei)('');\n  require(_success, \"Transfer of Ether failed\");\n  emit Refund(_user, _amount, _wei);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "weiPerNanoDGD()",
+  "owner()",
+  "isInitialized()",
+  "dgdTokenContract()"
+ ],
+ "seconds": 0.0,
+ "n_calls": 3
+}

@@ -1,0 +1,37 @@
+{
+ "id": "b04_contract_041",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract EtherToken {\n    address public owner;\n    uint256 public totalSupply;\n    mapping (address => uint256) public balanceOf;\n    string public standard = 'Token 0.1';\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    modifier onlyPayloadSize(uint numWords) {\n        assert(msg.data.length >= numWords * 32 + 4);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "withdraw()+changeOwner(address)+transfer(address,uint256)+killMe()",
+   "sigs": [
+    "withdraw()",
+    "changeOwner(address)",
+    "transfer(address,uint256)",
+    "killMe()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() onlyPayloadSize(0) public {\n\trequire(msg.sender == owner);\n\towner.transfer(this.balance);\n}\n\nfunction changeOwner(address newOwner) onlyPayloadSize(1) public {\n\trequire(msg.sender == owner);\n\towner = newOwner;\n}\n\nfunction transfer(address _to, uint256 _value) onlyPayloadSize(2) public {\n\trequire(balanceOf[msg.sender] >= _value);\n\tbalanceOf[msg.sender] -= _value;\n\tbalanceOf[_to] += _value;\n\tTransfer(msg.sender, _to, _value);\n}\n\nfunction killMe() onlyPayloadSize(0) public {\n\trequire(msg.sender == owner);\n\tselfdestruct(owner);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {\n\n    require(balanceOf[this] > 0);\n\n    uint amount = msg.value * 1 ether / 1000000000000000000;\n\n    if(amount <= balanceOf[this]){\n\n        uint fee = balanceOf[this] * 1 ether / 1000000000000000000;\n\n        msg.sender.transfer(msg.value - fee);\n\n    }else{\n        revert();\n    }\n\n    require(amount > 0);\n\n    balanceOf[msg.sender] += amount;\n    balanceOf[this] -= amount;\n    Transfer(this, msg.sender, amount);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "standard()",
+  "balanceOf(address)",
+  "owner()",
+  "symbol()"
+ ],
+ "n_functions": 5,
+ "seconds": 40.2,
+ "n_calls": 3
+}

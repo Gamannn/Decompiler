@@ -1,0 +1,95 @@
+{
+ "id": "b01_contract_043",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract TieredToken {\n    uint256 constant MAX_UINT256 = 2**256 - 1;\n    uint256 _totalSupply;\n    uint256[] _balances;\n    uint256[] _allowed;\n    uint256 _submitted;\n    uint256 public tier;\n    uint256 public endTime;\n    string public name;\n    uint8 public decimals;\n    string public symbol;\n    bool public swap;\n    bool public wait;\n    bool public extended;\n    uint256 public submitted;\n    uint256 public endTime;\n    uint256 public leftInTier;\n    uint256 public balanceMinusFeesOutstanding;\n    uint256 public payRate;\n    uint256 public balanceOfFeesOwed;\n    uint256 public balanceOfFeesPaid;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    address public owner;\n    address public foundation;\n    address public dev;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\n"
+  },
+  {
+   "sig": "approve(address,uint256)+totalSupply()",
+   "sigs": [
+    "approve(address,uint256)",
+    "totalSupply()"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool success) {\n    allowance[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n    return true;\n}\n\nfunction totalSupply() public view returns (uint256) {\n    return _totalSupply;\n}\n"
+  },
+  {
+   "sig": "restart()",
+   "sigs": [
+    "restart()"
+   ],
+   "ok": true,
+   "solidity": "\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n\n  uint256 allowance = allowance[_from][msg.sender];\n  require(_balances[_from] >= _value && allowance >= _value);\n\n  _balances[_to] += _value;\n  _balances[_from] -= _value;\n  if (allowance < MAX_UINT256) {\n    allowance -= _value;\n    allowance[_from][msg.sender] = allowance;\n  }\n  Transfer(_from, _to, _value);\n  return true;\n}\n"
+  },
+  {
+   "sig": "payFees()+changeFoundation(address)",
+   "sigs": [
+    "payFees()",
+    "changeFoundation(address)"
+   ],
+   "ok": true,
+   "solidity": "function payFees() public {\n\n  updateState();\n\n  uint256 feesToPay = (balanceMinusFeesOutstanding - balanceOfFeesPaid) * 1530 / 10000;\n\n  balanceOfFeesOwed += feesToPay;\n  balanceOfFeesPaid = balanceMinusFeesOutstanding;\n\n  if (balanceOfFeesOwed > 0) {\n    foundation.transfer(balanceOfFeesOwed / 3);\n    dev.transfer(balanceOfFeesOwed / 3);\n    owner.transfer(balanceOfFeesOwed / 3);\n  }\n\n}\n\nfunction updateState() internal {\n\n  if (!wait && !swap && now >= endTime) {\n\n    if (extended) {\n\n      endTime += 1 weeks;\n      wait = true;\n\n    } else {\n\n      endTime = submitted + 1 years;\n      swap = true;\n\n    }\n\n  }\n\n  if (swap && now >= endTime) {\n\n    endTime = submitted + 2 years;\n    wait = true;\n\n  }\n\n  if (wait && now >= endTime) {\n\n    endTime = submitted + 3 years;\n    wait = false;\n    swap = false;\n\n  }\n\n  leftInTier = endTime - now;\n\n  balanceMinusFeesOutstanding = balanceOf[owner] + balanceOf[foundation] + balanceOf[dev];\n\n}\n\nfunction changeFoundation (address newFoundation) external onlyOwner {\n  foundation = newFoundation;\n}\n"
+  },
+  {
+   "sig": "changeDev(address)+changeOwner(address)",
+   "sigs": [
+    "changeDev(address)",
+    "changeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeDev (address newDev) public onlyOwner {\n    dev = newDev;\n}\n\nfunction changeOwner (address newOwner) public onlyOwner {\n    owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "7\n"
+  },
+  {
+   "sig": "currentTier()",
+   "sigs": [
+    "currentTier()"
+   ],
+   "ok": true,
+   "solidity": "function currentTier () view public returns(uint256) {\n\tif(endTime == 1704000000){\n\t\treturn(10);\n\t}\n\telse{\n\t\treturn(tier + 1);\n\t}\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "tier()",
+  "balanceMinusFeesOutstanding()",
+  "decimals()",
+  "endTime()",
+  "foundation()",
+  "wait()",
+  "extended()",
+  "submitted()",
+  "balanceOf(address)",
+  "swap()",
+  "owner()",
+  "dev()",
+  "symbol()",
+  "allowance(address,address)",
+  "leftInTier()",
+  "payRate()"
+ ],
+ "n_functions": 11,
+ "seconds": 358.0,
+ "n_calls": 9
+}

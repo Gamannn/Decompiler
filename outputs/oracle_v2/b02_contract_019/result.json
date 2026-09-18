@@ -1,0 +1,181 @@
+{
+ "id": "b02_contract_019",
+ "skeleton": "pragma solidity 0.4.15;\n\nlibrary SafeMath {\n  function mul(uint256 a, uint256 b) internal constant returns (uint256) {\n    uint256 c = a * b;\n    assert(a == 0 || c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal constant returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal constant returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal constant returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\ncontract CtdToken {\n    using SafeMath for uint256;\n    uint256 public totalSupply;\n    mapping(address => uint256) balances;\n    mapping (address => mapping (address => uint256)) allowed;\n    uint32 public REVISION;\n    address public upgradeMaster = address(0);\n    address public upgradeAgent = address(0);\n    uint256 public totalUpgraded;\n    address public owner;\n    address public pauseMaster;\n    uint constant internal PAUSE_DURATION = 14 days;\n    uint64 public pauseEnd = 0;\n    mapping (address => uint) pendingWithdrawals;\n    string public constant name = \"Cointed Token\";\n    string public constant symbol = \"CTD\";\n    uint8  public constant decimals = 18;\n    address public bounty;\n    uint256 constant internal TOTAL_LIMIT   = 650000000 * (10 ** uint256(decimals));\n    uint256 constant internal PRE_ICO_LIMIT = 130000000 * (10 ** uint256(decimals));\n    uint64 constant internal PRE_ICO_DURATION = 745 hours;\n    uint64 constant internal ICO_DURATION = 2423 hours + 59 minutes;\n    uint64 constant internal RETURN_WEI_PAUSE = 30 days;\n    uint256 constant internal TO_SENDER_RATE   = 1000;\n    uint256 constant internal TO_OWNER_RATE    =  263;\n    uint256 constant internal TO_BOUNTY_RATE   =   52;\n    uint256 constant internal TOTAL_RATE   =   TO_SENDER_RATE + TO_OWNER_RATE + TO_BOUNTY_RATE;\n    uint256 constant internal TO_SENDER_RATE_A = 1150;\n    uint256 constant internal TO_OWNER_RATE_A  =  304;\n    uint256 constant internal TO_BOUNTY_RATE_A =   61;\n    uint256 constant internal TOTAL_RATE_A   =   TO_SENDER_RATE_A + TO_OWNER_RATE_A + TO_BOUNTY_RATE_A;\n    uint256 constant internal TO_SENDER_RATE_B = 1100;\n    uint256 constant internal TO_OWNER_RATE_B  =  292;\n    uint256 constant internal TO_BOUNTY_RATE_B =   58;\n    uint256 constant internal TOTAL_RATE_B   =   TO_SENDER_RATE_B + TO_OWNER_RATE_B + TO_BOUNTY_RATE_B;\n    uint256 constant internal PRE_OPENING_AWARD = 100 * (10 ** uint256(15));\n    uint256 constant internal ICO_OPENING_AWARD = 200 * (10 ** uint256(15));\n    uint256 constant internal ICO_CLOSING_AWARD = 500 * (10 ** uint256(15));\n    Phases public phase = Phases.PreStart;\n    uint64 public preIcoOpeningTime;\n    uint64 public icoOpeningTime;\n    uint64 public closingTime;\n    uint64 public returnAllowedTime;\n    uint256 public totalProceeds;\n    enum Phases {PreStart, PreIcoA, PreIcoB, MainIco, AfterIco}\n    struct Rates {\n        uint256 toSender;\n        uint256 toOwner;\n        uint256 toBounty;\n        uint256 total;\n    }\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Upgrade(address indexed _from, uint256 _value);\n    event UpgradeEnabled(address agent);\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    event Paused();\n    event Withdrawal(address indexed drawer, uint256 weiAmount);\n    event Withdrawn(address indexed drawer, uint256 weiAmount);\n    event NewTokens(uint256 amount);\n    event NewFunds(address funder, uint256 value);\n    event NewPhase(Phases phase);\n    modifier whenUpgradeEnabled() {\n        require(upgradeAgent != address(0));\n        _;\n    }\n    modifier whenUpgradeDisabled() {\n        require(upgradeAgent == address(0));\n        _;\n    }\n    modifier onlyUpgradeMaster() {\n        require(msg.sender == upgradeMaster);\n        _;\n    }\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n    modifier whenNotPaused() {\n        require(now > pauseEnd);\n        _;\n    }\n    modifier onlyPauseMaster() {\n        require(msg.sender == pauseMaster);\n        _;\n    }\n    modifier whenClosed() {\n        require(phase == Phases.AfterIco);\n        _;\n    }\n    modifier whenNotClosed() {\n        require(phase != Phases.AfterIco);\n        _;\n    }\n    modifier limitForOwner() {\n        require((msg.sender != owner) || (phase == Phases.AfterIco));\n        _;\n    }\n    modifier afterWithdrawPause() {\n        require(now > returnAllowedTime);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "name()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value)\n    whenNotPaused limitForOwner public returns (bool success)\n{\n    require((_value == 0) || (allowed[msg.sender][_spender] == 0));\n    return super.approve(_spender, _value);\n}\n"
+  },
+  {
+   "sig": "setPauseMaster(address)",
+   "ok": true,
+   "solidity": "function setPauseMaster(address _pauseMaster) onlyOwner external returns (bool success) {\n    require(_pauseMaster != address(0));\n    pauseMaster = _pauseMaster;\n    return true;\n}\n"
+  },
+  {
+   "sig": "totalSupply()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value)\n    whenNotPaused limitForOwner public returns (bool success)\n{\n    return super.transferFrom(_from, _to, _value);\n}\n"
+  },
+  {
+   "sig": "icoOpeningTime()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "decimals()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "withdraw()",
+   "ok": true,
+   "solidity": "function withdraw() whenNotPaused public returns (bool success) {\n    return super.withdraw();\n}\n"
+  },
+  {
+   "sig": "returnWei()",
+   "ok": true,
+   "solidity": "function returnWei() onlyOwner whenClosed afterWithdrawPause external {\n    owner.transfer(this.balance);\n}\n"
+  },
+  {
+   "sig": "upgrade(uint256)",
+   "ok": true,
+   "solidity": "contract InterfaceUpgradeAgent {\n\n    uint32 public revision;\n    uint256 public originalSupply;\n\n    function upgradeFrom(address holder, uint256 tokenQty) public;\n}\n\nfunction upgrade(uint256 value) whenUpgradeEnabled external {\n    require(value > 0);\n\n    uint256 balance = balances[msg.sender];\n    require(balance > 0);\n\n    balances[msg.sender] = balance.sub(value);\n    totalSupply = totalSupply.sub(value);\n    totalUpgraded = totalUpgraded.add(value);\n\n    InterfaceUpgradeAgent agent = InterfaceUpgradeAgent(upgradeAgent);\n    agent.upgradeFrom(msg.sender, value);\n\n    Upgrade(msg.sender, value);\n}\n"
+  },
+  {
+   "sig": "closingTime()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "upgradeAgent()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "decreaseApproval(address,uint256)",
+   "ok": true,
+   "solidity": "function decreaseApproval(address _spender, uint _subtractedValue)\n    whenNotPaused limitForOwner public returns (bool success)\n{\n    return super.decreaseApproval(_spender, _subtractedValue);\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public constant returns (uint256 balance) {\n  return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "pause()",
+   "ok": true,
+   "solidity": "function pause() onlyPauseMaster external returns (bool success) {\n    require(pauseEnd == 0);\n    pauseEnd = uint64(now + PAUSE_DURATION);\n    Paused();\n    return true;\n}\n"
+  },
+  {
+   "sig": "owner()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "bounty()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "symbol()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value)\n    whenNotPaused limitForOwner public returns (bool success)\n{\n    return super.transfer(_to, _value);\n}\n"
+  },
+  {
+   "sig": "setUpgradeAgent(address,uint32)",
+   "ok": true,
+   "solidity": "contract InterfaceUpgradeAgent {\n\n    uint32 public revision;\n    uint256 public originalSupply;\n\n    function upgradeFrom(address holder, uint256 tokenQty) public;\n}\n\nfunction setUpgradeAgent(address _upgradeAgent, uint32 _revision)\n    onlyUpgradeMaster whenUpgradeDisabled external\n{\n    require((_upgradeAgent != address(0)) && (_revision != 0));\n\n    InterfaceUpgradeAgent agent = InterfaceUpgradeAgent(_upgradeAgent);\n\n    require(agent.revision() == _revision);\n    require(agent.originalSupply() == totalSupply);\n\n    upgradeAgent = _upgradeAgent;\n    UpgradeEnabled(_upgradeAgent);\n}\n"
+  },
+  {
+   "sig": "phase()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "setBounty(address)",
+   "ok": true,
+   "solidity": "function setBounty(address _bounty) onlyOwner external returns (bool success) {\n    require(_bounty != address(0));\n    bounty = _bounty;\n    return true;\n}\n"
+  },
+  {
+   "sig": "pauseMaster()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "totalUpgraded()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "increaseApproval(address,uint256)",
+   "ok": true,
+   "solidity": "function increaseApproval(address _spender, uint _addedValue)\n    whenNotPaused limitForOwner public returns (bool success)\n{\n    return super.increaseApproval(_spender, _addedValue);\n}\n"
+  },
+  {
+   "sig": "pauseEnd()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) public constant returns (uint256 remaining) {\n  return allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "REVISION()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "create()",
+   "ok": true,
+   "solidity": "function create() payable whenNotClosed whenNotPaused public returns (bool success) {\n    require(msg.value > 0);\n    require(now >= preIcoOpeningTime);\n\n    Phases oldPhase = phase;\n    uint256 weiToParticipate = msg.value;\n    uint256 overpaidWei;\n\n    adjustPhaseBasedOnTime();\n\n    if (phase != Phases.AfterIco) {\n\n        Rates memory rates = getRates();\n        uint256 newTokens = weiToParticipate.mul(rates.total);\n        uint256 requestedSupply = totalSupply.add(newTokens);\n\n        uint256 oversoldTokens = computeOversoldAndAdjustPhase(requestedSupply);\n        overpaidWei = (oversoldTokens > 0) ? oversoldTokens.div(rates.total) : 0;\n\n        if (overpaidWei > 0) {\n            weiToParticipate = msg.value.sub(overpaidWei);\n            newTokens = weiToParticipate.mul(rates.total);\n            requestedSupply = totalSupply.add(newTokens);\n        }\n\n        totalSupply = requestedSupply;\n        balances[msg.sender] = balances[msg.sender].add(weiToParticipate.mul(rates.toSender));\n        balances[owner] = balances[owner].add(weiToParticipate.mul(rates.toOwner));\n        balances[bounty] = balances[bounty].add(weiToParticipate.mul(rates.toBounty));\n\n        totalProceeds = totalProceeds.add(weiToParticipate);\n        owner.transfer(weiToParticipate);\n        if (overpaidWei > 0) {\n            setWithdrawal(msg.sender, overpaidWei);\n        }\n\n        NewTokens(newTokens);\n        NewFunds(msg.sender, weiToParticipate);\n\n    } else {\n        setWithdrawal(msg.sender, msg.value);\n    }\n\n    if (phase != oldPhase) {\n        logShiftAndBookAward();\n    }\n\n    return true;\n}\n\nfunction adjustPhaseBasedOnTime() internal {\n\n    if (now >= closingTime) {\n        if (phase != Phases.AfterIco) {\n            phase = Phases.AfterIco;\n        }\n    } else if (now >= icoOpeningTime) {\n        if (phase != Phases.MainIco) {\n            phase = Phases.MainIco;\n        }\n    } else if (phase == Phases.PreStart) {\n        setDefaultParamsIfNeeded();\n        phase = Phases.PreIcoA;\n    }\n}\n\nfunction getRates() internal returns (Rates rates) {\n\n    if (phase == Phases.PreIcoA) {\n        rates.toSender = TO_SENDER_RATE_A;\n        rates.toOwner = TO_OWNER_RATE_A;\n        rates.toBounty = TO_BOUNTY_RATE_A;\n        rates.total = TOTAL_RATE_A;\n    } else if (phase == Phases.PreIcoB) {\n        rates.toSender = TO_SENDER_RATE_B;\n        rates.toOwner = TO_OWNER_RATE_B;\n        rates.toBounty = TO_BOUNTY_RATE_B;\n        rates.total = TOTAL_RATE_B;\n    } else {\n        rates.toSender = TO_SENDER_RATE;\n        rates.toOwner = TO_OWNER_RATE;\n        rates.toBounty = TO_BOUNTY_RATE;\n        rates.total = TOTAL_RATE;\n    }\n    return rates;\n}\n\nfunction computeOversoldAndAdjustPhase(uint256 newTotalSupply) internal returns (uint256 oversoldTokens) {\n\n    if ((phase == Phases.PreIcoA) &&\n        (newTotalSupply >= PRE_ICO_LIMIT)) {\n        phase = Phases.PreIcoB;\n        oversoldTokens = newTotalSupply.sub(PRE_ICO_LIMIT);\n\n    } else if (newTotalSupply >= TOTAL_LIMIT) {\n        phase = Phases.AfterIco;\n        oversoldTokens = newTotalSupply.sub(TOTAL_LIMIT);\n\n    } else {\n        oversoldTokens = 0;\n    }\n\n    return oversoldTokens;\n}\n\nfunction setWithdrawal(address drawer, uint256 weiAmount) internal returns (bool success) {\n    if ((drawer != address(0)) && (weiAmount > 0)) {\n        uint256 oldBalance = pendingWithdrawals[drawer];\n        uint256 newBalance = oldBalance + weiAmount;\n        if (newBalance > oldBalance) {\n            pendingWithdrawals[drawer] = newBalance;\n            Withdrawal(drawer, weiAmount);\n            return true;\n        }\n    }\n    return false;\n}\n\nfunction logShiftAndBookAward() internal {\n    uint256 shiftAward;\n\n    if ((phase == Phases.PreIcoA) || (phase == Phases.PreIcoB)) {\n        shiftAward = PRE_OPENING_AWARD;\n\n    } else if (phase == Phases.MainIco) {\n        shiftAward = ICO_OPENING_AWARD;\n\n    } else {\n        shiftAward = ICO_CLOSING_AWARD;\n        returnAllowedTime = uint64(now + RETURN_WEI_PAUSE);\n    }\n\n    setWithdrawal(msg.sender, shiftAward);\n    NewPhase(phase);\n}\n\nfunction setDefaultParamsIfNeeded() internal {\n    if (bounty == address(0)) {\n        bounty = owner;\n    }\n    if (upgradeMaster == address(0)) {\n        upgradeMaster = owner;\n    }\n    if (pauseMaster == address(0)) {\n        pauseMaster = owner;\n    }\n}\n"
+  },
+  {
+   "sig": "totalProceeds()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) onlyOwner public {\n  require(newOwner != address(0));\n  OwnershipTransferred(owner, newOwner);\n  owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "preIcoOpeningTime()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "returnAllowedTime()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "setUpgradeMaster(address)",
+   "ok": true,
+   "solidity": "function setUpgradeMaster(address _upgradeMaster) onlyOwner external {\n    require(_upgradeMaster != address(0));\n    upgradeMaster = _upgradeMaster;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "upgradeMaster()"
+ ],
+ "seconds": 0.0,
+ "n_calls": 34
+}

@@ -1,0 +1,103 @@
+{
+ "id": "b02_contract_176",
+ "skeleton": "pragma solidity ^0.4.19;\n\ncontract Ethex {\n    address public admin;\n    address public feeAccount;\n    address public etxAddress;\n    uint256 public makeFee;\n    uint256 public takeFee;\n    uint256 public lastFreeBlock;\n    mapping (bytes32 => uint256) public sellOrderBalances;\n    mapping (bytes32 => uint256) public buyOrderBalances;\n    event MakeBuyOrder(bytes32 orderHash, address indexed token, uint256 tokenAmount, uint256 weiAmount, address indexed buyer);\n    event MakeSellOrder(bytes32 orderHash, address indexed token, uint256 tokenAmount, uint256 weiAmount, address indexed seller);\n    event CancelBuyOrder(bytes32 orderHash, address indexed token, uint256 tokenAmount, uint256 weiAmount, address indexed buyer);\n    event CancelSellOrder(bytes32 orderHash, address indexed token, uint256 tokenAmount, uint256 weiAmount, address indexed seller);\n    event TakeBuyOrder(bytes32 orderHash, address indexed token, uint256 tokenAmount, uint256 weiAmount, uint256 totalTransactionTokens, address indexed buyer, address indexed seller);\n    event TakeSellOrder(bytes32 orderHash, address indexed token, uint256 tokenAmount, uint256 weiAmount, uint256 totalTransactionWei, address indexed buyer, address indexed seller);\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "ok": true,
+   "solidity": "function() public {\n    revert();\n}\n"
+  },
+  {
+   "sig": "takeSellOrder(address,uint256,uint256,address)",
+   "ok": true,
+   "solidity": "function takeSellOrder(address token, uint256 tokenAmount, uint256 weiAmount, address seller) public payable {\n\n    require(tokenAmount != 0);\n    require(weiAmount != 0);\n\n    bytes32 h = sha256(token, tokenAmount, weiAmount, seller);\n\n    uint256 currentTakeFee = feeFromTotalCostForAccount(msg.value, takeFee, msg.sender);\n    uint256 transactionWeiAmountNoFee = safeSub(msg.value, currentTakeFee);\n    uint256 totalTokens = safeMul(transactionWeiAmountNoFee, tokenAmount) / weiAmount;\n    require(sellOrderBalances[h] >= totalTokens);\n\n    uint256 currentMakeFee = calculateFeeForAccount(transactionWeiAmountNoFee, makeFee, seller);\n    uint256 totalFee = safeAdd(currentMakeFee, currentTakeFee);\n\n    uint256 makerProceedsAfterFee = safeSub(transactionWeiAmountNoFee, currentMakeFee);\n\n    sellOrderBalances[h] = safeSub(sellOrderBalances[h], totalTokens);\n\n    if (!ERC20Interface(token).transfer(msg.sender, totalTokens)) {\n        revert();\n    }\n\n    if (totalFee > 0) {\n        if (!feeAccount.send(totalFee)) {\n            revert();\n        }\n    }\n\n    if (!seller.send(makerProceedsAfterFee)) {\n        revert();\n    }\n\n    TakeSellOrder(h, token, tokenAmount, weiAmount, transactionWeiAmountNoFee, msg.sender, seller);\n}\n"
+  },
+  {
+   "sig": "changeMakeFee(uint256)",
+   "ok": true,
+   "solidity": "function changeMakeFee(uint256 makeFee_) public {\n    require(msg.sender == admin);\n    require(makeFee_ < makeFee);\n    makeFee = makeFee_;\n}\n"
+  },
+  {
+   "sig": "calculateFee(uint256,uint256)",
+   "ok": true,
+   "solidity": "function calculateFee(uint256 cost, uint256 feeAmount) public constant returns (uint256) {\n\n    uint256 fee = safeMul(cost, feeAmount) / (1 ether);\n    return fee;\n}\n"
+  },
+  {
+   "sig": "makeBuyOrder(address,uint256)",
+   "ok": true,
+   "solidity": "function makeBuyOrder(address token, uint256 tokenAmount) public payable {\n    require(tokenAmount != 0);\n    require(msg.value != 0);\n\n    uint256 fee = feeFromTotalCost(msg.value, makeFee);\n    uint256 valueNoFee = safeSub(msg.value, fee);\n    bytes32 h = sha256(token, tokenAmount, valueNoFee, msg.sender);\n\n    buyOrderBalances[h] = safeAdd(buyOrderBalances[h], msg.value);\n\n    MakeBuyOrder(h, token, tokenAmount, valueNoFee, msg.sender);\n}\n"
+  },
+  {
+   "sig": "cancelAllBuyOrders(address,uint256,uint256)",
+   "ok": true,
+   "solidity": "function cancelAllBuyOrders(address token, uint256 tokenAmount, uint256 weiAmount) public {\n    bytes32 h = sha256(token, tokenAmount, weiAmount, msg.sender);\n    uint256 remain = buyOrderBalances[h];\n    delete buyOrderBalances[h];\n\n    if (!msg.sender.send(remain)) {\n        revert();\n    }\n\n    CancelBuyOrder(h, token, tokenAmount, weiAmount, msg.sender);\n}\n"
+  },
+  {
+   "sig": "makeSellOrder(address,uint256,uint256)",
+   "ok": true,
+   "solidity": "function makeSellOrder(address token, uint256 tokenAmount, uint256 weiAmount) public {\n    require(tokenAmount != 0);\n    require(weiAmount != 0);\n\n    bytes32 h = sha256(token, tokenAmount, weiAmount, msg.sender);\n\n    sellOrderBalances[h] = safeAdd(sellOrderBalances[h], tokenAmount);\n\n    require(tokenAmount <= ERC20Interface(token).allowance(msg.sender, this));\n\n    if (!ERC20Interface(token).transferFrom(msg.sender, this, tokenAmount)) {\n        revert();\n    }\n\n    MakeSellOrder(h, token, tokenAmount, weiAmount, msg.sender);\n}\n"
+  },
+  {
+   "sig": "changeFeeAccount(address)",
+   "ok": true,
+   "solidity": "function changeFeeAccount(address feeAccount_) public {\n    require(msg.sender == admin);\n    feeAccount = feeAccount_;\n}\n"
+  },
+  {
+   "sig": "feeFromTotalCost(uint256,uint256)",
+   "ok": true,
+   "solidity": "function feeFromTotalCost(uint256 totalCost, uint256 feeAmount) public constant returns (uint256) {\n\n    uint256 cost = safeMul(totalCost, (1 ether)) / safeAdd((1 ether), feeAmount);\n\n    uint256 remainder = safeMul(totalCost, (1 ether)) % safeAdd((1 ether), feeAmount);\n    if (remainder != 0) {\n        cost = safeAdd(cost, 1);\n    }\n\n    uint256 fee = safeSub(totalCost, cost);\n    return fee;\n}\n"
+  },
+  {
+   "sig": "takeBuyOrder(address,uint256,uint256,uint256,address)",
+   "ok": true,
+   "solidity": "function takeBuyOrder(address token, uint256 tokenAmount, uint256 weiAmount, uint256 totalTokens, address buyer) public {\n    require(tokenAmount != 0);\n    require(weiAmount != 0);\n    require(totalTokens != 0);\n\n    bytes32 h = sha256(token, tokenAmount, weiAmount, buyer);\n\n    uint256 transactionWeiAmountNoFee = safeMul(totalTokens, weiAmount) / tokenAmount;\n\n    uint256 unvestedMakeFee = calculateFee(transactionWeiAmountNoFee, makeFee);\n    uint256 totalTransactionWeiAmount = safeAdd(transactionWeiAmountNoFee, unvestedMakeFee);\n    require(buyOrderBalances[h] >= totalTransactionWeiAmount);\n\n    uint256 currentTakeFee = calculateFeeForAccount(transactionWeiAmountNoFee, takeFee, msg.sender);\n    uint256 currentMakeFee = calculateFeeForAccount(transactionWeiAmountNoFee, makeFee, buyer);\n\n    buyOrderBalances[h] = safeSub(buyOrderBalances[h], totalTransactionWeiAmount);\n\n    require(ERC20Interface(token).allowance(msg.sender, this) >= totalTokens);\n\n    if (currentMakeFee < unvestedMakeFee) {\n        uint256 refundAmount = safeSub(unvestedMakeFee, currentMakeFee);\n        if (!buyer.send(refundAmount)) {\n            revert();\n        }\n    }\n    if (!ERC20Interface(token).transferFrom(msg.sender, buyer, totalTokens)) {\n        revert();\n    }\n\n    if (safeAdd(currentTakeFee, currentMakeFee) > 0) {\n        if (!feeAccount.send(safeAdd(currentTakeFee, currentMakeFee))) {\n            revert();\n        }\n    }\n\n    if (!msg.sender.send(safeSub(transactionWeiAmountNoFee, currentTakeFee))) {\n        revert();\n    }\n\n    TakeBuyOrder(h, token, tokenAmount, weiAmount, totalTokens, buyer, msg.sender);\n}\n"
+  },
+  {
+   "sig": "changeAdmin(address)",
+   "ok": true,
+   "solidity": "function changeAdmin(address admin_) public {\n    require(msg.sender == admin);\n    admin = admin_;\n}\n"
+  },
+  {
+   "sig": "changeLastFreeBlock(uint256)",
+   "ok": true,
+   "solidity": "function changeLastFreeBlock(uint256 _lastFreeBlock) public {\n    require(msg.sender == admin);\n    require(_lastFreeBlock > block.number + 100);\n    lastFreeBlock = _lastFreeBlock;\n}\n"
+  },
+  {
+   "sig": "calculateFeeForAccount(uint256,uint256,address)",
+   "ok": true,
+   "solidity": "function calculateFeeForAccount(uint256 cost, uint256 feeAmount, address account) public constant returns (uint256) {\n    if (Etx(etxAddress).isActive(account)) {\n\n        return 0;\n    }\n\n    if (block.number <= lastFreeBlock)\n    {\n        return 0;\n    }\n\n    return calculateFee(cost, feeAmount);\n}\n"
+  },
+  {
+   "sig": "changeETXAddress(address)",
+   "ok": true,
+   "solidity": "function changeETXAddress(address etxAddress_) public {\n    require(msg.sender == admin);\n    require(block.number > Etx(etxAddress).expirationBlock());\n    etxAddress = etxAddress_;\n}\n"
+  },
+  {
+   "sig": "cancelAllSellOrders(address,uint256,uint256)",
+   "ok": true,
+   "solidity": "function cancelAllSellOrders(address token, uint256 tokenAmount, uint256 weiAmount) public {\n    bytes32 h = sha256(token, tokenAmount, weiAmount, msg.sender);\n    uint256 remain = sellOrderBalances[h];\n    delete sellOrderBalances[h];\n\n    ERC20Interface(token).transfer(msg.sender, remain);\n\n    CancelSellOrder(h, token, tokenAmount, weiAmount, msg.sender);\n}\n"
+  },
+  {
+   "sig": "feeFromTotalCostForAccount(uint256,uint256,address)",
+   "ok": true,
+   "solidity": "function feeFromTotalCostForAccount(uint256 totalCost, uint256 feeAmount, address account) public constant returns (uint256) {\n    if (Etx(etxAddress).isActive(account)) {\n\n        return 0;\n    }\n\n    if (block.number <= lastFreeBlock)\n    {\n        return 0;\n    }\n\n    return feeFromTotalCost(totalCost, feeAmount);\n}\n"
+  },
+  {
+   "sig": "changeTakeFee(uint256)",
+   "ok": true,
+   "solidity": "function changeTakeFee(uint256 takeFee_) public {\n    require(msg.sender == admin);\n    require(takeFee_ < takeFee);\n    takeFee = takeFee_;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "sellOrderBalances(bytes32)",
+  "takeFee()",
+  "makeFee()",
+  "buyOrderBalances(bytes32)",
+  "feeAccount()",
+  "etxAddress()",
+  "lastFreeBlock()",
+  "admin()"
+ ],
+ "seconds": 0.0,
+ "n_calls": 17
+}

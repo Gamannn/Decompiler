@@ -1,0 +1,116 @@
+{
+ "id": "b03_contract_183",
+ "skeleton": "pragma solidity 0.4.18;\n\nlibrary SafeMath {\n  function mul(uint256 a, uint256 b) internal constant returns (uint256) {\n    uint256 c = a * b;\n    assert(a == 0 || c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal constant returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal constant returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal constant returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\ncontract SofinToken {\n    using SafeMath for uint256;\n    uint256 public totalSupply;\n    mapping(address => uint256) balances;\n    mapping (address => mapping (address => uint256)) allowed;\n    string public constant NAME = 'SOFIN ICO';\n    string public constant SYMBOL = 'SOFIN';\n    uint256 public constant DECIMALS = 18;\n    uint256 public constant TOKEN_CREATION_CAP =  450000000 * 10 ** DECIMALS;\n    address public multiSigWallet;\n    address public owner;\n    bool public active = true;\n    uint256 public oneTokenInWei = 153846153846200;\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Burn(address indexed burner, uint256 value);\n    event Mint(address indexed to, uint256 amount);\n    event MintFinished();\n    event TokenPurchase(\n      address indexed purchaser,\n      address indexed beneficiary,\n      uint256 value,\n      uint256 amount\n    );\n    modifier onlyOwner {\n      if (owner != msg.sender) {\n        revert();\n      }\n      _;\n    }\n    modifier onlyActive {\n      if (!active) {\n        revert();\n      }\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "ok": true,
+   "solidity": "function() payable public {\n  createTokens();\n}\n\nfunction createTokens() internal onlyActive {\n  if (msg.value <= 0) {\n    revert();\n  }\n\n  uint256 multiplier = 10 ** DECIMALS;\n  uint256 tokens = msg.value.mul(multiplier) / oneTokenInWei;\n\n  uint256 checkedSupply = totalSupply.add(tokens);\n  if (TOKEN_CREATION_CAP < checkedSupply) {\n    revert();\n  }\n\n  balances[msg.sender] += tokens;\n  totalSupply = checkedSupply;\n\n  Mint(msg.sender, tokens);\n  Transfer(address(0), msg.sender, tokens);\n  TokenPurchase(\n    msg.sender,\n    msg.sender,\n    msg.value,\n    tokens\n  );\n}\n"
+  },
+  {
+   "sig": "active()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool) {\n  allowed[msg.sender][_spender] = _value;\n  Approval(msg.sender, _spender, _value);\n  return true;\n}\n"
+  },
+  {
+   "sig": "totalSupply()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n  require(_to != address(0));\n\n  uint256 _allowance = allowed[_from][msg.sender];\n\n  balances[_from] = balances[_from].sub(_value);\n  balances[_to] = balances[_to].add(_value);\n  allowed[_from][msg.sender] = _allowance.sub(_value);\n  Transfer(_from, _to, _value);\n  return true;\n}\n"
+  },
+  {
+   "sig": "DECIMALS()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "withdraw()",
+   "ok": true,
+   "solidity": "function withdraw() external onlyOwner {\n  multiSigWallet.transfer(this.balance);\n}\n"
+  },
+  {
+   "sig": "burn(uint256)",
+   "ok": true,
+   "solidity": "function burn(uint256 _value) public {\n  require(_value > 0);\n\n  address burner = msg.sender;\n  balances[burner] = balances[burner].sub(_value);\n  totalSupply = totalSupply.sub(_value);\n  Burn(burner, _value);\n}\n"
+  },
+  {
+   "sig": "multiSigWallet()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "finalize()",
+   "ok": true,
+   "solidity": "function finalize() external onlyOwner {\n  active = false;\n\n  MintFinished();\n}\n"
+  },
+  {
+   "sig": "decreaseApproval(address,uint256)",
+   "ok": true,
+   "solidity": "function decreaseApproval (address _spender, uint _subtractedValue) public\n  returns (bool success)\n{\n  uint oldValue = allowed[msg.sender][_spender];\n  if (_subtractedValue > oldValue) {\n    allowed[msg.sender][_spender] = 0;\n  } else {\n    allowed[msg.sender][_spender] = oldValue.sub(_subtractedValue);\n  }\n  Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n  return true;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public constant returns (uint256 balance) {\n  return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "oneTokenInWei()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "owner()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool) {\n  require(_to != address(0));\n\n  balances[msg.sender] = balances[msg.sender].sub(_value);\n  balances[_to] = balances[_to].add(_value);\n  Transfer(msg.sender, _to, _value);\n  return true;\n}\n"
+  },
+  {
+   "sig": "setTokenPriceInWei(uint256)",
+   "ok": true,
+   "solidity": "function setTokenPriceInWei(uint256 _oneTokenInWei) external onlyOwner {\n  oneTokenInWei = _oneTokenInWei;\n}\n"
+  },
+  {
+   "sig": "increaseApproval(address,uint256)",
+   "ok": true,
+   "solidity": "function increaseApproval (address _spender, uint _addedValue) public\n  returns (bool success)\n{\n  allowed[msg.sender][_spender] = allowed[msg.sender][_spender].add(_addedValue);\n  Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n  return true;\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) public constant returns (uint256 remaining) {\n  return allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "mintTokens(address,uint256)",
+   "ok": true,
+   "solidity": "function mintTokens(address _to, uint256 _amount) external onlyOwner {\n  uint256 decimalsMultipliedAmount = _amount.mul(10 ** DECIMALS);\n  uint256 checkedSupply = totalSupply.add(decimalsMultipliedAmount);\n  if (TOKEN_CREATION_CAP < checkedSupply) {\n    revert();\n  }\n\n  balances[_to] += decimalsMultipliedAmount;\n  totalSupply = checkedSupply;\n\n  Mint(_to, decimalsMultipliedAmount);\n  Transfer(address(0), _to, decimalsMultipliedAmount);\n}\n"
+  },
+  {
+   "sig": "SYMBOL()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "TOKEN_CREATION_CAP()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  }
+ ],
+ "getters_skipped": [
+  "NAME()"
+ ],
+ "seconds": 0.0,
+ "n_calls": 21
+}

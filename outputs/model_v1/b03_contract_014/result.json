@@ -1,0 +1,38 @@
+{
+ "id": "b03_contract_014",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract Auction {\n    using SafeMath for uint;\n    uint public auctionStart;\n    uint public biddingTime;\n    address public beneficiary;\n    uint public highestBid;\n    mapping(address => uint) pendingReturns;\n    bool ended;\n    event HighestBidIncreased(address bidder, uint amount);\n    event AuctionEnded(address winner, uint amount);\n    modifier onlyBeforeAuctionEnds() {\n        require(now < auctionEndTime);\n        _;\n    }\n    modifier onlyAfterAuctionEnds() {\n        require(now >= auctionEndTime);\n        _;\n    }\n    modifier onlyIfNotEnded() {\n        require(!ended);\n        _;\n    }\n    modifier onlyIfEnded() {\n        require(ended);\n        _;\n    }\n    modifier onlyIfBidded() {\n        require(highestBid > 0);\n        _;\n    }\n    modifier onlyIfNotBidded() {\n        require(highestBid == 0);\n        _;\n    }\n    modifier onlyBeneficiary() {\n        require(msg.sender == beneficiary);\n        _;\n    }\n    modifier onlyHighestBidder() {\n        require(msg.sender == highestBidder);\n        _;\n    }\n    modifier onlyPendingReturner() {\n        require(pendingReturns[msg.sender] > 0);\n        _;\n    }\n    modifier onlyNonPendingReturner() {\n        require(pendingReturns[msg.sender] == 0);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "highestBidder()",
+   "ok": true,
+   "solidity": "function highestBidder() public constant returns (address) {\n    return beneficiary;\n}\n"
+  },
+  {
+   "sig": "bid()",
+   "ok": true,
+   "solidity": "function bid()\npublic payable\nonlyBeforeAuctionEnds\nonlyIfBidded()\n{\n    if(beneficiary != address(0)) {\n        pendingReturns[beneficiary] += highestBid;\n    }\n\n    beneficiary = msg.sender;\n    highestBid = msg.value;\n    emit HighestBidIncreased(msg.sender, msg.value);\n}\n"
+  },
+  {
+   "sig": "auctionEnd()",
+   "ok": true,
+   "solidity": "function auctionEnd()\n    onlyAfterAuctionEnds()\n    onlyIfEnded()\npublic {\n\n    ended = true;\n    emit AuctionEnded(highestBidder, highestBid);\n    beneficiary.transfer(highestBid);\n}\n"
+  },
+  {
+   "sig": "withdraw()",
+   "ok": true,
+   "solidity": "function withdraw() public returns(bool success) {\n    if (pendingReturns[msg.sender] > 0) {\n        pendingReturns[msg.sender] = 0;\n        msg.sender.transfer(pendingReturns[msg.sender]);\n        return true;\n    } else {\n        return false;\n    }\n}\n"
+  },
+  {
+   "sig": "auctionEndTime()",
+   "ok": true,
+   "solidity": "function auctionEndTime() public view returns(uint) {\n    return auctionStart + biddingTime;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "auctionStart()",
+  "biddingTime()",
+  "highestBid()"
+ ],
+ "seconds": 46.2,
+ "n_calls": 6
+}

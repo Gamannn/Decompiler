@@ -1,0 +1,116 @@
+{
+ "id": "b01_contract_009",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract Token is AbstractToken {\n\n    function Token()\n        AbstractToken(\n            \"0x0000000000000000000000000000000000000000\",\n            \"0x0000000000000000000000000000000000000000\",\n            \"0x0000000000000000000000000000000000000000\"\n        )\n    {}\n\n}\n\ncontract AbstractToken is AbstractTokenImpl {\n\n    function AbstractToken()\n        AbstractTokenImpl(\n            \"0x0000000000000000000000000000000000000000\",\n            \"0x0000000000000000000000000000000000000000\",\n            \"0x0000000000000000000000000000000000000000\"\n        )\n    {}\n\n}\n\ncontract AbstractTokenImpl {\n\n    mapping (address => uint256) balances;\n    uint256 totalSupply_;\n    mapping (address => mapping (address => uint256)) allowed;\n    address public accessPolicy;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    string public version = '1.0';\n    bytes32 constant CONTRACT_ID = 0x0000000000000000000000000000000000000000000000000000000000000001;\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n\n    function AbstractTokenImpl(address _accessPolicy, string _name, string _symbol)\n    {\n        require(0x0 != _accessPolicy);\n        accessPolicy = _accessPolicy;\n        name = _name;\n        symbol = _symbol;\n    }\n\n    function totalSupply() constant returns (uint256 supply) { supply; }\n\n    function balanceOf(address _owner) constant returns (uint256 balance) {\n        return balances[_owner];\n    }\n\n    function transfer(address _to, uint256 _value) returns (bool success) {\n        if (_value > 0 && msg.sender != _to && balances[msg.sender] >= _value && balances[_to] + _value > balances[_to]) {\n            assert(balances[msg.sender] >= _value);\n            assert(balances[_to] + _value > balances[_to]);\n            balances[msg.sender] -= _value;\n            assert(balances[msg.sender] == balances[msg.sender] - _value);\n            balances[_to] += _value;\n            assert(balances[_to] == balances[_to] + _value);\n            Transfer(msg.sender, _to, _value);\n            return true;\n        } else {\n            return false;\n        }\n    }\n\n    function transferFrom(address _from, address _to, uint256 _value) returns (bool success) {\n        if (_value > 0 && _from != _to && balances[_from] >= _value && allowed[_from][msg.sender] >= _value && balances[_to] + _value > balances[_to]) {\n            assert(balances[_from] >= _value);\n            assert(allowed[_from][msg.sender] >= _value);\n            assert(balances[_to] + _value > balances[_to]);\n            balances[_to] += _value;\n            assert(balances[_to] == balances[_to] + _value);\n            balances[_from] -= _value;\n            assert(balances[_from] == balances[_from] - _value);\n            allowed[_from][msg.sender] -= _value;\n            assert(allowed[_from][msg.sender] == allowed[_from][msg.sender] - _value);\n            Transfer(_from, _to, _value);\n            return true;\n        } else {\n            return false;\n        }\n    }\n\n    function approve(address _spender, uint256 _value) returns (bool success) {\n        if (_value <= 0) {\n            allowed[msg.sender][_spender] = 0;\n            Approval(msg.sender, _spender, 0);\n            return true;\n        } else if (balances[msg.sender] >= _value && allowed[msg.sender][_spender] + _value >= allowed[msg.sender][_spender]) {\n            assert(balances[msg.sender] >= _value);\n            assert(allowed[msg.sender][_spender] + _value >= allowed[msg.sender][_spender]);\n            allowed[msg.sender][_spender] = _value;\n            Approval(msg.sender, _spender, _value);\n            return true;\n        } else {\n            return false;\n        }\n    }\n\n    function allowance(address _owner, address _spender) constant returns (uint256 remaining) {\n        return allowed[_owner][_spender];\n    }\n\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)+totalSupply()",
+   "sigs": [
+    "approve(address,uint256)",
+    "totalSupply()"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) returns (bool success) {\n    require(accessPolicy == msg.sender);\n    super.approve(_spender, _value);\n    return true;\n}\n\nfunction totalSupply() constant returns (uint256 supply) { supply; }\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) returns (bool success) {\n    if (!transferAllowed(msg.sender, _from)) {\n        allowed[_from][msg.sender] -= _value;\n    }\n    assert(super.transferFrom(_from, _to, _value));\n    return true;\n}\n\nfunction transferAllowed(address /*_delegate*/, address _from) internal returns (bool) {\n    return true;\n}\n"
+  },
+  {
+   "sig": "withdraw(uint256)",
+   "sigs": [
+    "withdraw(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(uint256 _amount)\n{\n    require(_amount <= balances[msg.sender]);\n\n    balances[msg.sender] = safeSub(balances[msg.sender], _amount);\n    totalSupply_ = safeSub(totalSupply_, _amount);\n\n    Withdrawal(msg.sender, _amount);\n    Transfer(msg.sender, 0, _amount);\n}\n\nfunction safeSub(uint256 x, uint256 y) internal returns (uint256 z) {\n    assert((z = x - y) <= x);\n}\n"
+  },
+  {
+   "sig": "setAccessPolicy(address,address)",
+   "sigs": [
+    "setAccessPolicy(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function setAccessPolicy(address admin, address policy) {\n    if (CONTRACT_ID != msg.sender) throw;\n    accessPolicy = policy;\n    SetAccessPolicy(admin, policy);\n}\n"
+  },
+  {
+   "sig": "withdrawAndSend(address,uint256)",
+   "sigs": [
+    "withdrawAndSend(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawAndSend(address _to, uint256 _amount) payable {\n    require(msg.value >= _amount);\n    if (msg.value < _amount) {\n        _withdraw(_amount - msg.value);\n    }\n    Withdraw(msg.sender, _to, _amount);\n    _to.transfer(_amount);\n}\n\nfunction _withdraw(uint256 _amount) internal {\n    assert(balances[msg.sender] >= _amount);\n    balances[msg.sender] = safeSub(balances[msg.sender], _amount);\n    totalSupply_ = safeSub(totalSupply_, _amount);\n    Withdraw(msg.sender, 0, _amount);\n}\n\nfunction safeSub(uint256 _x, uint256 _y) internal returns (uint256) {\n    assert(_y <= _x);\n    return _x - _y;\n}\n\nfunction Withdraw(address indexed _from, address indexed _to, uint256 _value) {}\n"
+  },
+  {
+   "sig": "balanceOf(address)+contractId()",
+   "sigs": [
+    "balanceOf(address)",
+    "contractId()"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) constant returns (uint256 balance) {\n    return balances[_owner];\n}\n\nfunction contractId() constant returns(bytes32 id) {\n    id = CONTRACT_ID;\n}\n"
+  },
+  {
+   "sig": "depositAndTransfer(address,uint256,bytes)",
+   "sigs": [
+    "depositAndTransfer(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "contract TokenLockable is AbstractTokenLockableImpl {\n\n    function TokenLockable()\n        AbstractTokenLockableImpl(\n            \"0x0000000000000000000000000000000000000000\",\n            \"0x0000000000000000000000000000000000000000\",\n            \"0x0000000000000000000000000000000000000000\"\n        )\n    {}\n\n}\n\ncontract AbstractTokenLockableImpl is AbstractTokenImpl {\n\n    struct Lock {\n        uint256 value;\n        uint256 untilBlockNumber;\n    }\n\n    mapping (address => Lock[]) locks;\n\n    function AbstractTokenLockableImpl(address _accessPolicy, string _name, string _symbol)\n    AbstractTokenImpl(_accessPolicy, _name, _symbol)\n    {}\n\n    function lock(address _owner, uint256 _value, uint256 _untilBlockNumber) external {\n        require(isCallerInRole('lock', msg.sender));\n        doLock(_owner, _value, _untilBlockNumber);\n    }\n\n    function doLock(address _owner, uint256 _value, uint256 _untilBlockNumber) private {\n        require(0 < _value);\n        require(now < _untilBlockNumber);\n\n        balances[_owner] = safeAdd(balances[_owner], _value);\n        totalSupply_ = safeAdd(totalSupply_, _value);\n\n        locks[_owner].push(Lock({\n            value: _value,\n            untilBlockNumber: _untilBlockNumber\n        }));\n\n        Deposit(_owner, _value);\n    }\n\n    function safeAdd(uint256 x, uint256 y) internal returns (uint256 z) {\n        assert((z = x + y) >= x);\n    }\n\n    function isCallerInRole(string role, address who) private returns (bool) {\n        return AccessPolicyInterface(accessPolicy).isCallerInRole(role, who);\n    }\n\n    event Deposit(address indexed _owner, uint256 _value);\n}\n\nfunction depositAndTransfer(address _to, uint256 _amount, bytes _data) payable {\n    deposit();\n    transfer(_to, _amount, _data);\n}\n\nfunction deposit() private {\n    balances[msg.sender] = safeAdd(balances[msg.sender], msg.value);\n    totalSupply_ = safeAdd(totalSupply_, msg.value);\n    Deposit(msg.sender, msg.value);\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal returns (uint256 z) {\n    assert((z = x + y) >= x);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) returns (bool success) {\n    checkForZeroAddress(_to);\n    require(super.transfer(_to, _value));\n    return true;\n}\n\nfunction checkForZeroAddress(address _addr) internal {\n    require(0x0 != _addr);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256,bytes)",
+   "sigs": [
+    "transfer(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "a\n  0xaa9_0x0: aa9_0 = PHI 0x0, 0x0\n  aa9_1 = LT aa9_0, 0x20\n  aa9_2 = ISZERO aa9_1\n  aa9_3 = 0xabd\n  JUMPI 0xabd, aa9_2\n  0xabd_0x0: aa9_0 = PHI 0x0, 0x0\n  aa9_3 = ADD aa9_0, 0x20\n  MLOAD aa9_0\n  aa9_4 = 0x20\n  aa9_6 = ADD aa9_0, aa9_4\n  MSTORE aa9_6, 0x0\n  aa9_7 = 0x20\n  aa9_9 = ADD aa9_7, aa9_6\n  MSTORE aa9_9, 0x0\n  aa9_a = 0x20\n  aa9_c = ADD aa9_a, aa9_9\n  MSTORE aa9_c, 0x0\n  aa9_d = 0x20\n  aa9_f = ADD aa9_d, aa9_c\n  MSTORE aa9_f, 0x0\n  aa9_g = 0x20\n  aa9_i = ADD aa9_g, aa9_f\n  MSTORE aa9_i, 0x0\n  aa9_j = 0x20\n  aa9_l = ADD aa9_j, aa9_i\n  MSTORE aa9_l, 0x0\n  aa9_m = 0x20\n  aa9_o = ADD aa9_m, aa9_l\n  MSTORE aa9_o, 0x0\n  aa9_p = 0x20\n  aa9_r = ADD aa9_p, aa9_o\n  MSTORE aa9_r, 0x0\n  aa9_s = 0x20\n  aa9_u = ADD aa9_s, aa9_r\n  MSTORE aa9_u, 0x0\n  aa9_v = 0x20\n  aa9_x = ADD aa9_v, aa9_u\n  MSTORE aa9_x, 0x0\n  aa9_y = 0x20\n  aa9_z = ADD aa9_y, aa9_x\n  MSTORE aa9_z, 0x0\n  aa9_10 = 0x20\n  aa9_b = ADD aa9_10, aa9_z\n  MSTORE aa9_b, 0x0\n  aa9_c = 0x20\n  aa9_e = ADD aa9_c, aa9_b\n  MSTORE aa9_e, 0x0\n  aa9_f = 0x20\n  aa9_h = ADD aa9_f, aa9_e\n  MSTORE aa9_h, 0x0\n  aa9_i = 0x20\n  aa9_k = ADD aa9_i, aa9_h\n  MSTORE aa9_k, 0x0\n  aa9_l = 0x20\n  aa9_n = ADD aa9_l, aa9_k\n  MSTORE aa9_n, 0x0\n  aa9_m = 0x20\n  aa9_o = ADD aa9_m, aa9_n\n  MSTORE aa9_o, 0x0\n  aa9_p = 0x20\n  aa9_r = ADD aa9_p, aa9_o\n  MSTORE aa9_r, 0x0\n  aa9_s = 0x20\n  aa9_t = ADD aa9_s, aa9_r\n  MSTORE aa9_t, 0x0\n  aa9_u = 0x20\n  aa9_w = ADD aa9_u, aa9_t\n  MSTORE aa9_w, 0x0\n  aa9_x = 0x20\n  aa9_y = ADD aa9_x, aa9_w\n  MSTORE aa9_y, 0x0\n  aa9_z = 0x20\n  aa9_ab = ADD aa9_z, aa9_y\n  MSTORE aa9_ab, 0x0\n  aa9_c = 0x20\n  aa9_e = ADD aa9_c, aa9_ab\n  MSTORE aa9_e, 0x0\n  aa9_f = 0x20\n  aa9_h = ADD aa9_f, aa\n"
+  },
+  {
+   "sig": "approveAndCall(address,uint256,bytes)",
+   "sigs": [
+    "approveAndCall(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "5c\n  0x59b_0x1: v59b_1 = PHI 0x1\n  0x59b_2: RETURNPRIVATE v59b_1\n}\nfunction 0xeb1(veb1arg0, veb1arg1, veb1arg2, veb1arg3) private {\nblock 0xeb1\n  veb2 = 0x0\n  veb4 = 0xebd\n  veb6 = 0x58e\n  veb8_0 = CALLPRIVATE 0x58e, veb1arg0, veb1arg1, veb1arg2, veb6\nblock 0xebd\n  veb9 = ISZERO veb8_0\n  veba = ISZERO veb9\n  vebb = 0xec6\n  JUMPI vebb, veba\n  vebc = 0x0\n  REVERT 0x0, 0x0\nblock 0xecc\n  vebd = 0x0\n  vebf = 0x0\n  vec1 = 0x0\n  vech = 0x0\n  veci = 0x0\n  vecj = 0x0\n  veck = 0x0\n  vecl = 0x0\n  vecm = 0x0\n  vecn = 0x0\n  veco = 0x0\n  vecp = 0x0\n  vecq = 0x0\n  vecr = 0x0\n  vecs = 0x0\n  vect = 0x0\n  vecu = 0x0\n  vecv = 0x0\n  vecw = 0x0\n  vecx = 0x0\n  vecy = 0x0\n  vecz = 0x0\n  veda = 0x0\n  vedb = 0x0\n  vede = 0x0\n  vedf = 0x0\n  vee0 = 0x0\n  vee1 = 0x0\n  vee2 = 0x0\n  vee3 = 0x0\n  vee4 = 0x0\n  vee5 = 0x0\n  vee6 = 0x0\n  vee7 = 0x0\n  vee8 = 0x0\n  vee9 = 0x0\n  veea = 0x0\n  veeb = 0x0\n  veec = 0x0\n  veed = 0x0\n  veee = 0x0\n  vee f = 0x0\n  vef0 = 0x0\n  vef1 = 0x0\n  vef2 = 0x0\n  vef3 = 0x0\n  vef4 = 0x0\n  vef5 = 0x0\n  vef6 = 0x0\n  vef7 = 0x0\n  vef8 = 0x0\n  vef9 = 0x0\n  vefa = 0x0\n  vefb = 0x0\n  vefc = 0x0\n  vefd = 0x0\n  ve fe = 0x0\n  vefg = 0x0\n  vefh = 0x0\n  ve fi = 0x0\n  vefj = 0x0\n  vefk = 0x0\n  ve fl = 0x0\n  vefm = 0x0\n  vefn = 0x0\n  vefo = 0x0\n  vefp = 0x0\n  vefq = 0x0\n  vefs = 0x0\n  veft = 0x0\n  vefu = 0x0\n  vefv = 0x0\n  vefw = 0x0\n  vefx = 0x0\n  vefy = 0x0\n  vefz = 0x0\n  veg0 = 0x0\n  veg1 = 0x0\n  veg2 = 0x0\n  veg3 = 0x0\n  veg4 = 0x0\n  veg5 = 0x0\n  veg6 = 0x0\n  veg7 =\n"
+  },
+  {
+   "sig": "deposit()+allowance(address,address)",
+   "sigs": [
+    "deposit()",
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function deposit() payable {\n    balances[msg.sender] = safeAdd(balances[msg.sender], msg.value);\n    totalSupply_ = safeAdd(totalSupply_, msg.value);\n    Deposit(msg.sender, msg.value);\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal returns (uint256 z) {\n    assert((z = x + y) >= x);\n}\n\nfunction allowance(address _owner, address _spender) constant returns (uint256 remaining) {\n    return allowed[_owner][_spender];\n}\n\nfunction Deposit(address from, uint256 amount) private {}\n"
+  },
+  {
+   "sig": "reclaim(address)",
+   "sigs": [
+    "reclaim(address)"
+   ],
+   "ok": true,
+   "solidity": "x\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "name()",
+  "decimals()",
+  "version()",
+  "symbol()",
+  "accessPolicy()"
+ ],
+ "n_functions": 15,
+ "seconds": 587.1,
+ "n_calls": 13
+}

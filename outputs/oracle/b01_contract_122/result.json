@@ -1,0 +1,134 @@
+{
+ "id": "b01_contract_122",
+ "skeleton": "pragma solidity 0.4.25;\n\ncontract CVEN {\n    using SafeMath for uint256;\n    string public constant name = \"Concordia Ventures Stablecoin\";\n    string public constant symbol = \"CVEN\";\n    uint8 public constant decimals = 18;\n    uint256 public _totalsupply;\n    uint256 public mintedTokens;\n    uint256 public totalUpgraded;\n    address public owner;\n    address public ethFundMain;\n    UpgradeAgent public upgradeAgent;\n    bool public lockstatus = false;\n    bool public stopped = false;\n    mapping(address => uint256) public balances;\n    mapping(address => mapping(address => uint256)) public allowed;\n    mapping(address => bool) public locked;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event Mint(address indexed from, address indexed to, uint256 amount);\n    event Burn(address indexed from, uint256 amount);\n    event Upgrade(address indexed _from, address indexed _to, uint256 _value);\n    event UpgradeAgentSet(address agent);\n    modifier onlyOwner() {\n        require(msg.sender == owner, \"Only owner is allowed\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "ok": true,
+   "solidity": "function () public payable {\n    require(!stopped, \"CrowdSale is stopping\");\n    mint(this, msg.sender, msg.value);\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _amount)public returns (bool success)  {\n    require(!lockstatus, \"Token is locked now\");\n    require( _spender != 0x0, \"Address can not be 0x0\");\n    require(balances[msg.sender] >= _amount, \"Balance does not have enough tokens\");\n    require(!locked[msg.sender], \"Sender address is locked\");\n    allowed[msg.sender][_spender] = _amount;\n    emit Approval(msg.sender, _spender, _amount);\n    return true;\n}\n"
+  },
+  {
+   "sig": "totalSupply()",
+   "ok": true,
+   "solidity": "function totalSupply() public view returns (uint256 total_Supply) {\n    total_Supply = _totalsupply;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "ok": true,
+   "solidity": "function transferFrom( address _from, address _to, uint256 _amount ) public returns (bool success)  {\n    require( _to != 0x0, \"Receiver can not be 0x0\");\n    require(!lockstatus, \"Token is locked now\");\n    require(balances[_from] >= _amount, \"Source balance is not enough\");\n    require(allowed[_from][msg.sender] >= _amount, \"Allowance is not enough\");\n    require(!locked[_from], \"From address is locked\");\n    balances[_from] = (balances[_from]).sub(_amount);\n    allowed[_from][msg.sender] = (allowed[_from][msg.sender]).sub(_amount);\n    balances[_to] = (balances[_to]).add(_amount);\n    emit Transfer(_from, _to, _amount);\n    return true;\n}\n"
+  },
+  {
+   "sig": "burn(uint256)",
+   "ok": true,
+   "solidity": "function burn(uint256 _value) public returns (bool success) {\n    require(balances[msg.sender] >= _value, \"Balance does not have enough tokens\");\n    require(!locked[msg.sender], \"Sender address is locked\");\n    balances[msg.sender] = (balances[msg.sender]).sub(_value);\n    _totalsupply = _totalsupply.sub(_value);\n    emit Burn(msg.sender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "upgrade(uint256)",
+   "ok": true,
+   "solidity": "function upgrade(uint256 value) public {\n    require (value != 0, \"Value can not be zero\");\n    require(balances[msg.sender] >= value, \"Balance is not enough\");\n    require(address(upgradeAgent) != 0x0, \"Upgrade agent is not set\");\n    balances[msg.sender] = (balances[msg.sender]).sub(value);\n    _totalsupply = _totalsupply.sub(value);\n    totalUpgraded = totalUpgraded.add(value);\n    upgradeAgent.upgradeFrom(msg.sender, value);\n    emit Upgrade(msg.sender, upgradeAgent, value);\n    emit Transfer(msg.sender, 0, value);\n}\n"
+  },
+  {
+   "sig": "haltTokenTransferFromAddress(address)",
+   "ok": true,
+   "solidity": "function haltTokenTransferFromAddress(address investor) external onlyOwner {\n    locked[investor] = true;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "ok": true,
+   "solidity": "function balanceOf(address _owner)public view returns (uint256 balance) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "burnFrom(address,uint256)",
+   "ok": true,
+   "solidity": "function burnFrom(address from, uint256 _value) public returns (bool success) {\n    require(balances[from] >= _value, \"Source balance does not have enough tokens\");\n    require(allowed[from][msg.sender] >= _value, \"Source balance does not have enough tokens\");\n    require(!locked[from], \"Source address is locked\");\n    balances[from] = (balances[from]).sub(_value);\n    allowed[from][msg.sender] = (allowed[from][msg.sender]).sub(_value);\n    _totalsupply = _totalsupply.sub(_value);\n    emit Burn(from, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "startTransferToken()",
+   "ok": true,
+   "solidity": "function startTransferToken() external onlyOwner {\n    require(lockstatus, \"Token is transferable\");\n    lockstatus = false;\n}\n"
+  },
+  {
+   "sig": "withdrawTokens()",
+   "ok": true,
+   "solidity": "function withdrawTokens() external onlyOwner {\n    uint256 value = balances[this];\n    balances[owner] = (balances[owner]).add(value);\n    balances[this] = 0;\n    emit Transfer(this, owner, value);\n}\n"
+  },
+  {
+   "sig": "resumeTokenTransferFromAddress(address)",
+   "ok": true,
+   "solidity": "function resumeTokenTransferFromAddress(address investor) external onlyOwner {\n    locked[investor] = false;\n}\n"
+  },
+  {
+   "sig": "forwardFunds()",
+   "ok": true,
+   "solidity": "function forwardFunds() external onlyOwner {\n    address myAddress = this;\n    ethFundMain.transfer(myAddress.balance);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _amount)public returns (bool success) {\n    require(!lockstatus, \"Token is locked now\");\n    require( _to != 0x0, \"Receiver can not be 0x0\");\n    require(balances[msg.sender] >= _amount, \"Balance does not have enough tokens\");\n    require(!locked[msg.sender], \"Sender address is locked\");\n    balances[msg.sender] = (balances[msg.sender]).sub(_amount);\n    balances[_to] = (balances[_to]).add(_amount);\n    emit Transfer(msg.sender, _to, _amount);\n    return true;\n}\n"
+  },
+  {
+   "sig": "haltMintToken()",
+   "ok": true,
+   "solidity": "function haltMintToken() external onlyOwner {\n    require(!stopped, \"Minting is stopping\");\n    stopped = true;\n}\n"
+  },
+  {
+   "sig": "resumeMintToken()",
+   "ok": true,
+   "solidity": "function resumeMintToken() external onlyOwner {\n    require(stopped, \"Minting is running\");\n    stopped = false;\n}\n"
+  },
+  {
+   "sig": "changeReceiveWallet(address)",
+   "ok": true,
+   "solidity": "function changeReceiveWallet(address newAddress) external onlyOwner {\n    require(newAddress != 0x0, \"Address can not be 0x0\");\n    ethFundMain = newAddress;\n}\n"
+  },
+  {
+   "sig": "stopTransferToken()",
+   "ok": true,
+   "solidity": "function stopTransferToken() external onlyOwner {\n    require(!lockstatus, \"Token is locked\");\n    lockstatus = true;\n}\n"
+  },
+  {
+   "sig": "setUpgradeAgent(address)",
+   "ok": true,
+   "solidity": "function setUpgradeAgent(address agent) external onlyOwner{\n    require(agent != 0x0, \"Upgrade agent can not be zero\");\n    require(totalUpgraded == 0, \"Token are upgrading\");\n    upgradeAgent = UpgradeAgent(agent);\n    require(upgradeAgent.isUpgradeAgent(), \"The address is not upgrade agent\");\n    require(upgradeAgent.oldAddress() == address(this), \"This is not right agent\");\n    emit UpgradeAgentSet(upgradeAgent);\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender)public view returns (uint256 remaining) {\n    return allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "assignOwnership(address)",
+   "ok": true,
+   "solidity": "function assignOwnership(address newOwner) external onlyOwner {\n    require(newOwner != 0x0, \"Address can not be 0x0\");\n    balances[newOwner] = (balances[newOwner]).add(balances[owner]);\n    balances[owner] = 0;\n    owner = newOwner;\n    emit Transfer(msg.sender, newOwner, balances[newOwner]);\n}\n"
+  },
+  {
+   "sig": "manualMint(address,uint256)",
+   "ok": true,
+   "solidity": "function manualMint(address receiver, uint256 _value) public onlyOwner{\n    require(!stopped, \"CrowdSale is stopping\");\n    mint(owner, receiver, _value);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "balances(address)",
+  "decimals()",
+  "allowed(address,address)",
+  "upgradeAgent()",
+  "ethFundMain()",
+  "stopped()",
+  "mintedTokens()",
+  "owner()",
+  "symbol()",
+  "_totalsupply()",
+  "totalUpgraded()",
+  "locked(address)",
+  "lockstatus()"
+ ],
+ "seconds": 0.0,
+ "n_calls": 22
+}

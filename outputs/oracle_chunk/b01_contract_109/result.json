@@ -1,0 +1,57 @@
+{
+ "id": "b01_contract_109",
+ "skeleton": "pragma solidity ^0.4.25;\n\nlibrary SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n\n    if (a == 0) {\n      return 0;\n    }\n\n    c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    return a / b;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nlibrary CompatibleERC20Functions {\n    using SafeMath for uint256;\n\n    function safeTransfer(address token, address to, uint256 amount) internal {\n        CompatibleERC20(token).transfer(to, amount);\n        require(previousReturnValue(), \"transfer failed\");\n    }\n\n    function safeTransferFrom(address token, address from, address to, uint256 amount) internal {\n        CompatibleERC20(token).transferFrom(from, to, amount);\n        require(previousReturnValue(), \"transferFrom failed\");\n    }\n\n    function safeApprove(address token, address spender, uint256 amount) internal {\n        CompatibleERC20(token).approve(spender, amount);\n        require(previousReturnValue(), \"approve failed\");\n    }\n\n    function safeTransferFromWithFees(address token, address from, address to, uint256 amount) internal returns (uint256) {\n        uint256 balancesBefore = CompatibleERC20(token).balanceOf(to);\n        CompatibleERC20(token).transferFrom(from, to, amount);\n        require(previousReturnValue(), \"transferFrom failed\");\n        uint256 balancesAfter = CompatibleERC20(token).balanceOf(to);\n        return Math.min256(amount, balancesAfter.sub(balancesBefore));\n    }\n\n    function previousReturnValue() private pure returns (bool)\n    {\n        uint256 returnData = 0;\n\n        assembly {\n\n            switch returndatasize\n\n            case 0 {\n                returnData := 1\n            }\n\n            case 32 {\n\n                returndatacopy(0x0, 0x0, 32)\n\n                returnData := mload(0x0)\n            }\n\n            default { }\n        }\n\n        return returnData != 0;\n    }\n}\n\ninterface CompatibleERC20 {\n\n    function transfer(address to, uint256 value) external;\n    function transferFrom(address from, address to, uint256 value) external;\n    function approve(address spender, uint256 value) external;\n\n    function totalSupply() external view returns (uint256);\n    function balanceOf(address who) external view returns (uint256);\n    function allowance(address owner, address spender) external view returns (uint256);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\nlibrary Math {\n  function max64(uint64 a, uint64 b) internal pure returns (uint64) {\n    return a >= b ? a : b;\n  }\n\n  function min64(uint64 a, uint64 b) internal pure returns (uint64) {\n    return a < b ? a : b;\n  }\n\n  function max256(uint256 a, uint256 b) internal pure returns (uint256) {\n    return a >= b ? a : b;\n  }\n\n  function min256(uint256 a, uint256 b) internal pure returns (uint256) {\n    return a < b ? a : b;\n  }\n}\n\ncontract DarknodeRewardVault {\n    using SafeMath for uint256;\n    using CompatibleERC20Functions for CompatibleERC20;\n    address public owner;\n    string public VERSION;\n    address constant public ETHEREUM = 0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;\n    DarknodeRegistry public darknodeRegistry;\n    mapping(address => mapping(address => uint256)) public darknodeBalances;\n    event OwnershipRenounced(address indexed previousOwner);\n    event OwnershipTransferred(\n      address indexed previousOwner,\n      address indexed newOwner\n    );\n    event LogDarknodeRegistryUpdated(DarknodeRegistry previousDarknodeRegistry, DarknodeRegistry nextDarknodeRegistry);\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "renounceOwnership()",
+   "sigs": [
+    "renounceOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function renounceOwnership() public onlyOwner {\n  emit OwnershipRenounced(owner);\n  owner = address(0);\n}\n"
+  },
+  {
+   "sig": "deposit(address,address,uint256)",
+   "sigs": [
+    "deposit(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20 is ERC20Basic {\n  function allowance(address owner, address spender)\n    public view returns (uint256);\n\n  function transferFrom(address from, address to, uint256 value)\n    public returns (bool);\n\n  function approve(address spender, uint256 value) public returns (bool);\n  event Approval(\n    address indexed owner,\n    address indexed spender,\n    uint256 value\n  );\n}\n\ncontract ERC20Basic {\n  function totalSupply() public view returns (uint256);\n  function balanceOf(address who) public view returns (uint256);\n  function transfer(address to, uint256 value) public returns (bool);\n  event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\nfunction deposit(address _darknode, ERC20 _token, uint256 _value) public payable {\n    uint256 receivedValue = _value;\n    if (address(_token) == ETHEREUM) {\n        require(msg.value == _value, \"mismatched ether value\");\n    } else {\n        require(msg.value == 0, \"unexpected ether value\");\n        receivedValue = CompatibleERC20(_token).safeTransferFromWithFees(msg.sender, address(this), _value);\n    }\n    darknodeBalances[_darknode][_token] = darknodeBalances[_darknode][_token].add(receivedValue);\n}\n"
+  },
+  {
+   "sig": "updateDarknodeRegistry(address)",
+   "sigs": [
+    "updateDarknodeRegistry(address)"
+   ],
+   "ok": true,
+   "solidity": "function updateDarknodeRegistry(DarknodeRegistry _newDarknodeRegistry) public onlyOwner {\n    emit LogDarknodeRegistryUpdated(darknodeRegistry, _newDarknodeRegistry);\n    darknodeRegistry = _newDarknodeRegistry;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address _newOwner) public onlyOwner {\n  _transferOwnership(_newOwner);\n}\n\nfunction _transferOwnership(address _newOwner) internal {\n  require(_newOwner != address(0));\n  emit OwnershipTransferred(owner, _newOwner);\n  owner = _newOwner;\n}\n"
+  },
+  {
+   "sig": "withdraw(address,address)",
+   "sigs": [
+    "withdraw(address,address)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20 is ERC20Basic {\n  function allowance(address owner, address spender)\n    public view returns (uint256);\n\n  function transferFrom(address from, address to, uint256 value)\n    public returns (bool);\n\n  function approve(address spender, uint256 value) public returns (bool);\n  event Approval(\n    address indexed owner,\n    address indexed spender,\n    uint256 value\n  );\n}\n\ncontract ERC20Basic {\n  function totalSupply() public view returns (uint256);\n  function balanceOf(address who) public view returns (uint256);\n  function transfer(address to, uint256 value) public returns (bool);\n  event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\nfunction withdraw(address _darknode, ERC20 _token) public {\n    address darknodeOwner = darknodeRegistry.getDarknodeOwner(address(_darknode));\n\n    require(darknodeOwner != 0x0, \"invalid darknode owner\");\n\n    uint256 value = darknodeBalances[_darknode][_token];\n    darknodeBalances[_darknode][_token] = 0;\n\n    if (address(_token) == ETHEREUM) {\n        darknodeOwner.transfer(value);\n    } else {\n        CompatibleERC20(_token).safeTransfer(darknodeOwner, value);\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "owner()",
+  "darknodeRegistry()",
+  "ETHEREUM()",
+  "VERSION()",
+  "fallback()",
+  "darknodeBalances(address,address)"
+ ],
+ "n_functions": 5,
+ "seconds": 0.0,
+ "n_calls": 5
+}

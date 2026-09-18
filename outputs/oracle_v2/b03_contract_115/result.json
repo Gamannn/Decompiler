@@ -1,0 +1,91 @@
+{
+ "id": "b03_contract_115",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    if (a == 0) {\n      return 0;\n    }\n\n    uint256 c = a * b;\n    require(c / a == b);\n\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n    require(b > 0);\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    require(b <= a);\n    uint256 c = a - b;\n\n    return c;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    require(c >= a);\n\n    return c;\n  }\n\n  function mod(uint256 a, uint256 b) internal pure returns (uint256) {\n    require(b != 0);\n    return a % b;\n  }\n}\n\ncontract Main {\n    using SafeMath for uint;\n    mapping(uint => mapping(address => uint)) public balance;\n    mapping(uint => mapping(address => uint)) public time;\n    mapping(uint => mapping(address => uint)) public percentWithdraw;\n    mapping(uint => mapping(address => uint)) public allPercentWithdraw;\n    mapping(uint => uint) public investorsByRound;\n    uint public stepTime = 24 hours;\n    uint public countOfInvestors = 0;\n    uint public totalRaised;\n    uint public rounds_counter;\n    uint public projectPercent = 10;\n    uint public totalWithdrawed = 0;\n    bool public started;\n    address public ownerAddress;\n    event Invest(uint indexed round, address indexed investor, uint256 amount);\n    event Withdraw(uint indexed round, address indexed investor, uint256 amount);\n    modifier userExist() {\n        require(balance[rounds_counter][msg.sender] > 0, \"Address not found\");\n        _;\n    }\n    modifier checkTime() {\n        require(now >= time[rounds_counter][msg.sender].add(stepTime), \"Too fast payout request\");\n        _;\n    }\n    modifier onlyStarted() {\n        require(started == true);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "balance(uint256,address)",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "started()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "percentWithdraw(uint256,address)",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "projectPercent()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "time(uint256,address)",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "payoutAmount()",
+   "ok": true,
+   "solidity": "function payoutAmount() public view returns(uint256) {\n\n    uint256 percent = percentRate();\n\n    uint256 different = now.sub(time[rounds_counter][msg.sender]).div(stepTime);\n\n    uint256 rate = balance[rounds_counter][msg.sender].mul(percent).div(1000);\n\n    uint256 withdrawalAmount = rate.mul(different).sub(percentWithdraw[rounds_counter][msg.sender]);\n\n    return withdrawalAmount;\n}\n"
+  },
+  {
+   "sig": "investorsByRound(uint256)",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "percentRate()",
+   "ok": true,
+   "solidity": "function percentRate() public view returns(uint) {\n\n    uint contractBalance = address(this).balance;\n    uint user_balance = balance[rounds_counter][msg.sender];\n    uint contract_depending_percent = 0;\n\n    if (contractBalance >= 10000 ether) {\n        contract_depending_percent = 20;\n    } else if (contractBalance >= 5000 ether) {\n        contract_depending_percent = 15;\n    } else if (contractBalance >= 1000 ether) {\n        contract_depending_percent = 10;\n    }\n\n    if (user_balance < 9999999999999999999) {\n      return (30 + contract_depending_percent);\n    } else if (user_balance < 29999999999999999999) {\n      return (35 + contract_depending_percent);\n    } else if (user_balance < 49999999999999999999) {\n      return (40 + contract_depending_percent);\n    } else {\n      return (45 + contract_depending_percent);\n    }\n\n}\n"
+  },
+  {
+   "sig": "ownerAddress()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "totalWithdrawed()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "start()",
+   "ok": true,
+   "solidity": "function start() public {\n    require(ownerAddress == msg.sender);\n    started = true;\n}\n"
+  },
+  {
+   "sig": "totalRaised()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "rounds_counter()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "allPercentWithdraw(uint256,address)",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "countOfInvestors()",
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "fallback()",
+   "ok": true,
+   "solidity": "function() external payable onlyStarted {\n\n    require(balance[rounds_counter][msg.sender].add(msg.value) <= 100 ether, \"More than 100 ethers\");\n\n    if (address(this).balance < totalRaised.div(100).mul(10)) {\n        startNewRound();\n    }\n\n    deposit();\n}\n\nfunction startNewRound() internal {\n    rounds_counter = rounds_counter.add(1);\n    totalRaised = address(this).balance;\n}\n\nfunction deposit() private {\n    if (msg.value > 0) {\n        require(balance[rounds_counter][msg.sender] == 0);\n\n        if (balance[rounds_counter][msg.sender] == 0) {\n          countOfInvestors = countOfInvestors.add(1);\n          investorsByRound[rounds_counter] = investorsByRound[rounds_counter].add(1);\n        }\n\n        if (\n          balance[rounds_counter][msg.sender] > 0 &&\n          now > time[rounds_counter][msg.sender].add(stepTime)\n        ) {\n            collectPercent();\n            percentWithdraw[rounds_counter][msg.sender] = 0;\n        }\n\n        balance[rounds_counter][msg.sender] = balance[rounds_counter][msg.sender].add(msg.value);\n        time[rounds_counter][msg.sender] = now;\n\n        ownerAddress.transfer(msg.value.mul(projectPercent).div(100));\n        totalRaised = totalRaised.add(msg.value);\n\n        emit Invest(rounds_counter, msg.sender, msg.value);\n    } else {\n        collectPercent();\n    }\n}\n\nfunction collectPercent() userExist checkTime internal {\n\n    if ((balance[rounds_counter][msg.sender].mul(2)) <= allPercentWithdraw[rounds_counter][msg.sender]) {\n        balance[rounds_counter][msg.sender] = 0;\n        time[rounds_counter][msg.sender] = 0;\n        percentWithdraw[rounds_counter][msg.sender] = 0;\n    } else {\n\n        uint payout = payoutAmount();\n\n        percentWithdraw[rounds_counter][msg.sender] = percentWithdraw[rounds_counter][msg.sender].add(payout);\n        allPercentWithdraw[rounds_counter][msg.sender] = allPercentWithdraw[rounds_counter][msg.sender].add(payout);\n\n        msg.sender.transfer(payout);\n        totalWithdrawed = totalWithdrawed.add(payout);\n\n        emit Withdraw(rounds_counter, msg.sender, payout);\n    }\n\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "stepTime()"
+ ],
+ "seconds": 0.0,
+ "n_calls": 16
+}

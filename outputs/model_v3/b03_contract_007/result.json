@@ -1,0 +1,71 @@
+{
+ "id": "b03_contract_007",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 _a, uint256 _b) internal pure returns (uint256 c) {\n\n        if (_a == 0) {\n            return 0;\n        }\n\n        c = _a * _b;\n        assert(c / _a == _b);\n        return c;\n    }\n\n    function div(uint256 _a, uint256 _b) internal pure returns (uint256) {\n\n        return _a / _b;\n    }\n\n    function sub(uint256 _a, uint256 _b) internal pure returns (uint256) {\n        assert(_b <= _a);\n        return _a - _b;\n    }\n\n    function add(uint256 _a, uint256 _b) internal pure returns (uint256 c) {\n        c = _a + _b;\n        assert(c >= _a);\n        return c;\n    }\n}\n\ncontract DepositBankroll {\n    using SafeMath for uint256;\n    address public owner;\n    bool private stopped = false;\n    mapping(bytes32 => uint256[]) public getUserDepositList;\n    event OwnershipRenounced(address indexed previousOwner);\n    event OwnershipTransferred(\n        address indexed previousOwner,\n        address indexed newOwner\n    );\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier whenNotStopped() {\n        require(!stopped);\n        _;\n    }\n    modifier whenStopped() {\n        require(stopped);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "bankroll()",
+   "ok": true,
+   "solidity": "function bankroll()\n    external\n    payable\n    onlyOwner\n{\n    emit Transfer(msg.sender, msg.value);\n}\n"
+  },
+  {
+   "sig": "stopContract()",
+   "ok": true,
+   "solidity": "function stopContract()\n    external\n    onlyOwner\n    whenNotStopped\n{\n    stopped = true;\n    emit StopContract();\n}\n\nevent StopContract();\n"
+  },
+  {
+   "sig": "userDeposit(bytes32)",
+   "ok": true,
+   "solidity": "function userDeposit(bytes32 _key) external payable whenNotStopped {\n    getUserDepositList[_key].push(msg.value);\n    getUserDepositList[_key][getUserDepositList[_key].length.sub(1)] = msg.value;\n    emit DepositMade(_key, msg.sender, msg.value);\n}\n\nevent DepositMade(bytes32 key, address depositer, uint amount);\n"
+  },
+  {
+   "sig": "userWithdraw(address,uint256)",
+   "ok": true,
+   "solidity": "function userWithdraw(address _toAddress, uint256 _amount) external onlyOwner whenNotStopped {\n    _toAddress.transfer(_amount);\n\n    emit UserWithdrawal(_toAddress, _amount);\n}\n"
+  },
+  {
+   "sig": "isStopped()",
+   "ok": true,
+   "solidity": "function isStopped() public view returns(bool) {\n    return stopped;\n}\n"
+  },
+  {
+   "sig": "renounceOwnership()",
+   "ok": true,
+   "solidity": "function renounceOwnership() public onlyOwner {\n    emit OwnershipRenounced(owner);\n    owner = address(0);\n}\n"
+  },
+  {
+   "sig": "owner()",
+   "ok": true,
+   "solidity": "function owner() public view returns (address) {\n    return owner;\n}\n"
+  },
+  {
+   "sig": "resumeContract()",
+   "ok": true,
+   "solidity": "function resumeContract()\n    external\n    onlyOwner\n    whenStopped\n{\n    stopped = false;\n    emit OwnershipTransferred(owner, address(0));\n}\n"
+  },
+  {
+   "sig": "ownerWithdraw(address,uint256)",
+   "ok": true,
+   "solidity": "function ownerWithdraw(address payable _toAddress, uint256 _amount) external onlyOwner {\n    require(address(this).balance > _amount);\n\n    _toAddress.transfer(_amount);\n\n    emit Transfer(_toAddress, _amount);\n}\n"
+  },
+  {
+   "sig": "getUserDeposit(bytes32)",
+   "ok": true,
+   "solidity": "function getUserDeposit(bytes32 _id) public view returns (uint256 amount, uint256 timestamp) {\n    if(getUserDepositList[_id].length == 0){\n        return(0,0);\n    }else{\n        return(getUserDepositList[_id][getUserDepositList[_id].length.sub(1)], block.timestamp);\n    }\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "ok": true,
+   "solidity": "function transferOwnership(address _newOwner) public onlyOwner {\n    _transferOwnership(_newOwner);\n}\n\nfunction _transferOwnership(address _newOwner) internal {\n    require(_newOwner != address(0));\n    emit OwnershipTransferred(owner, _newOwner);\n    owner = _newOwner;\n}\n"
+  },
+  {
+   "sig": "getUserDepositList(bytes32)",
+   "ok": true,
+   "solidity": "function getUserDepositList(bytes32 _key) external view returns (uint256[]) {\n    return getUserDepositListList(_key);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()"
+ ],
+ "seconds": 85.9,
+ "n_calls": 13
+}

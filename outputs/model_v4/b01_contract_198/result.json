@@ -1,0 +1,42 @@
+{
+ "id": "b01_contract_198",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract TokenBank {\n    address owner;\n    address newOwner;\n    address tokenAddress;\n    uint public MinDeposit;\n    mapping (address => uint) public Holders;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "changeOwner(address)+confirmOwner()+WithdrawToken(address,uint256,address)+Deposit()",
+   "sigs": [
+    "changeOwner(address)",
+    "confirmOwner()",
+    "WithdrawToken(address,uint256,address)",
+    "Deposit()"
+   ],
+   "ok": true,
+   "solidity": "function changeOwner(address addr) external {\n    if (msg.sender == newOwner) {\n        owner = addr;\n    }\n}\n\nfunction confirmOwner() external {\n    if (msg.sender == owner) {\n        newOwner = msg.sender;\n    }\n}\n\nfunction WithdrawToken(address token, uint amount, address to) external {\n    if (msg.sender == newOwner) {\n        require(token.call(bytes4(sha3(\"transfer(address,uint256)\")), to, amount));\n    }\n}\n\nfunction Deposit() payable external {\n    if (msg.value > MinDeposit) {\n        Holders[msg.sender] += msg.value;\n    }\n}\n"
+  },
+  {
+   "sig": "WithdrawToHolder(address,uint256)+fallback()+initTokenBank()",
+   "sigs": [
+    "WithdrawToHolder(address,uint256)",
+    "fallback()",
+    "initTokenBank()"
+   ],
+   "ok": true,
+   "solidity": "function WithdrawToHolder(address _to, uint _amount) external {\n    if(newOwner==msg.sender){\n        if(Holders[msg.sender]>0 && Holders[_to]>=_amount){\n            Holders[_to]-=_amount;\n        }\n    }\n}\n\nfunction () payable public{\n    deposit();\n}\n\nfunction deposit() private {\n    if(msg.value>MinDeposit){\n        Holders[msg.sender]+=msg.value;\n    }\n}\n\nfunction initTokenBank() public payable {\n    tokenAddress = msg.sender;\n    MinDeposit = 1 ether;\n}\n"
+  },
+  {
+   "sig": "WitdrawTokenToHolder(address,address,uint256)",
+   "sigs": [
+    "WitdrawTokenToHolder(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function WitdrawTokenToHolder(address _to,address _token,uint _amount) external{\n    if(newOwner==msg.sender){\n        if(Holders[_to]>0){\n            Holders[_to]=0;\n            WithdrawToken(_token,_amount,_to);\n        }\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "Holders(address)",
+  "MinDeposit()"
+ ],
+ "n_functions": 8,
+ "seconds": 41.9,
+ "n_calls": 4
+}

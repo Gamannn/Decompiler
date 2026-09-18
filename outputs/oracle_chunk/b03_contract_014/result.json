@@ -1,0 +1,47 @@
+{
+ "id": "b03_contract_014",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract SimpleAuction {\n    uint public auctionStart;\n    uint public biddingTime;\n    address public highestBidder;\n    uint public highestBid;\n    mapping(address => uint) pendingReturns;\n    bool ended;\n    address _beneficiary = 0xb23397f97715118532c8c1207F5678Ed4FbaEA6c;\n    address beneficiary;\n    event HighestBidIncreased(address bidder, uint amount);\n    event AuctionEnded(address winner, uint amount);\n}\n",
+ "functions": [
+  {
+   "sig": "bid()",
+   "sigs": [
+    "bid()"
+   ],
+   "ok": true,
+   "solidity": "function bid() payable {\n\n    require(now <= (auctionStart + biddingTime));\n\n    require(msg.value > highestBid);\n\n    if (highestBidder != 0) {\n\n        pendingReturns[highestBidder] += highestBid;\n    }\n    highestBidder = msg.sender;\n    highestBid = msg.value;\n    HighestBidIncreased(msg.sender, msg.value);\n}\n"
+  },
+  {
+   "sig": "auctionEnd()",
+   "sigs": [
+    "auctionEnd()"
+   ],
+   "ok": true,
+   "solidity": "function auctionEnd() {\n\n    require(now >= (auctionStart + biddingTime));\n    require(!ended);\n\n    ended = true;\n    AuctionEnded(highestBidder, highestBid);\n\n    beneficiary.transfer(highestBid);\n}\n"
+  },
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() returns (bool) {\n    uint amount = pendingReturns[msg.sender];\n    if (amount > 0) {\n\n        pendingReturns[msg.sender] = 0;\n\n        if (!msg.sender.send(amount)) {\n\n            pendingReturns[msg.sender] = amount;\n            return false;\n        }\n    }\n    return true;\n}\n"
+  },
+  {
+   "sig": "auctionEndTime()",
+   "sigs": [
+    "auctionEndTime()"
+   ],
+   "ok": true,
+   "solidity": "function auctionEndTime() constant returns (uint256) {\n    return auctionStart + biddingTime;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "auctionStart()",
+  "highestBidder()",
+  "biddingTime()",
+  "highestBid()"
+ ],
+ "n_functions": 4,
+ "seconds": 0.0,
+ "n_calls": 4
+}
