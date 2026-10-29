@@ -1,0 +1,24 @@
+{
+ "id": "pd_ccip_apechain_mainnet_0x768a1a3B",
+ "skeleton": "pragma solidity ^0.8;\n\ncontract ARMProxy {\n    address public owner;\n    address private newOwner;\n    string public constant typeAndVersion = \"ARMProxies 1.0.0\";\n    event OwnershipTransferred(address indexed previousOwner, address indexed nextOwner);\n    modifier onlyOwner() {\n        require(msg.sender == owner, \"Ownable: caller is not the owner\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setARM(address)+acceptOwnership()+transferOwnership(address)+fallback()",
+   "sigs": [
+    "setARM(address)",
+    "acceptOwnership()",
+    "transferOwnership(address)",
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "interface IARM {\n    function initialize(\n        address[] calldata _initialAddresses,\n        uint256[] calldata _initialValues,\n        address _owner\n    ) external payable returns (bool success);\n\n    function addValueToAddress(\n        address _targetAddress,\n        uint256 _valueToAdd\n    ) external payable returns (bool success);\n\n    function removeValueFromAddress(\n        address _targetAddress,\n        uint256 _valueToRemove\n    ) external returns (bool success);\n\n    function getBalanceOfAddress(address _targetAddress)\n        external\n        view\n        returns (uint256 balance);\n}\n\nfunction setARM(IARM armContract) external onlyOwner {\n    require(address(armContract) != address(0), \"Invalid address provided\");\n\n    ARM = armContract;\n    emit ARMSet(address(armContract));\n}\n\nfunction acceptOwnership() public {\n    require(msg.sender == newOwner, \"Must be proposed owner\");\n    address oldOwner = owner;\n    owner = msg.sender;\n    newOwner = address(0);\n    emit OwnershipTransferred(oldOwner, msg.sender);\n}\n\nfunction transferOwnership(address _newOwner) public onlyOwner {\n    require(_newOwner != address(0), \"Cannot transfer to zero address\");\n    newOwner = _newOwner;\n    emit OwnershipTransferred(owner, newOwner);\n}\n\nfallback() external payable {\n    require(address(ARM).bytecode.length > 0);\n    assembly {\n        let ptr := mload(0x40)\n        calldatacopy(ptr, 0, calldatasize())\n        let result := delegatecall(gas(), sload(0x2), ptr, calldatasize(), 0, 0)\n        returndatacopy(ptr, 0, returndatasize())\n\n        switch result\n        case 0 { revert(ptr, returndatasize()) }\n        default { return(ptr, returndatasize()) }\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "owner()",
+  "typeAndVersion()"
+ ],
+ "n_functions": 4,
+ "seconds": 17.4,
+ "n_calls": 2
+}

@@ -1,0 +1,61 @@
+{
+ "id": "b03_contract_120",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract ERC20 is ERC20Basic {\n  function allowance(address owner, address spender) constant returns (uint256);\n  function transferFrom(address from, address to, uint256 value) returns (bool);\n  function approve(address spender, uint256 value) returns (bool);\n  event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract ERC20Basic {\n  uint256 public totalSupply;\n  function balanceOf(address who) constant returns (uint256);\n  function transfer(address to, uint256 value) returns (bool);\n  event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract Presale {\n    State public currentState = State.Presale;\n    uint256 public totalSupply = 0;\n    uint256 public constant TOKEN_SUPPLY_LIMIT = 40000000 * 1 ether;\n    uint256 public constant PRICE = 1700;\n    uint256 public constant decimals = 18;\n    address public escrow;\n    ERC20 public tokenManager;\n    address public crowdsaleManager;\n    mapping (address => uint256) public balanceOf;\n    enum State { Closed, Running, Paused }\n    event NewState(State newState);\n    modifier inState(State _state) {\n        if (_state != currentState) throw;\n        _\n    }\n    modifier onlyCrowdsaleManager() {\n        if (msg.sender != crowdsaleManager) throw;\n        _\n    }\n    modifier onlyEscrow() {\n        if (msg.sender != escrow) throw;\n        _\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "name()+getCurrentState()+setCrowdsaleManager(address)+getCrowdsaleManager()+withdrawEther()",
+   "sigs": [
+    "name()",
+    "getCurrentState()",
+    "setCrowdsaleManager(address)",
+    "getCrowdsaleManager()",
+    "withdrawEther()"
+   ],
+   "ok": true,
+   "solidity": "function name() constant returns (string) {\n    return \"SquarEx PreSale Round SQEX Token\";\n}\n\nfunction getCurrentState() constant returns (State) {\n    return currentState;\n}\n\nfunction setCrowdsaleManager(address newCrowdsaleManager) onlyCrowdsaleManager inState(State.Paused) {\n    crowdsaleManager = newCrowdsaleManager;\n}\n\nfunction getCrowdsaleManager() constant returns (address) {\n    return crowdsaleManager;\n}\n\nfunction withdrawEther() onlyCrowdsaleManager {\n\n    if (this.balance > 0) {\n        escrow.transfer(this.balance);\n    }\n}\n"
+  },
+  {
+   "sig": "setTokenManager(address)+symbol()+getPrice()",
+   "sigs": [
+    "setTokenManager(address)",
+    "symbol()",
+    "getPrice()"
+   ],
+   "ok": true,
+   "solidity": "function setTokenManager(address _tokenManager) external onlyCrowdsaleManager {\n    tokenManager = ERC20(_tokenManager);\n}\n\nfunction symbol() constant returns (string) {\n    return \"SQEX\";\n}\n\nfunction getPrice() constant returns (uint256 price) {\n    return PRICE;\n}\n"
+  },
+  {
+   "sig": "setPresaleState(uint8)+getTokenManager()",
+   "sigs": [
+    "setPresaleState(uint8)",
+    "getTokenManager()"
+   ],
+   "ok": true,
+   "solidity": "function setPresaleState(State _newState)\n    external\n    onlyCrowdsaleManager\n{\n    if (!(currentState == State.Closed && _newState == State.Running ||\n           currentState == State.Running && _newState == State.Paused ||\n           currentState == State.Paused && _newState == State.Running))\n        throw;\n\n    if ((currentState == State.Paused || currentState == State.Running) &&\n        crowdsaleManager == 0x0)\n        throw;\n\n    currentState = _newState;\n    NewState(_newState);\n}\n\nfunction getTokenManager()\n    constant\n    returns (ERC20)\n{\n    return tokenManager;\n}\n"
+  },
+  {
+   "sig": "burnTokens(address)+getTotalSupply()+buyTokens(address)",
+   "sigs": [
+    "burnTokens(address)",
+    "getTotalSupply()",
+    "buyTokens(address)"
+   ],
+   "ok": true,
+   "solidity": "function burnTokens(address _from) external onlyCrowdsaleManager inState(State.Paused) {\n\n    var amount = balanceOf[_from];\n    if (amount == 0) throw;\n\n    balanceOf[_from] = 0;\n    totalSupply -= amount;\n    Burn(_from, amount);\n\n    if (totalSupply == 0) {\n        currentState = State.Closed;\n        NewState(currentState);\n    }\n}\n\nfunction Burn(address _from, uint256 _value) private {\n    if (balanceOf[_from] < _value) throw;\n    balanceOf[_from] -= _value;\n    totalSupply -= _value;\n    Transfer(_from, 0x0, _value);\n}\n\nfunction getTotalSupply() constant returns (uint256 supply) {\n    return totalSupply;\n}\n\nfunction buyTokens(address beneficiary) external inState(State.Running) payable {\n    if (msg.value == 0) throw;\n    uint256 tokensToBuy = msg.value * PRICE;\n    if (tokensToBuy + totalSupply > TOKEN_SUPPLY_LIMIT) throw;\n    balanceOf[beneficiary] += tokensToBuy;\n    totalSupply += tokensToBuy;\n    Purchase(beneficiary, tokensToBuy);\n}\n\nfunction Purchase(address _buyer, uint256 _value) private {\n    if ((_value / (PRICE * 1 ether)) + totalSupply / (TOKEN_SUPPLY_LIMIT / 1 ether) > 100) throw;\n    if (tokenManager.transferFrom(this, _buyer, _value)) {\n        totalSupply += _value;\n        Transfer(0x0, this, _value);\n        Transfer(this, _buyer, _value);\n    } else {\n        throw;\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "currentState()",
+  "totalSupply()",
+  "TOKEN_SUPPLY_LIMIT()",
+  "tokenManager()",
+  "decimals()",
+  "crowdsaleManager()",
+  "balanceOf(address)",
+  "PRICE()",
+  "escrow()"
+ ],
+ "n_functions": 13,
+ "seconds": 42.5,
+ "n_calls": 5
+}

@@ -1,0 +1,27 @@
+{
+ "id": "b04_contract_158",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract InvestSmartContract {\n    mapping (address => uint256) public balance;\n    mapping (address => uint256) public time;\n    mapping (address => uint256) public percentWithdraw;\n    uint256 public stepTime = 1 hours;\n    uint256 public countOfInvestors = 0;\n    address public ownerAddress;\n    uint256 public constant payoutAmount = 100000000000000000;\n    uint256 public constant percentRate = 100;\n    event InvestEvent(address investor, uint256 amount);\n    event WithdrawEvent(address investor, uint256 amount);\n    modifier isHuman() {\n        address _addr = msg.sender;\n        uint256 _codeLength;\n\n        assembly {_codeLength := extcodesize(_addr)}\n        require(_codeLength == 0, \"sorry humans only\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {\n    invest();\n}\n\nfunction invest() private {\n    if(msg.value > 0){\n        if(balance[msg.sender] == 0){\n            countOfInvestors++;\n        }\n\n        if(balance[msg.sender] > 0 && now <= time[msg.sender] + stepTime){\n\n            withdrawPercent();\n        }\n\n        balance[msg.sender] = safeAdd(balance[msg.sender], msg.value);\n        time[msg.sender] = now;\n\n        ownerAddress.transfer(safeMul(msg.value, percentRate)/100);\n\n        emit InvestEvent(msg.sender, msg.value);\n    }else{\n        withdrawPercent();\n    }\n}\n\nfunction safeAdd(uint256 x, uint256 y) pure internal returns (uint256) {\n    uint256 z = x + y;\n    assert(z >= x);\n    return z;\n}\n\nfunction withdrawPercent() private {\n    require(balance[msg.sender] > 0, \"Address not found\");\n\n    require(now >= time[msg.sender] + stepTime, \"Toofast pay out request\");\n\n    uint256 percent = safeMul(2, balance[msg.sender]);\n\n    if(percent <= percentWithdraw[msg.sender]){\n        balance[msg.sender] = 0;\n        time[msg.sender] = 0;\n        percentWithdraw[msg.sender] = 0;\n        return;\n    }\n\n    uint256 amount = payoutAmount();\n\n    time[msg.sender] = now;\n    percentWithdraw[msg.sender] += amount;\n\n    msg.sender.transfer(amount);\n\n    emit WithdrawEvent(msg.sender, amount);\n}\n\nfunction safeMul(uint256 x, uint256 y) pure internal returns (uint256) {\n    if(x==0){\n        return 0;\n    }\n    uint256 z = x * y;\n    assert(z/x == y);\n    return z;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "percentRate()",
+  "ownerAddress()",
+  "balance(address)",
+  "countOfInvestors()",
+  "stepTime()",
+  "payoutAmount()",
+  "percentWithdraw(address)",
+  "time(address)"
+ ],
+ "n_functions": 1,
+ "seconds": 25.5,
+ "n_calls": 2
+}

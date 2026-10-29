@@ -1,0 +1,137 @@
+{
+ "id": "b02_contract_195",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract BitarabiaDEX {\n    address public admin;\n    address public feeAccount;\n    uint public feeTake;\n    address constant etherAddress = 0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;\n    mapping (address => mapping (address => uint)) public tokens;\n    mapping (address => mapping (bytes32 => bool)) public orders;\n    mapping (address => mapping (bytes32 => uint)) public orderFills;\n    event Order(address tokenGet, uint amountGet, address tokenGive, uint amountGive, uint expires, uint nonce, address user);\n    event Cancel(address tokenGet, uint amountGet, address tokenGive, uint amountGive, uint expires, uint nonce, address user, uint8 v, bytes32 r, bytes32 s);\n    event Trade(address tokenGet, uint amountGet, address tokenGive, uint amountGive, address get, address give);\n    event Deposit(address token, address user, uint amount, uint balance);\n    event Withdraw(address token, address user, uint amount, uint balance);\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () public {\n  revert();\n}\n"
+  },
+  {
+   "sig": "trade(address,uint256,address,uint256,uint256,uint256,address,uint8,bytes32,bytes32,uint256)",
+   "sigs": [
+    "trade(address,uint256,address,uint256,uint256,uint256,address,uint8,bytes32,bytes32,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function trade(address tokenGet, uint amountGet, address tokenGive, uint amountGive, uint expires, uint nonce, address user, uint8 v, bytes32 r, bytes32 s, uint amount, address sender) public {\n\n  if (!(\n    orders[user][sha3(abi.encodePacked(tokenGet, amountGet, tokenGive, amountGive, expires, nonce))] &&\n    block.number <= expires &&\n    safeSub(amountGet, orderFills[user][sha3(abi.encodePacked(tokenGet, amountGet, tokenGive, amountGive, expires, nonce))]) >= amount / ((safeMul(amountGive, 1 ether) / amountGet)) &&\n    tokens[tokenGet][sender] >= safeDiv(safeMul(amount, 1 ether), amountGet) &&\n    tokens[tokenGive][msg.sender] >= safeMul(amount, amountGive) / amountGet\n  )) throw;\n  tokens[tokenGet][sender] = safeSub(tokens[tokenGet][sender], safeMul(amount, 1 ether) / amountGet);\n  tokens[tokenGet][msg.sender] = safeAdd(tokens[tokenGet][msg.sender], safeMul(amount, 1 ether) / amountGet);\n  tokens[tokenGive][sender] = safeAdd(tokens[tokenGive][sender], safeMul(amount, amountGive) / amountGet);\n  tokens[tokenGive][msg.sender] = safeSub(tokens[tokenGive][msg.sender], safeMul(amount, amountGive) / amountGet);\n\n  emit Trade(tokenGet, safeMul(amount, 1 ether) / amountGet, tokenGive, safeMul(amount, amountGive) / amountGet, sender, msg.sender);\n}\n\nfunction safeSub(uint a, uint b) internal returns (uint) {\n  assert(b <= a);\n  return a - b;\n}\n\nfunction safeMul(uint a, uint b) internal returns (uint) {\n  uint c = a * b;\n  assert(a == 0 || c / a == b);\n  return c;\n}\n\nfunction safeDiv(uint a, uint b) internal returns (uint) {\n  assert(b > 0);\n  uint c = a / b;\n  assert(a == b * c + a % b);\n  return c;\n}\n\nfunction assert(bool assertion) internal {\n  if (!assertion) throw;\n}\n"
+  },
+  {
+   "sig": "order(address,uint256,address,uint256,uint256,uint256)",
+   "sigs": [
+    "order(address,uint256,address,uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function order(address tokenGet, uint amountGet, address tokenGive, uint amountGive, uint expires, uint nonce) public {\n  bytes32 hash = sha256(this, tokenGet, amountGet, tokenGive, amountGive, expires, nonce);\n  orders[msg.sender][hash] = true;\n  emit Order(tokenGet, amountGet, tokenGive, amountGive, expires, nonce, msg.sender);\n}\n"
+  },
+  {
+   "sig": "cancelOrder(address,uint256,address,uint256,uint256,uint256,uint8,bytes32,bytes32)",
+   "sigs": [
+    "cancelOrder(address,uint256,address,uint256,uint256,uint256,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function cancelOrder(address tokenGet, uint amountGet, address tokenGive, uint amountGive, uint expires, uint nonce, uint8 v, bytes32 r, bytes32 s) public {\n  bytes32 hash = sha256(abi.encodePacked(this, tokenGet, amountGet, tokenGive, amountGive, expires, nonce));\n  if (!(orders[msg.sender][hash] || ecrecover(keccak256(abi.encodePacked(\"\\x19Ethereum Signed Message:\\n32\", hash)),v,r,s) == msg.sender)) revert();\n  orderFills[msg.sender][hash] = amountGet;\n  emit Cancel(tokenGet, amountGet, tokenGive, amountGive, expires, nonce, msg.sender, v, r, s);\n}\n"
+  },
+  {
+   "sig": "withdraw(uint256)",
+   "sigs": [
+    "withdraw(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(uint amount) public{\n  if (tokens[etherAddress][msg.sender] < amount) revert();\n  tokens[etherAddress][msg.sender] = safeSub(tokens[etherAddress][msg.sender], amount);\n  msg.sender.transfer(amount);\n  emit Withdraw(etherAddress, msg.sender, amount, tokens[etherAddress][msg.sender]);\n}\n\nfunction safeSub(uint a, uint b) internal pure returns (uint) {\n  assert(b <= a);\n  return a - b;\n}\n"
+  },
+  {
+   "sig": "depositToken(address,uint256)",
+   "sigs": [
+    "depositToken(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract Token {\n\n  function totalSupply() constant public returns (uint256 supply) {}\n\n  function balanceOf(address _owner) constant public returns (uint256 balance) {}\n\n  function transfer(address _to, uint256 _value) public returns (bool success) {}\n\n  function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {}\n\n  function approve(address _spender, uint256 _value) public returns (bool success) {}\n\n  function allowance(address _owner, address _spender) constant public returns (uint256 remaining) {}\n\n  event Transfer(address indexed _from, address indexed _to, uint256 _value);\n  event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n\n  uint public decimals;\n  string public name;\n}\n\nfunction depositToken(address token, uint amount) public {\n\n  if (token==0) revert();\n  if (!Token(token).transferFrom(msg.sender, this, amount)) revert();\n  tokens[token][msg.sender] = safeAdd(tokens[token][msg.sender], amount);\n  emit Deposit(token, msg.sender, amount, tokens[token][msg.sender]);\n}\n\nfunction safeAdd(uint a, uint b) internal pure returns (uint) {\n  uint c = a + b;\n  assert(c>=a && c>=b);\n  return c;\n}\n"
+  },
+  {
+   "sig": "amountFilled(address,uint256,address,uint256,uint256,uint256,address,uint8,bytes32,bytes32)",
+   "sigs": [
+    "amountFilled(address,uint256,address,uint256,uint256,uint256,address,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function amountFilled(address tokenGet, uint amountGet, address tokenGive, uint amountGive, uint expires, uint nonce, address user, uint8 v, bytes32 r, bytes32 s) constant returns(uint) {\n  bytes32 hash = sha256(this, tokenGet, amountGet, tokenGive, amountGive, expires, nonce);\n  return orderFills[user][hash];\n}\n"
+  },
+  {
+   "sig": "testTrade(address,uint256,address,uint256,uint256,uint256,address,uint8,bytes32,bytes32,uint256,address)",
+   "sigs": [
+    "testTrade(address,uint256,address,uint256,uint256,uint256,address,uint8,bytes32,bytes32,uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function testTrade(address tokenGet, uint amountGet, address tokenGive, uint amountGive, uint expires, uint nonce, address user, uint8 v, bytes32 r, bytes32 s, uint amount, address sender) constant returns(bool) {\n  if (!(\n    tokens[tokenGet][sender] >= amount &&\n    availableVolume(tokenGet, amountGet, tokenGive, amountGive, expires, nonce, user, v, r, s) >= amount\n  )) return false;\n  else return true;\n}\n"
+  },
+  {
+   "sig": "changeFeeAccount(address)",
+   "sigs": [
+    "changeFeeAccount(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeFeeAccount(address feeAccount_) public {\n  if (msg.sender != admin) revert();\n  emit FeeAccount(feeAccount_);\n  feeAccount = feeAccount_;\n}\n"
+  },
+  {
+   "sig": "changeFeeTake(uint256)",
+   "sigs": [
+    "changeFeeTake(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changeFeeTake(uint feeTake_) {\n  if (msg.sender != admin) throw;\n  if (feeTake_ > 10 finney) throw;\n  FeeTakeLog(feeTake, feeTake_);\n  feeTake = feeTake_;\n}\n\nfunction FeeTakeLog(uint oldFeeTake, uint newFeeTake) private;\n"
+  },
+  {
+   "sig": "changeAdmin(address)",
+   "sigs": [
+    "changeAdmin(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeAdmin(address admin_) {\n  require(msg.sender == admin);\n  emit ChangeAdmin(admin, admin_);\n  admin = admin_;\n}\n"
+  },
+  {
+   "sig": "withdrawToken(address,uint256)",
+   "sigs": [
+    "withdrawToken(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract Token {\n\n  function totalSupply() constant public returns (uint256 supply) {}\n\n  function balanceOf(address _owner) constant public returns (uint256 balance) {}\n\n  function transfer(address _to, uint256 _value) public returns (bool success) {}\n\n  function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {}\n\n  function approve(address _spender, uint256 _value) public returns (bool success) {}\n\n  function allowance(address _owner, address _spender) constant public returns (uint256 remaining) {}\n\n  event Transfer(address indexed _from, address indexed _to, uint256 _value);\n  event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n\n  uint public decimals;\n  string public name;\n}\n\nfunction withdrawToken(address token, uint amount) public {\n  if (token==0) revert();\n  if (tokens[token][msg.sender] < amount) throw;\n  tokens[token][msg.sender] = safeSub(tokens[token][msg.sender], amount);\n  if (!Token(token).transfer(msg.sender, amount)) throw;\n  emit Withdraw(token, msg.sender, amount, tokens[token][msg.sender]);\n}\n\nfunction safeSub(uint a, uint b) internal returns (uint) {\n  assert(b <= a);\n  return a - b;\n}\n"
+  },
+  {
+   "sig": "deposit()",
+   "sigs": [
+    "deposit()"
+   ],
+   "ok": true,
+   "solidity": "function deposit() payable public {\n  tokens[etherAddress][msg.sender] = safeAdd(tokens[etherAddress][msg.sender], msg.value);\n  emit Deposit(etherAddress, msg.sender, msg.value, tokens[etherAddress][msg.sender]);\n}\n\nfunction safeAdd(uint a, uint b) internal returns (uint) {\n  uint c = a + b;\n  assert(c>=a && c>=b);\n  return c;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address,address)",
+   "sigs": [
+    "balanceOf(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address token, address user) constant returns (uint) {\n  return tokens[token][user];\n}\n"
+  },
+  {
+   "sig": "availableVolume(address,uint256,address,uint256,uint256,uint256,address,uint8,bytes32,bytes32)",
+   "sigs": [
+    "availableVolume(address,uint256,address,uint256,uint256,uint256,address,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function availableVolume(address tokenGet, uint amountGet, address tokenGive, uint amountGive, uint expires, uint nonce, address user, uint8 v, bytes32 r, bytes32 s) constant returns(uint) {\n  bytes32 hash = sha256(this, tokenGet, amountGet, tokenGive, amountGive, expires, nonce);\n  if (!(\n    (orders[user][hash] || ecrecover(sha3(\"\\x19Ethereum Signed Message:\\n32\", hash),v,r,s) == user) &&\n    block.number <= expires\n  )) return 0;\n  uint available1 = safeSub(amountGet, orderFills[user][hash]);\n  uint available2 = safeMul(tokens[tokenGive][user], amountGet) / amountGive;\n  if (available1<available2) return available1;\n  return available2;\n}\n\nfunction safeSub(uint a, uint b) internal returns (uint) {\n  assert(b <= a);\n  return a - b;\n}\n\nfunction safeMul(uint a, uint b) internal returns (uint) {\n  uint c = a * b;\n  assert(a == 0 || c / a == b);\n  return c;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "orderFills(address,bytes32)",
+  "tokens(address,address)",
+  "feeAccount()",
+  "orders(address,bytes32)",
+  "feeTake()",
+  "admin()"
+ ],
+ "n_functions": 15,
+ "seconds": 96.8,
+ "n_calls": 16
+}

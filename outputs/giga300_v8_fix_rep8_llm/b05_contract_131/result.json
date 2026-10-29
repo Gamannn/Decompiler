@@ -1,0 +1,32 @@
+{
+ "id": "b05_contract_131",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract EtherTip {\n    mapping (uint => uint) public used;\n    mapping (uint => address) public users;\n    address public validator;\n    uint public tipToEther;\n    event Withdrawal(address indexed _to, uint _amount);\n    modifier onlyValidator {\n        require(msg.sender == validator);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "withdraw(uint256,uint256,bytes)",
+   "sigs": [
+    "withdraw(uint256,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "library ECDSA {\n\n    function recover(bytes32 hash, bytes sig)\n        internal\n        pure\n        returns (address)\n    {\n        bytes32 r;\n        bytes32 s;\n        uint8 v;\n\n        if (sig.length != 65) {\n            return (address(0));\n        }\n\n        assembly {\n            r := mload(add(sig, 32))\n            s := mload(add(sig, 64))\n            v := byte(0, mload(add(sig, 96)))\n        }\n\n        if (v < 27) {\n            v += 27;\n        }\n\n        if (v != 27 && v != 28) {\n            return (address(0));\n        } else {\n\n            return ecrecover(hash, v, r, s);\n        }\n    }\n\n    function toEthSignedMessageHash(bytes32 hash)\n        internal\n        pure\n        returns (bytes32)\n    {\n\n        return keccak256(\n            abi.encodePacked(\"\\x19Ethereum Signed Message:\\n32\", hash)\n        );\n    }\n}\n\nfunction withdraw(uint _id, uint _value, bytes _sig) external onlyValidator {\n    require(users[_id] == msg.sender);\n    require(used[_id] >= _value);\n\n    uint amount = (_value - used[_id]) * tipToEther;\n    used[_id] = _value;\n\n    msg.sender.transfer(amount);\n    Withdrawal(msg.sender, amount);\n}\n"
+  },
+  {
+   "sig": "register(uint256,address)+fallback()",
+   "sigs": [
+    "register(uint256,address)",
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function register(uint id, address addr) external payable onlyValidator {\n    users[id] = addr;\n}\n\nfunction () external payable {\n    Withdrawal(msg.sender, msg.value);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "tipToEther()",
+  "users(uint256)",
+  "validator()",
+  "used(uint256)"
+ ],
+ "n_functions": 3,
+ "seconds": 18.5,
+ "n_calls": 3
+}

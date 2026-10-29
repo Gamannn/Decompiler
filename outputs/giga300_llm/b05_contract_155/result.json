@@ -1,0 +1,48 @@
+{
+ "id": "b05_contract_155",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract Auction {\n    address public beneficiary;\n    uint public auctionStart;\n    uint public biddingTime;\n    address public highestBidder;\n    uint public highestBid;\n    mapping(address => uint) pendingReturns;\n    bool ended;\n    event HighestBidIncreased(uint amount, address bidder);\n    event AuctionEnded(uint winner, uint amount);\n    modifier atLeast(uint time) { require(now >= time); _; }\n    modifier onlyWhileActive() {\n        require(biddingTime > now - auctionStart);\n        _;\n    }\n    modifier onlyOwner() {\n        require(msg.sender == beneficiary);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() returns (bool) {\n    if (pendingReturns[msg.sender] > 0) {\n        uint amount = pendingReturns[msg.sender];\n        pendingReturns[msg.sender] = 0;\n        if (!msg.sender.send(amount)) {\n            pendingReturns[msg.sender] = amount;\n            return false;\n        }\n    }\n    return true;\n}\n"
+  },
+  {
+   "sig": "auctionEndTime()",
+   "sigs": [
+    "auctionEndTime()"
+   ],
+   "ok": true,
+   "solidity": "function auctionEndTime() returns (uint) {\n    return auctionStart + biddingTime;\n}\n"
+  },
+  {
+   "sig": "bid()",
+   "sigs": [
+    "bid()"
+   ],
+   "ok": true,
+   "solidity": "function bid()\n    payable\n    onlyWhileActive\n{\n    require(msg.value > highestBid);\n\n    if (highestBidder != 0) {\n        pendingReturns[highestBidder] += highestBid;\n    }\n\n    highestBidder = msg.sender;\n    highestBid = msg.value;\n    HighestBidIncreased(highestBid, msg.sender);\n}\n"
+  },
+  {
+   "sig": "auctionEnd()",
+   "sigs": [
+    "auctionEnd()"
+   ],
+   "ok": true,
+   "solidity": "function auctionEnd()\n    onlyWhileActive\n    atLeast(auctionStart + biddingTime * 2)\npublic {\n\n    if (!ended) {\n        ended = true;\n        AuctionEnded(highestBidder, highestBid);\n        beneficiary.transfer(highestBid);\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "auctionStart()",
+  "highestBidder()",
+  "biddingTime()",
+  "highestBid()",
+  "beneficiary()"
+ ],
+ "n_functions": 4,
+ "seconds": 19.2,
+ "n_calls": 5
+}

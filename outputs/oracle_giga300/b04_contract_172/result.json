@@ -1,0 +1,143 @@
+{
+ "id": "b04_contract_172",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract DASABI_IO_Contract {\n    uint256 public totalSupply;\n    address public owner;\n    string  public constant name = \"dasabi.io DSBC\";\n    string  public constant symbol = \"DSBC\";\n    uint256 public constant decimals = 18;\n    uint256 private constant etherChange = 10**18;\n    uint256 public totalRemainSupply;\n    uint256 public ExchangeRate;\n    uint256 public CandyRate;\n    bool    public crowdsaleIsOpen;\n    bool    public CandyDropIsOpen;\n    mapping (address => uint256) balances;\n    mapping (address => mapping (address => uint256)) allowances;\n    mapping (address => bool) public blacklist;\n    address public multisigAddress;\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n    event mintToken(address indexed _to, uint256 _value);\n    event burnToken(address indexed _from, uint256 _value);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {\n    require (crowdsaleIsOpen == true);\n\n    if (msg.value > 0) {\n    \tmintDSBCToken(msg.sender, (msg.value * ExchangeRate * 10**decimals) / etherChange);\n    }\n\n    if(CandyDropIsOpen){\n     if(!blacklist[msg.sender]){\n      mintDSBCToken(msg.sender, CandyRate * 10**decimals);\n      blacklist[msg.sender] = true;\n  }\n }\n}\n\nfunction mintDSBCToken(address _to, uint256 _amount) internal {\n    require (balances[_to] + _amount > balances[_to]);\n    require (totalRemainSupply > _amount);\n    totalRemainSupply -= _amount;\n    balances[_to] += _amount;\n    mintToken(_to, _amount);\n    Transfer(0x0, _to, _amount);\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool success) {\n    allowances[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    require (balances[_from] > _value);\n    require (balances[_to] + _value > balances[_to]);\n    require (_value <= allowances[_from][msg.sender]);\n    balances[_from] -= _value;\n    balances[_to] += _value;\n    allowances[_from][msg.sender] -= _value;\n    Transfer(_from, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "CandyDropOpen(bool)",
+   "sigs": [
+    "CandyDropOpen(bool)"
+   ],
+   "ok": true,
+   "solidity": "function CandyDropOpen(bool _CandyDropIsOpen) public onlyOwner{\n    CandyDropIsOpen = _CandyDropIsOpen;\n}\n"
+  },
+  {
+   "sig": "withdraw(address)",
+   "sigs": [
+    "withdraw(address)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(address _multisigAddress) public onlyOwner {\n    require(_multisigAddress != 0x0);\n    multisigAddress = _multisigAddress;\n    multisigAddress.transfer(this.balance);\n}\n"
+  },
+  {
+   "sig": "burnTokens(uint256)",
+   "sigs": [
+    "burnTokens(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burnTokens(uint256 _amount)public onlyOwner {\n    require (balances[msg.sender] > _amount);\n    totalRemainSupply += _amount;\n    balances[msg.sender] -= _amount;\n    burnToken(msg.sender, _amount);\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public constant returns (uint256 balance) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "changeOwner(address)",
+   "sigs": [
+    "changeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeOwner(address _newOwner) public onlyOwner {\n    owner = _newOwner;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool success) {\n    require (balances[msg.sender] >= _value);\n    require (balances[_to] + _value > balances[_to]);\n    balances[msg.sender] -= _value;\n    balances[_to] += _value;\n    Transfer(msg.sender, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "crowdsaleOpen(bool)",
+   "sigs": [
+    "crowdsaleOpen(bool)"
+   ],
+   "ok": true,
+   "solidity": "function crowdsaleOpen(bool _crowdsaleIsOpen) public onlyOwner{\n    crowdsaleIsOpen = _crowdsaleIsOpen;\n}\n"
+  },
+  {
+   "sig": "approveAndCall(address,uint256,bytes)",
+   "sigs": [
+    "approveAndCall(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "contract tokenRecipient {\n  function receiveApproval (address _from, uint256 _value, address _token, bytes _extraData) public;\n}\n\nfunction approveAndCall(address _spender, uint256 _value, bytes _extraData) public returns (bool success) {\n    tokenRecipient spender = tokenRecipient(_spender);\n    approve(_spender, _value);\n    spender.receiveApproval(msg.sender, _value, this, _extraData);\n    return true;\n}\n"
+  },
+  {
+   "sig": "setExchangeRate(uint256)",
+   "sigs": [
+    "setExchangeRate(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setExchangeRate(uint256 _ExchangeRate) public onlyOwner {\n    ExchangeRate = _ExchangeRate;\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) public constant returns (uint256 remaining) {\n    return allowances[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "totalDistributed()",
+   "sigs": [
+    "totalDistributed()"
+   ],
+   "ok": true,
+   "solidity": "function totalDistributed() public constant returns (uint256)  {\n    return totalSupply - totalRemainSupply ;\n}\n"
+  },
+  {
+   "sig": "mintTokens(address,uint256)",
+   "sigs": [
+    "mintTokens(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function mintTokens(address _sendTo, uint256 _sendAmount)public onlyOwner {\n    mintDSBCToken(_sendTo, _sendAmount);\n}\n\nfunction mintDSBCToken(address _to, uint256 _amount) internal {\n    require (balances[_to] + _amount > balances[_to]);\n    require (totalRemainSupply > _amount);\n    totalRemainSupply -= _amount;\n    balances[_to] += _amount;\n    mintToken(_to, _amount);\n    Transfer(0x0, _to, _amount);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "CandyDropIsOpen()",
+  "decimals()",
+  "totalRemainSupply()",
+  "ExchangeRate()",
+  "multisigAddress()",
+  "crowdsaleIsOpen()",
+  "owner()",
+  "symbol()",
+  "CandyRate()",
+  "blacklist(address)"
+ ],
+ "n_functions": 15,
+ "seconds": 0.0,
+ "n_calls": 15
+}

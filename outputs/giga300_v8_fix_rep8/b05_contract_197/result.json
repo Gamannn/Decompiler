@@ -1,0 +1,53 @@
+{
+ "id": "b05_contract_197",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ETHDivest {\n    using SafeMath for uint256;\n    mapping (address => uint256) public investedETH;\n    mapping (address => uint256) public lastInvest;\n    mapping (address => uint256) public getProfit;\n    address owner = msg.sender;\n    address profitSplit = 0x4B0F6E6A1C669046506409500606040000000000;\n    uint256 constant public affCommPercent = 10;\n    event Invest(address investor, uint256 amount);\n    event Withdraw(address investor, uint256 amount);\n    modifier onlyOwner(){\n    \trequire(msg.sender == owner);\n    \t_;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "withdraw()+getAffiliateCommision()+affiliateCommision(address)+getProfitFromSender()",
+   "sigs": [
+    "withdraw()",
+    "getAffiliateCommision()",
+    "affiliateCommision(address)",
+    "getProfitFromSender()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() public{\n\tuint256 profit = getProfit(msg.sender);\n\trequire(profit > 0);\n\tlastInvest[msg.sender] = now;\n\tmsg.sender.transfer(profit);\n}\n\nfunction getAffiliateCommision() public view returns(uint256){\n\treturn getProfit(msg.sender);\n}\n\nfunction affiliateCommision(address _investor) public view returns(uint256){\n\treturn getProfit(_investor);\n}\n\nfunction getProfitFromSender() public view returns(uint256){\n\treturn getProfit(msg.sender);\n}\n"
+  },
+  {
+   "sig": "investETH(address)",
+   "sigs": [
+    "investETH(address)"
+   ],
+   "ok": true,
+   "solidity": "function investETH(address referral) public payable{\n    require(msg.value >= .01 ether);\n\n    if(getProfit(msg.sender) > 0){\n        uint256 profit = getProfit(msg.sender);\n        lastInvest[msg.sender] = now;\n        msg.sender.transfer(profit);\n    }\n\n    uint256 amount = msg.value.div(200000);\n    if(referral != msg.sender && referral != 0x1 && referral != owner){\n        getProfit(referral) = getProfit(referral).add(amount);\n    }\n    getProfit(owner) = getProfit(owner).add(amount);\n    getProfit(profitSplit) = getProfit(profitSplit).add(amount);\n\n    investedETH[msg.sender] = investedETH[msg.sender].add(msg.value);\n    lastInvest[msg.sender] = now;\n}\n"
+  },
+  {
+   "sig": "getInvested()+reinvestProfit()+withdrawAffiliateCommision()+divestETH()",
+   "sigs": [
+    "getInvested()",
+    "reinvestProfit()",
+    "withdrawAffiliateCommision()",
+    "divestETH()"
+   ],
+   "ok": true,
+   "solidity": "function getInvested() public view returns(uint256){\n\treturn investedETH[msg.sender];\n}\n\nfunction reinvestProfit() public{\n\tuint256 profit = getProfit(msg.sender);\n\trequire(profit > 0);\n\n\tlastInvest[msg.sender] = now;\n\tinvestedETH[msg.sender] = investedETH[msg.sender].add(profit);\n}\n\nfunction withdrawAffiliateCommision() public{\n\tuint256 commision = getAffiliateCommision(msg.sender);\n\trequire(commision > 0);\n\n\tgetProfit[msg.sender] = 0;\n\tmsg.sender.transfer(commision);\n}\n\nfunction divestETH() public{\n\tuint256 profit = getProfit(msg.sender);\n\tlastInvest[msg.sender] = now;\n\tuint256 capital = investedETH[msg.sender];\n\tuint256 fee = capital.mul(5).div(100);\n\tcapital = capital.sub(fee);\n\tprofit = profit.add(capital);\n\trequire(profit > 0);\n\n\tinvestedETH[msg.sender] = 0;\n\tmsg.sender.transfer(profit);\n}\n"
+  },
+  {
+   "sig": "getBalance()",
+   "sigs": [
+    "getBalance()"
+   ],
+   "ok": true,
+   "solidity": "function getBalance() public view returns(uint256){\n\treturn address(this).balance;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "lastInvest(address)",
+  "getProfit(address)",
+  "investedETH(address)",
+  "fallback()"
+ ],
+ "n_functions": 10,
+ "seconds": 38.9,
+ "n_calls": 5
+}

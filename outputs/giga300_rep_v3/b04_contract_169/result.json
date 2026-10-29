@@ -1,0 +1,87 @@
+{
+ "id": "b04_contract_169",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC20 is Ownable {\n    using SafeMath for uint256;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    uint256 public totalSupply;\n    mapping(address => uint256) balances;\n    mapping(address => bool) frozenAccount;\n    event FrozenFunds(address target, bool frozen);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    modifier canTransfer(address _from, uint256 _value) {\n        require(!frozenAccount[_from]);\n        require(_value <= balances[_from]);\n        require(_value <= allowed[_from][msg.sender]);\n        _;\n    }\n    function balanceOf(address _owner) public view returns (uint256 balance) {\n        return balances[_owner];\n    }\n    function transfer(address _to, uint256 _value) public canTransfer(msg.sender, _value) returns (bool success) {\n        balances[msg.sender] = balances[msg.sender].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        emit Transfer(msg.sender, _to, _value);\n        return true;\n    }\n    function transferFrom(address _from, address _to, uint256 _value) public canTransfer(_from, _value) returns (bool success) {\n        balances[_from] = balances[_from].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n        emit Transfer(_from, _to, _value);\n        return true;\n    }\n    function approve(address _spender, uint256 _value) public returns (bool success) {\n        allowed[msg.sender][_spender] = _value;\n        emit Approval(msg.sender, _spender, _value);\n        return true;\n    }\n    function allowance(address _owner, address _spender) public view returns (uint256 remaining) {\n        return allowed[_owner][_spender];\n    }\n    function freezeAccount(address target, bool freeze) onlyOwner public {\n        frozenAccount[target] = freeze;\n        emit FrozenFunds(target, freeze);\n    }\n}\n\ncontract Crowdsale {\n    using SafeMath for uint256;\n    address public owner;\n    ERC20 public token;\n    string public name;\n    uint256 public startsAt;\n    uint256 public endsAt;\n    uint256 public TokenPerETH;\n    uint256 public MAX_GOAL_EBC;\n    State public state;\n    uint256 public tokensSold;\n    uint256 public weiRaised;\n    uint256 public investorCount;\n    mapping(address => uint256) public investedAmountOf;\n    mapping(address => uint256) public tokenAmountOf;\n    enum State { BeforeStart, Running, Finalized }\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    event Invest(address indexed investor, uint256 value);\n    event GoalReached(uint256 amountRaised);\n    event NewRate(uint256 rate);\n    event EndStateChanged(State previousState, State newState);\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    invest(msg.sender);\n}\n"
+  },
+  {
+   "sig": "setRate(uint256)",
+   "sigs": [
+    "setRate(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setRate(uint256 _rate) external onlyOwner {\n    require(state == State.BeforeStart);\n    require(_rate > 0);\n\n    emit NewRate(_rate);\n    TokenPerETH = _rate;\n}\n"
+  },
+  {
+   "sig": "kill()",
+   "sigs": [
+    "kill()"
+   ],
+   "ok": true,
+   "solidity": "function kill() onlyOwner public {\n    selfdestruct(owner);\n}\n"
+  },
+  {
+   "sig": "finalize(address)",
+   "sigs": [
+    "finalize(address)"
+   ],
+   "ok": true,
+   "solidity": "function finalize(address beneficiary) onlyOwner public {\n    require(endsAt < now);\n\n    state = State.Finalized;\n\n    token.freezeAccount(this, false);\n\n    beneficiary.transfer(address(this).balance);\n}\n"
+  },
+  {
+   "sig": "setEndsAt(uint256)",
+   "sigs": [
+    "setEndsAt(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setEndsAt(uint256 _endsAt) public onlyOwner {\n    require(state == State.BeforeStart);\n    require(_endsAt < now);\n\n    endsAt = _endsAt;\n    emit NewRate(endsAt);\n}\n"
+  },
+  {
+   "sig": "buy()",
+   "sigs": [
+    "buy()"
+   ],
+   "ok": true,
+   "solidity": "function buy() public payable {\n    invest(msg.sender);\n}\n"
+  },
+  {
+   "sig": "finalized()",
+   "sigs": [
+    "finalized()"
+   ],
+   "ok": true,
+   "solidity": "function finalized() public view returns (bool) {\n    return state == State.Finalized;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n  owner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "endsAt()",
+  "investedAmountOf(address)",
+  "TokenPerETH()",
+  "weiRaised()",
+  "MAX_GOAL_EBC()",
+  "tokensSold()",
+  "owner()",
+  "tokenAmountOf(address)",
+  "startsAt()",
+  "state()",
+  "investorCount()",
+  "token()"
+ ],
+ "n_functions": 8,
+ "seconds": 58.1,
+ "n_calls": 9
+}

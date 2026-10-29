@@ -1,0 +1,90 @@
+{
+ "id": "b05_contract_028",
+ "skeleton": "pragma solidity 0.4.24;\n\nlibrary SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\ncontract LicenseSales {\n    using SafeMath for uint;\n    address public owner;\n    uint public tokenReward;\n    uint public saleFee;\n    address public relayContractAddress;\n    address public tokenContractAddress;\n    uint public version;\n    address private withdrawAddress;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    event LicenseSale(\n        bytes32 moduleName,\n        bytes32 sellerUsername,\n        address indexed sellerAddress,\n        address indexed buyerAddress,\n        uint price,\n        uint soldAt,\n        uint rewardedTokens,\n        uint networkFee,\n        bytes4 licenseId\n    );\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setRelayContractAddress(address)",
+   "sigs": [
+    "setRelayContractAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function setRelayContractAddress(address _relayContractAddress) public onlyOwner {\n    require(_relayContractAddress != address(0));\n    relayContractAddress = _relayContractAddress;\n}\n"
+  },
+  {
+   "sig": "makeSale(uint256)",
+   "sigs": [
+    "makeSale(uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract Relay is Ownable {\n    address public licenseSalesContractAddress;\n    address public registryContractAddress;\n    address public apiRegistryContractAddress;\n    address public apiCallsContractAddress;\n    uint public version;\n\n    constructor() public {\n        version = 4;\n    }\n\n    function transferAnyERC20Token(address tokenAddress, uint tokens) public onlyOwner returns (bool success) {\n        return ERC20(tokenAddress).transfer(owner, tokens);\n    }\n\n    function setLicenseSalesContractAddress(address newAddress) public onlyOwner {\n        require(newAddress != address(0));\n        licenseSalesContractAddress = newAddress;\n    }\n\n    function setRegistryContractAddress(address newAddress) public onlyOwner {\n        require(newAddress != address(0));\n        registryContractAddress = newAddress;\n    }\n\n    function setApiRegistryContractAddress(address newAddress) public onlyOwner {\n        require(newAddress != address(0));\n        apiRegistryContractAddress = newAddress;\n    }\n\n    function setApiCallsContractAddress(address newAddress) public onlyOwner {\n        require(newAddress != address(0));\n        apiCallsContractAddress = newAddress;\n    }\n}\n\ncontract Registry is Ownable {\n\n    struct ModuleForSale {\n        uint price;\n        bytes32 sellerUsername;\n        bytes32 moduleName;\n        address sellerAddress;\n        bytes4 licenseId;\n    }\n\n    mapping(string => uint) internal moduleIds;\n    mapping(uint => ModuleForSale) public modules;\n\n    uint public numModules;\n    uint public version;\n\n    constructor() public {\n        numModules = 0;\n        version = 1;\n    }\n\n    function transferAnyERC20Token(address tokenAddress, uint tokens) public onlyOwner returns (bool success) {\n        return ERC20(tokenAddress).transfer(owner, tokens);\n    }\n\n    function listModule(uint price, bytes32 sellerUsername, bytes32 moduleName, string usernameAndProjectName, bytes4 licenseId) public {\n\n        require(price != 0 && sellerUsername != \"\" && moduleName != \"\" && bytes(usernameAndProjectName).length != 0 && licenseId != 0);\n\n        require(moduleIds[usernameAndProjectName] == 0);\n\n        numModules += 1;\n        moduleIds[usernameAndProjectName] = numModules;\n\n        ModuleForSale storage module = modules[numModules];\n\n        module.price = price;\n        module.sellerUsername = sellerUsername;\n        module.moduleName = moduleName;\n        module.sellerAddress = msg.sender;\n        module.licenseId = licenseId;\n    }\n\n    function getModuleId(string usernameAndProjectName) public view returns (uint) {\n        return moduleIds[usernameAndProjectName];\n    }\n\n    function getModuleById(\n        uint moduleId\n    )\n        public\n        view\n        returns (\n            uint price,\n            bytes32 sellerUsername,\n            bytes32 moduleName,\n            address sellerAddress,\n            bytes4 licenseId\n        )\n    {\n        ModuleForSale storage module = modules[moduleId];\n\n        if (module.sellerAddress == address(0)) {\n            return;\n        }\n\n        price = module.price;\n        sellerUsername = module.sellerUsername;\n        moduleName = module.moduleName;\n        sellerAddress = module.sellerAddress;\n        licenseId = module.licenseId;\n    }\n\n    function getModuleByName(\n        string usernameAndProjectName\n    )\n        public\n        view\n        returns (\n            uint price,\n            bytes32 sellerUsername,\n            bytes32 moduleName,\n            address sellerAddress,\n            bytes4 licenseId\n        )\n    {\n        uint moduleId = moduleIds[usernameAndProjectName];\n        if (moduleId == 0) {\n            return;\n        }\n        ModuleForSale storage module = modules[moduleId];\n\n        price = module.price;\n        sellerUsername = module.sellerUsername;\n        moduleName = module.moduleName;\n        sellerAddress = module.sellerAddress;\n        licenseId = module.licenseId;\n    }\n\n    function editModule(uint moduleId, uint price, address sellerAddress, bytes4 licenseId) public {\n\n        require(moduleId != 0 && price != 0 && sellerAddress != address(0) && licenseId != 0);\n\n        ModuleForSale storage module = modules[moduleId];\n\n        require(\n            module.price != 0 && module.sellerUsername != \"\" && module.moduleName != \"\" && module.licenseId != 0 && module.sellerAddress != address(0)\n        );\n\n        require(msg.sender == module.sellerAddress || msg.sender == owner);\n\n        module.price = price;\n        module.sellerAddress = sellerAddress;\n        module.licenseId = licenseId;\n    }\n}\n\ncontract DeconetToken is StandardToken, Ownable, Pausable {\n\n    string public constant symbol = \"DCO\";\n    string public constant name = \"Deconet Token\";\n    uint8 public constant decimals = 18;\n\n    uint public constant version = 4;\n\n    constructor() public {\n\n        totalSupply_ = 1000000000 * 10**uint(decimals);\n\n        balances[msg.sender] = totalSupply_;\n        Transfer(address(0), msg.sender, totalSupply_);\n\n        paused = true;\n    }\n\n    function transferAnyERC20Token(address tokenAddress, uint tokens) public onlyOwner returns (bool success) {\n        return ERC20(tokenAddress).transfer(owner, tokens);\n    }\n\n    modifier whenOwnerOrNotPaused() {\n        require(msg.sender == owner || !paused);\n        _;\n    }\n\n    function transfer(address _to, uint256 _value) public whenOwnerOrNotPaused returns (bool) {\n        return super.transfer(_to, _value);\n    }\n\n    function transferFrom(address _from, address _to, uint256 _value) public whenOwnerOrNotPaused returns (bool) {\n        return super.transferFrom(_from, _to, _value);\n    }\n\n    function approve(address _spender, uint256 _value) public whenOwnerOrNotPaused returns (bool) {\n        return super.approve(_spender, _value);\n    }\n\n    function increaseApproval(address _spender, uint _addedValue) public whenOwnerOrNotPaused returns (bool success) {\n        return super.increaseApproval(_spender, _addedValue);\n    }\n\n    function decreaseApproval(address _spender, uint _subtractedValue) public whenOwnerOrNotPaused returns (bool success) {\n        return super.decreaseApproval(_spender, _subtractedValue);\n    }\n}\n\ncontract ERC20 is ERC20Basic {\n  function allowance(address owner, address spender) public view returns (uint256);\n  function transferFrom(address from, address to, uint256 value) public returns (bool);\n  function approve(address spender, uint256 value) public returns (bool);\n  event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract StandardToken is ERC20, BasicToken {\n\n  mapping (address => mapping (address => uint256)) internal allowed;\n\n  function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n    require(_to != address(0));\n    require(_value <= balances[_from]);\n    require(_value <= allowed[_from][msg.sender]);\n\n    balances[_from] = balances[_from].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n    Transfer(_from, _to, _value);\n    return true;\n  }\n\n  function approve(address _spender, uint256 _value) public returns (bool) {\n    allowed[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n    return true;\n  }\n\n  function allowance(address _owner, address _spender) public view returns (uint256) {\n    return allowed[_owner][_spender];\n  }\n\n  function increaseApproval(address _spender, uint _addedValue) public returns (bool) {\n    allowed[msg.sender][_spender] = allowed[msg.sender][_spender].add(_addedValue);\n    Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n    return true;\n  }\n\n  function decreaseApproval(address _spender, uint _subtractedValue) public returns (bool) {\n    uint oldValue = allowed[msg.sender][_spender];\n    if (_subtractedValue > oldValue) {\n      allowed[msg.sender][_spender] = 0;\n    } else {\n      allowed[msg.sender][_spender] = oldValue.sub(_subtractedValue);\n    }\n    Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n    return true;\n  }\n\n}\n\ncontract Pausable is Ownable {\n  event Pause();\n  event Unpause();\n\n  bool public paused = false;\n\n  modifier whenNotPaused() {\n    require(!paused);\n    _;\n  }\n\n  modifier whenPaused() {\n    require(paused);\n    _;\n  }\n\n  function pause() onlyOwner whenNotPaused public {\n    paused = true;\n    Pause();\n  }\n\n  function unpause() onlyOwner whenPaused public {\n    paused = false;\n    Unpause();\n  }\n}\n\ncontract ERC20Basic {\n  function totalSupply() public view returns (uint256);\n  function balanceOf(address who) public view returns (uint256);\n  function transfer(address to, uint256 value) public returns (bool);\n  event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract BasicToken is ERC20Basic {\n  using SafeMath for uint256;\n\n  mapping(address => uint256) balances;\n\n  uint256 totalSupply_;\n\n  function totalSupply() public view returns (uint256) {\n    return totalSupply_;\n  }\n\n  function transfer(address _to, uint256 _value) public returns (bool) {\n    require(_to != address(0));\n    require(_value <= balances[msg.sender]);\n\n    balances[msg.sender] = balances[msg.sender].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    Transfer(msg.sender, _to, _value);\n    return true;\n  }\n\n  function balanceOf(address _owner) public view returns (uint256 balance) {\n    return balances[_owner];\n  }\n\n}\n\nfunction makeSale(uint moduleId) public payable {\n    require(moduleId != 0);\n\n    Relay relay = Relay(relayContractAddress);\n    address registryAddress = relay.registryContractAddress();\n\n    Registry registry = Registry(registryAddress);\n\n    uint price;\n    bytes32 sellerUsername;\n    bytes32 moduleName;\n    address sellerAddress;\n    bytes4 licenseId;\n\n    (price, sellerUsername, moduleName, sellerAddress, licenseId) = registry.getModuleById(moduleId);\n\n    require(msg.value >= price);\n\n    require(sellerUsername != \"\" && moduleName != \"\" && sellerAddress != address(0) && licenseId != \"\");\n\n    uint fee = msg.value.mul(saleFee).div(100);\n    uint payout = msg.value.sub(fee);\n\n    emit LicenseSale(\n        moduleName,\n        sellerUsername,\n        sellerAddress,\n        msg.sender,\n        price,\n        block.timestamp,\n        tokenReward,\n        fee,\n        licenseId\n    );\n\n    rewardTokens(sellerAddress);\n\n    sellerAddress.transfer(payout);\n}\n\nfunction rewardTokens(address toReward) private {\n    DeconetToken token = DeconetToken(tokenContractAddress);\n    address tokenOwner = token.owner();\n\n    uint tokenOwnerBalance = token.balanceOf(tokenOwner);\n    uint tokenOwnerAllowance = token.allowance(tokenOwner, address(this));\n    if (tokenOwnerBalance >= tokenReward && tokenOwnerAllowance >= tokenReward) {\n        token.transferFrom(tokenOwner, toReward, tokenReward);\n    }\n}\n"
+  },
+  {
+   "sig": "setWithdrawAddress(address)",
+   "sigs": [
+    "setWithdrawAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function setWithdrawAddress(address _withdrawAddress) public onlyOwner {\n    require(_withdrawAddress != address(0));\n    withdrawAddress = _withdrawAddress;\n}\n"
+  },
+  {
+   "sig": "setTokenReward(uint256)",
+   "sigs": [
+    "setTokenReward(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setTokenReward(uint _tokenReward) public onlyOwner {\n    tokenReward = _tokenReward;\n}\n"
+  },
+  {
+   "sig": "withdrawEther()",
+   "sigs": [
+    "withdrawEther()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawEther() public {\n    require(msg.sender == withdrawAddress);\n    withdrawAddress.transfer(this.balance);\n}\n"
+  },
+  {
+   "sig": "setTokenContractAddress(address)",
+   "sigs": [
+    "setTokenContractAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function setTokenContractAddress(address _tokenContractAddress) public onlyOwner {\n    require(_tokenContractAddress != address(0));\n    tokenContractAddress = _tokenContractAddress;\n}\n"
+  },
+  {
+   "sig": "setSaleFee(uint256)",
+   "sigs": [
+    "setSaleFee(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setSaleFee(uint _saleFee) public onlyOwner {\n    saleFee = _saleFee;\n}\n"
+  },
+  {
+   "sig": "transferAnyERC20Token(address,uint256)",
+   "sigs": [
+    "transferAnyERC20Token(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20 is ERC20Basic {\n  function allowance(address owner, address spender) public view returns (uint256);\n  function transferFrom(address from, address to, uint256 value) public returns (bool);\n  function approve(address spender, uint256 value) public returns (bool);\n  event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract ERC20Basic {\n  function totalSupply() public view returns (uint256);\n  function balanceOf(address who) public view returns (uint256);\n  function transfer(address to, uint256 value) public returns (bool);\n  event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\nfunction transferAnyERC20Token(address tokenAddress, uint tokens) public onlyOwner returns (bool success) {\n    return ERC20(tokenAddress).transfer(owner, tokens);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n  require(newOwner != address(0));\n  OwnershipTransferred(owner, newOwner);\n  owner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "version()",
+  "tokenReward()",
+  "tokenContractAddress()",
+  "owner()",
+  "relayContractAddress()",
+  "fallback()",
+  "saleFee()"
+ ],
+ "n_functions": 9,
+ "seconds": 0.0,
+ "n_calls": 9
+}

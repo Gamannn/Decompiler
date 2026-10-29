@@ -1,0 +1,32 @@
+{
+ "id": "b05_contract_030",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract LOTTO {\n    uint constant private MAX_LOTTO_INDEX = 100;\n    uint constant private MIN_LOTTO_INDEX = 1;\n    uint constant private MAX_TICKET_PRICE = 1 ether / 100;\n    uint constant private MIN_TICKET_PRICE = 1 ether / 10000;\n    uint constant private TICKET_TIME_INTERVAL = 1 hours;\n    uint constant private WINNING_NUMBER = 42;\n    uint constant private JACKPOT = 1 ether * 10;\n    uint constant private PRIZE = 1 ether * 10;\n    uint constant private REFUND = 1 ether / 100;\n    address constant private OWNER = 0x0000000000000000000000000000000000000000;\n    uint public lottoIndex = 0;\n    uint public ticketPrice = 0.001 ether;\n    uint public getLastTicketTime = 0;\n    bool private isLottoOpen = false;\n    uint private jackpot = 0;\n    uint private prize = 0;\n    address private refunder = 0x0000000000000000000000000000000000000000;\n    event LottoStarted(uint _lottoIndex);\n    event TicketBought(address indexed _buyer, uint _ticketNumber, uint _value);\n    event JackpotWon(address indexed _winner, uint _jackpot);\n    event PrizeWon(address indexed _winner, uint _prize);\n    modifier onlyOwner {\n        require(msg.sender == OWNER);\n        _;\n    }\n    modifier onlyIfLottoIsClosed {\n        require(!isLottoOpen);\n        _;\n    }\n    modifier onlyIfLottoIsOpen {\n        require(isLottoOpen);\n        _;\n    }\n    modifier onlyIfLottoIsNotFinished {\n        require(getLastTicketTime + TICKET_TIME_INTERVAL > now);\n        _;\n    }\n    modifier onlyIfLottoIsFinished {\n        require(getLastTicketTime + TICKET_TIME_INTERVAL <= now);\n        _;\n    }\n    modifier onlyIfJackpotIsNotEmpty {\n        require(jackpot >= REFUND);\n        _;\n    }\n    modifier onlyIfPrizeIsNotEmpty {\n        require(prize >= REFUND);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "AddTicket()",
+   "sigs": [
+    "AddTicket()"
+   ],
+   "ok": true,
+   "solidity": "function AddTicket()\npublic\npayable\n{\n    require(msg.value == ticketPrice);\n\n    require(lottoIndex < MAX_LOTTO_INDEX);\n\n    getLastTicketTime = now;\n\n    lottoIndex += 1;\n\n    jackpot += msg.value;\n\n    emit TicketBought(msg.sender, lottoIndex, msg.value);\n\n    if (lottoIndex == MAX_LOTTO_INDEX) {\n\n        finish();\n    }\n\n    if (lottoIndex == MIN_LOTTO_INDEX) {\n\n        start();\n    }\n\n    uint winningAmount = jackpot * 6 / 100;\n\n    uint refundAmount = jackpot - winningAmount;\n\n    emit JackpotWon(refunder, refundAmount);\n\n    jackpot = 0;\n\n    prize = 0;\n\n    refunder.transfer(winningAmount);\n\n    msg.sender.transfer(refundAmount);\n}\n\nfunction finish()\nprivate\nonlyIfLottoIsFinished\n{\n\n    if (isLottoOpen && lottoIndex < MAX_LOTTO_INDEX) {\n\n        lottoIndex += 1;\n    } else if (isLottoOpen && lottoIndex == MAX_LOTTO_INDEX) {\n\n        lottoIndex -= 1;\n    } else if (!isLottoOpen && lottoIndex == MIN_LOTTO_INDEX) {\n\n        isLottoOpen = true;\n    } else if (!isLottoOpen && lottoIndex > MIN_LOTTO_INDEX) {\n\n        lottoIndex -= 1;\n    }\n\n    refunder.transfer(jackpot);\n\n    msg.sender.transfer(prize);\n\n    reset();\n}\n\nfunction start()\nprivate\nonlyIfLottoIsNotFinished\nonlyIfJackpotIsNotEmpty\nonlyIfPrizeIsNotEmpty\n{\n    isLottoOpen = true;\n\n    lottoIndex = MIN_LOTTO_INDEX;\n\n    refunder = msg.sender;\n}\n\nfunction reset()\nprivate\n{\n    isLottoOpen = false;\n\n    lottoIndex = 0;\n\n    ticketPrice = MIN_TICKET_PRICE;\n\n    getLastTicketTime = 0;\n\n    jackpot = 0;\n\n    prize = 0;\n}\n"
+  },
+  {
+   "sig": "getBalance()+withdraw()",
+   "sigs": [
+    "getBalance()",
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function getBalance()\npublic\nconstant\nreturns (uint balance)\n{\n    if (msg.sender == refunder) {\n        return this.balance;\n    } else {\n        return 0;\n    }\n}\n\nfunction withdraw()\nonlyIfLottoIsFinished\npublic\n{\n    getLastTicketTime += 1;\n    jackpot = 0;\n    prize = 0;\n    refunder.transfer(this.balance);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "lottoIndex()",
+  "fallback()",
+  "ticketPrice()",
+  "getLastTicketTime()"
+ ],
+ "n_functions": 3,
+ "seconds": 40.3,
+ "n_calls": 3
+}

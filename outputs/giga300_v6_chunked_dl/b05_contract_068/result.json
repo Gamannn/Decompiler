@@ -1,0 +1,61 @@
+{
+ "id": "b05_contract_068",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract Bitcratic {\n    uint256 constant internal tokenPriceInitial_        = 0.0000001 ether;\n    uint256 constant internal tokenPriceIncremental_    = 0.00000001 ether;\n    uint256 constant internal magnitude_                = 2**64;\n    address owner_;\n    mapping(address => uint256) balances_;\n    uint256 totalSupply_;\n    uint256 constant internal tokenPriceInitial_Simple_ = 0.0000001 ether;\n    uint256 constant internal tokenPriceIncremental_Simple_ = 0.00000001 ether;\n    uint256 constant internal magnitude_Simple_         = 2**64;\n    uint256 constant internal tokenPriceInitial_Calculate_ = 0.0000001 ether;\n    uint256 constant internal tokenPriceIncremental_Calculate_ = 0.00000001 ether;\n    uint256 constant internal magnitude_Calculate_      = 2**64;\n    uint256 constant internal tokenPriceInitial_Calculate_Token_ = 0.0000001 ether;\n    uint256 constant internal tokenPriceIncremental_Calculate_Token_ = 0.00000001 ether;\n    uint256 constant internal magnitude_Calculate_Token_= 2**64;\n    uint256 constant internal tokenPriceInitial_Calculate_Buy_ = 0.0000001 ether;\n    uint256 constant internal tokenPriceIncremental_Calculate_Buy_ = 0.00000001 ether;\n    uint256 constant internal magnitude_Calculate_Buy_   = 2**64;\n    uint256 constant internal tokenPriceInitial_Calculate_Sell_ = 0.0000001 ether;\n    uint256 constant internal tokenPriceIncremental_Calculate_Sell_ = 0.00000001 ether;\n    uint256 constant internal magnitude_Calculate_Sell_  = 2**64;\n    event onTokenPurchase(\n        address indexed customerAddress,\n        uint256 incomingEthereum,\n        uint256 tokensMinted\n    );\n    event onTokenSell(\n        address indexed customerAddress,\n        uint256 tokensBurned,\n        uint256 ethereumEarned\n    );\n    event Transfer(\n        address indexed from,\n        address indexed to,\n        uint256 tokens\n    );\n    modifier onlyOwner()\n    {\n        require(msg.sender == owner_);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "receiveApproval(address,uint256,address,bytes)",
+   "sigs": [
+    "receiveApproval(address,uint256,address,bytes)"
+   ],
+   "ok": true,
+   "solidity": "interface tokenRecipient { function receiveApproval(address _from, uint256 _value, address _token, bytes _extraData) external; }\n\nfunction receiveApproval(address _from, uint256 _value, address _token, bytes _extraData) public\n{\n    TokenERC20 token = TokenERC20(_token);\n    require(token.transferFrom(_from, this, _value));\n    assert(owner_.send(calculateTokenSell(_value)));\n    emit onTokenSell(_from, _value, calculateTokenSell(_value));\n}\n"
+  },
+  {
+   "sig": "calculateTokenSell(uint256)",
+   "sigs": [
+    "calculateTokenSell(uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction calculateTokenSell(uint256 tokensToSell_)\n    public\n    view\n    returns(uint256)\n{\n    address _this = this;\n    uint256 _tokenPriceInitial              = tokenPriceInitial_Simple_;\n    uint256 _tokensSold                     = tokenPriceIncremental_Simple_;\n    uint256 _ethereum                        = this.balance;\n    uint256 _buyEthereum                      = SafeMath.div(SafeMath.mul(1e18, SafeMath.sub(_tokenPriceInitial, _tokensSold)), _tokenPriceInitial);\n    uint256 _sellEthereum                    =\n        (\n            (\n                (\n                    ((SafeMath.sub(1e18, _tokensSold))**2)\n                    -(SafeMath.mul((SafeMath.sub(SafeMath.mul(2, _tokenPriceInitial), _tokensSold)), (SafeMath.mul(1e18, tokensToSell_))))\n                )**(1/2)\n            )\n            -(_tokenPriceInitial-SafeMath.div(_tokensSold,2))\n        )/(SafeMath.mul(2,_tokensSold))\n    );\n\n    return _sellEthereum;\n}\n"
+  },
+  {
+   "sig": "buyTokens()",
+   "sigs": [
+    "buyTokens()"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20Interface\n{\n    function transfer(address to, uint256 tokens) public returns (bool success);\n}\n\nfunction buyTokens()\n    payable\npublic\n{\n    require(ERC20Interface(owner_).totalSupply() != 0);\n\n    uint256 tokenValue = msg.value;\n    uint256 balance = this.balance - msg.value;\n\n    uint256 tokensBought = calculateTokenBuy(tokenValue, balance);\n\n    ERC20Interface(owner_).transfer(msg.sender, tokensBought);\n\n    onTokenPurchase(msg.sender, msg.value, tokensBought);\n}\n"
+  },
+  {
+   "sig": "calculateTokenBuySimple(uint256)+fallback()+getBalance()",
+   "sigs": [
+    "calculateTokenBuySimple(uint256)",
+    "fallback()",
+    "getBalance()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction calculateTokenBuySimple(uint256 eth)\n    public\n    view\n    returns(uint256)\n{\n    return calculateTokenBuy(eth, this.balance);\n}\n"
+  },
+  {
+   "sig": "calculateTrade(uint256,uint256,uint256)+getTokenBalance()",
+   "sigs": [
+    "calculateTrade(uint256,uint256,uint256)",
+    "getTokenBalance()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction calculateTrade(\n    uint256 rt,\n    uint256 rs,\n    uint256 bs\n)\n    public\n    view\n    returns(uint256)\n\n{\n    return SafeMath.div(SafeMath.mul( SafeMath.sub(magnitude_, SafeMath.div(SafeMath.mul(tokenPriceIncremental_, bs), rs)), SafeMath.sub(magnitude_, rt)), SafeMath.sub(magnitude_, SafeMath.div(SafeMath.mul(tokenPriceIncremental_, bs), rs)));\n}\n"
+  },
+  {
+   "sig": "calculateTokenBuy(uint256,uint256)",
+   "sigs": [
+    "calculateTokenBuy(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction calculateTokenBuy(uint256 eth,uint256 contractBalance) public view returns(uint256)\n{\n    return calculateTokenBuyInternal(eth, SafeMath.sub(contractBalance,SafeMath.add(getTokenBalance(),SafeMath.mul(tokenPriceInitial_,magnitude_))));\n}\n\nfunction calculateTokenBuyInternal(uint256 eth,uint256 contractBalance) internal view returns(uint256)\n{\n    uint256 _tokenPriceInitial              = tokenPriceInitial_ * 1e18;\n    uint256 _tokensReceived                 =\n    (\n        (\n            SafeMath.sub(\n                (sqrt\n                    (\n                        (_tokenPriceInitial**2)\n                        +\n                        (2*(tokenPriceIncremental_ * 1e18)*eth)\n                        +\n                        ((tokenPriceIncremental_)**2)*(contractBalance)*(magnitude_)\n                        /\n                        (magnitude_)\n                    )\n                ), _tokenPriceInitial\n            )\n        )/(tokenPriceIncremental_ * 2))\n        -(tokenPriceIncremental_ * magnitude_)\n    );\n\n    return _tokensReceived;\n}\n\nfunction sqrt(uint x) internal pure returns (uint y) {\n    uint z = (x + 1) / 2;\n    y = x;\n    while (z < y) {\n        y = z;\n        z = (x / z + z) / 2;\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 9,
+ "seconds": 95.0,
+ "n_calls": 7
+}

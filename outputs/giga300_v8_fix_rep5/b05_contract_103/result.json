@@ -1,0 +1,39 @@
+{
+ "id": "b05_contract_103",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract Token {\n\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool success);\n    function balanceOf(address _owner) public constant returns (uint256 balance);\n\n}\n\ncontract Exchange {\n    uint256 public priceInWei;\n    address public creator;\n    Token public tokenExchanged;\n    ExchangeState public exchangeState;\n    uint256 public multiplier;\n    bool public drainEther;\n    bool public drainTokens;\n    enum ExchangeState { STOPPED, RUNNING }\n    event LogExchangeStarted();\n    event LogExchangeStopped();\n    modifier onlyCreator() {\n        require(msg.sender == creator);\n        _;\n    }\n    modifier isRunning() {\n        require(exchangeState == ExchangeState.RUNNING);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "startExchange()+safeDiv(uint256,uint256)+setTokenPriceInWei(uint256)+safeMul(uint256,uint256)+stopExchange()+removeContract()",
+   "sigs": [
+    "startExchange()",
+    "safeDiv(uint256,uint256)",
+    "setTokenPriceInWei(uint256)",
+    "safeMul(uint256,uint256)",
+    "stopExchange()",
+    "removeContract()"
+   ],
+   "ok": true,
+   "solidity": "function startExchange() external onlyCreator returns (bool success) {\n    exchangeState = ExchangeState.RUNNING;\n    return true;\n}\n\nfunction safeDiv(uint256 x, uint256 y) pure public returns (uint256 z) {\n    if (y > x) revert();\n    if (x == 0) return 0;\n    z = x / y;\n    if (x != y * z + x % y) revert();\n}\n\nfunction setTokenPriceInWei(uint256 newPriceInWei) external onlyCreator isRunning returns (bool success) {\n    priceInWei = newPriceInWei;\n    return true;\n}\n\nfunction safeMul(uint256 x, uint256 y) pure public returns (uint256 z) {\n    if (x == 0) return 0;\n    z = x * y;\n    if (x != z / y) revert();\n}\n\nfunction stopExchange() external onlyCreator returns (bool success) {\n    exchangeState = ExchangeState.STOPPED;\n    return true;\n}\n\nfunction removeContract() external onlyCreator {\n    require(exchangeState == ExchangeState.STOPPED);\n    selfdestruct(msg.sender);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable isRunning external {\n    uint256 tokensToMint = safeMul(msg.value, multiplier);\n    uint256 amount = safeDiv(tokensToMint, priceInWei);\n    if (tokenExchanged.balanceOf(this) >= amount) {\n        tokenExchanged.transfer(msg.sender, amount);\n        LogTokenPurchase(msg.sender, amount);\n    } else {\n        LogTokenPurchaseFailed(msg.sender, amount);\n        revert();\n    }\n}\n\nfunction safeMul(uint256 x, uint256 y) pure internal returns (uint256 z) {\n    if (x == 0) return 0;\n    z = x * y;\n    assert(z / x == y);\n}\n\nfunction safeDiv(uint256 x, uint256 y) pure internal returns (uint256 z) {\n    assert(y > 0);\n    z = x / y;\n}\n\nfunction LogTokenPurchase(address indexed buyer, uint256 amount);\nfunction LogTokenPurchaseFailed(address indexed buyer, uint256 amount);\n"
+  }
+ ],
+ "getters_skipped": [
+  "creator()",
+  "exchangeState()",
+  "drainEther()",
+  "multiplier()",
+  "priceInWei()",
+  "tokenExchanged()",
+  "drainTokens()"
+ ],
+ "n_functions": 7,
+ "seconds": 27.3,
+ "n_calls": 3
+}

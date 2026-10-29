@@ -1,0 +1,158 @@
+{
+ "id": "b05_contract_146",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 _a, uint256 _b) internal pure returns (uint256 c) {\n\n        if (_a == 0) {\n            return 0;\n        }\n\n        c = _a * _b;\n        assert(c / _a == _b);\n        return c;\n    }\n\n    function div(uint256 _a, uint256 _b) internal pure returns (uint256) {\n\n        return _a / _b;\n    }\n\n    function sub(uint256 _a, uint256 _b) internal pure returns (uint256) {\n        assert(_b <= _a);\n        return _a - _b;\n    }\n\n    function add(uint256 _a, uint256 _b) internal pure returns (uint256 c) {\n        c = _a + _b;\n        assert(c >= _a);\n        return c;\n    }\n}\n\ncontract TokenERC20 {\n    using SafeMath for uint256;\n    address public owner;\n    mapping(address => uint256) balances;\n    mapping(address => mapping(address => uint256)) allowed;\n    uint256 public totalSupply;\n    uint256 public minInvestment;\n    uint256 public loanSize;\n    uint256 public withdrawalSize;\n    uint256 public totalInvested;\n    address public loaner;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    bool private stopped;\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier stopInEmergency {\n        require(!stopped);\n        _;\n    }\n    modifier onlyPayloadSize(uint size) {\n        assert(msg.data.length >= size + 4);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _tokens) public returns (bool success) {\n    return super.approve(_spender, _tokens);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _tokens) public onlyPayloadSize(3 * 32) returns (bool success) {\n    transferInternal(_from, _to, _tokens);\n    allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_tokens);\n    emit Approval(_from, msg.sender, allowed[_from][msg.sender]);\n    return true;\n}\n\nfunction transferInternal(address _from, address _to, uint256 _tokens) internal {\n    require(_to != address(0), ERC20: transfer to the zero address);\n\n    balances[_from] = balances[_from].sub(_tokens);\n    balances[_to] = balances[_to].add(_tokens);\n    emit Transfer(_from, _to, _tokens);\n}\n"
+  },
+  {
+   "sig": "returnDebt()",
+   "sigs": [
+    "returnDebt()"
+   ],
+   "ok": true,
+   "solidity": "function returnDebt() public payable {\n    withdrawalSize += msg.value;\n    emit Transfer(msg.sender, this, msg.value);\n}\n"
+  },
+  {
+   "sig": "rate()",
+   "sigs": [
+    "rate()"
+   ],
+   "ok": true,
+   "solidity": "function rate() public view returns (uint256) {\n    return withdrawalSize;\n}\n"
+  },
+  {
+   "sig": "withdraw(uint256)",
+   "sigs": [
+    "withdraw(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(uint256 _amount) public {\n    require(withdrawalSize > 0, \"SafeMath: division by zero\");\n    uint256 amount = _amount.div(loanSize);\n\n    require(amount <= withdrawalSize, \"ERC20: burn from the zero address\");\n\n    msg.sender.transfer(amount);\n\n    withdrawalSize = withdrawalSize.sub(amount);\n    balances[msg.sender] = balances[msg.sender].sub(_amount);\n    totalSupply = totalSupply.sub(_amount);\n\n    emit Transfer(msg.sender, address(0), _amount);\n    emit ERC20Burned(msg.sender, _amount);\n}\n"
+  },
+  {
+   "sig": "loan(uint256)",
+   "sigs": [
+    "loan(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function loan(uint256 _amount) external {\n    require(msg.sender == loaner);\n    require(_amount > loanSize);\n\n    loaner.transfer(_amount);\n\n    loanSize = loanSize.sub(_amount);\n    emit Transfer(loaner, this, _amount);\n}\n"
+  },
+  {
+   "sig": "increaseAllowance(address,uint256)",
+   "sigs": [
+    "increaseAllowance(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function increaseAllowance(address _spender, uint256 _addedValue) public returns (bool) {\n    allowed[msg.sender][_spender] = allowed[msg.sender][_spender].add(_addedValue);\n    return true;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public view returns (uint256) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "renounceOwnership()",
+   "sigs": [
+    "renounceOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function renounceOwnership() external onlyOwner {\n    emit OwnershipRenounced(owner);\n    owner = address(0);\n}\n"
+  },
+  {
+   "sig": "isOwner()",
+   "sigs": [
+    "isOwner()"
+   ],
+   "ok": true,
+   "solidity": "function isOwner() public view returns(bool) {\n    return msg.sender == owner;\n}\n"
+  },
+  {
+   "sig": "decreaseAllowance(address,uint256)",
+   "sigs": [
+    "decreaseAllowance(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function decreaseAllowance(address _spender, uint256 _subtractedValue) public returns (bool) {\n    allowed[msg.sender][_spender] = allowed[msg.sender][_spender].sub(_subtractedValue);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool success) {\n    _transfer(msg.sender, _to, _value);\n    return true;\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n    balances[_from] = balances[_from].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    emit Transfer(_from, _to, _value);\n}\n"
+  },
+  {
+   "sig": "getLoanSize()",
+   "sigs": [
+    "getLoanSize()"
+   ],
+   "ok": true,
+   "solidity": "function getLoanSize() public view returns (uint256) {\n    return loanSize;\n}\n"
+  },
+  {
+   "sig": "buyTokens()",
+   "sigs": [
+    "buyTokens()"
+   ],
+   "ok": true,
+   "solidity": "function buyTokens() public payable {\n    require(msg.value > minInvestment);\n\n    uint256 tokens = msg.value.mul(loanSize).div(minInvestment);\n    _transfer(0, msg.sender, tokens);\n\n    totalInvested = totalInvested.add(msg.value);\n    withdrawalSize = withdrawalSize.add(msg.value);\n}\n\nfunction _transfer(address _from, address _to, uint256 _tokens) internal {\n    balances[_from] = balances[_from].sub(_tokens);\n    balances[_to] = balances[_to].add(_tokens);\n    emit Transfer(_from, _to, _tokens);\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) public view returns (uint256 remaining) {\n    return allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address _newOwner) public onlyOwner {\n    emit OwnershipTransferred(owner, _newOwner);\n    owner = _newOwner;\n}\n"
+  },
+  {
+   "sig": "setLoaner(address)",
+   "sigs": [
+    "setLoaner(address)"
+   ],
+   "ok": true,
+   "solidity": "function setLoaner(address _loaner) external onlyOwner {\n    loaner = _loaner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "totalInvested()",
+  "loaner()",
+  "withdrawalSize()",
+  "minInvestment()",
+  "loanSize()",
+  "owner()",
+  "symbol()"
+ ],
+ "n_functions": 17,
+ "seconds": 92.5,
+ "n_calls": 18
+}

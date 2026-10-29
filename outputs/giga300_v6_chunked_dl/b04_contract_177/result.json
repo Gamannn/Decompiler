@@ -1,0 +1,70 @@
+{
+ "id": "b04_contract_177",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract FIDEToken {\n    using SafeMath for uint256;\n    uint256 public totalSupply;\n    mapping(address => uint256) public balanceOf;\n    mapping(address => mapping(address => uint256)) public allowance;\n    string public constant name = \"FIDERATE\";\n    string public constant symbol = \"LIPS\";\n    uint8 public constant decimals = 0;\n    address public ethFundDeposit;\n    address public tokenFundDeposit;\n    bool public isFinalized = false;\n    uint256 public fundingStartBlock;\n    uint256 public fundingEndBlock;\n    uint256 public crowdsaleSupply;\n    uint256 public tokenExchangeRate = 1000000000000000000;\n    uint256 public constant tokenCreationCap = 1000000000000000000000000000;\n    uint256 public tokenCrowdsaleCap = 1000000000000000000000000000;\n    string public constant version = '1';\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    modifier onlyPayloadSize(uint numwords) {\n       require(msg.data.length == numwords * 32 + 4);\n       _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable external {\n    require(!isFinalized);\n\n    require(block.number >= fundingStartBlock);\n    require(block.number < fundingEndBlock);\n\n    require(msg.value > 0);\n\n    uint256 tokensToMint = msg.value.mul(tokenExchangeRate);\n\n    crowdsaleSupply = crowdsaleSupply.add(tokensToMint);\n    require(crowdsaleSupply < tokenCrowdsaleCap);\n\n    balanceOf[msg.sender] = balanceOf[msg.sender].add(tokensToMint);\n    balanceOf[tokenFundDeposit] = balanceOf[tokenFundDeposit].sub(tokensToMint);\n\n    emit Transfer(msg.sender, this, tokensToMint);\n}\n"
+  },
+  {
+   "sig": "finalize(uint256)+approve(address,uint256)",
+   "sigs": [
+    "finalize(uint256)",
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function finalize(uint256 amount) external {\n    require(!isFinalized);\n\n    isFinalized = true;\n\n    require(amount < this.balance);\n\n    ethFundDeposit.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)+checkContractBalance()",
+   "sigs": [
+    "transferFrom(address,address,uint256)",
+    "checkContractBalance()"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    if (_value > balanceOf[_from] || _value > allowance[_from][msg.sender] || _value > 0) {\n        balanceOf[_to] += _value;\n        balanceOf[_from] -= _value;\n        allowance[_from][msg.sender] -= _value;\n        emit Transfer(_from, _to, _value);\n        return true;\n    } else {\n        return false;\n    }\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)+updateParams(uint256,uint256,uint256,uint256)",
+   "sigs": [
+    "transfer(address,uint256)",
+    "updateParams(uint256,uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool success) {\n    if (balanceOf[msg.sender] >= _value && _value > 0) {\n        balanceOf[msg.sender] -= _value;\n        balanceOf[_to] += _value;\n        emit Transfer(msg.sender, _to, _value);\n        return true;\n    } else {\n        return false;\n    }\n}\n"
+  },
+  {
+   "sig": "createTokens()",
+   "sigs": [
+    "createTokens()"
+   ],
+   "ok": true,
+   "solidity": "function createTokens() payable external {\n    require(!isFinalized);\n\n    require(block.number >= fundingStartBlock);\n    require(block.number < fundingEndBlock);\n\n    require(msg.value > 0);\n\n    uint256 tokensToMint = msg.value.mul(tokenExchangeRate);\n\n    crowdsaleSupply = crowdsaleSupply.add(tokensToMint);\n    require(crowdsaleSupply < tokenCrowdsaleCap);\n\n    balanceOf[msg.sender] = balanceOf[msg.sender].add(tokensToMint);\n    balanceOf[tokenFundDeposit] = balanceOf[tokenFundDeposit].sub(tokensToMint);\n\n    emit Transfer(this, msg.sender, tokensToMint);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "tokenExchangeRate()",
+  "version()",
+  "tokenCreationCap()",
+  "balanceOf(address)",
+  "isFinalized()",
+  "fundingEndBlock()",
+  "symbol()",
+  "tokenFundDeposit()",
+  "ethFundDeposit()",
+  "crowdsaleSupply()",
+  "fundingStartBlock()",
+  "tokenCrowdsaleCap()",
+  "allowance(address,address)"
+ ],
+ "n_functions": 8,
+ "seconds": 46.4,
+ "n_calls": 6
+}

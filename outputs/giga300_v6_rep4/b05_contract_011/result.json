@@ -1,0 +1,33 @@
+{
+ "id": "b05_contract_011",
+ "skeleton": "pragma solidity ^0.4.18;\n\ninterface token {\n    function transfer(address receiver, uint amount);\n}\n\ncontract Crowdsale {\n    address public beneficiary;\n    uint public tokenBalance;\n    uint public amountRaised;\n    uint public deadline;\n    uint private tokensPerEth;\n    token public tokenReward;\n    mapping(address => uint256) public balanceOf;\n    event GoalReached(uint amountRaised);\n    event FundTransfer(address backer, uint amount, bool isContribution);\n    modifier afterDeadline() { if (now >= deadline) _; }\n}\n",
+ "functions": [
+  {
+   "sig": "safeWithdrawal()",
+   "sigs": [
+    "safeWithdrawal()"
+   ],
+   "ok": true,
+   "solidity": "function safeWithdrawal() afterDeadline {\n    if (beneficiary.send(amountRaised)) {\n        FundTransfer(beneficiary, amountRaised, false);\n        tokenReward.transfer(this, tokenBalance);\n    }\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable {\n    require(now <= deadline);\n\n    uint amount = msg.value;\n    balanceOf[msg.sender] += amount;\n    amountRaised += amount;\n\n    uint tokensToSend = 0;\n    if (now > deadline + 1 weeks) {\n        tokensToSend = mul(amount, tokensPerEth * 150 / 100);\n    } else {\n        tokensToSend = mul(amount, tokensPerEth);\n    }\n\n    assert(tokensToSend <= tokenBalance);\n    tokenBalance -= tokensToSend;\n\n    assert(tokenBalance >= 0);\n\n    tokenReward.transfer(msg.sender, amount * 1 ether);\n\n    FundTransfer(msg.sender, amount, true);\n}\n\nfunction mul(uint a, uint b) internal pure returns (uint) {\n    uint c = a * b;\n    assert(a == 0 || c / a == b);\n    return c;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "deadline()",
+  "beneficiary()",
+  "tokenReward()",
+  "balanceOf(address)",
+  "amountRaised()",
+  "tokenBalance()"
+ ],
+ "n_functions": 2,
+ "seconds": 16.4,
+ "n_calls": 3
+}

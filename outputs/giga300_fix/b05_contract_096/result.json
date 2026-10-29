@@ -1,0 +1,94 @@
+{
+ "id": "b05_contract_096",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract CoinToken {\n    address public owner;\n    string public name;\n    string public symbol;\n    uint8 public decimals = 18;\n    uint256 public totalSupply;\n    uint256 public buyPrice;\n    uint256 public amountRaised;\n    uint public deadline;\n    bool public postDeadline;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Burn(address indexed from, uint256 value);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {\n    require(postDeadline);\n\n    uint amount = msg.value * 1000000000000000000 / buyPrice;\n\n    require(balanceOf[this] >= amount);\n\n    balanceOf[msg.sender] += amount;\n    balanceOf[this] -= amount;\n    Transfer(this, msg.sender, amount);\n\n    amountRaised += msg.value;\n\n    if(amountRaised >= 1 ether){\n        owner.transfer(amountRaised);\n        amountRaised = 0;\n    }\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool success) {\n    allowance[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    require(_value <= allowance[_from][msg.sender]);\n    allowance[_from][msg.sender] -= _value;\n    _transfer(_from, _to, _value);\n    return true;\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n\n    require(_to != 0x0);\n\n    require(balanceOf[_from] >= _value);\n\n    require(balanceOf[_to] + _value > balanceOf[_to]);\n\n    uint previousBalances = balanceOf[_from] + balanceOf[_to];\n\n    balanceOf[_from] -= _value;\n\n    balanceOf[_to] += _value;\n    Transfer(_from, _to, _value);\n\n    assert(balanceOf[_from] + balanceOf[_to] == previousBalances);\n}\n"
+  },
+  {
+   "sig": "burn(uint256)",
+   "sigs": [
+    "burn(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burn(uint256 _value) public returns (bool success) {\n    require(balanceOf[msg.sender] >= _value);\n    balanceOf[msg.sender] -= _value;\n    totalSupply -= _value;\n    Burn(msg.sender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "burnFrom(address,uint256)",
+   "sigs": [
+    "burnFrom(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burnFrom(address _from, uint256 _value) public returns (bool success) {\n    require(balanceOf[_from] >= _value);\n    require(_value <= allowance[_from][msg.sender]);\n    balanceOf[_from] -= _value;\n    allowance[_from][msg.sender] -= _value;\n    totalSupply -= _value;\n    Burn(_from, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "setPrices(uint256)",
+   "sigs": [
+    "setPrices(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setPrices (uint256 newBuyPrice) public onlyOwner{\n    if(msg.sender != owner){\n        return;\n    }else{\n        buyPrice = newBuyPrice;\n    }\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public {\n    _transfer(msg.sender, _to, _value);\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n    require(_to != 0x0);\n\n    require(balanceOf[_from] >= _value);\n\n    require(balanceOf[_to] + _value > balanceOf[_to]);\n\n    uint previousBalances = balanceOf[_from] + balanceOf[_to];\n\n    balanceOf[_from] -= _value;\n\n    balanceOf[_to] += _value;\n    Transfer(_from, _to, _value);\n\n    assert(balanceOf[_from] + balanceOf[_to] == previousBalances);\n}\n"
+  },
+  {
+   "sig": "approveAndCall(address,uint256,bytes)",
+   "sigs": [
+    "approveAndCall(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "interface tokenRecipient { function receiveApproval(address _from, uint256 _value, address _token, bytes _extraData) public; }\n\nfunction approveAndCall(address _spender, uint256 _value, bytes _extraData)\npublic\nreturns (bool success) {\n    tokenRecipient spender = tokenRecipient(_spender);\n    if (approve(_spender, _value)) {\n        spender.receiveApproval(msg.sender, _value, this, _extraData);\n        return true;\n    }\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) onlyOwner {\n    owner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "deadline()",
+  "decimals()",
+  "balanceOf(address)",
+  "amountRaised()",
+  "buyPrice()",
+  "owner()",
+  "symbol()",
+  "allowance(address,address)",
+  "postDeadline()"
+ ],
+ "n_functions": 9,
+ "seconds": 53.5,
+ "n_calls": 10
+}

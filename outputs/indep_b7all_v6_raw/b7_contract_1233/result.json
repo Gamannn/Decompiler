@@ -1,0 +1,152 @@
+{
+ "id": "b7_contract_1233",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Token {\n    using SafeMath for uint256;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    uint256 public totalSupply;\n    mapping(address => mapping(address => uint256)) public allowance;\n    mapping(address => uint256) public balanceOf;\n    address public owner;\n    address public admin;\n    mapping(address => bool) public frozenAccounts;\n    mapping(address => uint256) public accountLockupTime;\n    mapping(address => bool) public frozenAccounts;\n    address[] public getHolders;\n    bool public paused = false;\n    bool private stopped = false;\n    uint256 private constant firstRoundTotalSupply = 100000000000000000000000000;\n    uint256 private constant reserveTotalSupply = 100000000000000000000000000;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event Burn(address indexed burner, uint256 value);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier onlyAdmin() {\n        require(msg.sender == admin);\n        _;\n    }\n    modifier whenNotPaused() {\n        require(!paused);\n        _;\n    }\n    modifier whenPaused() {\n        require(paused);\n        _;\n    }\n    modifier stopInEmergency {\n        require (!stopped);\n        _;\n    }\n    modifier onlyPayloadSize(uint size) {\n        assert(msg.data.length >= size + 4);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool success) {\n    require(frozenAccounts[msg.sender] != true && now > accountLockupTime[msg.sender]);\n    require((msg.sender != owner || stopped) && (msg.sender != admin || stopped) && !paused);\n\n    allowance[msg.sender][_spender] = _value;\n    emit Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "issueFirstRoundToken()",
+   "sigs": [
+    "issueFirstRoundToken()"
+   ],
+   "ok": true,
+   "solidity": "function issueFirstRoundToken () public onlyOwner stopInEmergency{\n    balanceOf[owner] = balanceOf[owner].add(firstRoundTotalSupply);\n    getHolders.push(owner);\n    Transfer(0, owner, firstRoundTotalSupply);\n    updateHolderList(owner);\n    paused = true;\n}\n\nfunction updateHolderList(address holder) internal {\n    if(accountLockupTime[holder] == 0){\n        getHolders.push(holder);\n        accountLockupTime[holder] = getHolders.length;\n    }else{\n        getHolders[accountLockupTime[holder]] = holder;\n    }\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    require(frozenAccounts[msg.sender] != true && now > accountLockupTime[msg.sender]);\n    require((msg.sender == owner || msg.sender == admin) && !paused);\n\n    require(_value <= allowance[_from][msg.sender]);\n\n    allowance[_from][msg.sender] -= _value;\n    _transfer(_from, _to, _value);\n    return true;\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n\n    require(_to != 0x0);\n\n    require(balanceOf[_from] >= _value);\n\n    require(balanceOf[_to] + _value > balanceOf[_to]);\n\n    uint previousBalances = balanceOf[_from] + balanceOf[_to];\n\n    balanceOf[_from] -= _value;\n\n    balanceOf[_to] += _value;\n    addAddressToGetHolders(_to);\n\n    emit Transfer(_from, _to, _value);\n\n    assert(balanceOf[_from] + balanceOf[_to] == previousBalances);\n}\n\nfunction addAddressToGetHolders(address addr) internal {\n    if(getHolders[addr] == 0){\n        getHolders.push(addr);\n    }\n}\n"
+  },
+  {
+   "sig": "issueReserveToken(uint256)",
+   "sigs": [
+    "issueReserveToken(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function issueReserveToken(uint256 tokens) external onlyOwner{\n    balanceOf[owner] = balanceOf[owner].add(tokens);\n    totalSupply = totalSupply.add(tokens);\n    getHolders.push(owner);\n    emit IssueReserveToken(getHolders.length, owner, 0, tokens);\n}\n\nfunction IssueReserveToken(uint256 , address , uint256 , uint256 ) external {}\n"
+  },
+  {
+   "sig": "unpause()",
+   "sigs": [
+    "unpause()"
+   ],
+   "ok": true,
+   "solidity": "function unpause() onlyOwner whenPaused public {\n    paused = false;\n    Unpause();\n}\n"
+  },
+  {
+   "sig": "burn(uint256)",
+   "sigs": [
+    "burn(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burn(uint256 _value) public returns (bool success) {\n    require(frozenAccounts[msg.sender] != true && now > accountLockupTime[msg.sender]);\n    require(owner != msg.sender || !paused);\n    require(admin != msg.sender || !paused);\n    require(balanceOf[msg.sender] >= _value);\n\n    balanceOf[msg.sender] -= _value;\n    totalSupply -= _value;\n    Burn(msg.sender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "setAdmin(address)",
+   "sigs": [
+    "setAdmin(address)"
+   ],
+   "ok": true,
+   "solidity": "function setAdmin(address newAdmin) external onlyOwner {\n    admin = newAdmin;\n}\n"
+  },
+  {
+   "sig": "getHolderCount()",
+   "sigs": [
+    "getHolderCount()"
+   ],
+   "ok": true,
+   "solidity": "function getHolderCount() public view returns (uint256) {\n    return getHolders.length;\n}\n"
+  },
+  {
+   "sig": "burnFrom(address,uint256)",
+   "sigs": [
+    "burnFrom(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burnFrom(address _from, uint256 _value) public returns (bool success) {\n    require(frozenAccounts[msg.sender] == true && now > accountLockupTime[msg.sender]);\n    require((msg.sender == owner || msg.sender == admin) && !paused);\n\n    require(balanceOf[_from] >= _value);\n    require(_value <= allowance[_from][msg.sender]);\n\n    balanceOf[_from] -= _value;\n    allowance[_from][msg.sender] -= _value;\n    totalSupply -= _value;\n    Burn(_from, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "changeFrozenStatus(address,bool)",
+   "sigs": [
+    "changeFrozenStatus(address,bool)"
+   ],
+   "ok": true,
+   "solidity": "function changeFrozenStatus(address targetAddress, bool status) public onlyOwnerOrAdmin {\n    frozenAccounts[targetAddress] = status;\n}\n\nfunction onlyOwnerOrAdmin() view internal {\n    require((msg.sender == owner) || (msg.sender == admin));\n}\n"
+  },
+  {
+   "sig": "pause()",
+   "sigs": [
+    "pause()"
+   ],
+   "ok": true,
+   "solidity": "function pause() onlyOwner whenNotPaused public {\n    paused = true;\n    Pause();\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public {\n    _transfer(msg.sender, _to, _value);\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n    require(frozenAccounts[msg.sender] != true || now > accountLockupTime[msg.sender]);\n    require(owner != msg.sender && admin != msg.sender && !paused);\n\n    require(_to != 0x0);\n    require(balanceOf[_from] >= _value);\n    require(balanceOf[_to] + _value > balanceOf[_to]);\n\n    uint previousBalances = balanceOf[_from] + balanceOf[_to];\n    balanceOf[_from] -= _value;\n    balanceOf[_to] += _value;\n    addAddressToGetHolders(_to);\n    addAddressToGetHolders(_from);\n    emit Transfer(_from, _to, _value);\n    assert(balanceOf[_from] + balanceOf[_to] == previousBalances);\n}\n\nfunction addAddressToGetHolders(address addr) internal {\n    if(getHolders[addr] == 0){\n        getHolders.push(addr);\n    }\n}\n"
+  },
+  {
+   "sig": "lockupAccount(address,uint256)",
+   "sigs": [
+    "lockupAccount(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function lockupAccount(address targetAddress, uint256 time) public onlyOwner {\n    require(frozenAccounts[targetAddress] == false || accountLockupTime[targetAddress] < now || frozenAccounts[targetAddress] == true);\n\n    accountLockupTime[targetAddress] = now + time;\n    frozenAccounts[targetAddress] = true;\n}\n"
+  },
+  {
+   "sig": "setSymbol(string)",
+   "sigs": [
+    "setSymbol(string)"
+   ],
+   "ok": true,
+   "solidity": "function setSymbol(string _symbol) external onlyOwner{\n    symbol = _symbol;\n}\n"
+  },
+  {
+   "sig": "setName(string)",
+   "sigs": [
+    "setName(string)"
+   ],
+   "ok": true,
+   "solidity": "function setName(string newName) external onlyOwner{\n    name = newName;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) onlyOwner public {\n    require(newOwner != address(0));\n    owner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "name()",
+  "accountLockupTime(address)",
+  "totalSupply()",
+  "decimals()",
+  "paused()",
+  "getHolders()",
+  "balanceOf(address)",
+  "frozenAccounts(address)",
+  "owner()",
+  "symbol()",
+  "allowance(address,address)",
+  "admin()"
+ ],
+ "n_functions": 16,
+ "seconds": 84.3,
+ "n_calls": 17
+}

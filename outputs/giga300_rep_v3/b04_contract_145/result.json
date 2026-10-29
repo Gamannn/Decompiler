@@ -1,0 +1,64 @@
+{
+ "id": "b04_contract_145",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract FundariaToken is Ownable {\n\n    string public name;\n    string public symbol;\n    uint8 public decimals = 18;\n    uint256 public totalSupply;\n    mapping(address => uint256) balances;\n    mapping (address => mapping (address => uint256)) allowed;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n\n    function balanceOf(address _owner) public constant returns (uint256 balance) {\n        return balances[_owner];\n    }\n\n    function transfer(address _to, uint256 _value) public returns (bool success) {\n        require(_value > 0 );\n        require(balances[msg.sender] >= _value);\n        require(balances[_to] + _value > balances[_to]);\n\n        balances[msg.sender] -= _value;\n        balances[_to] += _value;\n        emit Transfer(msg.sender, _to, _value);\n        return true;\n    }\n\n    function approve(address _spender, uint256 _value) public returns (bool success) {\n        allowed[msg.sender][_spender] = _value;\n        emit Approval(msg.sender, _spender, _value);\n        return true;\n    }\n\n    function allowance(address _owner, address _spender) public constant returns (uint256 remaining) {\n        return allowed[_owner][_spender];\n    }\n\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n        require(_value > 0 );\n        require(balances[_from] >= _value);\n        require(balances[_to] + _value > balances[_to]);\n        require(_value <= allowed[_from][msg.sender]);\n\n        balances[_from] -= _value;\n        balances[_to] += _value;\n        allowed[_from][msg.sender] -= _value;\n        emit Transfer(_from, _to, _value);\n        return true;\n    }\n}\n\ncontract BonusManager {\n    mapping (address => uint256) public investorsAccounts;\n    mapping (address => int256) public ownedBonus;\n    uint256 public finalTimestampOfBonusPeriod;\n    address public fundariaTokenBuyAddress;\n    address public setRegisteringContractAddress;\n    address public bonusTokenBuyAddress;\n    event SetFinalTimestampOfBonusPeriodEvent(uint256 timestamp);\n    event RegisterInvestorAccountEvent(address investorAccount);\n    event WithdrawBonusEvent(address investorAccount, uint256 amount);\n    modifier onlyOwnerOrSetRegisteringContractAddress {\n        require(msg.sender == owner || msg.sender == setRegisteringContractAddress);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setFinalTimestampOfBonusPeriod(uint256)",
+   "sigs": [
+    "setFinalTimestampOfBonusPeriod(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setFinalTimestampOfBonusPeriod(uint256 _finalTimestampOfBonusPeriod) public {\n    if (msg.sender == bonusTokenBuyAddress) {\n        if(finalTimestampOfBonusPeriod == 0 || _finalTimestampOfBonusPeriod < finalTimestampOfBonusPeriod) {\n            finalTimestampOfBonusPeriod = _finalTimestampOfBonusPeriod;\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "fillInvestorAccountWithBonus(address)",
+   "sigs": [
+    "fillInvestorAccountWithBonus(address)"
+   ],
+   "ok": true,
+   "solidity": "function fillInvestorAccountWithBonus(address investorAccount) external payable {\n    if(investorsAccounts[msg.sender] > 0 && (ownedBonus[investorAccount] != -1 && ownedBonus[investorAccount] > 0)){\n        uint256 bonusAmount = investorsAccounts[msg.sender];\n        investorsAccounts[msg.sender] = 0;\n        ownedBonus[investorAccount] += bonusAmount;\n        emit WithdrawBonusEvent(investorAccount, bonusAmount);\n        investorAccount.transfer(bonusAmount);\n    }\n}\n"
+  },
+  {
+   "sig": "withdrawBonus()",
+   "sigs": [
+    "withdrawBonus()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawBonus() public {\n    if(ownedBonus[msg.sender] > 0){\n        if(now > finalTimestampOfBonusPeriod){\n            uint256 amount = ownedBonus[msg.sender];\n            ownedBonus[msg.sender] = 0;\n            emit WithdrawBonusEvent(msg.sender, amount);\n            msg.sender.transfer(amount);\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "setOwnedBonus()",
+   "sigs": [
+    "setOwnedBonus()"
+   ],
+   "ok": true,
+   "solidity": "function setOwnedBonus() public payable {\n    if (msg.sender == setRegisteringContractAddress) {\n        ownedBonus[tx.origin] += msg.value;\n    }\n}\n"
+  },
+  {
+   "sig": "registerInvestorAccount(address)",
+   "sigs": [
+    "registerInvestorAccount(address)"
+   ],
+   "ok": true,
+   "solidity": "function registerInvestorAccount(address investorAccount) external {\n    if (msg.sender == setRegisteringContractAddress || msg.sender == owner) {\n        investorsAccounts[investorAccount] = 1;\n    }\n}\n"
+  },
+  {
+   "sig": "setFundariaTokenBuyAddress(address)",
+   "sigs": [
+    "setFundariaTokenBuyAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function setFundariaTokenBuyAddress(address _fundariaTokenBuyAddress) public onlyOwnerOrSetRegisteringContractAddress {\n    if (bonusTokenBuyAddress != address(0)) {\n        fundariaTokenBuyAddress = _fundariaTokenBuyAddress;\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "ownedBonus(address)",
+  "investorsAccounts(address)",
+  "finalTimestampOfBonusPeriod()",
+  "setRegisteringContractAddress(address)",
+  "fundariaTokenBuyAddress()"
+ ],
+ "n_functions": 6,
+ "seconds": 44.7,
+ "n_calls": 7
+}

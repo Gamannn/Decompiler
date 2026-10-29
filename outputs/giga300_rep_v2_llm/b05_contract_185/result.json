@@ -1,0 +1,111 @@
+{
+ "id": "b05_contract_185",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract e93Token is e93Standard {\n    function createTokens();\n}\n\ncontract e93Standard {\n    function transfer(address to, uint tokens);\n    function transferFrom(address from, address to, uint tokens);\n    function balanceOf(address tokenOwner);\n    function allowance(address tokenOwner, address spender);\n}\n\ncontract e93ICO {\n    uint256 public totalSupply;\n    uint256 public maxSupply;\n    bool public optionsSet;\n    address public owner;\n    string public name = \"e93 Token\";\n    string public symbol = \"e93\";\n    uint8 public decimals = 18;\n    uint256 public RATE = 1000;\n    bool public open;\n    e93Token public e93Contract;\n    mapping(address => uint256) public balanceOf;\n    mapping(address => mapping(address => uint256)) public allowance;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool success) {\n    allowance[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "setE93ContractAddress(address)",
+   "sigs": [
+    "setE93ContractAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function setE93ContractAddress(address addr) public {\n    require((msg.sender == 0x3A31Ac87092909AF0E01B4D8FC6E03157E91F4BB) || (msg.sender == 0x44Fc32C2A5D18700284CC9E0E2DA3AD83E9A6C5D));\n    e93Contract = e93Token(addr);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address from, address to, uint256 tokens) public returns (bool success) {\n    require(allowance[from][msg.sender] >= tokens && balanceOf[from] >= tokens && tokens > 0);\n\n    balanceOf[from] = sub(balanceOf[from], tokens);\n    balanceOf[to] = add(balanceOf[to], tokens);\n    allowance[from][msg.sender] = sub(allowance[from][msg.sender], tokens);\n    Transfer(from, to, tokens);\n    return true;\n}\n\nfunction sub(uint256 a, uint256 b) internal pure returns (uint) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction add(uint256 a, uint256 b) internal pure returns (uint) {\n    uint c = a + b;\n    assert(c>=a && c>=b);\n    return c;\n}\n"
+  },
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() public {\n\n    uint256 payout = safeDiv(balanceOf[msg.sender], maxSupply) * this.balance;\n    balanceOf[msg.sender] = sub(balanceOf[msg.sender], totalSupply);\n\n    msg.sender.transfer(payout);\n}\n\nfunction safeDiv(uint256 a, uint256 b) internal pure returns (uint256) {\n    safeAssert(b > 0 && (a / b) == a / b);\n    return a / b;\n}\n\nfunction safeAssert(bool assertion) internal pure {\n    if (!assertion) throw;\n}\n\nfunction sub(uint256 x, uint256 y) internal pure returns (uint256 z) {\n    assert(y <= x);\n    z = x - y;\n}\n"
+  },
+  {
+   "sig": "close()",
+   "sigs": [
+    "close()"
+   ],
+   "ok": true,
+   "solidity": "function close() public {\n    require((msg.sender == 0x3A31Ac87092909AF0E01B4D8FC6E03157E91F4BB) || (msg.sender == 0x44Fc32C2A5D18700284CC9E0E2DA3AD83E9A6C5D));\n    open = false;\n}\n"
+  },
+  {
+   "sig": "topup()",
+   "sigs": [
+    "topup()"
+   ],
+   "ok": true,
+   "solidity": "function topup() public payable {}\n"
+  },
+  {
+   "sig": "contractBalance()",
+   "sigs": [
+    "contractBalance()"
+   ],
+   "ok": true,
+   "solidity": "function contractBalance() public constant returns (uint256 balance) {\n    return this.balance;\n}\n"
+  },
+  {
+   "sig": "start(uint256,uint256)",
+   "sigs": [
+    "start(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function start(uint256 newMaxSupply, uint256 newRate) public onlyOwner {\n    if (!optionsSet) {\n        maxSupply = newMaxSupply;\n        RATE = newRate;\n        optionsSet = true;\n    }\n\n    open = true;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address to, uint256 tokens) public returns(bool success) {\n    require(balanceOf[msg.sender] >= tokens && tokens > 0);\n\n    balanceOf[msg.sender] = sub(balanceOf[msg.sender], tokens);\n    balanceOf[to] = add(balanceOf[to], tokens);\n    Transfer(msg.sender, to, tokens);\n    return true;\n}\n\nfunction sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n}\n"
+  },
+  {
+   "sig": "checkPayout()",
+   "sigs": [
+    "checkPayout()"
+   ],
+   "ok": true,
+   "solidity": "function checkPayout() public constant returns (uint256 payout) {\n    return safeDiv(contractBalance(), balanceOf[msg.sender]);\n}\n\nfunction safeDiv(uint256 a, uint256 b) internal pure returns (uint256) {\n    safeAssert(b > 0 && (a / b) * b == a);\n    return a / b;\n}\n\nfunction safeAssert(bool assertion) internal pure {\n    if (!assertion) throw;\n}\n"
+  },
+  {
+   "sig": "createTokens()",
+   "sigs": [
+    "createTokens()"
+   ],
+   "ok": true,
+   "solidity": "function createTokens() payable {\n\n    require(msg.value > 0);\n\n    require(open == true);\n\n    uint256 tokens = mul(msg.value, RATE);\n\n    if ((add(totalSupply, tokens)) <= maxSupply){\n\n        totalSupply = add(totalSupply, tokens);\n        balanceOf[msg.sender] = add(balanceOf[msg.sender], tokens);\n        msg.sender.transfer(msg.value);\n        owner.transfer(mul(msg.value, 1));\n    } else {\n\n        tokens = sub(maxSupply, totalSupply);\n        totalSupply = maxSupply;\n        balanceOf[msg.sender] = add(balanceOf[msg.sender], tokens);\n        msg.sender.transfer(tokens / RATE);\n        owner.transfer(sub(msg.value, tokens / RATE));\n    }\n\n}\n\nfunction mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a * b;\n    assert(a == 0 || c / a == b);\n    return c;\n}\n\nfunction add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n}\n\nfunction sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "e93Contract()",
+  "decimals()",
+  "optionsSet()",
+  "RATE()",
+  "balanceOf(address)",
+  "owner()",
+  "symbol()",
+  "maxSupply()",
+  "allowance(address,address)",
+  "open()"
+ ],
+ "n_functions": 11,
+ "seconds": 76.8,
+ "n_calls": 12
+}

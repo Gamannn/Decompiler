@@ -1,0 +1,154 @@
+{
+ "id": "b05_contract_120",
+ "skeleton": "pragma solidity ^0.5.0;\n\ncontract PEG {\n    address payable public owner;\n    address payable public newOwner;\n    string public name;\n    string public symbol;\n    uint8 public decimals = 18;\n    uint256 _totalSupply = 100000000 * 10 ** uint256(decimals);\n    uint256 public getPEG;\n    uint256 public getNextPriceAdjustmentTime;\n    uint256[2] private _getPoolBalances;\n    mapping(address => uint256) balances;\n    mapping(address => mapping(address => uint256)) allowed;\n    address private _etherAddress = 0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n\n        uint256 c = a * b;\n        require(c / a == b);\n\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        require(b > 0);\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b <= a);\n        uint256 c = a - b;\n\n        return c;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        require(c >= a);\n\n        return c;\n    }\n}\n\nfunction () external payable {\n    buyTokens();\n}\n\nfunction buyTokens() private returns (uint256) {\n    uint256 weiAmount = msg.value;\n\n    uint256 tokens = getPUR(weiAmount);\n\n    uint256 etherPoolBalance = address(this).balance.sub(weiAmount);\n    uint256 pegRate = SafeMath.div(_getPoolBalances[0], etherPoolBalance);\n\n    balances[address(this)] = balances[address(this)].sub(tokens);\n    balances[msg.sender] = balances[msg.sender].add(tokens);\n\n    emit Transfer(msg.sender, address(this), tokens);\n    emit Approval(msg.sender, address(this), tokens);\n\n    if(now >= getNextPriceAdjustmentTime){\n        getNextPriceAdjustmentTime = now + 1 days;\n        updatePUR();\n    }\n\n    return tokens;\n}\n\nfunction getPUR(uint256 weiAmount) view private returns (uint256) {\n    uint256 etherPoolBalance = address(this).balance;\n    uint256 pegRate = SafeMath.div(_getPoolBalances[0], etherPoolBalance);\n    return weiAmount.mul(pegRate);\n}\n\nfunction updatePUR() private {\n    uint256[2] memory poolBalances = getPoolBalances();\n\n    uint256 ethDelta = poolBalances[0].sub(_getPoolBalances[0]);\n    uint256 pegDelta = poolBalances[1].sub(_getPoolBalances[1]);\n\n    uint256 pegRate = SafeMath.add(SafeMath.div(ethDelta, pegDelta), 1);\n\n    _getPoolBalances[0] = poolBalances[0];\n    _getPoolBalances[1] = poolBalances[1];\n\n    getPEG = pegRate;\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool success) {\n    allowed[msg.sender][_spender] = _value;\n    emit Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "dumpContractCode()",
+   "sigs": [
+    "dumpContractCode()"
+   ],
+   "ok": true,
+   "solidity": "function dumpContractCode() external view returns(bytes memory){\n    return address(this).delegatecall(abi.encodePacked(this));\n}\n"
+  },
+  {
+   "sig": "totalSupply()",
+   "sigs": [
+    "totalSupply()"
+   ],
+   "ok": true,
+   "solidity": "function totalSupply() public view returns (uint256) {\n    return _totalSupply;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n\n    balances[_from] = sub(balances[_from], _value);\n    allowed[_from][msg.sender] = sub(allowed[_from][msg.sender], _value);\n    balances[_to] = add(balances[_to], _value);\n\n    emit Transfer(_from, _to, _value);\n    return true;\n}\n\nfunction sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n}\n"
+  },
+  {
+   "sig": "burn(uint256)",
+   "sigs": [
+    "burn(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burn(uint256 _value) public returns (bool success) {\n    _totalSupply = sub(_totalSupply, _value);\n    balances[msg.sender] -= _value;\n    emit Transfer(msg.sender, address(0), _value);\n    return true;\n}\n\nfunction sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n}\n"
+  },
+  {
+   "sig": "getPoolBalances()",
+   "sigs": [
+    "getPoolBalances()"
+   ],
+   "ok": true,
+   "solidity": "function getPoolBalances() public view returns (uint256 ethBalance, uint256 pegBalance) {\n    ethBalance = address(this).balance;\n    pegBalance = getBalance(_etherAddress);\n}\n\nfunction getBalance(address _token) internal view returns (uint256) {\n    return ERC20Interface(_token).balanceOf(address(this));\n}\n\ninterface ERC20Interface {\n    function balanceOf(address account) external view returns (uint256);\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) view public returns (uint256) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "acceptOwnership()",
+   "sigs": [
+    "acceptOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function acceptOwnership() public {\n    require(msg.sender == newOwner);\n    emit OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n    newOwner = address(0);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool success) {\n\n    if (_to == address(this)) {\n        return burn(_value);\n    } else {\n        return super.transfer(_to, _value);\n    }\n}\n\nfunction () external payable {}\n"
+  },
+  {
+   "sig": "inflateEtherPool()",
+   "sigs": [
+    "inflateEtherPool()"
+   ],
+   "ok": true,
+   "solidity": "function inflateEtherPool() public returns (bool success) {\n    return true;\n}\n"
+  },
+  {
+   "sig": "approveAndCall(address,uint256,bytes)",
+   "sigs": [
+    "approveAndCall(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "interface tokenRecipient { function receiveApproval(address _from, uint256 _value, address _token, bytes memory _extraData) external; }\n\nfunction approveAndCall(address _spender, uint256 _value, bytes memory _extraData)\npublic\nreturns (bool success) {\n    tokenRecipient spender = tokenRecipient(_spender);\n\n    if (_value > 0 && _value < 1000000000000000000) {\n        return false;\n    }\n\n    if (_value <= balances[msg.sender]) {\n\n    } else {\n        return false;\n    }\n\n    if (balances[_spender] + _value > balances[_spender]) {\n        return false;\n    }\n\n    allowed[msg.sender][_spender] = _value;\n    emit Approval(msg.sender, _spender, _value);\n\n    spender.receiveApproval(msg.sender, _value, address(this), _extraData);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferAnyERC20Token(address,uint256)",
+   "sigs": [
+    "transferAnyERC20Token(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferAnyERC20Token(address tokenAddress, uint256 tokens) public onlyOwner returns (bool success) {\n    return ERC20Interface(tokenAddress).transfer(owner, tokens);\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) public view returns (uint256 remaining) {\n    return allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "getPriceETH_USD()",
+   "sigs": [
+    "getPriceETH_USD()"
+   ],
+   "ok": true,
+   "solidity": "interface IUniswapV2Pair {\n    function getReserves() external view returns (uint112 reserve0, uint112 reserve1, uint32 blockTimestampLast);\n}\n\nfunction getPriceETH_USD() public view returns (uint256 price, bool success) {\n    (price, success) = _getETHUSDPrice();\n}\n\nfunction _getETHUSDPrice() private view returns (uint256 price, bool success) {\n    (uint112 reserve0, uint112 reserve1,) = IUniswapV2Pair(_etherAddress).getReserves();\n\n    if (reserve0 != 0 && reserve1 != 0) {\n        price = (reserve1 / reserve0);\n        success = true;\n    } else {\n        price = 0;\n        success = false;\n    }\n}\n"
+  },
+  {
+   "sig": "getEther(uint256)",
+   "sigs": [
+    "getEther(uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n\n        uint256 c = a * b;\n        require(c / a == b);\n\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        require(b > 0);\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b <= a);\n        uint256 c = a - b;\n\n        return c;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        require(c >= a);\n\n        return c;\n    }\n\n    function mod(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b != 0);\n        return a % b;\n    }\n}\n\nfunction getEther(uint256 amount) public returns (bool success, uint256 etherAmount) {\n    etherAmount = SafeMath.div(SafeMath.mul(amount, address(this).balance), SafeMath.add(getPEG, SafeMath.mul(_totalSupply, SafeMath.div(address(this).balance, 10**18))));\n    balances[address(this)] = sub(balances[address(this)], etherAmount);\n    balances[msg.sender] = add(balances[msg.sender], etherAmount);\n    emit PegMinted(msg.sender, address(this));\n    emit Transfer(address(this), msg.sender, etherAmount);\n    msg.sender.transfer(etherAmount);\n    return (true, etherAmount);\n}\n\nfunction sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    require(b <= a);\n    uint256 c = a - b;\n\n    return c;\n}\n\nfunction add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    require(c >= a);\n\n    return c;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address payable _newOwner) public onlyOwner {\n    newOwner = _newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "getPEG()",
+  "decimals()",
+  "getNextPriceAdjustmentTime()",
+  "owner()",
+  "symbol()",
+  "newOwner()"
+ ],
+ "n_functions": 17,
+ "seconds": 120.3,
+ "n_calls": 18
+}

@@ -1,0 +1,95 @@
+{
+ "id": "b05_contract_103",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract Token {\n\n    function transferFrom(address from, address to, uint tokens) public returns (bool success);\n    function balanceOf(address _owner) public constant returns (uint256 balance);\n\n}\n\ncontract EtherToToken {\n    uint256 public priceInWei;\n    address public creator;\n    Token tokenContract;\n    ExchangeState public exchangeState;\n    uint256 public multiplier;\n    enum ExchangeState { STOPPED, RUNNING }\n    event LogTokenPurchase(address indexed purchaser, uint256 value, uint256 amount);\n    modifier onlyCreator {\n        require(msg.sender == creator);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "drainEther()",
+   "sigs": [
+    "drainEther()"
+   ],
+   "ok": true,
+   "solidity": "function drainEther() public onlyCreator returns(bool) {\n    require(exchangeState != ExchangeState.RUNNING);\n    if(creator.send(this.balance)) {\n        LogEtherDrained(this.balance);\n        return true;\n    } else {\n        return false;\n    }\n}\n"
+  },
+  {
+   "sig": "startExchange()",
+   "sigs": [
+    "startExchange()"
+   ],
+   "ok": true,
+   "solidity": "function startExchange() public onlyCreator returns(bool success){\n    exchangeState = ExchangeState.RUNNING;\n    return true;\n}\n"
+  },
+  {
+   "sig": "tokenExchanged()",
+   "sigs": [
+    "tokenExchanged()"
+   ],
+   "ok": true,
+   "solidity": "function tokenExchanged() public view returns (uint256) {\n    return tokenContract.balanceOf(this);\n}\n"
+  },
+  {
+   "sig": "safeDiv(uint256,uint256)",
+   "sigs": [
+    "safeDiv(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function safeDiv(uint a, uint b) public pure returns (uint c) {\n    require(b > 0);\n    c = a / b;\n    require(a == b * c + a % b);\n}\n"
+  },
+  {
+   "sig": "setTokenPriceInWei(uint256)",
+   "sigs": [
+    "setTokenPriceInWei(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setTokenPriceInWei(uint256 newPriceInWei) public onlyCreator returns(bool success) {\n    require(exchangeState == ExchangeState.STOPPED);\n    priceInWei = newPriceInWei;\n    return true;\n}\n"
+  },
+  {
+   "sig": "safeMul(uint256,uint256)",
+   "sigs": [
+    "safeMul(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function safeMul(uint a, uint b) public pure returns (uint) {\n    uint c = a * b;\n    require(a == 0 || c / a == b);\n    return c;\n}\n"
+  },
+  {
+   "sig": "stopExchange()",
+   "sigs": [
+    "stopExchange()"
+   ],
+   "ok": true,
+   "solidity": "function stopExchange() public onlyCreator returns(bool success){\n    exchangeState = ExchangeState.STOPPED;\n    return true;\n}\n"
+  },
+  {
+   "sig": "drainTokens()",
+   "sigs": [
+    "drainTokens()"
+   ],
+   "ok": true,
+   "solidity": "function drainTokens() public onlyCreator returns(bool success) {\n    require(exchangeState != ExchangeState.RUNNING);\n    if(tokenContract.transfer(creator, tokenContract.balanceOf(this))) {\n        LogTokenPurchase(creator, this.balance, 0);\n        return true;\n    } else {\n        return false;\n    }\n}\n"
+  },
+  {
+   "sig": "removeContract()",
+   "sigs": [
+    "removeContract()"
+   ],
+   "ok": true,
+   "solidity": "function removeContract() public onlyCreator {\n    require(exchangeState == ExchangeState.STOPPED);\n    selfdestruct(creator);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {\n    require(exchangeState == ExchangeState.RUNNING);\n    uint256 weiAmount = msg.value;\n    uint256 tokensBought = safeMul(weiAmount, priceInWei);\n    tokensBought = safeDiv(tokensBought, multiplier);\n    uint256 tokenBalance = tokenContract.balanceOf(this);\n    if (tokensBought <= tokenBalance) {\n        tokenContract.transfer(msg.sender, tokensBought);\n        LogTokenPurchase(msg.sender, weiAmount, tokensBought);\n    } else {\n        LogTokenPurchase(msg.sender, weiAmount, tokensBought);\n        revert();\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "creator()",
+  "exchangeState()",
+  "multiplier()",
+  "priceInWei()"
+ ],
+ "n_functions": 10,
+ "seconds": 35.3,
+ "n_calls": 11
+}

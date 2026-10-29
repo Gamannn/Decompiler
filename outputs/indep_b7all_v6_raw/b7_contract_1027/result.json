@@ -1,0 +1,124 @@
+{
+ "id": "b7_contract_1027",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Token {\n    using SafeMath for uint256;\n    address public owner;\n    uint256 public lockedSupply;\n    mapping(address => LockData) private balances;\n    string public name = \"Token\";\n    string public symbol = \"TKN\";\n    uint8 public decimals = 18;\n    uint256 public totalSupply;\n    address public fundsWallet;\n    uint256 constant MAX_UINT = 2**256 - 1;\n    mapping(address => uint256) public releaseTimeOf;\n    mapping(address => mapping(address => uint256)) public allowance;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event LockedTransfer(address indexed from, address indexed to, uint256 value, uint256 releaseTime);\n    event ReleasedLock(address indexed from, address indexed to, uint256 value);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    struct LockData {\n        uint256 amount;\n        uint256 releasedAmount;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    require(msg.sender != address(0));\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool success) {\n    require((_value == 0) || (allowance[msg.sender][_spender] == 0));\n\n    allowance[msg.sender][_spender] = _value;\n    emit Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "lockBalance(uint256,uint256)",
+   "sigs": [
+    "lockBalance(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function lockBalance(address _to, uint256 _value, uint256 _releaseTime) external {\n    require(msg.sender != address(0) && _value > 0 && _releaseTime > 0 && getBalance(msg.sender) < _value);\n\n    require(releaseTimeOf[msg.sender] <= now || balances[msg.sender].amount == 0);\n\n    releaseTimeOf[msg.sender] = now;\n    balances[_to].amount = balances[_to].amount.add(_value);\n    balances[_to].releasedAmount = balances[_to].releasedAmount.add(_value);\n    balances[msg.sender].amount = balances[msg.sender].amount.sub(_value);\n    balances[msg.sender].releasedAmount = balances[msg.sender].releasedAmount.sub(_value);\n\n    lockedSupply = lockedSupply.add(balanceOf(msg.sender));\n    emit LockedTransfer(msg.sender, _to, _value, _releaseTime);\n}\n\nfunction getBalance(address _owner) internal view returns (uint256) {\n    return balanceOf(_owner);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface IERC223Receiver {\n    function tokenFallback(address _from, uint256 _value, bytes _data) external;\n}\n\nfunction transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    require(_to != address(0));\n    require(releaseTimeOf[_from] < now || _from == fundsWallet);\n\n    if (isContract(_to)) {\n        IERC223Receiver receiver = IERC223Receiver(_to);\n        receiver.tokenFallback(_from, _value, \"\");\n    }\n\n    balances[_from].amount = balances[_from].amount.sub(_value);\n    balances[_to].amount = balances[_to].amount.add(_value);\n    allowance[_from][msg.sender] = allowance[_from][msg.sender].sub(_value);\n    emit Transfer(_from, _to, _value);\n    return true;\n}\n\nfunction isContract(address _addr) private view returns (bool is_contract) {\n    uint length;\n    assembly {\n        length := extcodesize(_addr)\n    }\n    return length > 0;\n}\n"
+  },
+  {
+   "sig": "releaseLockedBalance()",
+   "sigs": [
+    "releaseLockedBalance()"
+   ],
+   "ok": true,
+   "solidity": "function releaseLockedBalance() external {\n    address _owner = msg.sender;\n    require(_owner != address(0) && balanceOf(_owner) > 0 && releaseTimeOf[_owner] <= now);\n\n    uint256 amount = balanceOf(_owner);\n    _releaseLockedBalance(amount);\n}\n\nfunction _releaseLockedBalance(uint256 _amount) internal {\n    releaseTimeOf[msg.sender] = now;\n    lockedSupply = lockedSupply.sub(_amount);\n    emit ReleasedLock(msg.sender, msg.sender, balances[msg.sender].amount);\n    balances[msg.sender] = LockData(0, 0);\n}\n"
+  },
+  {
+   "sig": "lockedBalanceOf(address)",
+   "sigs": [
+    "lockedBalanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function lockedBalanceOf(address _owner) external view returns (uint256) {\n    return balances[_owner].amount;\n}\n"
+  },
+  {
+   "sig": "decreaseApproval(address,uint256)",
+   "sigs": [
+    "decreaseApproval(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function decreaseApproval(address _spender, uint _subtractedValue) public returns (bool success) {\n    uint oldValue = allowance[msg.sender][_spender];\n    if (_subtractedValue > oldValue) {\n        allowance[msg.sender][_spender] = 0;\n    } else {\n        allowance[msg.sender][_spender] = oldValue.sub(_subtractedValue);\n    }\n    emit Approval(msg.sender, _spender, allowance[msg.sender][_spender]);\n    return true;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public view returns (uint256) {\n    return releaseTimeOf[_owner];\n}\n"
+  },
+  {
+   "sig": "changeFundsWallet(address)",
+   "sigs": [
+    "changeFundsWallet(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeFundsWallet(address newWallet) external {\n    require(msg.sender == fundsWallet && releaseTimeOf[fundsWallet] == 0);\n    releaseTimeOf[newWallet] = releaseTimeOf[fundsWallet];\n    releaseTimeOf[fundsWallet] = 0;\n    fundsWallet = newWallet;\n    lockedSupply = 1;\n}\n"
+  },
+  {
+   "sig": "transferdata(address,uint256,bytes)",
+   "sigs": [
+    "transferdata(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "interface ContractReceiver {\n    function tokenFallback(address _from, uint256 _value, bytes _data) external;\n}\n\nfunction transferdata(address _to, uint256 _value, bytes _data) public {\n    require(_value > 0);\n\n    if(isContract(_to)) {\n        ContractReceiver receiver = ContractReceiver(_to);\n        receiver.tokenFallback(msg.sender, _value, _data);\n    }\n\n    releaseTimeOf[msg.sender] = releaseTimeOf[msg.sender].sub(_value);\n    releaseTimeOf[_to] = releaseTimeOf[_to].add(_value);\n\n    emit ReleasedLock(msg.sender, _to, _value);\n}\n\nfunction isContract(address _addr) private view returns(bool) {\n    uint size;\n    assembly { size := extcodesize(_addr) }\n    return size > 0;\n}\n"
+  },
+  {
+   "sig": "transferMultiple(address[],uint256[],uint256)",
+   "sigs": [
+    "transferMultiple(address[],uint256[],uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferMultiple(\n    address[] _to,\n    uint256[] _value,\n    uint256 _releaseTime\n)\npublic\nreturns(bool success)\n{\n    require(_to.length > 0 && _to.length == _value.length);\n\n    for (uint i = 0; i < _to.length; i++) {\n        require(_to[i] != 0x0);\n        require(!isContract(_to[i]));\n        require(isContract(_value[i]));\n\n        emit LockedTransfer(msg.sender, _to[i], _value[i], _releaseTime);\n\n        balances[_to[i]].amount += _value[i];\n        emit Transfer(msg.sender, _to[i], _value[i]);\n    }\n\n    require(balanceOf(msg.sender) >= balances[msg.sender].releasedAmount.add(_releaseTime));\n\n    balances[msg.sender].releasedAmount = balances[msg.sender].releasedAmount.add(_releaseTime);\n\n    return true;\n}\n\nfunction isContract(address _addr) private view returns (bool is_contract) {\n    uint length;\n    assembly {\n\n        length := extcodesize(_addr)\n    }\n    return (length>0);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface IERC223Receiver {\n    function tokenFallback(address _from, uint256 _value, bytes _data) external;\n}\n\nfunction transfer(address _to, uint256 _value) public returns (bool success) {\n    require(_to != address(0));\n    require(releaseTimeOf[msg.sender] < now);\n\n    bool isContract = isContract(_to);\n\n    if(isContract) {\n        IERC223Receiver receiver = IERC223Receiver(_to);\n        receiver.tokenFallback.value(0)(msg.sender, _value, \"\");\n    }\n\n    balances[msg.sender].amount = balances[msg.sender].amount.sub(_value);\n    balances[_to].amount = balances[_to].amount.add(_value);\n    emit Transfer(msg.sender, _to, _value);\n    return true;\n}\n\nfunction isContract(address _addr) private view returns (bool is_contract) {\n    uint length;\n    assembly {\n\n        length := extcodesize(_addr)\n    }\n    return (length > 0);\n}\n"
+  },
+  {
+   "sig": "increaseApproval(address,uint256)",
+   "sigs": [
+    "increaseApproval(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function increaseApproval(address _spender, uint _addedValue) public returns (bool success) {\n    allowance[msg.sender][_spender] = allowance[msg.sender][_spender].add(_addedValue);\n    emit Approval(msg.sender, _spender, allowance[msg.sender][_spender]);\n    return true;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "fundsWallet()",
+  "releaseTimeOf(address)",
+  "decimals()",
+  "owner()",
+  "symbol()",
+  "lockedSupply()",
+  "allowance(address,address)"
+ ],
+ "n_functions": 13,
+ "seconds": 84.2,
+ "n_calls": 14
+}

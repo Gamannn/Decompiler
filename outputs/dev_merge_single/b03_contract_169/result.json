@@ -1,0 +1,75 @@
+{
+ "id": "b03_contract_169",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract EtherToken {\n    string public name = \"Ether Token\";\n    uint8 public decimals = 0;\n    string public symbol = \"ETH\";\n    address public _owner;\n    address public dev;\n    uint256 constant private MAX_UINT256 =\n    0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF;\n    uint256 public _totalSupply = 0;\n    uint256 public tokens = 0;\n    mapping (address => uint256) public balanceOf;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    modifier onlyPayloadSize(uint numwords) {\n        assert(msg.data.length == numwords * 32 + 4);\n        _;\n    }\n    modifier onlyOwner {\n        require(msg.sender == _owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "updateTokenBalance(uint256)",
+   "sigs": [
+    "updateTokenBalance(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function updateTokenBalance(uint256 newTokens) public onlyOwner {\n    tokens += newTokens;\n}\n"
+  },
+  {
+   "sig": "changeOwner(address)",
+   "sigs": [
+    "changeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeOwner(address newOwner) public onlyOwner {\n    _owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract PayingForGas {\n    function paymentForGas(address _from, uint256 _value) returns (bool success);\n}\n\nfunction transfer(address _to, uint256 _value) public {\n\n    require(balanceOf[msg.sender] >= _value);\n\n    bytes memory empty;\n    uint codeLength;\n    assembly {\n        codeLength := extcodesize(_to)\n    }\n\n    balanceOf[msg.sender] = SafeMath.safeSub(balanceOf[msg.sender], _value);\n    balanceOf[_to] = SafeMath.safeAdd(balanceOf[_to], _value);\n\n    if(codeLength > 0) {\n        PayingForGas receiver = PayingForGas(_to);\n        receiver.paymentForGas.value(_value)(msg.sender, _value);\n    }\n\n    Transfer(msg.sender, _to, _value);\n}\n\nfunction safeSub(uint256 x, uint256 y) constant internal returns (uint256 z) {\n    if (x < y) assert(false);\n    return x - y;\n}\n\nfunction safeAdd(uint256 x, uint256 y) constant internal returns (uint256 z) {\n    if (x > MAX_UINT256 - y) assert(false);\n    return x + y;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256,bytes)",
+   "sigs": [
+    "transfer(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "contract ContractReceiver {\n\n    struct TKN {\n        address sender;\n        uint value;\n        bytes data;\n        bytes4 sig;\n    }\n\n    function tokenFallback(address _from, uint _value, bytes _data) public pure {\n      TKN memory tkn;\n      tkn.sender = _from;\n      tkn.value = _value;\n      tkn.data = _data;\n      uint32 u = uint32(_data[3]) + (uint32(_data[2]) << 8) + (uint32(_data[1]) << 16) + (uint32(_data[0]) << 24);\n      tkn.sig = bytes4(u);\n\n    }\n}\n\nfunction transfer(address _to, uint256 _value, bytes _data) public {\n    require(balanceOf[msg.sender] >= _value);\n    balanceOf[msg.sender] = sub(balanceOf[msg.sender], _value);\n    balanceOf[_to] = add(balanceOf[_to], _value);\n\n    ContractReceiver receiver = ContractReceiver(_to);\n    receiver.tokenFallback(msg.sender, _value, _data);\n\n    Transfer(msg.sender, _to, _value);\n}\n\nfunction sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    SafeMath.safeSub(a, b);\n}\n\nfunction add(uint256 a, uint256 b) internal pure returns (uint256) {\n    SafeMath.safeAdd(a, b);\n}\n\nlibrary SafeMath {\n\n    function safeMul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function safeDiv(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function safeSub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function safeAdd(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n\n    function max64(uint64 a, uint64 b) internal pure returns (uint64) {\n        return a >= b ? a : b;\n    }\n\n    function min64(uint64 a, uint64 b) internal pure returns (uint64) {\n        return a < b ? a : b;\n    }\n\n    function max256(uint256 a, uint256 b) internal pure returns (uint256) {\n        return a >= b ? a : b;\n    }\n\n    function min256(uint256 a, uint256 b) internal pure returns (uint256) {\n        return a < b ? a : b;\n    }\n}\n"
+  },
+  {
+   "sig": "safeWithdrawal(address,uint256)",
+   "sigs": [
+    "safeWithdrawal(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function safeWithdrawal(address target, uint256 amount) onlyOwner public {\n\n    uint256 weiAmount = amount * 1 ether;\n\n    require(weiAmount >= this.balance);\n\n    target.transfer(weiAmount);\n}\n"
+  },
+  {
+   "sig": "changePayRate(uint256)",
+   "sigs": [
+    "changePayRate(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changePayRate(uint256 _pay) public onlyOwner {\n    require(_pay >= 0);\n    _totalSupply = _pay;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {\n    createTokens();\n    require(msg.value > 0);\n    tokens = msg.value / 1 ether;\n    uint256 tokenAmount = tokens * _totalSupply;\n    require(balanceOf[msg.sender] >= tokenAmount);\n    balanceOf[msg.sender] = sub(balanceOf[msg.sender], tokenAmount);\n    balanceOf[this] = add(balanceOf[this], tokenAmount);\n    Transfer(this, msg.sender, tokens);\n}\n\nfunction createTokens() internal returns (bytes32) {\n\n    return keccak256(0);\n}\n\nfunction sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    safeSub(a, b);\n    return a - b;\n}\n\nfunction add(uint256 a, uint256 b) internal pure returns (uint256) {\n    safeAdd(a, b);\n    return a + b;\n}\n\nfunction safeSub(uint256 x, uint256 y) internal pure returns (uint256 z) {\n    if (y > x) revert();\n    return x - y;\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal pure returns (uint256 z) {\n    if (x > MAX_UINT256 - y) revert();\n    return x + y;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "decimals()",
+  "_totalSupply()",
+  "balanceOf(address)",
+  "dev()",
+  "symbol()",
+  "tokens()",
+  "_owner()"
+ ],
+ "n_functions": 7,
+ "seconds": 57.8,
+ "n_calls": 8
+}

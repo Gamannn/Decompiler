@@ -1,0 +1,119 @@
+{
+ "id": "b04_contract_196",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract TokenSale {\n    address public constant creator = 0x5777C72Fb022DDF1185d3E2c7BB858862C134080;\n    mapping (address => uint256) public balances;\n    bool public bought_tokens = false;\n    bool public contract_enabled = true;\n    uint256 public contract_eth_value = 0;\n    uint256 public max_raised_amount = 0;\n    address public sale;\n    uint256 public drain_block = 0;\n    uint256 public picops_block = 0;\n    address public picops_user;\n    bool public picops_enabled = false;\n    uint256 public constant min_required_amount = 1 ether / 1000;\n    event Deposit(address indexed _from, uint256 _value);\n    event Withdrawal(address indexed _to, uint256 _value);\n    modifier only_creator {\n        require(msg.sender == creator);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable external {\n\n    if (!contract_enabled) revert();\n\n    if (!picops_enabled) {\n        require(block.number >= picops_block + 120);\n        picops_user = msg.sender;\n        picops_block = block.number;\n    } else {\n        require(this.balance >= max_raised_amount);\n    }\n\n    balances[msg.sender] += msg.value;\n}\n"
+  },
+  {
+   "sig": "enable_deposits(bool)",
+   "sigs": [
+    "enable_deposits(bool)"
+   ],
+   "ok": true,
+   "solidity": "function enable_deposits(bool enabled) external only_creator {\n\n    require(sale != address(0));\n    require(max_raised_amount != 0);\n    require(picops_enabled);\n\n    contract_enabled = enabled;\n}\n"
+  },
+  {
+   "sig": "buy_the_tokens()",
+   "sigs": [
+    "buy_the_tokens()"
+   ],
+   "ok": true,
+   "solidity": "function buy_the_tokens() external {\n\n    require(this.balance > 100000000000000000);\n\n    require(!bought_tokens);\n\n    bought_tokens = true;\n\n    contract_eth_value = this.balance;\n\n    sale.transfer(contract_eth_value);\n}\n"
+  },
+  {
+   "sig": "pool_drain(address)",
+   "sigs": [
+    "pool_drain(address)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20Token {\n    function transferFrom(address from, address to, uint tokens) public returns (bool success);\n    function balanceOf(address tokenOwner) public view returns (uint balance);\n}\n\nfunction pool_drain(address _token) external only_creator {\n\n    require(contract_enabled);\n\n    require(block.number >= drain_block);\n\n    ERC20Token erc20 = ERC20Token(_token);\n\n    uint256 amount = erc20.balanceOf(this);\n\n    erc20.transferFrom(this, msg.sender, amount);\n\n}\n"
+  },
+  {
+   "sig": "refund_me()",
+   "sigs": [
+    "refund_me()"
+   ],
+   "ok": true,
+   "solidity": "function refund_me() external {\n\n    require(contract_enabled == false);\n\n    var value = balances[msg.sender];\n    balances[msg.sender] = 0;\n    msg.sender.transfer(value);\n}\n"
+  },
+  {
+   "sig": "set_block(uint256)",
+   "sigs": [
+    "set_block(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function set_block(uint256 _drain_block) external only_creator {\n\n    require(drain_block == 0);\n\n    drain_block = _drain_block;\n}\n"
+  },
+  {
+   "sig": "picops_is_enabled()",
+   "sigs": [
+    "picops_is_enabled()"
+   ],
+   "ok": true,
+   "solidity": "function picops_is_enabled() external only_creator {\n    picops_enabled = true;\n}\n"
+  },
+  {
+   "sig": "picops_identity(address,uint256)",
+   "sigs": [
+    "picops_identity(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function picops_identity(address _identity, uint256 _amount) external {\n\n    require(msg.sender == picops_user);\n\n    require(picops_enabled);\n\n    _identity.transfer(_amount);\n}\n"
+  },
+  {
+   "sig": "set_sale_address(address)",
+   "sigs": [
+    "set_sale_address(address)"
+   ],
+   "ok": true,
+   "solidity": "function set_sale_address(address _sale) external only_creator {\n    require(sale == address(0));\n    require(contract_enabled);\n    sale = _sale;\n}\n"
+  },
+  {
+   "sig": "set_successful_verifier(address)",
+   "sigs": [
+    "set_successful_verifier(address)"
+   ],
+   "ok": true,
+   "solidity": "function set_successful_verifier(address _picops_user) external only_creator {\n    picops_user = _picops_user;\n}\n"
+  },
+  {
+   "sig": "picops_withdraw_excess()",
+   "sigs": [
+    "picops_withdraw_excess()"
+   ],
+   "ok": true,
+   "solidity": "function picops_withdraw_excess() external {\n\n    require(sale != 0x0);\n\n    require(msg.sender == picops_user);\n\n    require(picops_enabled);\n\n    drain_block = 0;\n\n    msg.sender.transfer(this.balance);\n}\n"
+  },
+  {
+   "sig": "perform_withdraw(address)",
+   "sigs": [
+    "perform_withdraw(address)"
+   ],
+   "ok": true,
+   "solidity": "function perform_withdraw(address _to) external {\n\n    if (msg.sender != _to && msg.sender != creator) revert();\n\n    if (balances[_to] > 0) {\n\n        if (_to.send(balances[_to])) {\n\n            Withdrawal(_to, balances[_to]);\n            balances[_to] = 0;\n        } else {\n\n            revert();\n        }\n\n    } else {\n\n        revert();\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "creator()",
+  "picops_block()",
+  "balances(address)",
+  "min_required_amount()",
+  "picops_enabled()",
+  "bought_tokens()",
+  "sale()",
+  "picops_user()",
+  "contract_eth_value()",
+  "drain_block()",
+  "max_raised_amount()",
+  "contract_enabled()"
+ ],
+ "n_functions": 12,
+ "seconds": 46.8,
+ "n_calls": 13
+}

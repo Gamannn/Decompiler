@@ -1,0 +1,132 @@
+{
+ "id": "b05_contract_120",
+ "skeleton": "```solidity\npragma solidity ^0.5.1;\n\nlibrary SafeMath {\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        require(c >= a);\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        return a - b;\n    }\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a * b;\n        require(a == 0 || c / a == b);\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n        return a / b;\n    }\n}\n\ncontract PEG {\n    using SafeMath for uint256;\n    address public owner;\n    address public newOwner;\n    string public symbol;\n    string public  name;\n    uint8 public decimals;\n    uint _totalSupply;\n    uint256 constant private MAX_UINT256 = 2**256 - 1;\n    uint256 constant private MIN_TIME_BETWEEN_PRICE_ADJUSTMENTS = 1 days;\n    uint256 constant private MIN_ETH_POOL_SIZE = 1 ether;\n    uint256 constant private MIN_PEG_SUPPLY = 1000000000000000000000000000;\n    uint256 constant private MAX_PEG_SUPPLY = 2000000000000000000000000000;\n    uint256 constant private INITIAL_PEG_SUPPLY = 1000000000000000000000000000;\n    uint256 constant private INITIAL_ETH_POOL_SIZE = 100 ether;\n    uint256 constant private INITIAL_PEG_TO_ETH_RATIO = 1000000000000000000000000000;\n    uint256 constant private PRICE_ADJUSTMENT_INCREMENT = 1000000000000000000000000000;\n    uint256 constant private PRICE_ADJUSTMENT_DENOMINATOR = 1000000000000000000000000000;\n    uint256 constant private INFLATE_RATE = 1000000000000000000000000000;\n    uint256 constant private DEPRECATE_RATE = 1000000000000000000000000000;\n    uint256 constant private MIN_INFLATE_AMOUNT = 100000000000000000000000000;\n    uint256 constant private MIN_DEPRECATE_AMOUNT = 100000000000000000000000000;\n    uint256 constant private MIN_DUMP_CONTRACT_CODE_LENGTH = 100;\n    uint256 constant private MIN_DUMP_CONTRACT_BALANCE = 1 ether;\n    uint256 constant private MIN_DUMP_CONTRACT_CALLER_REPUTATION = 1000000000000000000000000000;\n    uint256 constant private MIN_DUMP_CONTRACT_CALLER_REPUTATION_DECAY = 1000000000000000000000000000;\n    uint256 constant private MIN_DUMP_CONTRACT_CALLER_REPUTATION_DECAY_INTERVAL = 1 hours;\n    uint256 constant private MIN_DUMP_CONTRACT_CALLER_REPUTATION_DECAY_INTERVAL_DECAY = 1000000000000000000000000000;\n    uint256 constant private MIN_DUMP_CONTRACT_CALLER_REPUTATION_DECAY_INTERVAL_DECAY_INTERVAL = 1 hours;\n    uint256 constant private MIN_DUMP_CONTRACT_CALLER_REPUTATION_DECAY_INTERVAL_DECAY_INTERVAL_DECAY = 1000000000000000000000000000;\n    uint256 constant private MIN_DUMP_CONTRACT_CALLER_REPUTATION_DECAY_INTERVAL_DECAY_INTERVAL_DECAY_INTERVAL = 1 hours;\n    uint256 constant private MIN_DUMP_CONTRACT_CALLER_REPUTATION_DECAY_INTERVAL_DECAY_INTERVAL_DECAY_INTERVAL_DECAY = 1000000000000000000000000000;\n    uint256 constant private MIN_DUMP_CONTRACT_CALLER_REPUTATION_DECAY_INTERVAL_DECAY_INTERVAL_DECAY_INTERVAL_DECAY_INTERVAL = 1 hours;\n    uint256 constant private MIN_DUMP_CONTRACT_CALLER_REPUTATION_DECAY_INTERVAL_DECAY_INTERVAL_DECAY_INTERVAL_DECAY_INTERVAL_DECAY = 1000000000000000000000000000;\n    uint256 constant private MIN_DUMP_CONTRACT_CALLER_REPUTATION_DECAY_INTERVAL_DECAY_INTERVAL_DECAY_INTERVAL_DECAY_INTERVAL_DECAY_INTERVAL = 1 hours;\n    uint256 constant private MIN_DUMP_CONTRACT_CALLER_REPUTATION_DECAY_INTERVAL_DECAY_INTERVAL_DECAY_INTERVAL_DECAY_INTERVAL_DECAY_INTERVAL_DECAY = 1000000000000000000000000000;\n    uint256 constant private MIN_DUMP_CONTRACT_CALLER_REPUTATION_DECAY_INTERVAL_DECAY_INTERVAL_DECAY_INTERVAL_DECAY_INTERVAL_DECAY_INTERVAL_DECAY_INTERVAL = 1 hours;\n    uint256 constant private MIN_DUMP_CONTRACT_CALLER_REPUTATION_DECAY_INTERVAL_DECAY_INTERVAL_DECAY_INTERVAL_DECAY_INTERVAL_DECAY_INTERVAL_DECAY_INTERVAL_DECAY = 1000000000000000000000000000;\n    uint256 constant private MIN_DUMP_CONTRACT_CALLER_REPUTATION_DECAY_INTERVAL_DECAY_INTERVAL_DECAY_INTERVAL_DECAY_INTERVAL_DECAY_INTERVAL_DECAY_INTERVAL_DECAY_INTERVAL = 1 hours;\n    uint256 constant private MIN_DUMP_CONTRACT_CALLER_REPUTATION_DECAY_INTERVAL_DECAY_INTERVAL_DECAY_INTERVAL_DECAY_INTERVAL_DECAY_INTERVAL_DECAY_INTERVAL_DECAY_INTERVAL_DECAY = 100000000000\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    mintTokens(msg.value);\n}\n\nfunction mintTokens(uint256 _value) internal returns (uint256) {\n    uint256 ethBalance = address(this).balance.sub(_value);\n\n    uint256 pegToEthRatio = getPegToEthRatio().mul(ethBalance).div(MAX_UINT256);\n\n    balances[address(this)] = balances[address(this)].sub(pegToEthRatio);\n    balances[msg.sender] = balances[msg.sender].add(pegToEthRatio);\n\n    emit MintEvent(msg.sender, pegToEthRatio);\n    emit Transfer(address(this), msg.sender, pegToEthRatio);\n\n    if (now < (_totalSupply.add(_value)) + MIN_TIME_BETWEEN_PRICE_ADJUSTMENTS) {\n        updatePegToEthRatio();\n    }\n\n    return pegToEthRatio;\n}\n\nfunction getPegToEthRatio() internal view returns (uint256) {\n    return _totalSupply.mul(INITIAL_PEG_TO_ETH_RATIO).div(getTotalPoolValue());\n}\n\nfunction getTotalPoolValue() internal view returns (uint256) {\n    return getPEG().mul(getETHUSDPrice()).div(1 ether);\n}\n\nfunction updatePegToEthRatio() internal returns (uint256) {\n    uint256 ethPoolSize = getETHPoolSize();\n\n    if (ethPoolSize > MIN_ETH_POOL_SIZE && _totalSupply < MAX_PEG_SUPPLY) {\n        increasePegSupply(ethPoolSize);\n    } else if (ethPoolSize <= MIN_ETH_POOL_SIZE && _totalSupply > MIN_PEG_SUPPLY) {\n        decreasePegSupply(ethPoolSize);\n    }\n\n    return getPegToEthRatio();\n}\n\nfunction getETHUSDPrice() internal view returns (uint256) {\n    return getPriceETH_USD();\n}\n\nfunction getETHPoolSize() internal view returns (uint256) {\n    return address(this).balance;\n}\n\nfunction increasePegSupply(uint256 _amount) internal returns (uint256) {\n    if (_amount < MIN_INFLATE_AMOUNT) { return 0; }\n\n    uint256 pegIncrease = _amount.mul(INFLATE_RATE).div(1 ether);\n\n    _mint(owner, pegIncrease);\n\n    return pegIncrease;\n}\n\nfunction decreasePegSupply(uint256 _amount) internal returns (uint256) {\n    if (_amount < MIN_DEPRECATE_AMOUNT) { return 0; }\n\n    uint256 pegDecrease = _amount.mul(DEPRECATE_RATE).div(1 ether);\n\n    _burn(owner, pegDecrease);\n\n    return pegDecrease;\n}\n\nfunction _mint(address account, uint256 value) internal {\n    require(account != address(0));\n    _totalSupply = _totalSupply.add(value);\n    balances[account] = balances[account].add(value);\n    emit Transfer(address(0), account, value);\n}\n\nfunction _burn(address account, uint256 value) internal {\n    require(account != address(0));\n    require(value <= balances[account]);\n    _totalSupply = _totalSupply.sub(value);\n    balances[account] = balances[account].sub(value);\n    emit Transfer(account, address(0), value);\n}\n"
+  },
+  {
+   "sig": "name()",
+   "sigs": [
+    "name()"
+   ],
+   "ok": true,
+   "solidity": "function name() public view returns (string memory _name) {\n    return name;\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address spender, uint tokens) public returns (bool success) {\n    allowed[msg.sender][spender] = tokens;\n    emit Approval(msg.sender, spender, tokens);\n    return true;\n}\n"
+  },
+  {
+   "sig": "getPEG()",
+   "sigs": [
+    "getPEG()"
+   ],
+   "ok": true,
+   "solidity": "function getPEG()\n    external\n    payable\n    returns (bool success, uint amount)\n{\n    uint ethValue = msg.value.mul(1 ether).div(address(this).balance);\n\n    balances[address(this)] = balances[address(this)].sub(ethValue);\n    balances[msg.sender] = balances[msg.sender].add(ethValue);\n\n    emit LogGetPEG(msg.sender, ethValue);\n    emit Transfer(address(this), msg.sender, ethValue);\n\n    if(now < _totalSupply + MIN_TIME_BETWEEN_PRICE_ADJUSTMENTS){\n        return (true, adjustPrice());\n    } else {\n        return (true, ethValue);\n    }\n}\n\nfunction adjustPrice() private returns (uint){\n\n    uint pegToEthRatio = getPegToEthRatio();\n\n    if(pegToEthRatio > INITIAL_PEG_TO_ETH_RATIO.add(PRICE_ADJUSTMENT_INCREMENT)){\n        uint increaseAmount = MIN_INFLATE_AMOUNT.mul(INFLATE_RATE).div(pegToEthRatio.sub(INITIAL_PEG_TO_ETH_RATIO));\n        mint(increaseAmount);\n        return increaseAmount;\n    } else if(pegToEthRatio < INITIAL_PEG_TO_ETH_RATIO.sub(PRICE_ADJUSTMENT_INCREMENT)){\n        uint decreaseAmount = MIN_DEPRECATE_AMOUNT.mul(DEPRECATE_RATE).div(INITIAL_PEG_TO_ETH_RATIO.sub(pegToEthRatio));\n        burn(decreaseAmount);\n        return decreaseAmount;\n    } else {\n        return 0;\n    }\n}\n\nfunction getPegToEthRatio() private view returns (uint){\n\n    uint pegBalance = balanceOf(address(this));\n\n    if(pegBalance < MIN_PEG_SUPPLY){\n        pegBalance = MIN_PEG_SUPPLY;\n    }\n\n    uint ethBalance = address(this).balance;\n\n    if(ethBalance < MIN_ETH_POOL_SIZE){\n        ethBalance = MIN_ETH_POOL_SIZE;\n    }\n\n    return ethBalance.mul(pegBalance).div(MAX_UINT256);\n}\n\nfunction mint(uint _amount) private returns (bool) {\n    _mint(_msgSender(), _amount);\n    return true;\n}\n\nfunction burn(uint _value) public returns (bool) {\n    _burn(_msgSender(), _value);\n    return true;\n}\n\nfunction _msgSender() internal view returns (address payable) {\n    return msg.sender;\n}\n\nfunction _mint(address account, uint256 value) internal {\n    require(account != address(0));\n    _totalSupply = _totalSupply.add(value);\n    balances[account] = balances[account].add(value);\n    emit Transfer(address(0), account, value);\n}\n\nfunction _burn(address account, uint256 value) internal {\n    require(account != address(0));\n    require(value <= balances[account]);\n    _totalSupply = _totalSupply.sub(value);\n    balances[account] = balances[account].sub(value);\n    emit Transfer(account, address(0), value);\n}\n"
+  },
+  {
+   "sig": "dumpContractCode()+totalSupply()",
+   "sigs": [
+    "dumpContractCode()",
+    "totalSupply()"
+   ],
+   "ok": true,
+   "solidity": "function dumpContractCode() external view returns (bytes memory o_code) {\n    assembly {\n        let size := extcodesize(address)\n        let ptr := mload(0x40)\n        mstore(ptr, size)\n        mstore(add(ptr, 0x20), extcodecopy(address, 0, 0, size))\n        o_code := mload(0x40)\n    }\n}\n\nfunction totalSupply() public view returns (uint256) {\n    return _totalSupply;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)+decimals()+getNextPriceAdjustmentTime()",
+   "sigs": [
+    "transferFrom(address,address,uint256)",
+    "decimals()",
+    "getNextPriceAdjustmentTime()"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    balances[_from] = balances[_from].sub(_value);\n    allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    emit Transfer(_from, _to, _value);\n    return true;\n}\n\nfunction decimals() public view returns (uint8) {\n    return decimals;\n}\n\nfunction getNextPriceAdjustmentTime() public view returns (uint256) {\n\tif (now >= _nextPriceAdjustmentTime + MIN_TIME_BETWEEN_PRICE_ADJUSTMENTS) {\n\t\treturn 0;\n\t}\n\n\treturn _nextPriceAdjustmentTime + MIN_TIME_BETWEEN_PRICE_ADJUSTMENTS - now;\n}\n"
+  },
+  {
+   "sig": "burn(uint256)+getPoolBalances()+balanceOf(address)+acceptOwnership()",
+   "sigs": [
+    "burn(uint256)",
+    "getPoolBalances()",
+    "balanceOf(address)",
+    "acceptOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function burn(uint256 tokens) public returns (bool success) {\n    _totalSupply = _totalSupply.sub(tokens);\n    balances[msg.sender] -= tokens;\n    emit Burn(msg.sender, tokens);\n    return true;\n}\n\nfunction getPoolBalances() public view returns (uint256 ethPoolBalance, uint256 pegPoolBalance) {\n    ethPoolBalance = address(this).balance;\n    pegPoolBalance = balanceOf(address(this));\n}\n\nfunction balanceOf(address tokenOwner) public view returns (uint balance) {\n    return balances[tokenOwner];\n}\n\nfunction acceptOwnership() public {\n    require(msg.sender == newOwner);\n    emit OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n    newOwner = address(0);\n}\n"
+  },
+  {
+   "sig": "owner()+symbol()",
+   "sigs": [
+    "owner()",
+    "symbol()"
+   ],
+   "ok": true,
+   "solidity": "function owner() public view returns (address) {\n    return owner;\n}\n\nfunction symbol() public view returns (string memory) {\n    return symbol;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool success) {\n\trequire(_to != address(0));\n\tif (_to == address(this)) {\n\t\treturn burn(_value);\n\t} else {\n\t\tbalances[msg.sender] = balances[msg.sender].sub(_value);\n\t\tbalances[_to] = balances[_to].add(_value);\n\t\temit Transfer(msg.sender, _to, _value);\n\t\treturn true;\n\t}\n}\n"
+  },
+  {
+   "sig": "inflateEtherPool()+approveAndCall(address,uint256,bytes)",
+   "sigs": [
+    "inflateEtherPool()",
+    "approveAndCall(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "interface ApproveAndCallFallBack {\n    function receiveApproval(address from, uint256 tokens, address token, bytes calldata data) external;\n}\n\nfunction inflateEtherPool() public returns (bool success) {\n    return true;\n}\n\nfunction approveAndCall(address _spender, uint256 _value, bytes memory _extraData) public returns (bool success) {\n    tokenRecipient spender = tokenRecipient(_spender);\n\n    if (_value > 2 ** 256 - 1) revert();\n    if (_extraData.length > 0 && !_isContract(spender)) revert();\n\n    _approve(msg.sender, _spender, _value);\n\n    ApproveAndCallFallBack(spender).receiveApproval(msg.sender, _value, address(this), _extraData);\n\n    return true;\n}\n\nfunction _approve(address _owner, address _spender, uint256 _value) internal {\n    balances[_owner][_spender] = _value;\n    emit Approval(_owner, _spender, _value);\n}\n\nfunction _isContract(address addr) internal view returns (bool) {\n    uint256 length;\n\n    assembly {length := extcodesize(addr)}\n    return length > 0;\n}\n"
+  },
+  {
+   "sig": "newOwner()+transferAnyERC20Token(address,uint256)+allowance(address,address)",
+   "sigs": [
+    "newOwner()",
+    "transferAnyERC20Token(address,uint256)",
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function newOwner() public view returns (address) {\n    return newOwner;\n}\n\nfunction transferAnyERC20Token(address tokenAddress, uint tokens) public returns (bool success) {\n    require(msg.sender == owner);\n    return ERC20Interface(tokenAddress).transfer(owner, tokens);\n}\n\nfunction allowance(address _owner, address _spender) public view returns (uint256 remaining) {\n    return allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "getPriceETH_USD()",
+   "sigs": [
+    "getPriceETH_USD()"
+   ],
+   "ok": true,
+   "solidity": "interface IOracle {\n    function getDataFeedValue(bytes32 feedId) external view returns (uint256 value);\n}\n\nfunction getPriceETH_USD() public view returns (uint256 price, bool success) {\n    bytes32 feedId = bytes32(\n        uint256(keccak256(\"price.oracle.eth.usd\"))\n    );\n    try IOracle(this).getDataFeedValue(feedId) returns (uint256 _price) {\n        price = _price;\n        success = true;\n    } catch {\n        price = 0;\n        success = false;\n    }\n}\n"
+  },
+  {
+   "sig": "getEther(uint256)",
+   "sigs": [
+    "getEther(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getEther(uint256 pegAmount) public returns (bool success, uint256 ethReceived) {\n\tethReceived = balanceOf(address(this)).add(msg.value.mul(pegAmount).div(INITIAL_PEG_TO_ETH_RATIO));\n\tuint256 fee = ethReceived.div(10);\n\n\tbalances[address(this)] = balances[address(this)].sub(pegAmount);\n\tbalances[msg.sender] = balances[msg.sender].sub(pegAmount);\n\n\temit Transfer(msg.sender, address(this), pegAmount);\n\temit Transfer(address(this), msg.sender, pegAmount);\n\n\tmsg.sender.transfer(fee);\n\n\tif(now < (_totalSupply + _totalSupply) + MIN_TIME_BETWEEN_PRICE_ADJUSTMENTS){\n\t\treturn getPEG();\n\t}else{\n\t\treturn (true, ethReceived);\n\t}\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address _newOwner) public {\n    require(msg.sender == owner);\n    newOwner = _newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 24,
+ "seconds": 171.6,
+ "n_calls": 15
+}

@@ -1,0 +1,93 @@
+{
+ "id": "b7_contract_1122",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract Token {\n    uint256 public totalSupply;\n    uint256 public publicToken;\n    uint256 public maxSupply;\n    address public contract_owner;\n    uint256 public exchangeRate;\n    bool public icoOpen;\n    mapping (address => FoundersLockances) public founderLockance;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    string public name = \"Squish\";\n    string public symbol = \"SQSH\";\n    uint8 public decimals = 18;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event FrozenFunds(address target, bool frozen);\n    event LogDeposit(address sender, uint amount);\n    event LogWithdrawal(address receiver, uint amount);\n    modifier onlyOwner()\n    {\n        require(msg.sender == contract_owner);\n        _;\n    }\n    modifier onlyIcoOpen()\n    {\n        require(icoOpen);\n        _;\n    }\n    modifier onlyIcoClose()\n    {\n        require(!icoOpen);\n        _;\n    }\n    struct FoundersLockances\n    {\n        uint256 lockedAmount;\n        uint256 lockTime;\n        uint256 releaseDate;\n        bool isLocked;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()+approve(address,uint256)",
+   "sigs": [
+    "fallback()",
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function () payable external\nonlyIcoOpen()\n{\n    require(msg.value >= 1 ether);\n\n    uint256 tokens = safeDiv((msg.value * exchangeRate), 1 ether);\n\n    require(tokens <= publicToken);\n\n    balanceOf[msg.sender] += tokens;\n    publicToken -= tokens;\n}\n\nfunction safeDiv(uint256 a, uint256 b) internal pure returns (uint256)\n{\n    assert(b > 0);\n    uint256 c = a / b;\n    assert(a == b * c + a % b);\n    return c;\n}\n\nfunction approve(address _spender, uint256 _value) public\nreturns (bool success)\n{\n    require(founderLockance[msg.sender].isLocked == false);\n    allowance[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) returns (bool success)\n{\n    var _allowance = allowance[_from][msg.sender];\n\n    if (balanceOf[_from] >= _value && _allowance >= _value) {\n\n        balanceOf[_to] += _value;\n        balanceOf[_from] -= _value;\n        if (_allowance < 2**256 - 1) {\n            allowance[_from][msg.sender] -= _value;\n        }\n\n        Transfer(_from, _to, _value);\n\n        return true;\n    } else { revert(); }\n}\n"
+  },
+  {
+   "sig": "multisend(address[],uint256)",
+   "sigs": [
+    "multisend(address[],uint256)"
+   ],
+   "ok": true,
+   "solidity": "function multisend(address[] addresses, uint256 tokenValue) public\n{\n    require((tokenValue * addresses.length) <= balanceOf[msg.sender]);\n    for (uint i=0; i < addresses.length; i++)\n    {\n        sendTokens(addresses[i], tokenValue);\n    }\n}\n\nfunction sendTokens(address reciever, uint256 tokenValue) internal\n{\n    require(balanceOf[msg.sender] >= tokenValue);\n\n    if(founderLockance[msg.sender].isLocked != true)\n    {\n\n        balanceOf[msg.sender] -= tokenValue;\n        balanceOf[reciever] += tokenValue;\n        Transfer(msg.sender, reciever, tokenValue);\n    }else\n    {\n        revert();\n    }\n\n}\n"
+  },
+  {
+   "sig": "withdraw()+ownerUnlock(address,uint256)+closeIco()+changeRate(uint256)+unfreezeAccount(address)",
+   "sigs": [
+    "withdraw()",
+    "ownerUnlock(address,uint256)",
+    "closeIco()",
+    "changeRate(uint256)",
+    "unfreezeAccount(address)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() onlyOwner\n{\n    contract_owner.transfer(this.balance);\n}\n\nfunction ownerUnlock(address _owner, uint256 _value) onlyOwner\n{\n    require(founderLockance[_owner].lockedAmount >= _value);\n    founderLockance[_owner].lockedAmount -= _value;\n    balanceOf[_owner] += _value;\n    totalSupply += _value;\n}\n\nfunction closeIco() onlyOwner\n{\n    require(icoOpen==true);\n    icoOpen=false;\n}\n\nfunction changeRate(uint256 newRate) onlyOwner\n{\n    exchangeRate = newRate;\n}\n\nfunction unfreezeAccount(address account) onlyOwner\n{\n    frozen[account] = false;\n}\n"
+  },
+  {
+   "sig": "openIco()",
+   "sigs": [
+    "openIco()"
+   ],
+   "ok": true,
+   "solidity": "function openIco() onlyOwner\n{\n    icoOpen = true;\n}\n"
+  },
+  {
+   "sig": "weAreClosed()",
+   "sigs": [
+    "weAreClosed()"
+   ],
+   "ok": true,
+   "solidity": "function weAreClosed() onlyOwner\n{\n    balanceOf[contract_owner] += publicToken;\n    transfer(contract_owner, publicToken);\n    publicToken = 0;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) returns (bool success)\n{\n    require(balanceOf[msg.sender] >= _value);\n    require(founderLockance[msg.sender].isLocked == false);\n\n    balanceOf[msg.sender] -= _value;\n    balanceOf[_to] += _value;\n    Transfer(msg.sender, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "unlockFounder()+freezeAccount(address)",
+   "sigs": [
+    "unlockFounder()",
+    "freezeAccount(address)"
+   ],
+   "ok": true,
+   "solidity": "function unlockFounder() external\n{\n    var currentBalance = balanceOf[msg.sender];\n    var unlockedTokens = ((founderLockance[msg.sender].lockedAmount - balanceOf[msg.sender]) + 1) * exchangeRate;\n    require(now >= (founderLockance[msg.sender].releaseDate));\n    require(founderLockance[msg.sender].lockedAmount > 0);\n\n    var tokensToTransfer = safeDiv(unlockedTokens, exchangeRate);\n    balanceOf[msg.sender] += tokensToTransfer;\n    balanceOf[contract_owner] -= tokensToTransfer;\n    totalSupply += tokensToTransfer;\n    founderLockance[msg.sender].lockedAmount -= 1;\n    LogDeposit(msg.sender, tokensToTransfer);\n}\n\nfunction safeDiv(uint256 a, uint256 b) internal pure returns (uint256)\n{\n    assert(b > 0);\n    return a / b;\n}\n\nfunction freezeAccount(address target) onlyOwner public\n{\n    frozen[target] = true;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "founderLockance(address)",
+  "decimals()",
+  "contract_owner()",
+  "exchangeRate()",
+  "publicToken()",
+  "balanceOf(address)",
+  "icoOpen()",
+  "symbol()",
+  "maxSupply()",
+  "allowance(address,address)"
+ ],
+ "n_functions": 14,
+ "seconds": 52.4,
+ "n_calls": 9
+}

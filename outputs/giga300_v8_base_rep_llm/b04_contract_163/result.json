@@ -1,0 +1,29 @@
+{
+ "id": "b04_contract_163",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract WalletContract {\n    address public returnUserAccountAddress;\n    uint256 private constant c_gasForRelayCall = 100000;\n    uint256 public returnWalletTxCount;\n    event LogTransactionEvent(address indexed _from, address indexed _to, uint256 _value);\n}\n",
+ "functions": [
+  {
+   "sig": "callTx(bytes,address,uint256,bytes)",
+   "sigs": [
+    "callTx(bytes,address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "interface IERC20TokenInterface {\n\n    function transferFrom(\n        address from,\n        address to,\n        uint256 value\n    ) external returns (bool success);\n\n    function approve(\n        address spender,\n        uint256 value\n    ) external returns (bool success);\n\n    function transfer(\n        address to,\n        uint256 value\n    ) external returns (bool success);\n}\n\nfunction callTx(bytes _dataToPass, address _targetContract, uint256 _value, bytes _abiEncodedCalldata) public payable returns(bool success){\n    require(IERC20TokenInterface(returnUserAccountAddress).allowance(msg.sender, this) == 1);\n    bool result = false;\n    if (_targetContract.call(_abiEncodedCalldata)) {\n        emit LogTransactionEvent(msg.sender, _targetContract, _value);\n        return true;\n    } else {\n        emit LogTransactionEvent(msg.sender, _targetContract, _value);\n        return false;\n    }\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable external {\n\n\tif(msg.value > 0){\n\t\temit LogTransactionEvent(msg.sender, this, msg.value);\n\t\treturn;\n\t}\n\n\tuint256 l_dataLength = msg.data.length;\n\n\tif(l_dataLength > 0){\n\n\t\taddress l_toContract = returnUserAccountAddress;\n\n\t\tbool l_isContract = false;\n\t\tuint256 l_codeSize;\n\n\t\tassembly {\n\t\t\tl_codeSize := extcodesize(l_toContract)\n\t\t}\n\t\tl_isContract = (l_codeSize != 0);\n\n\t\trequire(l_isContract);\n\n\t\tbytes memory l_calldataCopy = new bytes(l_dataLength);\n\n\t\tl_dataLength--;\n\n\t\tassembly {\n\t\t\tlet l_memStart := add(l_calldataCopy, 0x20)\n\t\t\tcalldatacopy(l_memStart, 0x0, l_dataLength)\n\t\t}\n\n\t\t(bool l_success,) = l_toContract.staticcall(gas, l_calldataCopy, 0, 0);\n\n\t\tif(!l_success){\n\t\t\trevert();\n\t\t}\n\t}\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "returnUserAccountAddress()",
+  "returnWalletTxCount()"
+ ],
+ "n_functions": 2,
+ "seconds": 23.8,
+ "n_calls": 3
+}

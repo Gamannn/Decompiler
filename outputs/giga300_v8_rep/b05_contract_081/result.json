@@ -1,0 +1,93 @@
+{
+ "id": "b05_contract_081",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract TokenERC20 {\n    using SafeMath for uint256;\n    address public admin_address=0x0;\n    address public account_address=0x0;\n    mapping(address => uint256) balances;\n    string public name=\"Token\";\n    string public symbol=\"TKN\";\n    uint8 public decimals=18;\n    uint256 public totalSupply=1000000000*10**uint256(decimals);\n    mapping (address => mapping (address => uint256)) allowed;\n    bool public direct_drop_switch=false;\n    uint256 public direct_drop_rate=1000000000000000000;\n    address public direct_drop_address=0x0;\n    address public direct_drop_withdraw_address=0x0;\n    bool public direct_drop_range=false;\n    uint256 public direct_drop_range_start=0;\n    uint256 public direct_drop_range_end=0;\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n    modifier onlyAdmin(){\n        require(msg.sender==admin_address);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public{\n    buyTokens(msg.sender);\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)+withDraw()",
+   "sigs": [
+    "approve(address,uint256)",
+    "withDraw()"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool success) {\n    allowed[msg.sender][_spender] = _value;\n    emit Approval(msg.sender, _spender, _value);\n    return true;\n}\n\nfunction withDraw() public{\n    require((msg.sender==admin_address)||(msg.sender==direct_drop_withdraw_address));\n    require(this.balance>0);\n    direct_drop_withdraw_address.transfer(this.balance);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n      require(_to != address(0));\nrequire(_value <= balances[_from]);\nrequire(_value <= allowed[_from][msg.sender]);\n\nbalances[_from] = balances[_from].sub(_value);\nbalances[_to] = balances[_to].add(_value);\nallowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\nTransfer(_from, _to, _value);\nreturn true;\n  }\n"
+  },
+  {
+   "sig": "setDirectDrop(bool)+burn(uint256)",
+   "sigs": [
+    "setDirectDrop(bool)",
+    "burn(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setDirectDrop(bool _direct_drop_switch) public onlyAdmin returns (bool){\n    direct_drop_switch=_direct_drop_switch;\n    return true;\n}\n\nfunction burn(uint256 _value) public{\n    _burn(msg.sender,_value);\n}\n\nfunction _burn(address _who, uint256 _value) internal {\n    require(_value <= balances[_who]);\n\n    balances[_who] = balances[_who].sub(_value);\n    totalSupply = totalSupply.sub(_value);\n    Burn(_who, _value);\n    Transfer(_who, address(0), _value);\n}\n\nevent Burn(address indexed burner, uint256 value);\n"
+  },
+  {
+   "sig": "decreaseApproval(address,uint256)+setAdmin(address)+balanceOf(address)",
+   "sigs": [
+    "decreaseApproval(address,uint256)",
+    "setAdmin(address)",
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function decreaseApproval (address _spender, uint _subtractedValue) public returns (bool success) {\n    uint oldValue = allowed[msg.sender][_spender];\n    if (_subtractedValue > oldValue) {\n        allowed[msg.sender][_spender] = 0;\n    } else {\n        allowed[msg.sender][_spender] = oldValue.sub(_subtractedValue);\n    }\n    Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n    return true;\n}\n\nfunction setAdmin(address new_admin_address) public onlyAdmin returns (bool){\n    require(new_admin_address!=0x0);\n    admin_address=new_admin_address;\n    return true;\n}\n\nfunction balanceOf(address _owner) public constant returns (uint256 balance) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool success){\nrequire(_to != address(0));\nrequire(_value <= balances[msg.sender]);\nbalances[msg.sender] = balances[msg.sender].sub(_value);\nbalances[_to] = balances[_to].add(_value);\nTransfer(msg.sender, _to, _value);\nreturn true;\n}\n"
+  },
+  {
+   "sig": "increaseApproval(address,uint256)+allowance(address,address)",
+   "sigs": [
+    "increaseApproval(address,uint256)",
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function increaseApproval(address _spender, uint _addedValue) public returns (bool success) {\n    allowed[msg.sender][_spender] = allowed[msg.sender][_spender].add(_addedValue);\n    Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n    return true;\n}\n\nfunction allowance(address _owner, address _spender) public constant returns (uint256 remaining) {\n    return allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "buyTokens(address)",
+   "sigs": [
+    "buyTokens(address)"
+   ],
+   "ok": true,
+   "solidity": "function buyTokens(address _invest_address) payable public returns (bool){\nrequire(direct_drop_switch);\n      require(_invest_address!=0x0);\nif(direct_drop_range){\n\trequire(now>=direct_drop_range_start && now<=direct_drop_range_end);\n}else{\n\trevert();\n}\nuint256 tokens_bought=SafeMath.div(SafeMath.mul(msg.value,direct_drop_rate),1 ether);\ntokens_bought=tokens_bought.mul(10**uint256(decimals));\nrequire(balances[direct_drop_address]>=tokens_bought);\nassert(tokens_bought>0);\nuint256 sender_balance=balances[direct_drop_address];\nuint256 this_balance=balances[_invest_address];\nsender_balance=SafeMath.sub(sender_balance,tokens_bought);\nthis_balance=SafeMath.add(this_balance,tokens_bought);\nassert(this_balance==balances[_invest_address]+tokens_bought);\nTransfer(direct_drop_address,_invest_address,tokens_bought);\nemit BuyEvent(msg.sender,_invest_address,msg.value,tokens_bought);\nreturn true;\n  }\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "direct_drop_withdraw_address()",
+  "totalSupply()",
+  "decimals()",
+  "direct_drop_rate()",
+  "direct_drop_range_end()",
+  "direct_drop_switch()",
+  "direct_drop_range_start()",
+  "account_address()",
+  "symbol()",
+  "direct_drop_address()",
+  "direct_drop_range()",
+  "admin_address()"
+ ],
+ "n_functions": 13,
+ "seconds": 65.7,
+ "n_calls": 9
+}

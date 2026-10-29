@@ -1,0 +1,290 @@
+{
+ "id": "b7_contract_1142",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC721 {\n    event Transfer(address indexed _from, address indexed _to, uint256 _tokenId);\n    event Approval(address indexed _owner, address indexed _approved, uint256 _tokenId);\n\n    function totalSupply() public view returns (uint256);\n    function balanceOf(address _owner) public view returns (uint256);\n    function ownerOf(uint256 _tokenId) external view returns (address);\n    function approve(address _to, uint256 _tokenId) external;\n    function transfer(address _to, uint256 _tokenId) external;\n    function transferFrom(address _from, address _to, uint256 _tokenId) external;\n}\n\ncontract LandMarket {\n    using SafeMath for uint256;\n    address public owner;\n    address public beneficiary;\n    mapping(address => uint256) public balances;\n    mapping(uint256 => address) public ownerOf;\n    mapping(uint256 => mapping(address => uint256)) public approved;\n    mapping(uint256 => ZoneReverse) public zone_reverse;\n    mapping(uint16 => Region) public regions;\n    mapping(uint16 => Bid) public region_bids;\n    bool public isActive = true;\n    uint256 public basePrice = 1 finney;\n    uint256 public minMargin = 10000;\n    uint32 public divider = 10000;\n    uint8 public defaultRegionTax = 10;\n    ERC721 public mapMaster;\n    uint256 public totalSupply = 0;\n    struct ZoneReverse {\n      int32 x;\n      int32 y;\n    }\n    struct Region {\n      string name;\n      uint256 price;\n      uint8 tax;\n      bool on_sale;\n      bool allow_sell_lands;\n    }\n    struct Bid {\n      address bidder;\n      uint256 amount;\n    }\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n    require(newOwner != address(0));\n    OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "withdrawalAll()",
+   "sigs": [
+    "withdrawalAll()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawalAll() external onlyOwner {\n  beneficiary.transfer(this.balance);\n}\n"
+  },
+  {
+   "sig": "setSaleEnd()",
+   "sigs": [
+    "setSaleEnd()"
+   ],
+   "ok": true,
+   "solidity": "function setSaleEnd() external onlyOwner {\n  isActive = false;\n  emit SaleActive(false);\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _to, uint256 _tokenId) external payable {\n  require(_tokenId < mapMaster.totalSupply());\n  require(ownerOf[_tokenId] != msg.sender);\n  if (msg.value > 0) {\n    msg.sender.transfer(msg.value);\n  }\n}\n"
+  },
+  {
+   "sig": "implementsERC721()",
+   "sigs": [
+    "implementsERC721()"
+   ],
+   "ok": true,
+   "solidity": "function implementsERC721() public pure returns (bool) {\n  return true;\n}\n"
+  },
+  {
+   "sig": "setBeneficiary(address)",
+   "sigs": [
+    "setBeneficiary(address)"
+   ],
+   "ok": true,
+   "solidity": "function setBeneficiary(address _beneficiary) public onlyOwner {\n  beneficiary = _beneficiary;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _tokenId) external payable {\n  require(_to != address(0));\n  require(ownerOf[_tokenId] == msg.sender || approved[_tokenId][msg.sender] > 0);\n  if (msg.value > 0) {\n    msg.sender.transfer(msg.value);\n  }\n  clearApproved(_from, _tokenId);\n  ownerOf[_tokenId] = _to;\n  Transfer(_from, _to, _tokenId);\n}\n\nfunction clearApproved(address _owner, uint256 _tokenId) internal {\n  if (approved[_tokenId][_owner] > 0) {\n    delete approved[_tokenId][_owner];\n  }\n}\n"
+  },
+  {
+   "sig": "setMinMargin(uint256)",
+   "sigs": [
+    "setMinMargin(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setMinMargin(uint256 margin) public onlyOwner {\n  minMargin = margin;\n}\n"
+  },
+  {
+   "sig": "completeRegionAuction(uint16)",
+   "sigs": [
+    "completeRegionAuction(uint16)"
+   ],
+   "ok": true,
+   "solidity": "function completeRegionAuction(uint16 _region_id) public {\n  require(msg.sender == mapMaster);\n  if(region_bids[_region_id].bidder == address(0)) return;\n  if(region_bids[_region_id].amount > now || region_bids[_region_id].amount == 0) return;\n  finalizeRegion(_region_id);\n}\n\nfunction finalizeRegion(uint16 _region_id) internal {\n  Region storage r = regions[_region_id];\n  r.on_sale = false;\n  emit RegionSold(r.name, _region_id);\n}\n\nevent RegionSold(string name, uint16 id);\n"
+  },
+  {
+   "sig": "getRegionPrice(uint16)",
+   "sigs": [
+    "getRegionPrice(uint16)"
+   ],
+   "ok": true,
+   "solidity": "function getRegionPrice(uint16 id) public constant returns (uint256) {\n  if (regions[id].on_sale == false) {\n    return regions[id].price;\n  } else {\n    if (region_bids[id].amount == 0) {\n      return regions[id].price + 0.001 ether;\n    } else {\n      return region_bids[id].amount;\n    }\n  }\n}\n"
+  },
+  {
+   "sig": "getPayouts(int32,int32)",
+   "sigs": [
+    "getPayouts(int32,int32)"
+   ],
+   "ok": true,
+   "solidity": "function getPayouts(int32 x, int32 y) public view returns (string[1000] payout_names, uint256[1000] payout_values, uint8[1000] payout_taxes, address[1000] payout_addresses) {\n  uint256 i = 0;\n  uint256 j = 0;\n  while(i < 3 && j < 3) {\n    if(x != i || y != j) {\n      ZoneReverse memory zr = zone_reverse[(i*3)+j];\n      if(zr.x == x && zr.y == y) {\n        continue;\n      }\n      Bid memory bid = region_bids[(i*3)+j];\n      if(bid.amount > 0) {\n        uint8 tax = bid.amount/divider;\n        require(tax < 50);\n        payout_names[j] = regions[(i*3)+j].name;\n        payout_values[j] = bid.amount;\n        payout_taxes[j] = tax;\n        payout_addresses[j] = bid.bidder;\n        j++;\n      }\n    }\n    i++;\n    if(i == 3) {\n      i = 0;\n      j++;\n    }\n  }\n}\n"
+  },
+  {
+   "sig": "buyLand(int32,int32)",
+   "sigs": [
+    "buyLand(int32,int32)"
+   ],
+   "ok": true,
+   "solidity": "function buyLand(int32 x, int32 y) payable public {\n  require(SaleActive());\n  require(mapMaster.ownerOf(zone(x,y)) != msg.sender);\n  require(msg.value >= getLandPrice(x,y));\n\n  uint256 land_price = getLandPrice(x,y);\n  uint256 payout = land_price.mul(divider.sub(regions[zone(x,y)].tax)).div(divider);\n  uint256 tax = land_price.sub(payout);\n\n  if (regions[zone(x,y)].allow_sell_lands) {\n    mapMaster.transferFrom(ownerOf[zone(x,y)], msg.sender, zone(x,y));\n  } else {\n    mapMaster.transferFrom(ownerOf[zone(x,y)], this, zone(x,y));\n    mapMaster.transferFrom(this, msg.sender, zone(x,y));\n  }\n\n  balances[msg.sender] = balances[msg.sender].add(payout);\n  balances[beneficiary] = balances[beneficiary].add(tax);\n\n  ownerOf[zone(x,y)] = msg.sender;\n}\n"
+  },
+  {
+   "sig": "tokens(uint256)",
+   "sigs": [
+    "tokens(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function tokens(uint256 index) public view returns (uint8, uint16, uint32, uint32, address) {\n  return (\n    uint8(zone_reverse[index].x),\n    uint16(zone_reverse[index].y),\n    uint32(mapMaster.tokenX(index)),\n    uint32(mapMaster.tokenY(index)),\n    mapMaster.ownerOf(index)\n  );\n}\n"
+  },
+  {
+   "sig": "makeBid(uint16)",
+   "sigs": [
+    "makeBid(uint16)"
+   ],
+   "ok": true,
+   "solidity": "function makeBid(uint16 _region_id) payable public {\n  require(isActive && regionExists(_region_id));\n  Region storage r = regions[_region_id];\n  require(r.on_sale);\n  require(msg.value > r.price.mul(100).div(divider));\n\n  Bid storage bid = region_bids[_region_id];\n\n  if (bid.amount < msg.value) {\n    if (bid.bidder != address(0)) {\n      bid.bidder.transfer(bid.amount);\n    }\n    bid.amount = msg.value;\n    bid.bidder = msg.sender;\n  } else {\n    revert();\n  }\n}\n"
+  },
+  {
+   "sig": "setAllowSellLands(uint16)",
+   "sigs": [
+    "setAllowSellLands(uint16)"
+   ],
+   "ok": true,
+   "solidity": "function setAllowSellLands(uint16 region_id) public {\n  require(mapMaster == msg.sender);\n  regions[region_id].allow_sell_lands = true;\n  emit AllowSellLands(region_id);\n}\n\nevent AllowSellLands(uint16 region_id);\n"
+  },
+  {
+   "sig": "setRegionName(uint16,string)",
+   "sigs": [
+    "setRegionName(uint16,string)"
+   ],
+   "ok": true,
+   "solidity": "function setRegionName(uint16 id, string name) public onlyOwner {\n  emit RegionNameSet(id, name);\n}\n\nevent RegionNameSet(uint16 indexed id, string name);\n"
+  },
+  {
+   "sig": "activateZone(int32[],int32[],uint8[],uint8[])",
+   "sigs": [
+    "activateZone(int32[],int32[],uint8[],uint8[])"
+   ],
+   "ok": true,
+   "solidity": "function activateZone(int32[] xs, int32[] ys, uint8[] txs, uint8[] tys) public onlyOwner {\n  for (uint i=0; i<xs.length; i++) {\n    activate(xs[i], ys[i], txs[i], tys[i]);\n  }\n}\n\nfunction activate(int32 x, int32 y, uint8 tx, uint8 ty) private {\n  uint index = totalSupply;\n  totalSupply += 1;\n  zone_reverse[index].x = x;\n  zone_reverse[index].y = y;\n  regions[tx][ty] = Region(\"\", 0, 0, false, false);\n  ownerOf[index] = msg.sender;\n  approved[index][msg.sender] = index;\n  emit Transfer(0x0, msg.sender, index);\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public view returns (uint256) {\n  return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "addRegion(uint16,uint256,string)",
+   "sigs": [
+    "addRegion(uint16,uint256,string)"
+   ],
+   "ok": true,
+   "solidity": "function addRegion(uint16 id, uint256 price, string name) public onlyOwner {\n  require(isActive);\n  if (regions[id].on_sale) return;\n  regions[id] = Region(name, price, defaultRegionTax, false, false);\n  regions[id].tax = defaultRegionTax;\n  region_bids[id] = Bid(0x0, 0);\n  emit RegionAdded(id);\n}\n\nevent RegionAdded(uint16 indexed id);\n"
+  },
+  {
+   "sig": "withdrawal(uint256)",
+   "sigs": [
+    "withdrawal(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawal(uint256 value) external onlyOwner {\n  require(value <= this.balance);\n  beneficiary.transfer(value);\n}\n"
+  },
+  {
+   "sig": "zone(int32,int32)",
+   "sigs": [
+    "zone(int32,int32)"
+   ],
+   "ok": true,
+   "solidity": "function zone(int32 x, int32 y) public view returns (uint256) {\n  return approved[zone_reverse[x][y]][msg.sender];\n}\n"
+  },
+  {
+   "sig": "setRegionOnSale(uint16)",
+   "sigs": [
+    "setRegionOnSale(uint16)"
+   ],
+   "ok": true,
+   "solidity": "function setRegionOnSale(uint16 id) external {\n  require(msg.sender == mapMaster);\n  regions[id].on_sale = true;\n  emit RegionOnSale(id);\n}\n"
+  },
+  {
+   "sig": "regions(uint16)",
+   "sigs": [
+    "regions(uint16)"
+   ],
+   "ok": true,
+   "solidity": "function regions(uint16 id) public view returns (\n  string name,\n  uint256 price,\n  uint8 tax,\n  bool on_sale,\n  bool allow_sell_lands\n) {\n  Region storage r = regions[id];\n  name = r.name;\n  price = r.price;\n  tax = r.tax;\n  on_sale = r.on_sale;\n  allow_sell_lands = r.allow_sell_lands;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _tokenId) external payable {\n  require(_to != address(0));\n  require(ownerOf[_tokenId] == msg.sender);\n  if (msg.value > 0) {\n    msg.sender.transfer(msg.value);\n  }\n  _transfer(msg.sender, _to, _tokenId);\n}\n\nfunction _transfer(address _from, address _to, uint256 _tokenId) internal {\n    ownerOf[_tokenId] = _to;\n    balances[_from]--;\n    balances[_to]++;\n    Transfer(_from, _to, _tokenId);\n}\n"
+  },
+  {
+   "sig": "getLandPrice(int32,int32)",
+   "sigs": [
+    "getLandPrice(int32,int32)"
+   ],
+   "ok": true,
+   "solidity": "```solidity\nfunction getLandPrice(int32 x, int32 y) public constant returns (uint256) {\n  uint256 land_price = 0;\n  uint256 region_price = 0;\n  uint256 region_tax = 0;\n  uint256 margin = 0;\n  uint256 bid_amount = 0;\n  uint256 bid_owner_balance = 0;\n  uint256 bid_owner_margin = 0;\n  uint256 bid_owner_region_price = 0;\n  uint256 bid_owner_region_tax = 0;\n  uint256 bid_owner_region_bid_amount = 0;\n  uint256 bid_owner_region_bid_owner_balance = 0;\n  uint256 bid_owner_region_bid_owner_margin = 0;\n  uint256 bid_owner_region_bid_owner_region_price = 0;\n  uint256 bid_owner_region_bid_owner_region_tax = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_amount = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_owner_balance = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_owner_margin = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_owner_region_price = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_owner_region_tax = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_owner_region_bid_amount = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_balance = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_margin = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_price = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_tax = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_amount = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_balance = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_margin = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_price = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_tax = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_amount = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_balance = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_margin = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_price = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_tax = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_amount = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_balance = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_margin = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_price = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_tax = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_amount = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_balance = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_margin = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_price = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_tax = 0;\n  uint256 bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_owner_region_bid_amount = 0;\n  uint256 bid_owner_region_bid_owner\n"
+  },
+  {
+   "sig": "setMapMaster(address)",
+   "sigs": [
+    "setMapMaster(address)"
+   ],
+   "ok": true,
+   "solidity": "function setMapMaster(ERC721 _mapMaster) public onlyOwner {\n  mapMaster = _mapMaster;\n}\n"
+  },
+  {
+   "sig": "takeRegion(uint16)",
+   "sigs": [
+    "takeRegion(uint16)"
+   ],
+   "ok": true,
+   "solidity": "function takeRegion(uint16 _region_id) external {\n  require(regions[_region_id].on_sale);\n  require(region_bids[_region_id].bidder == msg.sender);\n  require(region_bids[_region_id].amount >= regions[_region_id].price);\n  _transfer(region_bids[_region_id].bidder, _region_id);\n}\n\nfunction _transfer(address _from, uint16 _region_id) internal {\n  ownerOf[totalSupply] = _from;\n  regions[_region_id].allow_sell_lands = false;\n  emit Transfer(_from, this, totalSupply++);\n}\n"
+  },
+  {
+   "sig": "setRegionOwner(uint16,address,uint256)",
+   "sigs": [
+    "setRegionOwner(uint16,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setRegionOwner(uint16 region_id, address new_owner, uint256 value) public onlyOwner {\n  require(regions[region_id].on_sale && !regions[region_id].allow_sell_lands);\n  regions[region_id].owner = new_owner;\n  region_bids[region_id].bidder = new_owner;\n  region_bids[region_id].amount = value;\n  emit Transfer(0x0, new_owner, region_id);\n}\n"
+  },
+  {
+   "sig": "regionExists(uint16)",
+   "sigs": [
+    "regionExists(uint16)"
+   ],
+   "ok": true,
+   "solidity": "function regionExists(uint16 id) public view returns(bool) {\n  return regions[id].on_sale;\n}\n"
+  },
+  {
+   "sig": "setBasePrice(uint256)",
+   "sigs": [
+    "setBasePrice(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setBasePrice(uint256 _basePrice) public onlyOwner {\n  basePrice = _basePrice;\n}\n"
+  },
+  {
+   "sig": "setRegionTax(uint16,uint8)",
+   "sigs": [
+    "setRegionTax(uint16,uint8)"
+   ],
+   "ok": true,
+   "solidity": "function setRegionTax(uint16 region_id, uint8 tax) public payable {\n  if (msg.sender != regions[region_id].on_sale_by && msg.value > 0) {\n    msg.sender.transfer(msg.value);\n  } else {\n    if (!isActive) revert();\n    if (!(tax <= 100 && tax >= 0)) revert();\n\n    regions[region_id].tax = tax;\n    emit RegionTaxChanged(region_id, tax);\n  }\n}\n\nfunction RegionTaxChanged(uint16 indexed region_id, uint8 tax) public;\n"
+  },
+  {
+   "sig": "setRegionPrice(uint16,uint256)",
+   "sigs": [
+    "setRegionPrice(uint16,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setRegionPrice(uint16 _region_id, uint256 _price) public onlyOwner {\n  if (regions[_region_id].on_sale && regions[_region_id].allow_sell_lands) {\n    regions[_region_id].price = _price;\n    emit RegionPriceChanged(_region_id, _price);\n  }\n}\n\nfunction RegionPriceChanged(uint16 indexed _region_id, uint256 _new_price) public;\n"
+  },
+  {
+   "sig": "SaleActive()",
+   "sigs": [
+    "SaleActive()"
+   ],
+   "ok": true,
+   "solidity": "function SaleActive() public view returns(bool) {\n  return isActive;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "mapMaster()",
+  "zone_reverse(uint256)",
+  "fallback()",
+  "totalSupply()",
+  "isActive()",
+  "balances(address)",
+  "divider()",
+  "beneficiary()",
+  "minMargin()",
+  "ownerOf(uint256)",
+  "approved(uint256)",
+  "owner()",
+  "region_bids(uint16)",
+  "basePrice()",
+  "defaultRegionTax()"
+ ],
+ "n_functions": 33,
+ "seconds": 175.3,
+ "n_calls": 34
+}

@@ -1,0 +1,42 @@
+{
+ "id": "b05_contract_074",
+ "skeleton": "pragma solidity ^0.4.24;\n\ninterface KyberNetworkProxy {\n\n    function getExpectedRate(IERC20 src, IERC20 dest, uint srcQty)\n    external view\n    returns (uint expectedRate, uint slippageRate);\n}\n\ninterface BancorConverter {\n\n    function getReturn(IERC20 _fromToken, IERC20 _toToken, uint256 _amount) external view returns (uint256, uint256);\n}\n\ninterface IERC20 {\n  function totalSupply() external view returns (uint256);\n\n  function balanceOf(address who) external view returns (uint256);\n\n  function allowance(address owner, address spender)\n    external view returns (uint256);\n\n  function transfer(address to, uint256 value) external returns (bool);\n\n  function approve(address spender, uint256 value)\n    external returns (bool);\n\n  function transferFrom(address from, address to, uint256 value)\n    external returns (bool);\n\n  event Transfer(\n    address indexed from,\n    address indexed to,\n    uint256 value\n  );\n\n  event Approval(\n    address indexed owner,\n    address indexed spender,\n    uint256 value\n  );\n}\n\ncontract OneInchTrade {\n    uint constant MIN_TRADING_AMOUNT = 0.0001 ether;\n    KyberNetworkProxy public kyberNetworkProxy;\n    BancorConverter public bancorConverter;\n    address public daiTokenAddress;\n    address public daiBntTokenAddress;\n    address public bntTokenAddress;\n    address constant public KYBER_ETHER_ADDRESS = 0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;\n    address constant public BANCOR_ETHER_ADDRESS = 0xc0829421C1d260BD3cB3E0F06cfE2D52db2cE315;\n    event Trade(\n        string indexed _type,\n        uint indexed _amount,\n        string indexed _network\n    );\n}\n",
+ "functions": [
+  {
+   "sig": "getRateFromBancor(address,address,uint256)",
+   "sigs": [
+    "getRateFromBancor(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getRateFromBancor(IERC20 from, IERC20 to, uint amount) public view returns (uint expectedRate, uint slippageRate) {\n\n    return bancorConverter.getReturn(\n        from,\n        to,\n        amount\n    );\n}\n"
+  },
+  {
+   "sig": "getRateFromKyber(address,address,uint256)",
+   "sigs": [
+    "getRateFromKyber(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getRateFromKyber(IERC20 from, IERC20 to, uint amount) public view returns (uint expectedRate, uint slippageRate) {\n\n    return kyberNetworkProxy.getExpectedRate(\n        from,\n        to,\n        amount\n    );\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function() external payable {\n\n    uint startGas = gasleft();\n\n    require(msg.value >= MIN_TRADING_AMOUNT, \"Min trading amount not reached.\");\n\n    IERC20 daiToken = IERC20(daiTokenAddress);\n    IERC20 daiBntToken = IERC20(daiBntTokenAddress);\n\n    (uint kyberExpectedRate, uint kyberSlippageRate) = getRateFromKyber(\n        IERC20(KYBER_ETHER_ADDRESS),\n        IERC20(bntTokenAddress),\n        msg.value\n    );\n\n    (uint bancorBNTConversionAmount, uint bancorBNTConversionFee) = getRateFromBancor(\n        IERC20(BANCOR_ETHER_ADDRESS),\n        IERC20(bntTokenAddress),\n        msg.value\n    );\n\n    uint kyberTradingAmount = kyberExpectedRate * msg.value;\n    uint bancorTradingAmount = bancorBNTConversionAmount + bancorBNTConversionFee;\n\n    uint tradedResult = 0;\n\n    if (kyberTradingAmount > bancorTradingAmount) {\n\n        tradedResult = kyberTradingAmount - bancorTradingAmount;\n\n        emit Trade(\"buy\", bancorTradingAmount, \"bancor\");\n        emit Trade(\"sell\", kyberTradingAmount, \"kyber\");\n    } else {\n\n        tradedResult = bancorTradingAmount - kyberTradingAmount;\n\n        emit Trade(\"buy\", kyberTradingAmount, \"kyber\");\n        emit Trade(\"sell\", bancorTradingAmount, \"bancor\");\n    }\n\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "daiBntTokenAddress()",
+  "daiTokenAddress()",
+  "BANCOR_ETHER_ADDRESS()",
+  "bancorConverter()",
+  "bntTokenAddress()",
+  "kyberNetworkProxy()",
+  "KYBER_ETHER_ADDRESS()"
+ ],
+ "n_functions": 3,
+ "seconds": 0.0,
+ "n_calls": 3
+}

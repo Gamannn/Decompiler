@@ -1,0 +1,70 @@
+{
+ "id": "b05_contract_179",
+ "skeleton": "pragma solidity ^0.4.13;\n\ncontract ERC20 {\n  function transfer(address _to, uint256 _value) returns (bool success);\n  function balanceOf(address _owner) constant returns (uint256 balance);\n}\n\ncontract MonethaBuyer {\n    mapping (address => uint256) public balances;\n    uint256 public buy_bounty;\n    uint256 public withdraw_bounty;\n    bool public bought_tokens;\n    uint256 public contract_eth_value;\n    bool public kill_switch;\n    bytes32 password_hash = 0x8223cba4d8b54dc1e03c41c059667f6adb1a642a0a07bef5a9d11c18c4f14612;\n    uint256 public earliest_buy_time = 1504188000;\n    uint256 public eth_cap = 30000 ether;\n    address public developer = 0x000Fb8369677b3065dE5821a86Bc9551d5e5EAb9;\n    address public sale;\n    ERC20 public token;\n}\n",
+ "functions": [
+  {
+   "sig": "claim_bounty()",
+   "sigs": [
+    "claim_bounty()"
+   ],
+   "ok": true,
+   "solidity": "function claim_bounty(){\n\n  if (bought_tokens) return;\n\n  if (now < earliest_buy_time) return;\n\n  if (kill_switch) return;\n\n  require(sale != 0x0);\n\n  bought_tokens = true;\n\n  uint256 claimed_bounty = buy_bounty;\n\n  buy_bounty = 0;\n\n  contract_eth_value = this.balance - (claimed_bounty + withdraw_bounty);\n\n  require(sale.call.value(contract_eth_value)());\n\n  msg.sender.transfer(claimed_bounty);\n}\n"
+  },
+  {
+   "sig": "add_to_withdraw_bounty()",
+   "sigs": [
+    "add_to_withdraw_bounty()"
+   ],
+   "ok": true,
+   "solidity": "function add_to_withdraw_bounty() payable {\n\n  require(msg.sender == developer);\n\n  withdraw_bounty += msg.value;\n}\n"
+  },
+  {
+   "sig": "set_addresses(address,address)",
+   "sigs": [
+    "set_addresses(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function set_addresses(address _sale, address _token) {\n\n  require(msg.sender == developer);\n\n  require(sale == 0x0);\n\n  sale = _sale;\n  token = ERC20(_token);\n}\n"
+  },
+  {
+   "sig": "withdraw(address)",
+   "sigs": [
+    "withdraw(address)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(address user){\n\n  require(bought_tokens || now > earliest_buy_time + 1 hours);\n\n  if (balances[user] == 0) return;\n\n  if (!bought_tokens) {\n\n    uint256 eth_to_withdraw = balances[user];\n\n    balances[user] = 0;\n\n    user.transfer(eth_to_withdraw);\n  }\n\n  else {\n\n    uint256 contract_token_balance = token.balanceOf(address(this));\n\n    require(contract_token_balance != 0);\n\n    uint256 tokens_to_withdraw = (balances[user] * contract_token_balance) / contract_eth_value;\n\n    contract_eth_value -= balances[user];\n\n    balances[user] = 0;\n\n    uint256 fee = tokens_to_withdraw / 100;\n\n    require(token.transfer(developer, fee));\n\n    require(token.transfer(user, tokens_to_withdraw - fee));\n  }\n\n  uint256 claimed_bounty = withdraw_bounty / 100;\n\n  withdraw_bounty -= claimed_bounty;\n\n  msg.sender.transfer(claimed_bounty);\n}\n"
+  },
+  {
+   "sig": "add_to_buy_bounty()",
+   "sigs": [
+    "add_to_buy_bounty()"
+   ],
+   "ok": true,
+   "solidity": "function add_to_buy_bounty() payable {\n\n  require(msg.sender == developer);\n\n  buy_bounty += msg.value;\n}\n"
+  },
+  {
+   "sig": "activate_kill_switch(string)",
+   "sigs": [
+    "activate_kill_switch(string)"
+   ],
+   "ok": true,
+   "solidity": "function activate_kill_switch(string password) {\n\n  require(msg.sender == developer || sha3(password) == password_hash);\n\n  uint256 claimed_bounty = buy_bounty;\n\n  buy_bounty = 0;\n\n  kill_switch = true;\n\n  msg.sender.transfer(claimed_bounty);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "buy_bounty()",
+  "balances(address)",
+  "bought_tokens()",
+  "sale()",
+  "kill_switch()",
+  "withdraw_bounty()",
+  "contract_eth_value()",
+  "developer()",
+  "eth_cap()",
+  "earliest_buy_time()",
+  "token()"
+ ],
+ "n_functions": 6,
+ "seconds": 0.0,
+ "n_calls": 6
+}

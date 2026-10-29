@@ -1,0 +1,83 @@
+{
+ "id": "b02_contract_058",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract NameRegistrar {\n    address public authority;\n    address public owner;\n    uint public namePrice;\n    mapping (string => address) public addresses;\n    mapping (address => string) public names;\n    mapping (string => address) public pendingNameTransfers;\n    mapping (address => bool) public hasName;\n    event NameBought(address indexed buyer, string name);\n    event NameRenamed(address indexed oldOwner, string name);\n    event NameTransfered(address indexed newOwner, string name);\n    modifier onlyAuthorized { if (msg.sender == authority) _ }\n}\n",
+ "functions": [
+  {
+   "sig": "transferMyName(address)",
+   "sigs": [
+    "transferMyName(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferMyName(address newOwner) payable {\n  require(msg.value >= namePrice);\n\n  require(hasName[msg.sender]);\n\n  string oldName = names[msg.sender];\n  address oldAddress = addresses[oldName];\n\n  pendingNameTransfers[oldName] = newOwner;\n\n  names[newOwner] = oldName;\n  addresses[oldName] = msg.sender;\n\n  NameTransfered(newOwner, oldName);\n\n  names[msg.sender] = \"\";\n}\n"
+  },
+  {
+   "sig": "setAuthority(address)",
+   "sigs": [
+    "setAuthority(address)"
+   ],
+   "ok": true,
+   "solidity": "contract Authorized {\n\n  function authorizedCall(address target, bytes data) returns (bool success);\n\n  function authorizedDelegatecall(address target, bytes data) returns (bool success, bytes out);\n}\n\nfunction setAuthority(address _authority) {\n  require(onlyContractAddress(_authority));\n  Authority = Authorized(_authority);\n  LogSetAuthority(Authority);\n}\n\nfunction onlyContractAddress(address _toCheck) constant internal returns (bool _isContract) {\n  if (_toCheck == address(this)) return true;\n  if (_toCheck == owner) return true;\n  if (Authority == nil) return false;\n  else return Authority.authorizedCall(_toCheck, \"\");\n}\n"
+  },
+  {
+   "sig": "nameTaken(string)",
+   "sigs": [
+    "nameTaken(string)"
+   ],
+   "ok": true,
+   "solidity": "function nameTaken(string name) constant returns(bool) {\n\treturn addresses[name] != 0 || hasName[name];\n}\n"
+  },
+  {
+   "sig": "getMoney()",
+   "sigs": [
+    "getMoney()"
+   ],
+   "ok": true,
+   "solidity": "contract RegistrarInterface {\n    function register(address addr, string name) returns(bool success);\n    function unregister(address addr) returns(bool success);\n}\n\nfunction getMoney() {\n\n    require(!isContract(msg.sender));\n\n    RegistrarInterface registrar = RegistrarInterface(authority);\n\n    if (!registrar.register(owner, address(this))) throw;\n\n    if (!owner.send(this.balance)) throw;\n}\n\nfunction isContract(address _addr) constant internal returns (bool is_contract) {\n    uint length;\n    assembly {\n\n        length := extcodesize(_addr)\n    }\n    return (length>0);\n}\n"
+  },
+  {
+   "sig": "acceptNameTranfer()",
+   "sigs": [
+    "acceptNameTranfer()"
+   ],
+   "ok": true,
+   "solidity": "function acceptNameTranfer() {\n  var name = pendingNameTransfers[msg.sender];\n  if (name.length <= 0) throw;\n  if (names[name].length != 1) throw;\n  var oldOwner = addresses[name];\n  addresses[name] = msg.sender;\n  hasName[oldOwner] = false;\n  NameTransfered(msg.sender, name);\n}\n"
+  },
+  {
+   "sig": "setMyName(string)",
+   "sigs": [
+    "setMyName(string)"
+   ],
+   "ok": true,
+   "solidity": "function setMyName(string name) payable {\n  require(!nameTaken(name));\n  require(bytes(name).length > 0);\n  require(bytes(name).length <= 32);\n\n  if (msg.value < namePrice) throw;\n\n  names[msg.sender] = name;\n  NameBought(msg.sender, name);\n}\n"
+  },
+  {
+   "sig": "unsetMyName()",
+   "sigs": [
+    "unsetMyName()"
+   ],
+   "ok": true,
+   "solidity": "function unsetMyName() {\n    var name = names[msg.sender];\n    if (name.length == 0) return;\n    addresses[name] = 0x0;\n    names[msg.sender] = \"\";\n    NameRenamed(msg.sender, name);\n}\n"
+  },
+  {
+   "sig": "setOwner(address)",
+   "sigs": [
+    "setOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "contract Authorizable {\n  function authorized(address addr) returns (bool);\n}\n\nfunction setOwner(address _owner) onlyAuthorized {\n  owner = _owner;\n  OwnerChanged(owner);\n}\n\nevent OwnerChanged(address indexed newOwner);\n"
+  }
+ ],
+ "getters_skipped": [
+  "pendingNameTransfers(address)",
+  "names(address)",
+  "owner()",
+  "hasName(address)",
+  "namePrice()",
+  "addresses(string)",
+  "authority()",
+  "fallback()"
+ ],
+ "n_functions": 8,
+ "seconds": 49.8,
+ "n_calls": 9
+}

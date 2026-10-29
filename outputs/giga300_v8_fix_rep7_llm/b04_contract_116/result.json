@@ -1,0 +1,127 @@
+{
+ "id": "b04_contract_116",
+ "skeleton": "pragma solidity ^0.5.10;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        if (a == 0) {\n            return 0;\n        }\n\n        uint256 c = a * b;\n        require(c / a == b);\n\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        require(b > 0);\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b <= a);\n        uint256 c = a - b;\n\n        return c;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        require(c >= a);\n\n        return c;\n    }\n\n    function mod(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b != 0);\n        return a % b;\n    }\n}\n\ninterface IERC20 {\n    function transfer(address to, uint256 value) external returns (bool);\n\n    function approve(address spender, uint256 value) external returns (bool);\n\n    function transferFrom(address from, address to, uint256 value) external returns (bool);\n\n    function totalSupply() external view returns (uint256);\n\n    function balanceOf(address who) external view returns (uint256);\n\n    function allowance(address owner, address spender) external view returns (uint256);\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract FloatController {\n    using SafeMath for uint256;\n    address private _ensRegistry;\n    address private _controllerNode;\n    uint256 private _controllerNodeIndex;\n    address public tknContractAddress;\n    address public cryptoFloat;\n    address public tokenHolder;\n    address public licenceDAO;\n    bool public tknContractAddressLocked = false;\n    bool public floatLocked = false;\n    bool public holderLocked = false;\n    bool public licenceDAOLocked = false;\n    uint256 public licenceAmountScaled = 10000;\n    uint256 constant public MIN_AMOUNT_SCALE = 1;\n    uint256 constant public MAX_AMOUNT_SCALE = 1000;\n    event UpdateLicenceAmount(\n      uint256 oldLicenceAmount,\n      uint256 newLicenceAmount\n    );\n    event Load(\n      address indexed user,\n      uint256 amount\n    );\n    event Claim(\n      address indexed user,\n      uint256 amount\n    );\n    modifier onlyEnsRegistry() {\n      require(msg.sender == _ensRegistry);\n      _;\n    }\n    modifier onlyControllerNode() {\n      require(_isControllerNode(msg.sender));\n      _;\n    }\n    function _isControllerNode(address node) internal view returns(bool) {\n      return _nodeEquals(node, _controllerNode);\n    }\n    function _nodeEquals(address nodeA, address nodeB) internal pure returns(bool) {\n      return nodeA == nodeB || _nodeIsChildOf(nodeA, nodeB) || _nodeIsChildOf(nodeB, nodeA);\n    }\n    function _nodeIsChildOf(address node, address parent) internal pure returns(bool) {\n      while(true) {\n        if (node == address(0)) {\n          return false;\n        } else if (node == parent) {\n          return true;\n        } else {\n          node = _getParent(node);\n        }\n      }\n    }\n    function _getParent(address node) internal pure returns(address) {\n      assembly {\n        mstore(0, 0x01400000000000000000000000000000000000000000000000000000000000000)\n        mstore(add(0, 0x20), node)\n        let r := staticcall(gas, 0x01, add(0, 0x20), 0x40, add(0, 0x20), 0x20)\n        switch and(r, 0x01)\n        case 0 {\n          mstore(0, 0)\n          return\n        }\n        default {\n          mstore(0, mload(add(0, 0x40)))\n          return\n        }\n      }\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "lockTKNContractAddress()",
+   "sigs": [
+    "lockTKNContractAddress()"
+   ],
+   "ok": true,
+   "solidity": "function lockTKNContractAddress() external onlyControllerNode {\n  tknContractAddressLocked = true;\n}\n"
+  },
+  {
+   "sig": "updateTKNContractAddress(address)",
+   "sigs": [
+    "updateTKNContractAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function updateTKNContractAddress(address _newTKNContractAddress) external onlyControllerNode {\n  require(!tknContractAddressLocked, \"TKN is locked\");\n  tknContractAddress = _newTKNContractAddress;\n  emit UpdateTKNContractAddress(tknContractAddress);\n}\n"
+  },
+  {
+   "sig": "load(address,uint256)",
+   "sigs": [
+    "load(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function load(address user, uint256 amount) external payable {\n  if (tknContractAddress == user) {\n    _transferTokens(user, msg.sender, amount);\n  } else {\n    uint256 share = _getShare(amount);\n    uint256 bonus = _getBonus(amount);\n    uint256 amountToTransfer = amount.sub(share).sub(bonus);\n    if (user != address(0)) {\n      _transferTokens(user, tokenHolder, amountToTransfer);\n      _transferTokens(user, msg.sender, share);\n    } else {\n      require(msg.value == amount);\n      address(tokenHolder).transfer(amountToTransfer);\n      address(msg.sender).transfer(bonus);\n    }\n  }\n\n  emit Load(msg.sender, user, amountToTransfer);\n}\n\nfunction _transferTokens(address from, address to, uint256 amount) private {\n  IERC20 tkn = IERC20(tknContractAddress);\n  _checkToken(tkn);\n  require(tkn.transfer(to, amount));\n}\n\nfunction _getShare(uint256 amount) internal view returns(uint256) {\n  return amount.mul(licenceAmountScaled.add(MAX_AMOUNT_SCALE)).div(licenceAmountScaled.add(MIN_AMOUNT_SCALE));\n}\n\nfunction _getBonus(uint256 amount) internal pure returns(uint256) {\n  return amount.mul(100).div(1000);\n}\n\nfunction _checkToken(IERC20 tkn) private pure {\n  uint256 codeSize;\n\n  assembly {\n    codeSize := extcodesize(address(tkn))\n  }\n\n  require(codeSize != 0);\n}\n"
+  },
+  {
+   "sig": "updateHolder(address)",
+   "sigs": [
+    "updateHolder(address)"
+   ],
+   "ok": true,
+   "solidity": "interface IENSRegistry {\n  function setSubnodeOwner(bytes32 parentNode, bytes32 label, address owner) external returns (bytes32);\n  function setResolver(bytes32 node, address resolver) external;\n  function setOwner(bytes32 node, address owner) external returns (bytes32);\n  function setTTL(bytes32 node, uint64 ttl) external;\n  function owner(bytes32 node) external view returns (address);\n  function resolver(bytes32 node) external view returns (address);\n  function ttl(bytes32 node) external view returns (uint64);\n  function recordExists(bytes32 node) external view returns (bool);\n}\n\nfunction updateHolder(address newHolder) external onlyControllerNode {\n  require(!holderLocked, \"holder contract is locked\");\n  tokenHolder = newHolder;\n  emit UpdateLicenceDAO(newHolder);\n}\n"
+  },
+  {
+   "sig": "lockLicenceDAO()",
+   "sigs": [
+    "lockLicenceDAO()"
+   ],
+   "ok": true,
+   "solidity": "interface IENSRegistry {\n  function setSubnodeOwner(bytes32 parentNode, bytes32 label, address owner) external returns (bytes32);\n  function setResolver(bytes32 node, address resolver) external;\n  function setOwner(bytes32 node, address owner) external returns (bytes32);\n  function owner(bytes32 node) external view returns (address);\n  function resolver(bytes32 node) external view returns (address);\n  function ttl(bytes32 node) external view returns (uint64);\n  function recordExists(bytes32 node) external view returns (bool);\n}\n\nfunction lockLicenceDAO() external onlyControllerNode {\n  licenceDAOLocked = true;\n}\n"
+  },
+  {
+   "sig": "updateLicenceAmount(uint256)+ensRegistry()",
+   "sigs": [
+    "updateLicenceAmount(uint256)",
+    "ensRegistry()"
+   ],
+   "ok": true,
+   "solidity": "function updateLicenceAmount(uint256 licenceAmount) public {\n  require(msg.sender == licenceDAO, \"the sender isn't the DAO\");\n  require(MIN_AMOUNT_SCALE < licenceAmount && licenceAmount < MAX_AMOUNT_SCALE, \"licence amount out of range\");\n\n  emit UpdateLicenceAmount(licenceAmountScaled, licenceAmount);\n  licenceAmountScaled = licenceAmount;\n}\n\nfunction ensRegistry() public view returns(address) {\n  return _ensRegistry;\n}\n"
+  },
+  {
+   "sig": "claim(address,address,uint256)",
+   "sigs": [
+    "claim(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function claim(address payable user, address assetToken, uint256 amount) external onlyControllerNode {\n  _transfer(user, assetToken, amount);\n  emit Claim(user, amount);\n}\n\nfunction _transfer(address payable user, address assetToken, uint256 amount) internal {\n  if (assetToken == address(0)) {\n    user.transfer(amount);\n  } else {\n    IERC20(assetToken).transfer(user, amount);\n  }\n}\n"
+  },
+  {
+   "sig": "lockFloat()",
+   "sigs": [
+    "lockFloat()"
+   ],
+   "ok": true,
+   "solidity": "function lockFloat() external onlyControllerNode {\n  floatLocked = true;\n}\n"
+  },
+  {
+   "sig": "updateFloat(address)",
+   "sigs": [
+    "updateFloat(address)"
+   ],
+   "ok": true,
+   "solidity": "function updateFloat(address cryptoFloat_) public onlyControllerNode {\n  require(!floatLocked, \"float is locked\");\n  cryptoFloat = cryptoFloat_;\n  emit UpdateLicenceAmount(cryptoFloat, cryptoFloat_);\n}\n"
+  },
+  {
+   "sig": "lockHolder()",
+   "sigs": [
+    "lockHolder()"
+   ],
+   "ok": true,
+   "solidity": "function lockHolder() external onlyControllerNode {\n  holderLocked = true;\n}\n"
+  },
+  {
+   "sig": "controllerNode()",
+   "sigs": [
+    "controllerNode()"
+   ],
+   "ok": true,
+   "solidity": "function controllerNode() public view returns(address) {\n  return _controllerNode;\n}\n"
+  },
+  {
+   "sig": "updateLicenceDAO(address)",
+   "sigs": [
+    "updateLicenceDAO(address)"
+   ],
+   "ok": true,
+   "solidity": "interface IENSRegistry {\n  function setSubnodeOwner(bytes32 parentNode, bytes32 label, address owner) external returns (bytes32);\n  function setResolver(bytes32 node, address resolver) external;\n  function setOwner(bytes32 node, address owner) external returns (bytes32);\n  function setTTL(bytes32 node, uint64 ttl) external;\n  function owner(bytes32 node) external view returns (address);\n  function resolver(bytes32 node) external view returns (address);\n  function ttl(bytes32 node) external view returns (uint64);\n  function recordExists(bytes32 node) external view returns (bool);\n}\n\nfunction updateLicenceDAO(address licenceDAO_) public onlyControllerNode {\n  require(!licenceDAOLocked, \"DAO is locked\");\n  licenceDAO = licenceDAO_;\n  emit UpdateLicenceDAO(licenceDAO, licenceDAO_);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {}\n"
+  }
+ ],
+ "getters_skipped": [
+  "licenceDAO()",
+  "MIN_AMOUNT_SCALE()",
+  "tokenHolder()",
+  "tknContractAddressLocked()",
+  "floatLocked()",
+  "tknContractAddress()",
+  "cryptoFloat()",
+  "licenceAmountScaled()",
+  "MAX_AMOUNT_SCALE()",
+  "licenceDAOLocked()",
+  "holderLocked()"
+ ],
+ "n_functions": 14,
+ "seconds": 115.7,
+ "n_calls": 14
+}

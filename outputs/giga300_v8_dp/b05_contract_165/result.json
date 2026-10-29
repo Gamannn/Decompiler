@@ -1,0 +1,42 @@
+{
+ "id": "b05_contract_165",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Easyinvest {\n    using SafeMath for uint;\n    mapping(address => uint) public userDeposit;\n    mapping(address => uint) public userTime;\n    mapping(address => uint) public percentWithdrawn;\n    mapping(address => uint) public percentWithdrawnPure;\n    uint public countOfInvestors = 0;\n    uint public constant percentRate = 100;\n    uint public countOfCharity = 0;\n    event Invest(address investor, uint256 amount);\n    event Withdraw(address investor, uint256 amount);\n    modifier isIssetUser() {\n        require(userDeposit[msg.sender] > 0, \"Deposit not found\");\n        _;\n    }\n    modifier timePayment() {\n        require(now >= userTime[msg.sender].add(1 days), \"Too fast request\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "payoutAmount(address)",
+   "sigs": [
+    "payoutAmount(address)"
+   ],
+   "ok": true,
+   "solidity": "function payoutAmount(address _investor) public view returns (uint) {\n    uint rate = getPercent();\n    uint different = userDeposit[_investor].mul(rate).div(100000);\n    uint interestRate = now.sub(userTime[_investor]).div(1 days);\n    uint withdrawalAmount = different.mul(interestRate);\n\n    return withdrawalAmount;\n}\n\nfunction getPercent() internal view returns (uint) {\n    uint balance = address(this).balance;\n    if (balance < 50 ether) {\n        return 270;\n    } else if (balance < 100 ether) {\n        return 320;\n    } else if (balance < 150 ether) {\n        return 350;\n    } else {\n        return 360;\n    }\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    if(msg.value==1000000000000000000){\n        reinvest();\n    }else{\n        invest();\n    }\n}\n\nfunction reinvest()\nprivate\nisIssetUser\ntimePayment\n{\n\n    uint interest = getPercent();\n\n    pay(interest);\n\n    resetUser();\n}\n\nfunction invest()\nprivate\npayable\n{\n    if(msg.value>0){\n\n        if(userDeposit[msg.sender]==0){\n            countOfInvestors += 1;\n        }\n\n        if(userDeposit[msg.sender]>0 && now>=userTime[msg.sender].add(1 hours)){\n            withdraw();\n        }\n\n        userDeposit[msg.sender] += msg.value;\n        userTime[msg.sender] = now;\n    }else{\n        withdraw();\n    }\n}\n\nfunction getPercent()\ninternal\nview\nreturns(uint)\n{\n    return userDeposit[msg.sender].mul(percentRate).div(10000).sub(percentWithdrawnPure[msg.sender]);\n}\n\nfunction pay(uint _interest)\ninternal\n{\n    uint capital = userDeposit[msg.sender];\n    uint feeHolder = (_interest.mul(3).div(100));\n    uint feeDev = (_interest.mul(1).div(100));\n\n    uint payment = _interest.sub(feeHolder).sub(feeDev);\n\n    percentWithdrawn[msg.sender] += payment.add(_interest);\n\n    countOfCharity += feeDev;\n\n    address(0xE6AD1C76EC266348CB8E8Ad2B1c95F372AD66c0e).transfer(payment.sub(capital));\n    address(0xC43CF609440B53E25CDFFB4422EFDEd78475C76b).transfer(feeDev);\n    msg.sender.transfer(capital);\n}\n\nfunction resetUser()\ninternal\n{\n    userDeposit[msg.sender] = 0;\n    userTime[msg.sender] = 0;\n    percentWithdrawn[msg.sender] = 0;\n    percentWithdrawnPure[msg.sender] = 0;\n}\n"
+  },
+  {
+   "sig": "holderAdvPercent(address)",
+   "sigs": [
+    "holderAdvPercent(address)"
+   ],
+   "ok": true,
+   "solidity": "function holderAdvPercent(address _investor) public view returns (uint) {\n    uint timeDifference = now.sub(userTime[_investor]);\n    if(timeDifference < 1 weeks){\n        return 10000;\n    }else if(timeDifference < 2 weeks){\n        return 9000;\n    }else if(timeDifference < 3 weeks){\n        return 8000;\n    }else if(timeDifference < 4 weeks){\n        return 7000;\n    }else if(timeDifference < 5 weeks){\n        return 6000;\n    }else{\n        return 5000;\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "percentRate()",
+  "countOfCharity()",
+  "userTime(address)",
+  "percentWithdrawn(address)",
+  "userDeposit(address)",
+  "countOfInvestors()",
+  "percentWithdrawnPure(address)"
+ ],
+ "n_functions": 3,
+ "seconds": 45.0,
+ "n_calls": 4
+}

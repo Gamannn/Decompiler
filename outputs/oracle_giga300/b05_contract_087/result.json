@@ -1,0 +1,95 @@
+{
+ "id": "b05_contract_087",
+ "skeleton": "pragma solidity 0.4.21;\n\ninterface AirSwapInterface {\n\n    function fills(\n        bytes32 hash\n    ) external view returns (bool);\n\n    function fill(\n        address makerAddress,\n        uint makerAmount,\n        address makerToken,\n        address takerAddress,\n        uint takerAmount,\n        address takerToken,\n        uint256 expiration,\n        uint256 nonce,\n        uint8 v,\n        bytes32 r,\n        bytes32 s\n    ) external payable;\n}\n\ncontract WETH9 {\n    string public name     = \"Wrapped Ether\";\n    string public symbol   = \"WETH\";\n    uint8  public decimals = 18;\n\n    event  Approval(address indexed src, address indexed guy, uint wad);\n    event  Transfer(address indexed src, address indexed dst, uint wad);\n    event  Deposit(address indexed dst, uint wad);\n    event  Withdrawal(address indexed src, uint wad);\n\n    mapping (address => uint)                       public  balanceOf;\n    mapping (address => mapping (address => uint))  public  allowance;\n\n    function() public payable {\n        deposit();\n    }\n    function deposit() public payable {\n        balanceOf[msg.sender] += msg.value;\n        Deposit(msg.sender, msg.value);\n    }\n    function withdraw(uint wad) public {\n        require(balanceOf[msg.sender] >= wad);\n        balanceOf[msg.sender] -= wad;\n        msg.sender.transfer(wad);\n        Withdrawal(msg.sender, wad);\n    }\n\n    function totalSupply() public view returns (uint) {\n        return this.balance;\n    }\n\n    function approve(address guy, uint wad) public returns (bool) {\n        allowance[msg.sender][guy] = wad;\n        Approval(msg.sender, guy, wad);\n        return true;\n    }\n\n    function transfer(address dst, uint wad) public returns (bool) {\n        return transferFrom(msg.sender, dst, wad);\n    }\n\n    function transferFrom(address src, address dst, uint wad)\n        public\n        returns (bool)\n    {\n        require(balanceOf[src] >= wad);\n\n        if (src != msg.sender && allowance[src][msg.sender] != uint(-1)) {\n            require(allowance[src][msg.sender] >= wad);\n            allowance[src][msg.sender] -= wad;\n        }\n\n        balanceOf[src] -= wad;\n        balanceOf[dst] += wad;\n\n        Transfer(src, dst, wad);\n\n        return true;\n    }\n}\n\ncontract AirSwapHandler {\n    address public owner;\n    AirSwapInterface public airSwap;\n    WETH9 public weth;\n    address public totle;\n    uint256 constant MAX_UINT = 2**256 - 1;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n    modifier onlyTotle() {\n        require(msg.sender == totle);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setTotle(address)",
+   "sigs": [
+    "setTotle(address)"
+   ],
+   "ok": true,
+   "solidity": "function setTotle(address _totle)\nexternal\nonlyOwner {\n    require(_totle != address(0));\n    totle = _totle;\n}\n"
+  },
+  {
+   "sig": "getAvailableAmount(address[8],uint256[6],uint256,uint8,bytes32,bytes32)",
+   "sigs": [
+    "getAvailableAmount(address[8],uint256[6],uint256,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function getAvailableAmount(\n    address[8],\n    uint256[6] orderValues,\n    uint256,\n    uint8,\n    bytes32,\n    bytes32\n) external returns (uint256) {\n    return orderValues[1];\n}\n"
+  },
+  {
+   "sig": "performSell(address[8],uint256[6],uint256,uint256,uint8,bytes32,bytes32)",
+   "sigs": [
+    "performSell(address[8],uint256[6],uint256,uint256,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20 is ERC20Basic {\n  function allowance(address owner, address spender) public view returns (uint256);\n  function transferFrom(address from, address to, uint256 value) public returns (bool);\n  function approve(address spender, uint256 value) public returns (bool);\n  event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract ERC20Basic {\n  function totalSupply() public view returns (uint256);\n  function balanceOf(address who) public view returns (uint256);\n  function transfer(address to, uint256 value) public returns (bool);\n  event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\nfunction performSell(\n    address[8] orderAddresses,\n    uint256[6] orderValues,\n    uint256,\n    uint256 amountToFill,\n    uint8 v,\n    bytes32 r,\n    bytes32 s\n)\nexternal\nonlyTotle\nreturns (uint256) {\n    return fillSell(orderAddresses, orderValues, v, r, s);\n}\n\nfunction fillSell(\n    address[8] orderAddresses,\n    uint256[6] orderValues,\n    uint8 v,\n    bytes32 r,\n    bytes32 s\n) private\nreturns (uint)\n{\n    assert(msg.sender == totle);\n\n    require(orderAddresses[1] == address(weth));\n\n    uint takerAmount = orderValues[1];\n\n    if(ERC20(orderAddresses[3]).allowance(address(this), address(airSwap)) == 0) {\n        require(ERC20(orderAddresses[3]).approve(address(airSwap), MAX_UINT));\n    }\n\n    airSwap.fill(orderAddresses[0], orderValues[0], orderAddresses[1],\n                 address(this), takerAmount, orderAddresses[3],\n                 orderValues[2], orderValues[3], v, r, s);\n\n    require(validateOrder(orderAddresses[0], orderValues[0], orderAddresses[1],\n                          address(this), takerAmount, orderAddresses[3],\n                          orderValues[2], orderValues[3]));\n\n    weth.withdraw(orderValues[0]);\n    msg.sender.transfer(orderValues[0]);\n\n    return orderValues[0];\n}\n"
+  },
+  {
+   "sig": "withdrawToken(address,uint256)",
+   "sigs": [
+    "withdrawToken(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20 is ERC20Basic {\n  function allowance(address owner, address spender) public view returns (uint256);\n  function transferFrom(address from, address to, uint256 value) public returns (bool);\n  function approve(address spender, uint256 value) public returns (bool);\n  event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract ERC20Basic {\n  function totalSupply() public view returns (uint256);\n  function balanceOf(address who) public view returns (uint256);\n  function transfer(address to, uint256 value) public returns (bool);\n  event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\nfunction withdrawToken(address _token, uint _amount)\nexternal\nonlyOwner\nreturns (bool) {\n    return ERC20(_token).transfer(owner, _amount);\n}\n"
+  },
+  {
+   "sig": "performBuy(address[8],uint256[6],uint256,uint256,uint8,bytes32,bytes32)",
+   "sigs": [
+    "performBuy(address[8],uint256[6],uint256,uint256,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20 is ERC20Basic {\n  function allowance(address owner, address spender) public view returns (uint256);\n  function transferFrom(address from, address to, uint256 value) public returns (bool);\n  function approve(address spender, uint256 value) public returns (bool);\n  event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract ERC20Basic {\n  function totalSupply() public view returns (uint256);\n  function balanceOf(address who) public view returns (uint256);\n  function transfer(address to, uint256 value) public returns (bool);\n  event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\nfunction performBuy(\n    address[8] orderAddresses,\n    uint256[6] orderValues,\n    uint256,\n    uint256 amountToFill,\n    uint8 v,\n    bytes32 r,\n    bytes32 s\n)\nexternal\nonlyTotle\npayable\nreturns (uint256) {\n    return fillBuy(orderAddresses, orderValues, v, r, s);\n}\n\nfunction fillBuy(\n    address[8] orderAddresses,\n    uint256[6] orderValues,\n    uint8 v,\n    bytes32 r,\n    bytes32 s\n) private returns (uint) {\n    airSwap.fill.value(msg.value)(orderAddresses[0], orderValues[0], orderAddresses[1],\n                                  address(this), orderValues[1], orderAddresses[3],\n                                  orderValues[2], orderValues[3], v, r, s);\n\n    require(validateOrder(orderAddresses[0], orderValues[0], orderAddresses[1],\n                          address(this), orderValues[1], orderAddresses[3],\n                          orderValues[2], orderValues[3]));\n\n    require(ERC20(orderAddresses[1]).transfer(orderAddresses[2], orderValues[0]));\n\n    return orderValues[0];\n}\n"
+  },
+  {
+   "sig": "validateOrder(address,uint256,address,address,uint256,address,uint256,uint256)",
+   "sigs": [
+    "validateOrder(address,uint256,address,address,uint256,address,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function validateOrder(\n    address makerAddress,\n    uint makerAmount,\n    address makerToken,\n    address takerAddress,\n    uint takerAmount,\n    address takerToken,\n    uint256 expiration,\n    uint256 nonce)\npublic\nview\nreturns (bool) {\n\n    bytes32 hashV = keccak256(makerAddress, makerAmount, makerToken,\n                              takerAddress, takerAmount, takerToken,\n                              expiration, nonce);\n    return airSwap.fills(hashV);\n}\n"
+  },
+  {
+   "sig": "withdrawETH(uint256)",
+   "sigs": [
+    "withdrawETH(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawETH(uint _amount)\nexternal\nonlyOwner\nreturns (bool) {\n    owner.transfer(_amount);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n  require(newOwner != address(0));\n  emit OwnershipTransferred(owner, newOwner);\n  owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function() public payable {\n}\n"
+  },
+  {
+   "sig": "approveToken(address,uint256)",
+   "sigs": [
+    "approveToken(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20 is ERC20Basic {\n  function allowance(address owner, address spender) public view returns (uint256);\n  function transferFrom(address from, address to, uint256 value) public returns (bool);\n  function approve(address spender, uint256 value) public returns (bool);\n  event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract ERC20Basic {\n  function totalSupply() public view returns (uint256);\n  function balanceOf(address who) public view returns (uint256);\n  function transfer(address to, uint256 value) public returns (bool);\n  event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\nfunction approveToken(address _token, uint amount) external onlyOwner {\n    require(ERC20(_token).approve(address(airSwap), amount));\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "airSwap()",
+  "weth()",
+  "owner()",
+  "totle()"
+ ],
+ "n_functions": 10,
+ "seconds": 0.0,
+ "n_calls": 10
+}

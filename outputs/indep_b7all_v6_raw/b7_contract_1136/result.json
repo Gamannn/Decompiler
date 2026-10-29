@@ -1,0 +1,85 @@
+{
+ "id": "b7_contract_1136",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC20BasicInterface {\n    function totalSupply() public view returns (uint256);\n\n    function balanceOf(address who) public view returns (uint256);\n\n    function transfer(address to, uint256 value) public returns (bool);\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract Sale {\n    using SafeMath for uint256;\n    address public owner;\n    ERC20BasicInterface tokenContract;\n    address constant etherAddress = 0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;\n    address constant nullAddress = 0x0000000000000000000000000000000000000000;\n    mapping (address => bool) public registered;\n    mapping (address => uint256) public contributed;\n    bool public isSaleInitialized = false;\n    bool public isSaleFinished = false;\n    uint256 public baseEthCapPerAddress = 0;\n    uint256 public startTimeInSec = 0;\n    bytes32 public getOrderHash;\n    bytes32 public getOrderMakerTokenAmount;\n    bytes32 public getOrderTakerTokenAmount;\n    address constant nullAddress = 0x0000000000000000000000000000000000000000;\n    address constant etherAddress = 0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;\n    uint256 constant TIME_PERIOD_IN_SEC = 1 weeks;\n    uint256 constant MAX_ETH_CAP_PER_ADDRESS = 1000000000000000000000000000;\n    uint256 constant MIN_ETH_CAP_PER_ADDRESS = 10000000000000000000000000;\n    uint256 constant MAX_TOKEN_AMOUNT = 1000000000000000000000000000;\n    uint256 constant MIN_TOKEN_AMOUNT = 10000000000000000000000000;\n    uint256 constant TOKEN_DECIMALS = 18;\n    uint256 constant TOKEN_RATIO = 10 ** TOKEN_DECIMALS;\n    uint256 constant MAX_CONTRIBUTION = 1000000000000000000000000000;\n    uint256 constant MIN_CONTRIBUTION = 10000000000000000000000000;\n    bool private initialized = false;\n    uint256 private ethCapPerAddress = 0;\n    uint256 private ethCapLeft = 0;\n    uint256 private tokenAmountLeft = 0;\n    uint256 private tokenAmountToSell = 0;\n    uint256 private tokenAmountSold = 0;\n    bool private saleFinished = false;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n    modifier onlyRegistered() {\n        require(registered[msg.sender]);\n        _;\n    }\n    modifier onlyUnregistered() {\n        require(!registered[msg.sender]);\n        _;\n    }\n    modifier onlySaleInitialized() {\n        require(isSaleInitialized);\n        _;\n    }\n    modifier onlySaleNotInitialized() {\n        require(!isSaleInitialized);\n        _;\n    }\n    modifier onlySaleActive() {\n        require(saleFinished == false && now > startTimeInSec && now < startTimeInSec + TIME_PERIOD_IN_SEC);\n        _;\n    }\n    modifier onlySaleInactive() {\n        require(saleFinished || now < startTimeInSec || now > startTimeInSec + TIME_PERIOD_IN_SEC);\n        _;\n    }\n    modifier onlyValidSignature(\n        address _maker,\n        bytes32 _orderHash,\n        uint8 _v,\n        bytes32 _r,\n        bytes32 _s\n    ) {\n        require(isValidSignature(_maker, _orderHash, _v, _r, _s));\n        _;\n    }\n    modifier onlyValidOrder(\n        bytes32 _orderHash,\n        uint256 _takerTokenAmount,\n        uint256 _makerTokenAmount\n    ) {\n        require(getOrderHash == _orderHash &&\n                getOrderTakerTokenAmount == _takerTokenAmount &&\n                getOrderMakerTokenAmount == _makerTokenAmount);\n        _;\n    }\n    modifier onlyValidEthCapPerAddress() {\n        require(baseEthCapPerAddress >= MIN_ETH_CAP_PER_ADDRESS && baseEthCapPerAddress <= MAX_ETH_CAP_PER_ADDRESS);\n        _;\n    }\n    modifier onlyValidTokenAmount() {\n        require(tokenAmountToSell >= MIN_TOKEN_AMOUNT && tokenAmountToSell <= MAX_TOKEN_AMOUNT);\n        _;\n    }\n    modifier onlyValidContribution() {\n        require(msg.value >= MIN_CONTRIBUTION && msg.value <= MAX_CONTRIBUTION);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "initializeSale(address[5],uint256[6],uint8,bytes32,bytes32,uint256,uint256)",
+   "sigs": [
+    "initializeSale(address[5],uint256[6],uint8,bytes32,bytes32,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function initializeSale(\n    address[5] _addresses,\n    uint256[6] _values,\n    uint8 _v,\n    bytes32 _r,\n    bytes32 _s,\n    uint256 _startTimeInSec,\n    uint256 _baseEthCapPerAddress\n)\npublic\nonlySaleNotInitialized\nonlyValidSignature(\n    _addresses[0],\n    _addresses[1],\n    _v,\n    _r,\n    _s\n)\nonlyValidOrder(\n    _addresses[1],\n    _values[0],\n    _values[1]\n)\nonlyValidEthCapPerAddress\n{\n    require(_startTimeInSec > now);\n    require(_values[2] >= MIN_TOKEN_AMOUNT && _values[2] <= MAX_TOKEN_AMOUNT);\n    require(_values[3] >= MIN_TOKEN_AMOUNT && _values[3] <= MAX_TOKEN_AMOUNT);\n    require(_values[4] >= MIN_TOKEN_AMOUNT && _values[4] <= MAX_TOKEN_AMOUNT);\n    require(_values[5] >= MIN_TOKEN_AMOUNT && _values[5] <= MAX_TOKEN_AMOUNT);\n\n    isSaleInitialized = true;\n    startTimeInSec = _startTimeInSec;\n    baseEthCapPerAddress = _baseEthCapPerAddress;\n    ethCapLeft = _values[2];\n    tokenAmountLeft = _values[3];\n    tokenAmountToSell = _values[4];\n    tokenAmountSold = _values[5];\n\n    ethCapPerAddress = baseEthCapPerAddress.mul(TOKEN_RATIO).div(_values[2]);\n\n    require(ethCapPerAddress >= MIN_ETH_CAP_PER_ADDRESS && ethCapPerAddress <= MAX_ETH_CAP_PER_ADDRESS);\n\n    registered[_addresses[0]] = true;\n    registered[_addresses[1]] = true;\n}\n"
+  },
+  {
+   "sig": "changeRegistrationStatuses(address[],bool)",
+   "sigs": [
+    "changeRegistrationStatuses(address[],bool)"
+   ],
+   "ok": true,
+   "solidity": "function changeRegistrationStatuses(address[] _addresses, bool _status) external onlyOwner onlySaleNotInitialized {\n    for (uint i = 0; i < _addresses.length; i++) {\n        changeRegistrationStatus(_addresses[i], _status);\n    }\n}\n"
+  },
+  {
+   "sig": "getEthCapPerAddress()",
+   "sigs": [
+    "getEthCapPerAddress()"
+   ],
+   "ok": true,
+   "solidity": "function getEthCapPerAddress()\npublic\nview\nreturns (uint256)\n{\n    if(now < startTimeInSec || startTimeInSec == 0) {\n        return 0;\n    } else {\n        uint256 timePassed = now.sub(startTimeInSec);\n        uint256 exp = timePassed.div(TIME_PERIOD_IN_SEC).add(1);\n        uint256 ethCapPerAddress = baseEthCapPerAddress.mul(2**exp);\n        return ethCapPerAddress;\n    }\n}\n"
+  },
+  {
+   "sig": "isValidSignature(address,bytes32,uint8,bytes32,bytes32)",
+   "sigs": [
+    "isValidSignature(address,bytes32,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function isValidSignature(\n    address _maker,\n    bytes32 _orderHash,\n    uint8 _v,\n    bytes32 _r,\n    bytes32 _s\n)\npublic pure\nreturns (bool)\n{\n    bytes32 message = keccak256(\"\\x19Ethereum Signed Message:\\n32\", _orderHash);\n    return ecrecover(message, _v, _r, _s) == _maker;\n}\n"
+  },
+  {
+   "sig": "fillOrderWithEth()",
+   "sigs": [
+    "fillOrderWithEth()"
+   ],
+   "ok": true,
+   "solidity": "function fillOrderWithEth()\npublic\npayable\nonlySaleActive\nonlyValidEthCapPerAddress\nonlyValidTokenAmount\nonlyValidContribution\nonlyRegistered\n{\n    ethCapPerAddress = baseEthCapPerAddress.mul(TOKEN_RATIO).div(tokenAmountToSell);\n    ethCapLeft = ethCapPerAddress.sub(contributed[msg.sender]);\n\n    require(ethCapLeft > 0);\n\n    uint256 ethCapUsed = msg.value;\n    uint256 ethCapRemain = ethCapLeft;\n\n    if (ethCapUsed > ethCapRemain) {\n        ethCapUsed = ethCapRemain;\n    }\n\n    uint256 tokenAmount = ethCapUsed.mul(tokenAmountToSell).mul(TOKEN_RATIO).div(ethCapPerAddress);\n\n    require(tokenAmount > 0);\n\n    tokenAmountLeft = tokenAmountLeft.sub(tokenAmount);\n    tokenAmountSold = tokenAmountSold.add(tokenAmount);\n\n    contributed[msg.sender] = contributed[msg.sender].add(ethCapUsed);\n\n    require(tokenContract.transferFrom(owner, msg.sender, tokenAmount));\n\n    if (tokenAmountLeft == 0) {\n        saleFinished = true;\n    }\n}\n"
+  },
+  {
+   "sig": "TIME_PERIOD_IN_SEC()",
+   "sigs": [
+    "TIME_PERIOD_IN_SEC()"
+   ],
+   "ok": true,
+   "solidity": "function TIME_PERIOD_IN_SEC() external view returns (uint256) {\n    return TIME_PERIOD_IN_SEC;\n}\n"
+  },
+  {
+   "sig": "changeRegistrationStatus(address,bool)",
+   "sigs": [
+    "changeRegistrationStatus(address,bool)"
+   ],
+   "ok": true,
+   "solidity": "function changeRegistrationStatus(address _address, bool _status) external onlyOwner {\n    registered[_address] = _status;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n  require(newOwner != address(0));\n  OwnershipTransferred(owner, newOwner);\n  owner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "getOrderTakerTokenAmount()",
+  "isSaleFinished()",
+  "owner()",
+  "getOrderHash()",
+  "contributed(address)",
+  "startTimeInSec()",
+  "registered(address)",
+  "baseEthCapPerAddress()",
+  "getOrderMakerTokenAmount()",
+  "isSaleInitialized()"
+ ],
+ "n_functions": 8,
+ "seconds": 83.6,
+ "n_calls": 9
+}

@@ -1,0 +1,47 @@
+{
+ "id": "b03_contract_014",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract DutchAuction {\n    uint public auctionStart;\n    uint public biddingTime;\n    address public highestBidder;\n    uint public highestBid;\n    mapping(address => uint) pendingReturns;\n    bool ended;\n    event HighestBidIncreased(address bidder, uint amount);\n    event AuctionEnded(address winner, uint at);\n    modifier atLeast(uint _value) { if (msg.value < _value) throw; _ }\n    modifier onlyIfAuctionStarted() { if (!started()) throw; _ }\n    modifier onlyIfAuctionNotStarted() { if (started()) throw; _ }\n    modifier onlyIfAuctionEnded() { if (!ended) throw; _ }\n    modifier onlyIfAuctionNotEnded() { if (ended) throw; _ }\n    function started() returns (bool) { return block.number >= auctionStart; }\n}\n",
+ "functions": [
+  {
+   "sig": "bid()",
+   "sigs": [
+    "bid()"
+   ],
+   "ok": true,
+   "solidity": "function bid()\n    payable\n    onlyIfAuctionStarted()\n    atLeast(highestBid + 1 ether)\n{\n    if (highestBidder != 0 && !pendingReturns[highestBidder].send(highestBid)) {\n\n        pendingReturns[highestBidder] += highestBid;\n    }\n    highestBidder = msg.sender;\n    highestBid = msg.value;\n    HighestBidIncreased(msg.sender, msg.value);\n}\n"
+  },
+  {
+   "sig": "auctionEnd()",
+   "sigs": [
+    "auctionEnd()"
+   ],
+   "ok": true,
+   "solidity": "function auctionEnd()\n    onlyIfAuctionEnded\n    onlyIfAuctionNotEnded\n{\n    ended = true;\n    AuctionEnded(highestBidder, highestBid);\n\n    if (!highestBidder.send(highestBid)) throw;\n}\n"
+  },
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() returns (bool success) {\n    var amount = pendingReturns[msg.sender];\n    if (amount > 0) {\n        pendingReturns[msg.sender] = 0;\n        if (!msg.sender.send(amount)) {\n            pendingReturns[msg.sender] = amount;\n            return false;\n        }\n    }\n    return true;\n}\n"
+  },
+  {
+   "sig": "auctionEndTime()",
+   "sigs": [
+    "auctionEndTime()"
+   ],
+   "ok": true,
+   "solidity": "function auctionEndTime() constant returns (uint) {\n    return auctionStart + biddingTime;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "auctionStart()",
+  "highestBidder()",
+  "biddingTime()",
+  "highestBid()"
+ ],
+ "n_functions": 4,
+ "seconds": 17.9,
+ "n_calls": 5
+}

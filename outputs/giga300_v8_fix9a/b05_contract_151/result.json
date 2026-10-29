@@ -1,0 +1,19 @@
+{
+ "id": "b05_contract_151",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract Ico {\n    mapping (address => uint256) private balances;\n    mapping (address => uint256) private invested;\n    mapping (address => uint256) private soldTokens;\n    mapping (address => uint256) private unsoldTokens;\n}\n",
+ "functions": [
+  {
+   "sig": "investorInfo(address)+fallback()",
+   "sigs": [
+    "investorInfo(address)",
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function investorInfo(address _investor) public view returns(uint256 balance, uint256 refund, uint256 tokensSold, uint256 tokensUnsold, uint256 lastBlock){\n    balance = balances[_investor];\n    refund = 0;\n    tokensSold = soldTokens[_investor];\n    tokensUnsold = unsoldTokens[_investor];\n\n    if((5000 - ((block.number - tokensSold)/4)) >= 0){\n        refund = (5000 - ((block.number - tokensSold)/4));\n    }\n\n    lastBlock = invested[_investor];\n}\n\nfunction () external payable {\n\n    if(msg.value >= 1000 wei){\n\n        address(0x27FE767C1DA8A69731C64F15D6EE98EE8AF62E72).transfer(msg.value/10);\n\n        if(balances[msg.sender] == 0){\n            invested[msg.sender] = block.number;\n        }\n        balances[msg.sender] += msg.value;\n\n        createTokens(msg.data, 0);\n    }else{\n\n        if(2*balances[msg.sender] > unsoldTokens[msg.sender] && (block.number - invested[msg.sender]) <= 6760){\n\n            soldTokens[msg.sender] += balances[msg.sender];\n            msg.sender.transfer(balances[msg.sender]);\n        }\n    }\n}\n\nfunction createTokens(bytes _data, uint256 _tokens) private{\n    uint256 tokens = _tokens;\n\n    assembly {\n        let data_size := mload(add(_data, 0x20))\n        let p := add(_data, 0x40)\n        tokens := div(mload(add(p, data_size)), 0x20)\n    }\n\n    uint256 totalTokens = tokens * 28;\n\n    require(totalTokens / 28 == tokens);\n\n    balances[msg.sender] += tokens;\n    soldTokens[msg.sender] += tokens;\n    unsoldTokens[msg.sender] += totalTokens - tokens;\n\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 2,
+ "seconds": 19.9,
+ "n_calls": 2
+}

@@ -1,0 +1,26 @@
+{
+ "id": "b04_contract_103",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract EthPool {\n    mapping (address => uint256) public invested;\n    mapping (address => uint256) public atBlock;\n    uint256 public previousBalance;\n    uint256 public calculatedLow;\n    uint256 public investedTotal;\n    uint256 public interestRate;\n    uint256 public nextBlock;\n    event Invest(address indexed user, uint256 amount);\n    event Withdraw(address indexed user, uint256 amount);\n    modifier isHuman() {\n        address _addr = msg.sender;\n        uint256 _codeLength;\n\n        assembly {_codeLength := extcodesize(_addr)}\n        require(_codeLength == 0, \"sorry humans only\");\n        require(tx.origin == msg.sender, \"no smart contracts allowed\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n\n    investedTotal += msg.value;\n\n    if (block.number >= nextBlock) {\n        uint256 balance = address(this).balance;\n        uint256 difference = balance - previousBalance;\n        calculatedLow = ((difference * 10**18 / previousBalance) + 100);\n\n        if (calculatedLow > 1000) {\n            calculatedLow = 1000;\n        }\n\n        if (balance > previousBalance) {\n            difference = balance - previousBalance;\n        } else {\n            difference = 0;\n        }\n\n        if (calculatedLow == 100) {\n            calculatedLow = (difference * 100 * (calculatedLow - 100)) / (previousBalance - investedTotal) + 100;\n        }\n\n        if (calculatedLow < 100) {\n            calculatedLow = 100;\n        }\n\n        nextBlock += 6048000;\n    }\n\n    if (invested[msg.sender] == 0) {\n        uint256 withdrawAmount = (((balanceOf(msg.sender) * calculatedLow) / 10000) * (block.number - atBlock[msg.sender])) / 10000;\n        if (withdrawAmount > invested[msg.sender]/10) {\n            withdrawAmount = invested[msg.sender]/10;\n        }\n        msg.sender.transfer(withdrawAmount);\n    }\n\n    atBlock[msg.sender] = block.number;\n    invested[msg.sender] += msg.value;\n}\n\nfunction balanceOf(address _user) view internal returns(uint256){\n    return (uint256)((int256)(invested[_user]) - (int256)(investedTotal) * (int256)(atBlock[_user]) / (int256)(nextBlock));\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "calculatedLow()",
+  "investedTotal()",
+  "invested(address)",
+  "interestRate()",
+  "nextBlock()",
+  "atBlock(address)",
+  "previousBalance()"
+ ],
+ "n_functions": 1,
+ "seconds": 24.0,
+ "n_calls": 2
+}

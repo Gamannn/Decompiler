@@ -1,0 +1,53 @@
+{
+ "id": "pd_ccip_avalanche_fuji_testnet_0xF694E193",
+ "skeleton": "pragma solidity ^0.8.0;\n\ncontract Router is Ownable {\n    string public constant typeAndVersion = \"Router 1.2.0\";\n    IERC20 private immutable wrappedNative;\n    address private _owner;\n    mapping(address => address) private _recoveryVaults;\n    event OwnershipTransferred(\n        address indexed previousOwner,\n        address indexed newOwner\n    );\n    modifier onlyOwner() {\n        require(owner() == msg.sender);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setWrappedNative(address)",
+   "sigs": [
+    "setWrappedNative(address)"
+   ],
+   "ok": true,
+   "solidity": "function setWrappedNative(IERC20 _wrappedNative) external onlyOwner {\n    wrappedNative = _wrappedNative;\n}\n"
+  },
+  {
+   "sig": "recoverTokens(address,address,uint256)",
+   "sigs": [
+    "recoverTokens(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function recoverTokens(IERC20 token, address to, uint256 amount) external onlyOwner {\n    if (to == address(0)) {\n        revert(\"Invalid recipient\");\n    }\n\n    if (address(token) == address(wrappedNative)) {\n        wrappedNative.transfer(to, amount);\n    } else {\n        _safeTransfer(token, to, amount);\n    }\n}\n\nfunction _safeTransfer(IERC20 token, address to, uint256 value) private {\n    bool success = false;\n    assembly {\n        // We use a little trick here to avoid calling the return\n        // value checking mechanism provided by OpenZeppelin.\n        switch call(gas, token, 0, add(token.slot, 0x20), 0, 0, 0)\n        case 0 {\n            // This happens if `token` reverts\n            revert(0, 0)\n        }\n        default {\n            // Copy the return value to memory\n            returndatacopy(0, 0, returndatasize())\n\n            // Check return data for sufficient balance\n            switch returndatasize()\n            case 32 {\n                success := eq(mload(0), 1)\n            }\n            default {\n                revert(0, 0)\n            }\n        }\n    }\n\n    if (!success) {\n        revert(\"ERC20: transfer failed\");\n    }\n}\n"
+  },
+  {
+   "sig": "acceptOwnership()",
+   "sigs": [
+    "acceptOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function acceptOwnership() external {\n    require(msg.sender == _owner, \"Must be proposed owner\");\n    _transferOwnership(msg.sender);\n}\n\nfunction _transferOwnership(address newOwner) internal virtual {\n    address oldOwner = _owner;\n    _owner = newOwner;\n    emit OwnershipTransferred(oldOwner, newOwner);\n}\n"
+  },
+  {
+   "sig": "owner()",
+   "sigs": [
+    "owner()"
+   ],
+   "ok": true,
+   "solidity": "function owner() public view returns (address) {\n    return _owner;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) external onlyOwner {\n    _transferOwnership(newOwner);\n}\n\nfunction _transferOwnership(address newOwner) internal {\n    require(newOwner != address(0));\n    emit OwnershipTransferred(_owner, newOwner);\n    _owner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "typeAndVersion()"
+ ],
+ "n_functions": 5,
+ "seconds": 22.8,
+ "n_calls": 6
+}

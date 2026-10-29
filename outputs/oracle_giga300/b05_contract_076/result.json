@@ -1,0 +1,133 @@
+{
+ "id": "b05_contract_076",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n        return a / b;\n    }\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract AMP {\n    using SafeMath for uint256;\n    uint256 public totalSupply;\n    address owner = msg.sender;\n    mapping (address => uint256) balances;\n    mapping (address => mapping (address => uint256)) allowed;\n    mapping (address => bool) public blacklist;\n    string public constant name = \"Synereo-ERC20\";\n    string public constant symbol = \"AMP\";\n    uint public constant decimals = 18;\n    uint256 public tokenPerETH = 10000000e18;\n    uint256 public valueToGive = 77777.77777777e18;\n    uint256 public totalDistributed = 0;\n    uint256 public totalRemaining = totalSupply.sub(totalDistributed);\n    bool public distributionFinished = false;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event Distr(address indexed to, uint256 amount);\n    event DistrFinished();\n    event Burn(address indexed burner, uint256 value);\n    modifier canDistr() {\n        require(!distributionFinished);\n        _;\n    }\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier onlyPayloadSize(uint size) {\n        assert(msg.data.length >= size + 4);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n\taddress investor = msg.sender;\n\tuint256 invest = msg.value;\n\n\tif(invest == 0){\n\t\trequire(valueToGive <= totalRemaining);\n\t\trequire(blacklist[investor] == false);\n\n\t\tuint256 toGive = valueToGive;\n\t\tdistr(investor, toGive);\n\n           blacklist[investor] = true;\n\n\t\tvalueToGive = valueToGive.div(1000000).mul(999999);\n\t}\n\n\tif(invest > 0){\n\t\tbuyToken(investor, invest);\n\t}\n}\n\nfunction distr(address _to, uint256 _amount) canDistr private returns (bool) {\n      totalDistributed = totalDistributed.add(_amount);\ntotalRemaining = totalRemaining.sub(_amount);\n      balances[_to] = balances[_to].add(_amount);\n      emit Distr(_to, _amount);\n      emit Transfer(address(0), _to, _amount);\n\n      return true;\n  }\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool success) {\n    if (_value != 0 && allowed[msg.sender][_spender] != 0) { return false; }\n    allowed[msg.sender][_spender] = _value;\n    emit Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "withdrawAltcoinTokens(address)",
+   "sigs": [
+    "withdrawAltcoinTokens(address)"
+   ],
+   "ok": true,
+   "solidity": "contract AltcoinToken {\n    function balanceOf(address _owner) constant public returns (uint256);\n    function transfer(address _to, uint256 _value) public returns (bool);\n}\n\nfunction withdrawAltcoinTokens(address _tokenContract) onlyOwner public returns (bool) {\n    AltcoinToken token = AltcoinToken(_tokenContract);\n    uint256 amount = token.balanceOf(address(this));\n    return token.transfer(owner, amount);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _amount) onlyPayloadSize(3 * 32) public returns (bool success) {\n\n    require(_to != address(0));\n    require(_amount <= balances[_from]);\n    require(_amount <= allowed[_from][msg.sender]);\n\n    balances[_from] = balances[_from].sub(_amount);\n    allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_amount);\n    balances[_to] = balances[_to].add(_amount);\n    emit Transfer(_from, _to, _amount);\n    return true;\n}\n"
+  },
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() onlyOwner public {\n    address myAddress = this;\n    uint256 etherBalance = myAddress.balance;\n    owner.transfer(etherBalance);\n}\n"
+  },
+  {
+   "sig": "burn(uint256)",
+   "sigs": [
+    "burn(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burn(uint256 _value) onlyOwner public {\n    require(_value <= balances[msg.sender]);\n\n    address burner = msg.sender;\n    balances[burner] = balances[burner].sub(_value);\n    totalSupply = totalSupply.sub(_value);\n    totalDistributed = totalDistributed.sub(_value);\n    emit Burn(burner, _value);\n}\n"
+  },
+  {
+   "sig": "buyToken(address,uint256)",
+   "sigs": [
+    "buyToken(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function buyToken(address _investor, uint256 _invest) canDistr public {\n\tuint256 toGive = tokenPerETH.mul(_invest) / 1 ether;\n\tuint256\tbonus = 0;\n\n\tif(_invest >= 1 ether/100 && _invest < 1 ether/10){\n\t\tbonus = toGive*10/100;\n\t}\n\tif(_invest >= 1 ether/10 && _invest < 1 ether){\n\t\tbonus = toGive*15/100;\n\t}\n\tif(_invest >= 1 ether){\n\t\tbonus = toGive*20/100;\n\t}\n\tif(_invest >= 5 ether){\n\t\tbonus = toGive*300/100;\n\t}\n\ttoGive = toGive.add(bonus);\n\n\trequire(toGive <= totalRemaining);\n\n\tdistr(_investor, toGive);\n}\n\nfunction distr(address _to, uint256 _amount) canDistr private returns (bool) {\n      totalDistributed = totalDistributed.add(_amount);\ntotalRemaining = totalRemaining.sub(_amount);\n      balances[_to] = balances[_to].add(_amount);\n      emit Distr(_to, _amount);\n      emit Transfer(address(0), _to, _amount);\n\n      return true;\n  }\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) constant public returns (uint256) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "burnFrom(uint256,address)",
+   "sigs": [
+    "burnFrom(uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function burnFrom(uint256 _value, address _burner) onlyOwner public {\n    require(_value <= balances[_burner]);\n\n    balances[_burner] = balances[_burner].sub(_value);\n    totalSupply = totalSupply.sub(_value);\n    totalDistributed = totalDistributed.sub(_value);\n    emit Burn(_burner, _value);\n}\n"
+  },
+  {
+   "sig": "finishDistribution()",
+   "sigs": [
+    "finishDistribution()"
+   ],
+   "ok": true,
+   "solidity": "function finishDistribution() onlyOwner canDistr public returns (bool) {\n    distributionFinished = true;\n    emit DistrFinished();\n    return true;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _amount) onlyPayloadSize(2 * 32) public returns (bool success) {\n\n    require(_to != address(0));\n    require(_amount <= balances[msg.sender]);\n\n    balances[msg.sender] = balances[msg.sender].sub(_amount);\n    balances[_to] = balances[_to].add(_amount);\n    emit Transfer(msg.sender, _to, _amount);\n    return true;\n}\n"
+  },
+  {
+   "sig": "getTokenBalance(address,address)",
+   "sigs": [
+    "getTokenBalance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "contract AltcoinToken {\n    function balanceOf(address _owner) constant public returns (uint256);\n    function transfer(address _to, uint256 _value) public returns (bool);\n}\n\nfunction getTokenBalance(address tokenAddress, address who) constant public returns (uint){\n    AltcoinToken t = AltcoinToken(tokenAddress);\n    uint bal = t.balanceOf(who);\n    return bal;\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) constant public returns (uint256) {\n    return allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) onlyOwner public {\n    if (newOwner != address(0)) {\n        owner = newOwner;\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "symbol()",
+  "distributionFinished()",
+  "valueToGive()",
+  "tokenPerETH()",
+  "totalRemaining()",
+  "totalDistributed()",
+  "blacklist(address)"
+ ],
+ "n_functions": 14,
+ "seconds": 0.0,
+ "n_calls": 14
+}

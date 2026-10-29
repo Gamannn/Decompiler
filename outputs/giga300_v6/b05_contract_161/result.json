@@ -1,0 +1,239 @@
+{
+ "id": "b05_contract_161",
+ "skeleton": "```solidity\npragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Token is Ownable, BasicToken {\n\n    string public constant name = \"SOLAR\";\n    string public constant symbol = \"SLR\";\n    uint8 public constant decimals = 18;\n    uint256 public constant INITIAL_SUPPLY = 1000000000 * (10 ** uint256(decimals));\n\n    function Token() public {\n        totalSupply_ = INITIAL_SUPPLY;\n        balances[msg.sender] = INITIAL_SUPPLY;\n        emit Transfer(0x0, msg.sender, INITIAL_SUPPLY);\n    }\n\n}\n\ncontract ERC20Basic {\n    function totalSupply() public view returns (uint256);\n    function balanceOf(address who) public view returns (uint256);\n    function transfer(address to, uint256 value) public returns (bool);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract MintableToken is StandardToken, Ownable {\n    event Mint(address indexed to, uint256 amount);\n    event MintFinished();\n\n    bool public mintingFinished = false;\n\n    modifier canMint() {\n        require(!mintingFinished);\n        _;\n    }\n\n    function mint(address _to, uint256 _amount) onlyOwner canMint public returns (bool) {\n        totalSupply_ = totalSupply_.add(_amount);\n        balances[_to] = balances[_to].add(_amount);\n        emit Mint(_to, _amount);\n        emit Transfer(address(0), _to, _amount);\n        return true;\n    }\n\n    function finishMinting() onlyOwner canMint public returns (bool) {\n        mintingFinished = true;\n        emit MintFinished();\n        return true;\n    }\n}\n\ncontract BurnableToken is BasicToken {\n\n    event Burn(address indexed burner, uint256 value);\n\n    function burn(uint256 _value) public {\n        _burn(msg.sender, _value);\n    }\n\n    function _burn(address _who, uint256 _value) internal {\n        require(_value <= balances[_who]);\n\n        balances[_who] = balances[_who].sub(_value);\n        totalSupply_ = totalSupply_.sub(_value);\n        emit Burn(_who, _value);\n        emit Transfer(_who, address(0), _value);\n    }\n}\n\ncontract Pausable is Ownable {\n    event Pause();\n    event Unpause();\n\n    bool public paused = false;\n\n    modifier whenNotPaused() {\n        require(!paused);\n        _;\n    }\n\n    modifier whenPaused() {\n        require(paused);\n        _;\n    }\n\n    function pause() onlyOwner whenNotPaused public {\n        paused = true;\n        emit Pause();\n    }\n\n    function unpause() onlyOwner whenPaused public {\n        paused = false;\n        emit Unpause();\n    }\n}\n\ncontract StandardToken is ERC20, BasicToken {\n\n    mapping (address => mapping (address => uint256)) internal allowed;\n\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n        require(_to != address(0));\n        require(_value <= balances[_from]);\n        require(_value <= allowed[_from][msg.sender]);\n\n        balances[_from] = balances[_from].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n        emit Transfer(_from, _to, _value);\n        return true;\n    }\n\n    function approve(address _spender, uint256 _value) public returns (bool) {\n        allowed[msg.sender][_spender] = _value;\n        emit Approval(msg.sender, _spender, _value);\n        return true;\n    }\n\n    function allowance(address _owner, address _spender) public view returns (uint256) {\n        return allowed[_owner][_spender];\n    }\n\n    function increaseApproval(address _spender, uint _addedValue) public returns (bool) {\n        allowed[msg.sender][_spender] = allowed[msg.sender][_spender].add(_addedValue);\n        emit Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n        return true;\n    }\n\n    function decreaseApproval(address _spender, uint _subtractedValue) public returns (bool) {\n        uint oldValue = allowed[msg.sender][_spender];\n        if (_subtractedValue > oldValue) {\n            allowed[msg.sender][_spender] = 0;\n        } else {\n            allowed[msg.sender][_spender] = oldValue.sub(_subtractedValue);\n        }\n        emit Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n        return true;\n    }\n\n}\n\ncontract ERC20 is ERC20Basic {\n    function allowance(address owner, address spender) public view returns (uint256);\n    function transferFrom(address from, address to, uint256 value) public returns (bool);\n    function approve(address spender, uint256 value) public returns (bool);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract BasicToken is ERC20Basic {\n    using SafeMath for uint256;\n\n    mapping(address => uint256) balances;\n\n    uint256 totalSupply_;\n\n    function totalSupply() public view returns (uint256) {\n        return totalSupply_;\n    }\n\n    function transfer(address _to, uint256 _value) public returns (bool) {\n        require(_to != address(0));\n        require(_value <= balances[msg.sender]);\n\n        balances[msg.sender] = balances[msg.sender].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        emit Transfer(msg.sender, _to, _value);\n        return true;\n    }\n\n    function balanceOf(address _owner) public view returns (uint256 balance) {\n        return balances[_owner];\n    }\n\n}\n\ncontract SolarCrowdsale {\n    using SafeMath for uint256;\n    string public constant name = \"Solar Crowdsale\";\n    string public constant symbol = \"SOLR\";\n    uint256 public totalSupply = 1000000000 * (10 ** uint2\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    buyTokens(msg.sender);\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public whenNotPaused returns (bool) {\n    require((_value == 0) || (allowed[msg.sender][_spender] == 0));\n\n    allowed[msg.sender][_spender] = _value;\n    emit Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "reclaimToken(address)",
+   "sigs": [
+    "reclaimToken(address)"
+   ],
+   "ok": true,
+   "solidity": "function reclaimToken(ERC20Basic token) external onlyOwner {\n    uint256 balance = token.balanceOf(this);\n    token.transfer(owner, balance);\n}\n"
+  },
+  {
+   "sig": "totalSupply()",
+   "sigs": [
+    "totalSupply()"
+   ],
+   "ok": true,
+   "solidity": "function totalSupply() public view returns (uint256) {\n    return totalSupply;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public whenNotPaused returns (bool) {\n    require(_to != address(0));\n\n    uint256 _allowance = allowed[_from][msg.sender];\n\n    balances[_from] = balances[_from].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    allowed[_from][msg.sender] = _allowance.sub(_value);\n    emit Transfer(_from, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "endTime()",
+   "sigs": [
+    "endTime()"
+   ],
+   "ok": true,
+   "solidity": "function endTime() public view returns (uint256) {\n    return endTime_;\n}\n"
+  },
+  {
+   "sig": "cap()",
+   "sigs": [
+    "cap()"
+   ],
+   "ok": true,
+   "solidity": "function cap() public view returns (uint256) {\n    return cap_;\n}\n"
+  },
+  {
+   "sig": "unpause()",
+   "sigs": [
+    "unpause()"
+   ],
+   "ok": true,
+   "solidity": "function unpause() onlyOwner whenPaused public {\n    paused = false;\n    emit Unpause();\n}\n"
+  },
+  {
+   "sig": "weiRaised()",
+   "sigs": [
+    "weiRaised()"
+   ],
+   "ok": true,
+   "solidity": "function weiRaised() public view returns (uint256) {\n    return weiRaised_;\n}\n"
+  },
+  {
+   "sig": "mint(address,uint256)",
+   "sigs": [
+    "mint(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function mint(address _to, uint256 _amount) onlyOwner public returns (bool) {\n    totalSupply = totalSupply.add(_amount);\n    balances[_to] = balances[_to].add(_amount);\n    emit Mint(_to, _amount);\n    emit Transfer(address(0), _to, _amount);\n    return true;\n}\n"
+  },
+  {
+   "sig": "withdrawToAdress(address,uint256)",
+   "sigs": [
+    "withdrawToAdress(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawToAdress(address _to, uint256 _value) public {\n    require(msg.sender == owner);\n    require(_to != address(0));\n    require(this.balance >= _value);\n    _to.transfer(_value);\n}\n"
+  },
+  {
+   "sig": "decreaseApproval(address,uint256)",
+   "sigs": [
+    "decreaseApproval(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function decreaseApproval(address _spender, uint _subtractedValue) public whenNotPaused returns (bool success) {\n    uint oldValue = allowed[msg.sender][_spender];\n    if (_subtractedValue > oldValue) {\n        allowed[msg.sender][_spender] = 0;\n    } else {\n        allowed[msg.sender][_spender] = oldValue.sub(_subtractedValue);\n    }\n    emit Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n    return true;\n}\n"
+  },
+  {
+   "sig": "withdrawToOwner(uint256)",
+   "sigs": [
+    "withdrawToOwner(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawToOwner(uint256 _weiAmount) public {\n    require(msg.sender == owner);\n    require(this.balance >= _weiAmount);\n    owner.transfer(_weiAmount);\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public view returns (uint256 balance) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "startTime()",
+   "sigs": [
+    "startTime()"
+   ],
+   "ok": true,
+   "solidity": "function startTime() public view returns (uint256) {\n    return startTime_;\n}\n"
+  },
+  {
+   "sig": "changeCap(uint256)",
+   "sigs": [
+    "changeCap(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changeCap(uint256 newCap) public {\n    require(msg.sender == owner);\n    require(newCap > 0);\n    cap = newCap;\n}\n"
+  },
+  {
+   "sig": "destroy()",
+   "sigs": [
+    "destroy()"
+   ],
+   "ok": true,
+   "solidity": "function destroy() onlyOwner public {\n    selfdestruct(owner);\n}\n"
+  },
+  {
+   "sig": "pause()",
+   "sigs": [
+    "pause()"
+   ],
+   "ok": true,
+   "solidity": "function pause() onlyOwner whenNotPaused public {\n    paused = true;\n    emit Pause();\n}\n"
+  },
+  {
+   "sig": "owner()",
+   "sigs": [
+    "owner()"
+   ],
+   "ok": true,
+   "solidity": "function owner() public view returns (address) {\n    return owner_;\n}\n"
+  },
+  {
+   "sig": "price()",
+   "sigs": [
+    "price()"
+   ],
+   "ok": true,
+   "solidity": "function price() public view returns (uint256) {\n    return tokenPrice;\n}\n"
+  },
+  {
+   "sig": "changePrice(uint256)",
+   "sigs": [
+    "changePrice(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changePrice(uint256 newPrice) public {\n    require(msg.sender == owner);\n    price = newPrice;\n    emit PriceChanged(price);\n}\n\nevent PriceChanged(uint256 price);\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public whenNotPaused returns (bool) {\n    require(_to != address(0));\n\n    balances[msg.sender] = balances[msg.sender].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    emit Transfer(msg.sender, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "increaseApproval(address,uint256)",
+   "sigs": [
+    "increaseApproval(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function increaseApproval(address _spender, uint _addedValue) public whenNotPaused returns (bool success) {\n    return super.increaseApproval(_spender, _addedValue);\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) public view returns (uint256 remaining) {\n    return allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "buyTokens(address)",
+   "sigs": [
+    "buyTokens(address)"
+   ],
+   "ok": true,
+   "solidity": "function buyTokens(address beneficiary) public payable {\n    require(mintingFinished == false);\n    require(beneficiary != address(0));\n    require(validPurchase());\n\n    uint256 weiAmount = msg.value;\n\n    uint256 tokens = weiAmount.div(price());\n    weiRaised = weiRaised.add(weiAmount);\n\n    mint(owner, tokens);\n    mint(beneficiary, tokens);\n\n    emit Transfer(owner, beneficiary, tokens);\n}\n\nfunction validPurchase() internal view returns (bool) {\n    bool withinPeriod = now >= startTime && now <= endTime;\n    bool nonZeroPurchase = msg.value != 0;\n    uint256 weiRaisedPlusPurchase = weiRaised.add(msg.value);\n    return withinPeriod && nonZeroPurchase && weiRaisedPlusPurchase <= cap();\n}\n"
+  },
+  {
+   "sig": "hasEnded()",
+   "sigs": [
+    "hasEnded()"
+   ],
+   "ok": true,
+   "solidity": "function hasEnded() public view returns (bool) {\n    return now > endTime || super.hasEnded();\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n    super.transferOwnership(newOwner);\n}\n"
+  },
+  {
+   "sig": "destroyAndSend(address)",
+   "sigs": [
+    "destroyAndSend(address)"
+   ],
+   "ok": true,
+   "solidity": "function destroyAndSend(address _recipient) onlyOwner public {\n    selfdestruct(_recipient);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "decimals()",
+  "paused()",
+  "symbol()"
+ ],
+ "n_functions": 28,
+ "seconds": 149.0,
+ "n_calls": 29
+}

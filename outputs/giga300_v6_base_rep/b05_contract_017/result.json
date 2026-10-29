@@ -1,0 +1,77 @@
+{
+ "id": "b05_contract_017",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC20 is ERC20Basic {\n  function allowance(address owner, address spender) public view returns (uint256);\n  function transferFrom(address from, address to, uint256 value) public returns (bool);\n  function approve(address spender, uint256 value) public returns (bool);\n  event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract ERC20Basic {\n  function totalSupply() public view returns (uint256);\n  function balanceOf(address who) public view returns (uint256);\n  function transfer(address to, uint256 value) public returns (bool);\n  event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract TokenSale {\n    using SafeMath for uint256;\n    address public owner;\n    ERC20 public token;\n    uint256 public sellPrice;\n    uint256 public minLot;\n    address public constant payto1 = 0x4DF46817DC0E8DD69D7DA51B0E2347F5EFDB9671;\n    address public constant payto2 = 0xD58F863DE3BB877F24996291CC3C659B3550D58E;\n    address public constant payto3 = 0x574C4Db1E399859753A09D65B6C5586429663701;\n    uint256 public constant share1 = 800;\n    uint256 public constant share2 = 100;\n    uint256 public constant share3 = 5;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "WithdrawEther(uint256)",
+   "sigs": [
+    "WithdrawEther(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function WithdrawEther(uint256 amount) onlyOwner public returns (bool){\n    if(this.balance < amount){\n        owner.transfer(amount);\n        return true;\n    }else{\n        return false;\n    }\n}\n"
+  },
+  {
+   "sig": "BuyToken()",
+   "sigs": [
+    "BuyToken()"
+   ],
+   "ok": true,
+   "solidity": "function BuyToken () payable public{\n    uint256 amount = msg.value.div(sellPrice);\n    uint256 tokens = token.balanceOf(this);\n\n    if (msg.value > tokens*sellPrice){\n        amount = msg.value - tokens*sellPrice;\n    }\n\n    if(amount>0){\n        msg.sender.transfer(amount);\n    }\n\n    if(amount<=minLot){return;}\n\n    token.transfer(msg.sender,amount);\n\n    payto1.transfer((msg.value*share1)/1000);\n    payto2.transfer((msg.value*share2)/1000);\n    payto3.transfer((msg.value*share3)/1000);\n\n    emit onBuyToken(msg.sender,msg.value,amount);\n}\n"
+  },
+  {
+   "sig": "SetPrice(uint256)",
+   "sigs": [
+    "SetPrice(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function SetPrice(uint256 _newSellPrice) public onlyOwner{\n    sellPrice = _newSellPrice * 1 ether;\n}\n"
+  },
+  {
+   "sig": "WithdrawToken(uint256)",
+   "sigs": [
+    "WithdrawToken(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function WithdrawToken(uint256 amount) onlyOwner public returns (bool success) {\n    return token.transfer(owner, amount);\n}\n"
+  },
+  {
+   "sig": "SetMinLot(uint256)",
+   "sigs": [
+    "SetMinLot(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function SetMinLot(uint256 newMinLot) public onlyOwner{\n    if(newMinLot>=5){\n        minLot = newMinLot;\n    }else revert();\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n  require(newOwner != address(0));\n  OwnershipTransferred(owner, newOwner);\n  owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public{\n    BuyToken();\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "sellPrice()",
+  "owner()",
+  "payto1()",
+  "payto3()",
+  "minLot()",
+  "share1()",
+  "payto2()",
+  "share2()",
+  "token()",
+  "share3()"
+ ],
+ "n_functions": 7,
+ "seconds": 47.3,
+ "n_calls": 8
+}

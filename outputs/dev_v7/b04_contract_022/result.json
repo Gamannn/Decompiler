@@ -1,0 +1,135 @@
+{
+ "id": "b04_contract_022",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract DinosaurFarmerTokenInterface {\n\n    function balanceOf(address _owner) external constant returns (uint256);\n    function transfer(address _to, uint256 _value) external returns (bool);\n\n}\n\ncontract DinosaurFarmer {\n    DinosaurFarmerTokenInterface public tokenContract;\n    uint256 public EGGS_TO_HATCH_1SHRIMP=86400;\n    uint256 public STARTING_SHRIMP=300;\n    uint256 PSN=10000;\n    uint256 PSNH=5000;\n    bool public initialized=false;\n    address public ceoAddress;\n    mapping (address => uint256) public hatcheryShrimp;\n    mapping (address => uint256) public claimedEggs;\n    mapping (address => uint256) public lastHatch;\n    mapping (address => address) public referrals;\n    uint256 public marketEggs;\n    uint256 public getBalance;\n    uint256 public getContractDividends;\n    event onNewSauron(\n        uint256 timeTime,\n        address indexed player,\n        uint256 eggsBought,\n        uint256 shrimpBought,\n        uint256 newSauronCount\n    );\n    event onSauronSell(\n        uint256 timeTime,\n        address indexed player,\n        uint256 sauronSold,\n        uint256 eggValue\n    );\n    event onReinvest(\n        uint256 timeTime,\n        address indexed player,\n        uint256 eggAmount\n    );\n    event onWithdraw(\n        uint256 timeTime,\n        address indexed player,\n        uint256 ethWithdrawn\n    );\n    event onHatching(\n        uint256 timeTime,\n        address indexed player,\n        uint256 sauronUsed,\n        uint256 eggReceived\n    );\n    modifier isInitialized()\n    {\n        require(initialized);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "calculateTrade(uint256,uint256,uint256)",
+   "sigs": [
+    "calculateTrade(uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction calculateTrade(uint256 rt,uint256 rs, uint256 bs) public view returns(uint256){\n\n    return SafeMath.div(SafeMath.mul(PSN,bs),SafeMath.add(PSNH,SafeMath.div(SafeMath.add(SafeMath.mul(PSN,rs),SafeMath.mul(PSNH,rt)),rt)));\n}\n"
+  },
+  {
+   "sig": "calculateEggBuy(uint256,uint256)",
+   "sigs": [
+    "calculateEggBuy(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction calculateEggBuy(uint256 eth,uint256 contractBalance) public view returns(uint256)\n{\n    return SafeMath.div(SafeMath.mul(eth,PSN),SafeMath.add(PSNH,SafeMath.div(contractBalance,EGGS_TO_HATCH_1SHRIMP)));\n}\n"
+  },
+  {
+   "sig": "sellEggs()",
+   "sigs": [
+    "sellEggs()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction sellEggs() isInitialized public\n{\n    uint256 hasEggs=getMyEggs();\n    uint256 eggValue=calculateEggSell(hasEggs);\n    uint256 fee=devFee(eggValue);\n\n    claimedEggs[msg.sender]=0;\n    lastHatch[msg.sender]=now;\n\n    marketEggs=SafeMath.add(marketEggs,hasEggs);\n\n    reinvest();\n\n    tokenContract.transfer(ceoAddress,fee);\n\n    tokenContract.transfer(msg.sender,SafeMath.sub(eggValue,fee));\n}\n"
+  },
+  {
+   "sig": "seedMarket(uint256)",
+   "sigs": [
+    "seedMarket(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function seedMarket(uint256 eggsUsed) public\n{\n    require(marketEggs==0);\n    require(msg.sender==ceoAddress);\n    initialized=true;\n    marketEggs=eggsUsed;\n}\n"
+  },
+  {
+   "sig": "devFee(uint256)",
+   "sigs": [
+    "devFee(uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction devFee(uint256 amount) public view returns(uint256){\n    return SafeMath.div(SafeMath.mul(amount,4),100);\n}\n"
+  },
+  {
+   "sig": "hatchEggs(address)",
+   "sigs": [
+    "hatchEggs(address)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction hatchEggs(address ref) public isInitialized\n{\n    if(referrals[msg.sender]==0 && referrals[msg.sender]!=msg.sender){\n        referrals[msg.sender]=ref;\n    }\n\n    uint256 eggsUsed=getMyEggs();\n    uint256 newShrimps=SafeMath.div(eggsUsed,EGGS_TO_HATCH_1SHRIMP);\n    hatcheryShrimp[msg.sender]=SafeMath.add(hatcheryShrimp[msg.sender],newShrimps);\n    claimedEggs[msg.sender]=0;\n    lastHatch[msg.sender]=now;\n\n    claimedEggs[referrals[msg.sender]]=SafeMath.add(claimedEggs[referrals[msg.sender]],SafeMath.div(eggsUsed,5));\n\n    marketEggs=SafeMath.add(marketEggs,SafeMath.div(eggsUsed,10));\n}\n"
+  },
+  {
+   "sig": "getMyEggs()",
+   "sigs": [
+    "getMyEggs()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction getMyEggs() public view returns(uint256)\n{\n    return SafeMath.add(claimedEggs[msg.sender],getEggsSinceLastHatch(msg.sender));\n}\n"
+  },
+  {
+   "sig": "calculateEggBuySimple(uint256)",
+   "sigs": [
+    "calculateEggBuySimple(uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction calculateEggBuySimple(uint256 eth) public view returns(uint256)\n{\n    return calculateEggBuy(eth,SafeMath.div(SafeMath.mul(eth,10000),getBalance));\n}\n"
+  },
+  {
+   "sig": "calculateEggSell(uint256)",
+   "sigs": [
+    "calculateEggSell(uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction calculateEggSell(uint256 eggs) public view returns(uint256)\n{\n    return SafeMath.div(SafeMath.mul(eggs,PSN),SafeMath.add(PSNH,SafeMath.div(SafeMath.mul(eggs,EGGS_TO_HATCH_1SHRIMP),hatcheryShrimp[0])));\n}\n"
+  },
+  {
+   "sig": "tokenFallback(address,uint256,bytes)",
+   "sigs": [
+    "tokenFallback(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction tokenFallback(address _from, uint256 _value, bytes _data) public returns (bool)\n{\n    require(msg.sender==address(tokenContract));\n    require(initialized);\n    reinvest();\n    uint256 eggsBought=calculateEggBuy(_value,SafeMath.sub(getBalance(),SafeMath.div(SafeMath.mul(_value,PSN),PSNH)));\n    getBalance=SafeMath.add(getBalance(),SafeMath.div(SafeMath.mul(_value,PSN),PSNH));\n    claimedEggs[_from]=SafeMath.add(claimedEggs[_from],eggsBought);\n    return true;\n}\n"
+  },
+  {
+   "sig": "getMyShrimp()",
+   "sigs": [
+    "getMyShrimp()"
+   ],
+   "ok": true,
+   "solidity": "function getMyShrimp() public view returns(uint256)\n{\n    return hatcheryShrimp[msg.sender];\n}\n"
+  },
+  {
+   "sig": "getEggsSinceLastHatch(address)",
+   "sigs": [
+    "getEggsSinceLastHatch(address)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction getEggsSinceLastHatch(address adr) public view returns(uint256)\n{\n    uint256 secondsPassed=min(EGGS_TO_HATCH_1SHRIMP,SafeMath.sub(now,lastHatch[adr]));\n    return SafeMath.mul(secondsPassed,hatcheryShrimp[adr]);\n}\n\nfunction min(uint256 a, uint256 b) private pure returns (uint256)\n{\n    return a < b ? a : b;\n}\n"
+  },
+  {
+   "sig": "reinvest()",
+   "sigs": [
+    "reinvest()"
+   ],
+   "ok": true,
+   "solidity": "function reinvest()\nisInitialized()\npublic\n{\n    if(tokenContract.balanceOf(this)>1){\n        tokenContract.transfer(ceoAddress,tokenContract.balanceOf(this));\n    }\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function() payable public\n{\n\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "ceoAddress()",
+  "getBalance()",
+  "initialized()",
+  "marketEggs()",
+  "lastHatch(address)",
+  "tokenContract()",
+  "claimedEggs(address)",
+  "EGGS_TO_HATCH_1SHRIMP()",
+  "hatcheryShrimp(address)",
+  "referrals(address)",
+  "getContractDividends()",
+  "STARTING_SHRIMP()"
+ ],
+ "n_functions": 14,
+ "seconds": 137.9,
+ "n_calls": 15
+}

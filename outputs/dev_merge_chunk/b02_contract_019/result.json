@@ -1,0 +1,130 @@
+{
+ "id": "b02_contract_019",
+ "skeleton": "pragma solidity ^0.4.11;\n\nlibrary SafeMath {\n    function mul(uint256 a, uint256 b) internal constant returns (uint256) {\n        uint256 c = a * b;\n        assert(a == 0 || c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal constant returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal constant returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal constant returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract TokenUpgradeAgent {\n    using SafeMath for uint256;\n    uint256 public originalSupply;\n    address public newTokenContract;\n    bool public isUpgradeAgent = true;\n    function TokenUpgradeAgent(uint256 _originalSupply) {\n        originalSupply = _originalSupply;\n    }\n    function shouldUpgrade(address _from) constant returns(bool);\n    function upgradeFrom(address _from, uint256 _value) returns(bool);\n}\n\ncontract Token {\n    using SafeMath for uint256;\n    uint256 public totalSupply;\n    mapping(address => uint256) balances;\n    mapping (address => mapping (address => uint256)) allowed;\n    address public owner;\n    uint32 public REVISION;\n    address public upgradeMaster;\n    TokenUpgradeAgent public upgradeAgent;\n    uint256 public totalUpgraded;\n    address public pauseMaster;\n    uint256 public pauseEnd;\n    mapping (address => uint256) balancesToReturn;\n    address public bounty;\n    Phase public phase = Phase.None;\n    uint256 public preIcoOpeningTime;\n    uint256 public icoOpeningTime;\n    uint256 public returnAllowedTime;\n    uint256 public closingTime;\n    uint256 public totalProceeds;\n    enum PauseState { NotPaused, Paused, Unpaused }\n    enum Phase { None, PreICO, ICO, Return, Withdrawal }\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Upgrade(address indexed _from, address indexed _to, uint256 _value);\n    event Pause();\n    event Unpause();\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n    modifier canUpgrade() {\n        require(getUpgradeState() == State.Upgradeable);\n        _;\n    }\n    modifier cannotUpgrade() {\n        require(getUpgradeState() != State.Upgradeable);\n        _;\n    }\n    modifier atPhase(Phase _phase) {\n        if(phase != _phase) throw;\n        _;\n    }\n    modifier beforeClosingTime() {\n        require(now < closingTime);\n        _;\n    }\n    modifier afterClosingTime() {\n        require(now > closingTime);\n        _;\n    }\n    modifier whenNotPaused() {\n        require(PauseState.Unpaused == getPauseState());\n        _;\n    }\n    modifier whenPaused() {\n        require(PauseState.Paused == getPauseState());\n        _;\n    }\n    function getPauseState() private constant returns (PauseState) {\n        if (now < pauseEnd) {\n            return PauseState.Paused;\n        } else {\n            return PauseState.Unpaused;\n        }\n    }\n    function getUpgradeState() private constant returns (State) {\n        if (!isUpgradeAgent(upgradeAgent)) {\n            return State.NotApprove;\n        } else if (upgradeAgent.shouldUpgrade(this)) {\n            return State.Upgradeable;\n        } else {\n            return State.CannotUpgrade;\n        }\n    }\n    enum State { Approve, CannotUpgrade, Upgradeable, NotApprove }\n}\n",
+ "functions": [
+  {
+   "sig": "name()",
+   "sigs": [
+    "name()"
+   ],
+   "ok": true,
+   "solidity": "function name() constant returns(string) {\n    return \"Coined Token\";\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)+setPauseMaster(address)",
+   "sigs": [
+    "approve(address,uint256)",
+    "setPauseMaster(address)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) beforeClosingTime returns (bool success) {\n    require((msg.sender != owner) || (phase == Phase.Withdrawal));\n    super.approve(_spender, _value);\n}\n\nfunction setPauseMaster(address _newPauseMaster) onlyOwner returns (bool success) {\n    require(_newPauseMaster != address(0));\n    pauseMaster = _newPauseMaster;\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)+decimals()",
+   "sigs": [
+    "transferFrom(address,address,uint256)",
+    "decimals()"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) beforeClosingTime whenNotPaused returns (bool success) {\n    require(_to != address(0));\n    var _allowance = allowed[_from][msg.sender];\n\n    balances[_from] = balances[_from].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    allowed[_from][msg.sender] = _allowance.sub(_value);\n    Transfer(_from, _to, _value);\n    return true;\n}\n\nfunction decimals() constant returns (uint8 _decimals) {\n    return 18;\n}\n"
+  },
+  {
+   "sig": "withdraw()+returnWei()",
+   "sigs": [
+    "withdraw()",
+    "returnWei()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() external afterClosingTime returns (bool) {\n    return super.withdraw();\n}\n\nfunction returnWei() external {\n    require(msg.sender == owner);\n    require(phase == Phase.Withdrawal);\n    require(now > returnAllowedTime);\n\n    uint256 weiAmount = balancesToReturn[msg.sender];\n    balancesToReturn[msg.sender] = 0;\n    msg.sender.transfer(weiAmount);\n    Transfer(msg.sender, 0, weiAmount);\n}\n"
+  },
+  {
+   "sig": "upgrade(uint256)",
+   "sigs": [
+    "upgrade(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function upgrade(uint256 _value) external {\n    if (address(upgradeAgent) == 0) throw;\n    if (_value <= 0) throw;\n    if (balances[msg.sender] <= 0) throw;\n    balances[msg.sender] = balances[msg.sender].sub(_value);\n    totalSupply = totalSupply.sub(_value);\n    totalUpgraded = totalUpgraded.add(_value);\n    upgradeAgent.upgradeFrom(msg.sender, _value);\n    Upgrade(msg.sender, msg.sender, _value);\n}\n"
+  },
+  {
+   "sig": "decreaseApproval(address,uint256)",
+   "sigs": [
+    "decreaseApproval(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function decreaseApproval (address _spender, uint _subtractedValue)\n   beforeClosingTime\n   onlyOwner\n   atPhase(Phase.Withdrawal)\n   returns (bool success) {\n   return super.decreaseApproval(_spender, _subtractedValue);\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)+pause()+symbol()",
+   "sigs": [
+    "balanceOf(address)",
+    "pause()",
+    "symbol()"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) constant returns (uint256 balance) {\n    return balances[_owner];\n}\n\nfunction pause() onlyOwner whenNotPaused returns (bool success) {\n    pauseEnd = now + 1 weeks;\n    Pause();\n    return true;\n}\n\nfunction symbol() constant returns (string _symbol) {\n    return \"CTDD\";\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _amount) external afterClosingTime returns (bool success) {\n    require(!(msg.sender == owner && phase == Phase.Withdrawal));\n    return super.transfer(_to, _amount);\n}\n"
+  },
+  {
+   "sig": "setUpgradeAgent(address,uint32)",
+   "sigs": [
+    "setUpgradeAgent(address,uint32)"
+   ],
+   "ok": true,
+   "solidity": "function setUpgradeAgent(address agent, uint32 revision) external onlyOwner cannotUpgrade {\n    if (isUpgradeAgent(agent)) revert();\n    if (agent == 0x0) revert();\n    if (revision == 0) revert();\n\n    if (!isUpgradeAgent(agent)) revert();\n    if (REVISION != revision) revert();\n\n    upgradeAgent = TokenUpgradeAgent(agent);\n\n    UpgradeAgentSet(upgradeAgent);\n}\n"
+  },
+  {
+   "sig": "setBounty(address)",
+   "sigs": [
+    "setBounty(address)"
+   ],
+   "ok": true,
+   "solidity": "function setBounty(address _addr) onlyOwner returns (bool success){\n    require(_addr != 0x0);\n    bounty = _addr;\n    return true;\n}\n"
+  },
+  {
+   "sig": "increaseApproval(address,uint256)+allowance(address,address)+create()",
+   "sigs": [
+    "increaseApproval(address,uint256)",
+    "allowance(address,address)",
+    "create()"
+   ],
+   "ok": true,
+   "solidity": "function increaseApproval (address _spender, uint _addedValue)\n    whenNotPaused\n    returns (bool success) {\n    require(_addedValue > 0);\n\n    return super.increaseApproval(_spender, _addedValue);\n}\n\nfunction allowance(address _owner, address _spender) constant returns (uint remaining) {\n    return allowed[_owner][_spender];\n}\n\nfunction create()\n    external\n    atPhase(Phase.PreICO)\n    whenNotPaused\n    returns (bool) {\n    return doCreate();\n}\n\nfunction doCreate() private returns (bool) {\n    require(msg.value >= 0.001 ether);\n\n    uint256 tokens = msg.value.mul(1000).div(1 ether.sub(msg.value.div(1000 ether)));\n\n    if (tokens > 0) {\n        balances[msg.sender] = balances[msg.sender].add(tokens);\n        totalSupply = totalSupply.add(tokens);\n        Transfer(0, msg.sender, tokens);\n    }\n\n    if (msg.value > 0) {\n        msg.sender.transfer(msg.value);\n    }\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)+setUpgradeMaster(address)",
+   "sigs": [
+    "transferOwnership(address)",
+    "setUpgradeMaster(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) onlyOwner {\n    require(newOwner != address(0));\n    OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n}\n\nfunction setUpgradeMaster(address master) onlyOwner {\n    require(master != address(0));\n    upgradeMaster = master;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "totalSupply()",
+  "icoOpeningTime()",
+  "closingTime()",
+  "upgradeAgent()",
+  "upgradeMaster()",
+  "owner()",
+  "bounty()",
+  "phase()",
+  "pauseMaster()",
+  "totalUpgraded()",
+  "pauseEnd()",
+  "REVISION()",
+  "totalProceeds()",
+  "preIcoOpeningTime()",
+  "returnAllowedTime()"
+ ],
+ "n_functions": 20,
+ "seconds": 87.4,
+ "n_calls": 13
+}

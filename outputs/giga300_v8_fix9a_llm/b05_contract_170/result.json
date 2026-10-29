@@ -1,0 +1,75 @@
+{
+ "id": "b05_contract_170",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract GLXCoin {\n    using SafeMath for uint256;\n    uint256 public totalSupply;\n    mapping(address => uint256) public balanceOf;\n    mapping(address => mapping(address => uint256)) public allowance;\n    address public owner;\n    string public constant name = \"GLXCoin\";\n    string public constant symbol = \"GLXC\";\n    uint8 public constant decimals = 18;\n    bool public emergencyFlag = false;\n    uint256 public constant tokenCreationPreSaleCap = 100000000000000000000000000;\n    uint256 public constant tokenCreationCap = 200000000000000000000000000;\n    uint256 public fundingStartBlock = 1000000;\n    uint256 public fundingEndBlock = 1000000;\n    uint256 public finalBlockNumber = 1000000;\n    uint256 public constant tokenPreSaleRate = 900;\n    uint256 public constant tokenCrowdsaleRate = 700;\n    uint256 public constant minTokenPurchaseAmount = 1 finney;\n    address public constant ethFundDeposit = 0xee9B66740ECF1A3E583E61b66C5B8563882B5D12;\n    string public version = 'v1';\n    uint256 public constant preSaleBlockNumber = 100000;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()+emergencyToggle()+approve(address,uint256)",
+   "sigs": [
+    "fallback()",
+    "emergencyToggle()",
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {\n    buyToken();\n}\n\nfunction emergencyToggle() external onlyOwner {\n    emergencyFlag = !emergencyFlag;\n}\n\nfunction approve(address _spender, uint256 _value) public returns (bool success) {\n    allowance[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)+mint(address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)",
+    "mint(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    if (balanceOf[_from] >= _value && allowance[_from][msg.sender] >= _value && _value > 0) {\n        balanceOf[_to] += _value;\n        balanceOf[_from] -= _value;\n        allowance[_from][msg.sender] -= _value;\n        Transfer(_from, _to, _value);\n        return true;\n    } else {\n        return false;\n    }\n}\n\nfunction mint(address target, uint256 mintedAmount) onlyOwner public returns (bool success) {\n\trequire(!emergencyFlag);\n\ttotalSupply = totalSupply.add(mintedAmount);\n\trequire(totalSupply <= tokenCreationCap);\n\n\tbalanceOf[target] += mintedAmount;\n\tTransfer(0, this, mintedAmount);\n\treturn true;\n}\n"
+  },
+  {
+   "sig": "changeEndBlock(uint256)+drain()",
+   "sigs": [
+    "changeEndBlock(uint256)",
+    "drain()"
+   ],
+   "ok": true,
+   "solidity": "function changeEndBlock(uint256 newFinalBlockNumber) onlyOwner public returns (uint256){\n    require(newFinalBlockNumber > fundingEndBlock);\n    fundingEndBlock = newFinalBlockNumber;\n    return fundingEndBlock;\n}\n\nfunction drain() external onlyOwner {\n    ethFundDeposit.transfer(this.balance);\n}\n"
+  },
+  {
+   "sig": "buyToken()",
+   "sigs": [
+    "buyToken()"
+   ],
+   "ok": true,
+   "solidity": "function buyToken() payable external {\n    doBuyTokens();\n}\n\nfunction doBuyTokens() internal {\n    require(!emergencyFlag);\n\n    require(block.number <= fundingEndBlock);\n\n    require(msg.value >= minTokenPurchaseAmount);\n\n    uint256 tokensToMint = getTokenCountForEth(msg.value.mul(tokenCrowdsaleRate));\n\n    totalSupply = totalSupply.add(tokensToMint);\n\n    require(totalSupply <= tokenCreationCap);\n\n    balanceOf[msg.sender] += tokensToMint;\n\n    Transfer(this, msg.sender, tokensToMint);\n}\n\nfunction getTokenCountForEth(uint256 ethValue) internal view returns (uint256) {\n    if ((block.number < preSaleBlockNumber) && (totalSupply < tokenCreationPreSaleCap)) {\n        return ethValue.mul(tokenPreSaleRate);\n    } else {\n        return ethValue.mul(tokenCrowdsaleRate);\n    }\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)+transferOwnership(address)",
+   "sigs": [
+    "transfer(address,uint256)",
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool success) {\n    if (balanceOf[msg.sender] >= _value && _value > 0) {\n        balanceOf[msg.sender] -= _value;\n        balanceOf[_to] += _value;\n        Transfer(msg.sender, _to, _value);\n        return true;\n    } else {\n        return false;\n    }\n}\n\nfunction transferOwnership(address newOwner) onlyOwner public {\n    if (newOwner != address(0)) {\n        owner = newOwner;\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "tokenPreSaleRate()",
+  "decimals()",
+  "tokenCreationPreSaleCap()",
+  "preSaleBlockNumber()",
+  "version()",
+  "tokenCreationCap()",
+  "finalBlockNumber()",
+  "balanceOf(address)",
+  "owner()",
+  "fundingEndBlock()",
+  "symbol()",
+  "minTokenPurchaseAmount()",
+  "ethFundDeposit()",
+  "emergencyFlag()",
+  "fundingStartBlock()",
+  "allowance(address,address)",
+  "tokenCrowdsaleRate()"
+ ],
+ "n_functions": 10,
+ "seconds": 55.4,
+ "n_calls": 6
+}

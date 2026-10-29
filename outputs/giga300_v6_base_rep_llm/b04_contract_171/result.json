@@ -1,0 +1,132 @@
+{
+ "id": "b04_contract_171",
+ "skeleton": "pragma solidity ^0.5.16;\n\ncontract ERC721Interface {\n\n    function totalSupply() external view returns (uint256);\n    function balanceOf(address _owner) external view returns (uint256);\n    function ownerOf(uint256 _tokenId) external view returns (address);\n    function approve(address _to, uint256 _tokenId) external;\n    function transferFrom(address _from, address _to, uint256 _tokenId) external;\n}\n\ncontract KittySires {\n    address public owner;\n    uint256 public auctionCreationReward = 0.001 ether;\n    mapping (uint256 => bool) public kittyIsWhitelisted;\n    uint256 public numberOfWhitelistedKitties = 0;\n    mapping (uint256 => uint256) public startingSiringPriceForKitty;\n    uint256 public globalEndingSiringPrice = 0.0001 ether;\n    uint256 public globalAuctionDuration = 1 days;\n    ERC721Interface public kittyCoreAddress;\n    address public kittySiresAddress;\n    event OwnershipTransferred(\n      address indexed previousOwner,\n      address indexed newOwner\n    );\n    modifier onlyOwner() {\n      require(isOwner());\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {}\n"
+  },
+  {
+   "sig": "ownerWithdrawKitty(address,uint256)",
+   "sigs": [
+    "ownerWithdrawKitty(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function ownerWithdrawKitty(address payable _kittyOwner, uint256 _kittyId) public onlyOwner {\n    kittyCoreAddress.transferFrom(kittySiresAddress, _kittyOwner, _kittyId);\n}\n"
+  },
+  {
+   "sig": "ownerChangeGlobalAuctionDuration(uint256)",
+   "sigs": [
+    "ownerChangeGlobalAuctionDuration(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function ownerChangeGlobalAuctionDuration(uint256 _newDuration) public onlyOwner {\n    globalAuctionDuration = _newDuration;\n}\n"
+  },
+  {
+   "sig": "renounceOwnership()",
+   "sigs": [
+    "renounceOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function renounceOwnership() public onlyOwner {\n  emit OwnershipTransferred(owner, address(0));\n  owner = address(0);\n}\n"
+  },
+  {
+   "sig": "ownerWithdrawAllEarnings()",
+   "sigs": [
+    "ownerWithdrawAllEarnings()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    if (a == 0) {\n      return 0;\n    }\n\n    c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    return a / b;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction ownerWithdrawAllEarnings() public onlyOwner {\n    uint256 earnings = address(this).balance;\n    uint256 maxEarnings = numberOfWhitelistedKitties * auctionCreationReward;\n\n    if (earnings > maxEarnings) {\n        msg.sender.transfer(SafeMath.sub(earnings, maxEarnings));\n    }\n}\n"
+  },
+  {
+   "sig": "ownerChangeAuctionCreationReward(uint256)",
+   "sigs": [
+    "ownerChangeAuctionCreationReward(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function ownerChangeAuctionCreationReward(uint256 _newAuctionCreationReward) public onlyOwner {\n    auctionCreationReward = _newAuctionCreationReward;\n}\n"
+  },
+  {
+   "sig": "isOwner()",
+   "sigs": [
+    "isOwner()"
+   ],
+   "ok": true,
+   "solidity": "function isOwner() public view returns(bool) {\n  return msg.sender == owner;\n}\n"
+  },
+  {
+   "sig": "ownerChangeGlobalEndingSiringPrice(uint256)",
+   "sigs": [
+    "ownerChangeGlobalEndingSiringPrice(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function ownerChangeGlobalEndingSiringPrice(uint256 _newEndingSiringPrice) public onlyOwner {\n    globalEndingSiringPrice = _newEndingSiringPrice;\n}\n"
+  },
+  {
+   "sig": "ownerChangeStartingSiringPrice(uint256,uint256)",
+   "sigs": [
+    "ownerChangeStartingSiringPrice(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function ownerChangeStartingSiringPrice(uint256 _kittenId, uint256 _startingSiringPrice) public onlyOwner {\n    startingSiringPriceForKitty[_kittenId] = _startingSiringPrice;\n}\n"
+  },
+  {
+   "sig": "createAuction(uint256)",
+   "sigs": [
+    "createAuction(uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        if (a == 0) {\n            return 0;\n        }\n\n        uint256 c = a * b;\n        require(c / a == b);\n\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        require(b > 0);\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b <= a);\n        uint256 c = a - b;\n\n        return c;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        require(c >= a);\n\n        return c;\n    }\n\n    function mod(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b != 0);\n        return a % b;\n    }\n}\n\nfunction createAuction(uint256 _kittyId) public {\n    require(kittyIsWhitelisted[_kittyId] == true, \"kitty is not whitelisted\");\n    kittyCoreAddress.approve(kittySiresAddress, _kittyId);\n    if (address(this).balance >= auctionCreationReward) {\n        msg.sender.transfer(auctionCreationReward);\n    }\n}\n"
+  },
+  {
+   "sig": "emergencyWithdraw()",
+   "sigs": [
+    "emergencyWithdraw()"
+   ],
+   "ok": true,
+   "solidity": "function emergencyWithdraw() external onlyOwner {\n    msg.sender.transfer(address(this).balance);\n}\n"
+  },
+  {
+   "sig": "ownerWhitelistKitty(uint256,bool)",
+   "sigs": [
+    "ownerWhitelistKitty(uint256,bool)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n\n    if (a == 0) {\n      return 0;\n    }\n\n    c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    return a / b;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction ownerWhitelistKitty(uint256 _kittyId, bool _isWhitelisted) public onlyOwner {\n    require(kittyIsWhitelisted[_kittyId] != _isWhitelisted, \"Cannot set the same value twice\");\n    kittyIsWhitelisted[_kittyId] = _isWhitelisted;\n    if (_isWhitelisted) {\n        numberOfWhitelistedKitties = SafeMath.add(numberOfWhitelistedKitties, 1);\n    } else {\n        numberOfWhitelistedKitties = SafeMath.sub(numberOfWhitelistedKitties, 1);\n    }\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n  _transferOwnership(newOwner);\n}\n\nfunction _transferOwnership(address newOwner) internal {\n  require(newOwner != address(0));\n  emit OwnershipTransferred(owner, newOwner);\n  owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "ownerCancelSiringAuction(uint256)",
+   "sigs": [
+    "ownerCancelSiringAuction(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function ownerCancelSiringAuction(uint256 _kittenId) public onlyOwner {\n    kittyCoreAddress.transfer(kittySiresAddress, _kittenId);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "kittyCoreAddress()",
+  "startingSiringPriceForKitty(uint256)",
+  "globalEndingSiringPrice()",
+  "kittySiresAddress()",
+  "numberOfWhitelistedKitties()",
+  "owner()",
+  "auctionCreationReward()",
+  "globalAuctionDuration()",
+  "kittyIsWhitelisted(uint256)"
+ ],
+ "n_functions": 14,
+ "seconds": 75.1,
+ "n_calls": 15
+}

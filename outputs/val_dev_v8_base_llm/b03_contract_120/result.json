@@ -1,0 +1,61 @@
+{
+ "id": "b03_contract_120",
+ "skeleton": "pragma solidity ^0.4.11;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal constant returns (uint256) {\n        uint256 c = a * b;\n        assert(a == 0 || c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal constant returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal constant returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal constant returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Presale {\n    using SafeMath for uint256;\n    State public currentState = State.Presale;\n    uint256 public totalSupply = 0;\n    address public escrow;\n    address public tokenManager;\n    address public crowdsaleManager;\n    mapping(address => uint256) public balanceOf;\n    uint256 public constant TOKEN_SUPPLY_LIMIT = 1000000000 * 1 ether;\n    uint256 public constant PRICE = 1700;\n    uint256 public constant decimals = 18;\n    enum State { Presale, Crowdsale, Ended }\n    event Transfer(address indexed from, address indexed to, uint value);\n    modifier isCrowdsaleManager() {\n        require(msg.sender == crowdsaleManager);\n        _;\n    }\n    modifier isNotEnded() {\n        require(currentState != State.Ended);\n        _;\n    }\n    modifier isEnded() {\n        require(currentState == State.Ended);\n        _;\n    }\n    modifier isEscrow() {\n        require(msg.sender == escrow);\n        _;\n    }\n    modifier isTokenManager() {\n        require(msg.sender == tokenManager);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "name()+getCurrentState()+setCrowdsaleManager(address)+getCrowdsaleManager()+withdrawEther()",
+   "sigs": [
+    "name()",
+    "getCurrentState()",
+    "setCrowdsaleManager(address)",
+    "getCrowdsaleManager()",
+    "withdrawEther()"
+   ],
+   "ok": true,
+   "solidity": "function name() constant returns (string) {\n    return \"SquarEx Private Round SQEX Token\";\n}\n\nfunction getCurrentState() constant returns (State) {\n    return currentState;\n}\n\nfunction setCrowdsaleManager(address newCrowdsaleManager) isTokenManager isNotEnded external {\n    crowdsaleManager = newCrowdsaleManager;\n}\n\nfunction getCrowdsaleManager() constant returns (address) {\n    return crowdsaleManager;\n}\n\nfunction withdrawEther() isTokenManager {\n    if(this.balance > 0) {\n        escrow.transfer(this.balance);\n    }\n}\n"
+  },
+  {
+   "sig": "setTokenManager(address)+symbol()+getPrice()",
+   "sigs": [
+    "setTokenManager(address)",
+    "symbol()",
+    "getPrice()"
+   ],
+   "ok": true,
+   "solidity": "function setTokenManager(address newTokenManager) external isTokenManager {\n    tokenManager = newTokenManager;\n}\n\nfunction symbol() constant returns (string result) {\n    return \"SQEX\";\n}\n\nfunction getPrice() constant returns (uint256 price) {\n    return PRICE;\n}\n"
+  },
+  {
+   "sig": "setPresaleState(uint8)",
+   "sigs": [
+    "setPresaleState(uint8)"
+   ],
+   "ok": true,
+   "solidity": "function setPresaleState(State newState) external isTokenManager {\n    require(\n        ((currentState == State.Presale || currentState == State.Crowdsale) && (newState == State.Presale)) ||\n        ((currentState == State.Presale || currentState == State.Crowdsale) && (newState == State.Crowdsale)) ||\n        ((currentState == State.Crowdsale) && (newState == State.Ended))\n    );\n    if((currentState == State.Crowdsale) && (newState == State.Ended) && (totalSupply == 0)) {\n        throw;\n    }\n    currentState = newState;\n    StateChanged(newState);\n}\n"
+  },
+  {
+   "sig": "getTokenManager()+burnTokens(address)+getTotalSupply()+buyTokens(address)",
+   "sigs": [
+    "getTokenManager()",
+    "burnTokens(address)",
+    "getTotalSupply()",
+    "buyTokens(address)"
+   ],
+   "ok": true,
+   "solidity": "function getTokenManager() external constant returns (address) {\n    return tokenManager;\n}\n\nfunction burnTokens(address _from) external isCrowdsaleManager isEnded {\n    var tokensToBurn = balanceOf[_from];\n    require(tokensToBurn != 0);\n\n    balanceOf[_from] = 0;\n    totalSupply -= tokensToBurn;\n    Transfer(_from, 0, tokensToBurn);\n\n    if(totalSupply == 0) {\n        currentState = State.Ended;\n        End();\n    }\n}\n\nfunction getTotalSupply() external constant returns (uint256) {\n    return totalSupply;\n}\n\nfunction buyTokens(address beneficiary) external payable isPresale isNotEnded {\n    require(msg.value != 0);\n    uint256 amount = msg.value.mul(PRICE).mul(decimals);\n    require(totalSupply.add(amount) <= TOKEN_SUPPLY_LIMIT);\n    balanceOf[beneficiary] += amount;\n    totalSupply += amount;\n    Transfer(0, beneficiary, amount);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "currentState()",
+  "totalSupply()",
+  "TOKEN_SUPPLY_LIMIT()",
+  "tokenManager()",
+  "decimals()",
+  "crowdsaleManager()",
+  "balanceOf(address)",
+  "PRICE()",
+  "escrow()"
+ ],
+ "n_functions": 13,
+ "seconds": 43.3,
+ "n_calls": 5
+}

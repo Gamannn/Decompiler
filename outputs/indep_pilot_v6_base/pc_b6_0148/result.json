@@ -1,0 +1,137 @@
+{
+ "id": "pc_b6_0148",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        if (a == 0) {\n            return 0;\n        }\n\n        uint256 c = a * b;\n        require(c / a == b);\n\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b > 0);\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b <= a);\n        uint256 c = a - b;\n\n        return c;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        require(c >= a);\n\n        return c;\n    }\n\n    function mod(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b != 0);\n        return a % b;\n    }\n}\n\ncontract Lottoship {\n    using SafeMath for uint256;\n    string constant public name = \"Lottoshia\";\n    string constant public symbol = \"LTS\";\n    uint8 constant public decimals = 6;\n    uint256 public totalSupply;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    address public owner;\n    uint256 public profitPerShare;\n    uint256 public totalStakes;\n    address public lottery;\n    bool public decentralized;\n    mapping(address => uint256) public stakesOf;\n    mapping(address => uint256) public payout;\n    mapping(address => uint256) public dividends;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event Invest(address indexed user, uint256 amount);\n    event Withdraw(address indexed user, uint256 amount);\n    event Lottery(address indexed user, uint256 amount);\n    modifier onlyOwner() {\n        require(isOwner());\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {}\n"
+  },
+  {
+   "sig": "invest(address)",
+   "sigs": [
+    "invest(address)"
+   ],
+   "ok": true,
+   "solidity": "```solidity\ninterface IERC20 {\n    function transfer(address to, uint256 value) external returns (bool);\n\n    function approve(address spender, uint256 value) external returns (bool);\n\n    function transferFrom(address from, address to, uint256 value) external returns (bool);\n\n    function totalSupply() external view returns (uint256);\n\n    function balanceOf(address who) external view returns (uint256);\n\n    function allowance(address owner, address spender) external view returns (uint256);\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\nfunction invest(address _to) payable public {\n    uint256 _amount = IERC20(lottery).balanceOf(this);\n    require(_amount < 1 ether, \"price is enough\");\n\n    uint256 _taxedValue;\n    if(totalStakes > 0){\n        _taxedValue = ((msg.value - (_taxedValue = msg.value * 30 / 1000)) * profitPerShare) / totalStakes;\n        profitPerShare += _taxedValue / totalStakes;\n    }\n\n    lottery.transfer(msg.value - _taxedValue);\n\n    uint256 _dividend = safeSub(dividendOf(_to), _amount);\n    uint256 _value = _amount + _taxedValue;\n    uint256 _fee = _value * 20 / 100;\n\n    if(_to != address(0) && _to != msg.sender){\n        stakesOf[_to] += _value / 20;\n        dividends[_to] += _value * profitPerShare;\n        emit Transfer(address(0), _to, _value);\n        emit Transfer(address(0), address(0), _value);\n        emit Transfer(address(0), _to, _value);\n    }\n\n    require(totalSupply.add(_value) + _fee <= 1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address spender, uint256 value) external returns (bool) {\n    allowance[msg.sender][spender] = value;\n    emit Approval(msg.sender, spender, value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address from, address to, uint256 tokens) public returns (bool success) {\n    if(msg.sender != from){\n        require(allowance[from][msg.sender] >= tokens, \"ds-token-insufficient-approrved\");\n        allowance[from][msg.sender] -= tokens;\n    }\n    require(balanceOf[to] >= tokens, \"ds-token-insufficient-balance\");\n    balanceOf[to] += tokens;\n    balanceOf[from] -= tokens;\n    emit Transfer(from, to, tokens);\n    return true;\n}\n"
+  },
+  {
+   "sig": "unstake(uint256)",
+   "sigs": [
+    "unstake(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function unstake(uint256 _amount) external {\n    require(stakesOf[msg.sender] >= _amount, \"stakesOf not enough\");\n    withdraw();\n    payouts(msg.sender, _amount.mul(profitPerShare).sub(dividends[msg.sender]));\n    totalStakes -= _amount;\n    emit Unstake(msg.sender, _amount);\n}\n\nfunction withdraw() private {\n    payouts(msg.sender, getDividendOf(msg.sender));\n}\n\nfunction payouts(address _to, uint256 _value) private {\n    require(_value <= balanceOf[_to], \"ds-token-insufficient-balance\");\n\n    dividends[_to] = dividends[_to].add(_value);\n    balanceOf[_to] = balanceOf[_to].sub(_value);\n\n    emit Transfer(_to, address(0), _value);\n}\n\nfunction getDividendOf(address _owner) public view returns (uint256) {\n    return (int256)(profitPerShare.mul(balanceOf[_owner])).sub(int256)(dividends[_owner])).toUint256();\n}\n"
+  },
+  {
+   "sig": "withdrawDividends()",
+   "sigs": [
+    "withdrawDividends()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawDividends() external {\n    withdraw(msg.sender);\n}\n\nfunction withdraw(address user) internal {\n    uint256 _dividendOf = dividendOf(user);\n    if (_dividendOf > 0) {\n        uint256 _payout = payoutsOf(user).sub(dividends[user]);\n        dividends[user] = _payout.add(_dividendOf);\n        if (dividends[user] > 0) {\n            dividends[user] = 0;\n        }\n        user.transfer(_dividendOf);\n        emit Withdraw(user, _dividendOf);\n    }\n}\n"
+  },
+  {
+   "sig": "renounceOwnership()",
+   "sigs": [
+    "renounceOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function renounceOwnership() public onlyOwner {\n    emit OwnershipTransferred(owner, address(0));\n    owner = address(0);\n}\n"
+  },
+  {
+   "sig": "contribute(address)",
+   "sigs": [
+    "contribute(address)"
+   ],
+   "ok": true,
+   "solidity": "function contribute(address _to) payable external {\n    uint256 _dividends = msg.value.mul(50).div(10000);\n    uint256 _lottery = msg.value.mul(75).div(10000);\n    if (_to != address(0)) {\n        dividends[_to] += _dividends;\n    }\n    if (!decentralized) {\n        dividends[owner] += _lottery;\n    }\n    uint256 _taxedValue = msg.value.sub(_dividends).sub(_lottery);\n    totalStakes = totalStakes.add(_taxedValue.mul(1e18).div(totalSupply));\n}\n"
+  },
+  {
+   "sig": "decentralize()",
+   "sigs": [
+    "decentralize()"
+   ],
+   "ok": true,
+   "solidity": "function decentralize() external {\n    require(msg.sender == lottery, \"invalid sender\");\n    decentralized = true;\n}\n"
+  },
+  {
+   "sig": "isOwner()",
+   "sigs": [
+    "isOwner()"
+   ],
+   "ok": true,
+   "solidity": "function isOwner() public view returns(bool) {\n    return msg.sender == owner;\n}\n"
+  },
+  {
+   "sig": "dividendOf(address)",
+   "sigs": [
+    "dividendOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function dividendOf(address _owner) public view returns (uint256) {\n    return dividends[_owner] + ((int256) (profitPerShare.mul(balanceOf[_owner])) - int256(payout[_owner])) / 1e18;\n}\n"
+  },
+  {
+   "sig": "stake(uint256)",
+   "sigs": [
+    "stake(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function stake(uint256 _amount) external {\n    _transfer(msg.sender, address(this), _amount);\n    stakesOf[msg.sender] += _amount;\n    dividends[msg.sender] += _amount.mul(profitPerShare);\n    totalStakes += _amount;\n    emit Stake(msg.sender, _amount);\n}\n\nfunction _transfer(address _from, address _to, uint256 _value) internal {\n    require(balanceOf[_from] >= _value, \"ds-token-transfer-insufficient-balance\");\n    balanceOf[_from] = balanceOf[_from].sub(_value);\n    balanceOf[_to] = balanceOf[_to].add(_value);\n    emit Transfer(_from, _to, _value);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address to, uint256 value) external returns (bool success) {\n    return _transfer(msg.sender, to, value);\n}\n\nfunction _transfer(address from, address to, uint256 value) internal returns (bool success) {\n    require(from != to);\n\n    allowance[from][msg.sender] = allowance[from][msg.sender].sub(value);\n\n    balanceOf[from] = balanceOf[from].sub(value);\n    balanceOf[to] = balanceOf[to].add(value);\n\n    emit Transfer(from, to, value);\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n    _transferOwnership(newOwner);\n}\n\nfunction _transferOwnership(address newOwner) internal {\n    require(newOwner != address(0));\n    emit OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "payout(address)",
+  "totalSupply()",
+  "decimals()",
+  "stakesOf(address)",
+  "decentralized()",
+  "dividends(address)",
+  "balanceOf(address)",
+  "profitPerShare()",
+  "owner()",
+  "symbol()",
+  "lottery()",
+  "totalStakes()",
+  "allowance(address,address)"
+ ],
+ "n_functions": 14,
+ "seconds": 103.8,
+ "n_calls": 15
+}

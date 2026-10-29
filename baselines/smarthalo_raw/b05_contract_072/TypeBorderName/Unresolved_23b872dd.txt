@@ -1,0 +1,130 @@
+Based on the provided information, let's refine the variable types and ensure consistency in the code. We will also update the variable names to make the code more readable.
+
+Here is the updated code with detailed comments and consistent variable types:
+
+```solidity
+// SPDX-License-Identifier: MIT
+pragma solidity >=0.8.0;
+
+contract OptimizedContract {
+    string public tokenName; // STORAGE[0x0]
+    string public tokenSymbol; // STORAGE[0x1]
+    bool public isActive; // STORAGE[0x2]
+    mapping(address => uint256) public balances; // STORAGE[0x3]
+    uint256 public totalSupply; // STORAGE[0x4]
+    address public owner; // STORAGE[0x5]
+
+    event Transfer(address indexed from, address indexed to, uint256 value);
+
+    /// @custom:selector    0xa9059cbb
+    /// @custom:signature   transfer(address recipient, uint256 amount) public returns (bool)
+    /// @param              recipient ["address", "uint160", "bytes20", "int160"]
+    /// @param              amount ["uint256", "bytes32", "int256"]
+    function transfer(address recipient, uint256 amount) public returns (bool) {
+        _transfer(msg.sender, recipient, amount);
+        return true;
+    }
+
+    /// @custom:selector    0x70a08231
+    /// @custom:signature   balanceOf(address account) public view returns (uint256)
+    /// @param              account ["address", "uint160", "bytes20", "int160"]
+    function balanceOf(address account) public view returns (uint256) {
+        return balances[account];
+    }
+
+    /// @custom:selector    0x23b872dd
+    /// @custom:signature   approve(address spender, uint256 amount) public returns (bool)
+    /// @param              spender ["address", "uint160", "bytes20", "int160"]
+    /// @param              amount ["uint256", "bytes32", "int256"]
+    function approve(address spender, uint256 amount) public returns (bool) {
+        require(spender != address(0), "ERC20: approve to the zero address");
+        allowance[msg.sender][spender] = amount;
+        emit Approval(msg.sender, spender, amount);
+        return true;
+    }
+
+    /// @custom:selector    0x095ea7b3
+    /// @custom:signature   transferFrom(address sender, address recipient, uint256 amount) public returns (bool)
+    /// @param              sender ["address", "uint160", "bytes20", "int160"]
+    /// @param              recipient ["address", "uint160", "bytes20", "int160"]
+    /// @param              amount ["uint256", "bytes32", "int256"]
+    function transferFrom(address sender, address recipient, uint256 amount) public returns (bool) {
+        require(sender != address(0), "ERC20: transfer from the zero address");
+        require(recipient != address(0), "ERC20: transfer to the zero address");
+
+        _transfer(sender, recipient, amount);
+        _approve(sender, msg.sender, allowance[sender][msg.sender] - amount);
+        return true;
+    }
+
+    /// @custom:selector    0x3bed33ce
+    /// @custom:signature   increaseAllowance(address spender, uint256 addedValue) public returns (bool)
+    /// @param              spender ["address", "uint160", "bytes20", "int160"]
+    /// @param              addedValue ["uint256", "bytes32", "int256"]
+    function increaseAllowance(address spender, uint256 addedValue) public returns (bool) {
+        require(spender != address(0), "ERC20: approve to the zero address");
+
+        allowance[msg.sender][spender] += addedValue;
+        emit Approval(msg.sender, spender, allowance[msg.sender][spender]);
+        return true;
+    }
+
+    /// @custom:selector    0x23b872dd
+    /// @custom:signature   decreaseAllowance(address spender, uint256 subtractedValue) public returns (bool)
+    /// @param              spender ["address", "uint160", "bytes20", "int160"]
+    /// @param              subtractedValue ["uint256", "bytes32", "int256"]
+    function decreaseAllowance(address spender, uint256 subtractedValue) public returns (bool) {
+        require(spender != address(0), "ERC20: approve to the zero address");
+
+        uint256 currentAllowance = allowance[msg.sender][spender];
+        require(currentAllowance >= subtractedValue, "ERC20: decreased allowance below zero");
+        unchecked {
+            allowance[msg.sender][spender] = currentAllowance - subtractedValue;
+        }
+
+        emit Approval(msg.sender, spender, allowance[msg.sender][spender]);
+        return true;
+    }
+
+    /// @custom:selector    0x3bed33ce
+    /// @custom:signature   mint(uint256 amount) public
+    /// @param              amount ["uint256", "bytes32", "int256"]
+    function mint(uint256 amount) public {
+        require(msg.sender == owner, "Ownable: caller is not the owner");
+        _mint(owner, amount);
+    }
+
+    /// @custom:selector    0x3bed33ce
+    /// @custom:signature   burn(uint256 amount) public
+    /// @param              amount ["uint256", "bytes32", "int256"]
+    function burn(uint256 amount) public {
+        require(msg.sender == owner, "Ownable: caller is not the owner");
+        _burn(msg.sender, amount);
+    }
+
+    /// @dev Transfers tokens from one address to another
+    function _transfer(address sender, address recipient, uint256 amount) internal {
+        require(sender != address(0), "ERC20: transfer from the zero address");
+        require(recipient != address(0), "ERC20: transfer to the zero address");
+
+        uint256 senderBalance = balances[sender];
+        require(senderBalance >= amount, "ERC20: transfer amount exceeds balance");
+        unchecked {
+            balances[sender] = senderBalance - amount;
+        }
+        balances[recipient] += amount;
+
+        emit Transfer(sender, recipient, amount);
+    }
+
+    /// @dev Mints new tokens and assigns them to an account
+    function _mint(address account, uint256 amount) internal {
+        require(account != address(0), "ERC20: mint to the zero address");
+
+        totalSupply += amount;
+        balances[account] += amount;
+        emit Transfer(address(0), account, amount);
+    }
+
+    /// @dev Burns tokens from an account
+    function _

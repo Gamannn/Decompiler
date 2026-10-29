@@ -1,0 +1,28 @@
+{
+ "id": "b05_contract_158",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract InvestContract {\n    using SafeMath for uint;\n    mapping(address => uint) public balance;\n    mapping(address => uint) public time;\n    mapping(address => uint) public percentWithdraw;\n    mapping(address => uint) public allPercentWithdraw;\n    uint public stepTime = 1 hours;\n    uint public countOfInvestors = 0;\n    address public ownerAddress;\n    uint constant public payoutAmount = 100000000000000000;\n    uint constant public percentRate = 100;\n    event InvestEvent(address investor, uint value);\n    event WithdrawEvent(address investor, uint value);\n    modifier isHuman() {\n        address _addr = msg.sender;\n        uint256 _codeLength;\n\n        assembly {_codeLength := extcodesize(_addr)}\n        require(_codeLength == 0, \"sorry humans only\");\n        require(tx.origin == msg.sender, \"no smart contracts allowed\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    invest();\n}\n\nfunction invest() private {\n    if(msg.value > 0){\n        if(balance[msg.sender] == 0){\n            countOfInvestors++;\n        }\n        if(balance[msg.sender] > 0 && now > time[msg.sender].add(stepTime)){\n            withdraw();\n            percentWithdraw[msg.sender] = 0;\n        }\n        balance[msg.sender] = balance[msg.sender].add(msg.value);\n        time[msg.sender] = now;\n        ownerAddress.transfer(msg.value.mul(payoutAmount).div(100));\n        emit InvestEvent(msg.sender, msg.value);\n    }else{\n        withdraw();\n    }\n}\n\nfunction withdraw() private {\n    uint amount = payoutAmount.mul(percentWithdraw[msg.sender]).mul(balance[msg.sender]).div(percentRate).div(100);\n    msg.sender.transfer(amount);\n    emit WithdrawEvent(msg.sender, amount);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "percentWithdraw(address)",
+  "time(address)",
+  "percentRate()",
+  "ownerAddress()",
+  "balance(address)",
+  "countOfInvestors()",
+  "stepTime()",
+  "allPercentWithdraw(address)",
+  "payoutAmount()"
+ ],
+ "n_functions": 1,
+ "seconds": 22.9,
+ "n_calls": 2
+}

@@ -1,0 +1,101 @@
+{
+ "id": "b04_contract_134",
+ "skeleton": "pragma solidity ^0.5.11;\n\ncontract TGXP {\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    address payable public owner;\n    address public _freeze;\n    bool public paused = false;\n    uint256 public totalSupply;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    mapping (address => uint256) public freezeOf;\n    event Transfer( address indexed from, address indexed to, uint value);\n    event Approval( address indexed owner, address indexed spender, uint value);\n    event Burn(address indexed from, uint256 value);\n    event Freeze(address indexed from, uint256 value);\n    event Unfreeze(address indexed from, uint256 value);\n    event Pause(address indexed from);\n    event Unpause(address indexed from);\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function() external payable {\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public\nreturns (bool success) {\n    require(!paused,\"contract is paused\");\n    require(_value > 0);\n    allowance[msg.sender][_spender] = _value;\n    emit Approval(msg.sender,_spender,_value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    require(!paused,\"contract is paused\");\n    require(_to != address(0), \"ERC20: transfer from the zero address\");\n    require(_to == msg.sender);\n    require(_value >0);\n    require(balanceOf[_from] >= _value,\"the balance of from address not enough\");\n    require(balanceOf[_to] + _value >= balanceOf[_to]);\n    require(_value <= allowance[_from][msg.sender], \"from allowance not enough\");\n    balanceOf[_from] = sub(balanceOf[_from], _value);\n    balanceOf[_to] = add(balanceOf[_to], _value);\n    allowance[_from][msg.sender] = sub(allowance[_from][msg.sender], _value);\n    emit Transfer(_from, _to, _value);\n    return true;\n}\n\nfunction sub(uint256 a, uint256 b) internal returns (uint256) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction add(uint256 a, uint256 b) internal returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n}\n"
+  },
+  {
+   "sig": "freeze(address,uint256)",
+   "sigs": [
+    "freeze(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function freeze(address _address, uint256 _value) public returns (bool success) {\n    require(!paused,\"contract is paused\");\n    require(msg.sender == owner|| msg.sender == _freeze,\"no permission\");\n    require(balanceOf[_address] >= _value,\"address balance not enough\");\n    require(_value >0);\n    balanceOf[_address] = sub(balanceOf[_address], _value);\n    freezeOf[_address] = add(freezeOf[_address], _value);\n    emit Freeze(_address, _value);\n    return true;\n}\n\nfunction sub(uint256 a, uint256 b) internal returns (uint256) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction add(uint256 a, uint256 b) internal returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n}\n"
+  },
+  {
+   "sig": "withdrawEther(uint256)",
+   "sigs": [
+    "withdrawEther(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawEther(uint256 amount) public {\n    require(msg.sender == owner,\"no permission\");\n    owner.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "unpause()",
+   "sigs": [
+    "unpause()"
+   ],
+   "ok": true,
+   "solidity": "function unpause() public{\n    require(msg.sender == owner|| msg.sender == _freeze,\"no permission\");\n    paused = false;\n    emit Unpause(msg.sender);\n}\n"
+  },
+  {
+   "sig": "burn(uint256)",
+   "sigs": [
+    "burn(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burn(uint256 _value) public returns (bool success) {\n    require(!paused,\"contract is paused\");\n    require(balanceOf[msg.sender] >= _value,\"balance not enough\");\n    require(_value >0);\n    balanceOf[msg.sender] = sub(balanceOf[msg.sender], _value);\n    totalSupply = sub(totalSupply,_value);\n    emit Burn(msg.sender, _value);\n    return true;\n}\n\nfunction sub(uint256 a, uint256 b) internal returns (uint256) {\n    assert(b <= a);\n    return a - b;\n}\n"
+  },
+  {
+   "sig": "unfreeze(address,uint256)",
+   "sigs": [
+    "unfreeze(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function unfreeze(address _address, uint256 _value) public returns (bool success) {\n    require(!paused,\"contract is paused\");\n    require(msg.sender == owner|| msg.sender == _freeze,\"no permission\");\n    require(freezeOf[_address] >= _value,\"freeze balance not enough\");\n    require(_value >0);\n    freezeOf[_address] = sub(freezeOf[_address], _value);\n    balanceOf[_address] = add(balanceOf[_address], _value);\n    emit Unfreeze(_address, _value);\n    return true;\n}\n\nfunction sub(uint256 a, uint256 b) internal returns (uint256) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction add(uint256 a, uint256 b) internal returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n}\n"
+  },
+  {
+   "sig": "pause()",
+   "sigs": [
+    "pause()"
+   ],
+   "ok": true,
+   "solidity": "function pause() public{\n    require(msg.sender == owner|| msg.sender == _freeze,\"no permission\");\n    paused = true;\n    emit Pause(msg.sender);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool success)  {\n    require(!paused,\"contract is paused\");\n    require(_to != address(0), \"ERC20: transfer from the zero address\");\n    require(_value >0);\n    require(balanceOf[msg.sender] > _value,\"balance not enouth\");\n    require(balanceOf[_to] + _value > balanceOf[_to]);\n    balanceOf[msg.sender] = sub(balanceOf[msg.sender], _value);\n    balanceOf[_to] = add(balanceOf[_to], _value);\n    emit Transfer(msg.sender, _to, _value);\n    return true;\n}\n\nfunction sub(uint256 a, uint256 b) internal returns (uint256) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction add(uint256 a, uint256 b) internal returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "paused()",
+  "_freeze()",
+  "balanceOf(address)",
+  "owner()",
+  "symbol()",
+  "freezeOf(address)",
+  "allowance(address,address)"
+ ],
+ "n_functions": 10,
+ "seconds": 0.0,
+ "n_calls": 10
+}

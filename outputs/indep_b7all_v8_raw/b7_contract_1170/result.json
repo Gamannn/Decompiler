@@ -1,0 +1,218 @@
+{
+ "id": "b7_contract_1170",
+ "skeleton": "```solidity\npragma solidity ^0.4.11;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal constant returns (uint256) {\n        uint256 c = a * b;\n        assert(a == 0 || c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal constant returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal constant returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal constant returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract StandardToken is owned, Token {\n\n    using SafeMath for uint256;\n\n    mapping (address => uint256) balances;\n\n    mapping (address => mapping (address => uint256)) allowed;\n\n    uint256 public totalSupply;\n\n    function balanceOf(address _owner) constant returns (uint256 balance) {\n        return balances[_owner];\n    }\n\n    function transfer(address _to, uint256 _value) returns (bool success) {\n\n        if (balances[msg.sender] >= _value && balances[_to].add(_value) > balances[_to]) {\n            balances[msg.sender] = balances[msg.sender].sub(_value);\n            balances[_to] = balances[_to].add(_value);\n            Transfer(msg.sender, _to, _value);\n            return true;\n        } else { return false; }\n    }\n\n    function transferFrom(address _from, address _to, uint256 _value) returns (bool success) {\n\n        if (balances[_from] >= _value && allowed[_from][msg.sender].add(_value) > allowed[_from][msg.sender] &&\n            balances[_to].add(_value) > balances[_to]) {\n            balances[_to] = balances[_to].add(_value);\n            balances[_from] = balances[_from].sub(_value);\n            allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n            Transfer(_from, _to, _value);\n            return true;\n        } else { return false; }\n    }\n\n    function approve(address _spender, uint256 _value) returns (bool success) {\n        allowed[msg.sender][_spender] = _value;\n        Approval(msg.sender, _spender, _value);\n        return true;\n    }\n\n    function allowance(address _owner, address _spender) constant returns (uint256 remaining) {\n      return allowed[_owner][_spender];\n    }\n\n    function issueTokens(address _to, uint256 _amount) onlyOwner returns (bool success) {\n        require((_to != 0x0) && (_amount > 0));\n        balances[_to] = balances[_to].add(_amount);\n        totalSupply = totalSupply.add(_amount);\n        IssueTokens(_to, _amount);\n        return true;\n    }\n\n    function destroyTokens(address _to, uint256 _amount) onlyOwner returns (bool success) {\n        require((_to != 0x0) && (_amount > 0));\n        balances[_to] = balances[_to].sub(_amount);\n        totalSupply = totalSupply.sub(_amount);\n        DestroyTokens(_to, _amount);\n        return true;\n    }\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n\n    event IssueTokens(address indexed to, uint256 amount);\n\n    event DestroyTokens(address indexed from, uint256 amount);\n}\n\ncontract owned {\n    address public owner;\n    address public proposedOwner;\n    bool public finalized;\n    bool public paused;\n    uint256 public endTime;\n    uint256 public pausedTime;\n    uint256 public tokensPerKEther;\n    uint256 public phase1AccountTokensMax;\n    address public wallet;\n    StandardToken public tokenContract;\n    Trustee public trusteeContract;\n    uint256 public totalTokensSold;\n    uint256 public totalPresaleBonus;\n    uint256 public totalPresaleBase;\n    mapping (address => uint8) public whitelist;\n    string public constant TOKEN_NAME = \"Simple Token\";\n    string public constant TOKEN_SYMBOL = \"ST\";\n    uint8 public constant TOKEN_DECIMALS = 18;\n    uint256 public constant TOKENS_MAX = 1000000000 * (10 ** uint256(TOKEN_DECIMALS));\n    uint256 public constant TOKENS_SALE = 800000000 * (10 ** uint256(TOKEN_DECIMALS));\n    uint256 public constant TOKENS_ADVISORS = 10000000 * (10 ** uint256(TOKEN_DECIMALS));\n    uint256 public constant TOKENS_FOUNDERS = 10000000 * (10 ** uint256(TOKEN_DECIMALS));\n    uint256 public constant TOKENS_EARLY_BACKERS = 10000000 * (10 ** uint256(TOKEN_DECIMALS));\n    uint256 public constant TOKENS_ACCELERATOR = 10000000 * (10 ** uint256(TOKEN_DECIMALS));\n    uint256 public constant TOKENS_FUTURE = 10000000 * (10 ** uint256(TOKEN_DECIMALS));\n    uint256 public constant CONTRIBUTION_MIN = 1 ether;\n    uint256 public constant CONTRIBUTION_MAX = 100 ether;\n    uint256 public constant TOKENS_PER_KETHER = 1000000;\n    uint256 public constant PURCHASE_DIVIDER = 1000;\n    uint256 public constant PHASE1_START_TIME = 1510732800;\n    uint256 public constant PHASE2_START_TIME = 1511596800;\n    uint256 public constant END_TIME = 1513324800;\n    uint256 public constant DECIMALSFACTOR = 10 ** 18;\n    uint256 public constant PHASE1_ACCOUNT_TOKENS_MAX = 100000000 * (10 ** uint256(TOKEN_DECIMALS));\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier onlyProposedOwner() {\n        require(msg.sender == proposedOwner);\n        _;\n    }\n    modifier onlyFinalized() {\n        require(final\n",
+ "functions": [
+  {
+   "sig": "TOKENS_ADVISORS()+TOKENS_FOUNDERS()+fallback()",
+   "sigs": [
+    "TOKENS_ADVISORS()",
+    "TOKENS_FOUNDERS()",
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function TOKENS_ADVISORS() external constant returns (uint256) {\n    return TOKENS_ADVISORS;\n}\n\nfunction TOKENS_FOUNDERS() external constant returns (uint256) {\n    return TOKENS_FOUNDERS;\n}\n\nfunction () payable {\n    require(!paused);\n    require((currentTime() < PHASE1_START_TIME) || ((currentTime() >= PHASE1_START_TIME) && (currentTime() < END_TIME)));\n    buyTokens();\n}\n"
+  },
+  {
+   "sig": "PHASE1_START_TIME()+setTokensPerKEther(uint256)+PURCHASE_DIVIDER()",
+   "sigs": [
+    "PHASE1_START_TIME()",
+    "setTokensPerKEther(uint256)",
+    "PURCHASE_DIVIDER()"
+   ],
+   "ok": true,
+   "solidity": "function PHASE1_START_TIME() external constant returns (uint256) {\n    return PHASE1_START_TIME;\n}\n\nfunction setTokensPerKEther(uint256 _tokensPerKEther) onlyOwner returns (bool success) {\n    require(!paused);\n    require(currentTime() < PHASE1_START_TIME);\n    require(_tokensPerKEther >= TOKENS_PER_KETHER);\n    require(_tokensPerKEther > 0);\n    tokensPerKEther = _tokensPerKEther;\n    TokensPerKEtherUpdated(tokensPerKEther);\n    return true;\n}\n\nfunction PURCHASE_DIVIDER() external constant returns (uint256) {\n    return PURCHASE_DIVIDER;\n}\n"
+  },
+  {
+   "sig": "TOKEN_NAME()+CONTRIBUTION_MAX()+TOKENS_ACCELERATOR()+totalPresaleBonus()",
+   "sigs": [
+    "TOKEN_NAME()",
+    "CONTRIBUTION_MAX()",
+    "TOKENS_ACCELERATOR()",
+    "totalPresaleBonus()"
+   ],
+   "ok": true,
+   "solidity": "function TOKEN_NAME() external constant returns (string name) {\n    return TOKEN_NAME;\n}\n\nfunction CONTRIBUTION_MAX() external constant returns (uint256 maxWei) {\n    return CONTRIBUTION_MAX;\n}\n\nfunction TOKENS_ACCELERATOR() external constant returns (uint256 acceleratorTokens) {\n    return TOKENS_ACCELERATOR;\n}\n\nfunction totalPresaleBonus() external constant returns (uint256 bonusTokens) {\n    return totalPresaleBonus;\n}\n"
+  },
+  {
+   "sig": "TOKEN_SYMBOL()",
+   "sigs": [
+    "TOKEN_SYMBOL()"
+   ],
+   "ok": true,
+   "solidity": "function TOKEN_SYMBOL() external constant returns (string symbol) {\n    return TOKEN_SYMBOL;\n}\n"
+  },
+  {
+   "sig": "setAdminAddress(address)",
+   "sigs": [
+    "setAdminAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function setAdminAddress(address _adminAddress) onlyOwner returns (bool success) {\n    require(_adminAddress != owner);\n    require(_adminAddress != address(this));\n    require(!isContract(_adminAddress));\n\n    adminAddress = _adminAddress;\n    AdminAddressSet(_adminAddress);\n    return true;\n}\n\nfunction isContract(address _addr) constant internal returns (bool is_contract) {\n    uint length;\n    assembly {\n\n        length := extcodesize(_addr)\n    }\n    return (length>0);\n}\n"
+  },
+  {
+   "sig": "endTime()+TOKENS_SALE()+PHASE2_START_TIME()+END_TIME()",
+   "sigs": [
+    "endTime()",
+    "TOKENS_SALE()",
+    "PHASE2_START_TIME()",
+    "END_TIME()"
+   ],
+   "ok": true,
+   "solidity": "function endTime() external constant returns (uint256) {\n    return endTime;\n}\n\nfunction TOKENS_SALE() external constant returns (uint256) {\n    return TOKENS_SALE;\n}\n\nfunction PHASE2_START_TIME() external constant returns (uint256) {\n    return PHASE2_START_TIME;\n}\n\nfunction END_TIME() external constant returns (uint256) {\n    return END_TIME;\n}\n"
+  },
+  {
+   "sig": "unpause()",
+   "sigs": [
+    "unpause()"
+   ],
+   "ok": true,
+   "solidity": "function unpause() external onlyProposedOwner {\n    require(paused);\n    uint256 elapsedTime = now.sub(endTime);\n    if (elapsedTime > 17 days) {\n        if (pausedTime < 17 days) {\n            pausedTime = pausedTime.add(17 days.sub(elapsedTime));\n        } else {\n            pausedTime = pausedTime.add(elapsedTime);\n        }\n    } else {\n        pausedTime = 0;\n    }\n    super.unpause();\n}\n"
+  },
+  {
+   "sig": "finalize()",
+   "sigs": [
+    "finalize()"
+   ],
+   "ok": true,
+   "solidity": "function finalize() onlyProposedOwner returns (bool success) {\n    return doFinalize();\n}\n\nfunction doFinalize() internal returns (bool success) {\n    require(paused);\n    finalized = true;\n    Finalized();\n    return true;\n}\n"
+  },
+  {
+   "sig": "updateWhitelist(address,uint8)",
+   "sigs": [
+    "updateWhitelist(address,uint8)"
+   ],
+   "ok": true,
+   "solidity": "function updateWhitelist(address _beneficiary, uint8 _whitelistValue) onlyOwner returns (bool success) {\n    require(_beneficiary != 0x0);\n    require(_whitelistValue <= 2);\n    require(!isSaleActive());\n    whitelist[_beneficiary] = _whitelistValue;\n    Whitelisted(_beneficiary, _whitelistValue);\n    return true;\n}\n\nfunction isSaleActive() internal constant returns (bool saleIsOpen) {\n    if ((totalTokensSold < TOKENS_SALE) && (!paused) && (currentTime() >= PHASE1_START_TIME) && (currentTime() < END_TIME)) {\n        return true;\n    }\n    return false;\n}\n"
+  },
+  {
+   "sig": "wallet()+tokenContract()+TOKEN_DECIMALS()+paused()+totalTokensSold()",
+   "sigs": [
+    "wallet()",
+    "tokenContract()",
+    "TOKEN_DECIMALS()",
+    "paused()",
+    "totalTokensSold()"
+   ],
+   "ok": true,
+   "solidity": "function wallet() external constant returns (address) {\n    return wallet;\n}\n\nfunction tokenContract() external constant returns (StandardToken) {\n    return tokenContract;\n}\n\nfunction TOKEN_DECIMALS() external constant returns (uint8) {\n    return TOKEN_DECIMALS;\n}\n\nfunction paused() external constant returns (bool currentlyPaused) {\n    return paused;\n}\n\nfunction totalTokensSold() external constant returns (uint256) {\n    return totalTokensSold;\n}\n"
+  },
+  {
+   "sig": "setPhase1AccountTokensMax(uint256)+TOKENS_EARLY_BACKERS()",
+   "sigs": [
+    "setPhase1AccountTokensMax(uint256)",
+    "TOKENS_EARLY_BACKERS()"
+   ],
+   "ok": true,
+   "solidity": "function setPhase1AccountTokensMax(uint256 _phase1AccountTokensMax) onlyOwner returns (bool success) {\n    require(!paused);\n    require(currentTime() < PHASE1_START_TIME);\n    require(_phase1AccountTokensMax > 0);\n    phase1AccountTokensMax = _phase1AccountTokensMax;\n    Phase1AccountTokensMaxSet(phase1AccountTokensMax);\n    return true;\n}\n\nfunction Phase1AccountTokensMaxSet(uint256 _phase1AccountTokensMax) external constant returns (uint256) {_phase1AccountTokensMax; throw;}\n\nfunction TOKENS_EARLY_BACKERS() external constant returns (uint256) {return TOKENS_EARLY_BACKERS;}\n"
+  },
+  {
+   "sig": "addPresale(address,uint256,uint256)",
+   "sigs": [
+    "addPresale(address,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function addPresale(address _presale, uint256 _base, uint256 _bonus) onlyOwner returns (bool success) {\n    require(!paused);\n    require(currentTime() < PHASE1_START_TIME);\n    require(totalTokensSold <= PHASE1_ACCOUNT_TOKENS_MAX);\n    require(_presale != 0x0);\n    require(_base > 0);\n    require(_bonus < _base);\n    totalTokensSold = totalTokensSold.add(_base);\n    require(totalTokensSold <= PHASE1_ACCOUNT_TOKENS_MAX);\n    require(tokenContract.balanceOf(this) >= _base);\n    totalPresaleBase = totalPresaleBase.add(_base);\n    totalPresaleBonus = totalPresaleBonus.add(_bonus);\n    require(tokenContract.transfer(_presale, _base));\n    require(trusteeContract.createPresale(_presale, _base, _bonus, 0));\n    PresaleAdded(_presale, _base, _bonus);\n    return true;\n}\n"
+  },
+  {
+   "sig": "setOpsAddress(address)",
+   "sigs": [
+    "setOpsAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function setOpsAddress(address _opsAddress) onlyOwner returns (bool success) {\n    require(owner != _opsAddress);\n    require(_opsAddress != address(this));\n    require(!isContract(_opsAddress));\n\n    opsAddress = _opsAddress;\n    SetOpsAddress(_opsAddress);\n    return true;\n}\n\nfunction isContract(address _addr) constant internal returns (bool) {\n    uint256 length;\n    assembly {\n\n        length := extcodesize(_addr)\n    }\n    return (length>0);\n}\n\nevent SetOpsAddress(address indexed newOpsAddress);\n"
+  },
+  {
+   "sig": "reclaimTokens(uint256)",
+   "sigs": [
+    "reclaimTokens(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function reclaimTokens(uint256 _tokensAmount) external onlyFinalized returns (bool success) {\n    require(verifyClaimer(msg.sender));\n    var balance = tokenContract.balanceOf(this);\n    require(balance >= _tokensAmount);\n    var issuedTo = tokenContract.owner();\n    require(issuedTo != 0x0);\n    require(tokenContract.transfer(issuedTo, _tokensAmount));\n    ReclaimTokens(_tokensAmount);\n    return true;\n}\n\nfunction verifyClaimer(address _claimer) private constant returns (bool success) {\n    return ((_claimer != 0x0) && (_claimer == owner));\n}\n"
+  },
+  {
+   "sig": "initialize()",
+   "sigs": [
+    "initialize()"
+   ],
+   "ok": true,
+   "solidity": "function initialize() onlyOwner returns (bool success) {\n    require(totalTokensSold == 0);\n    require(totalPresaleBonus == 0);\n    require(totalPresaleBase == 0);\n    require(trusteeContract.balanceOf(this) == TOKENS_ADVISORS);\n    require(tokenContract.balanceOf(this) < TOKENS_SALE);\n    Initialize();\n    return true;\n}\n"
+  },
+  {
+   "sig": "pause()",
+   "sigs": [
+    "pause()"
+   ],
+   "ok": true,
+   "solidity": "function pause() external {\n    require(pausedTime() == 0);\n    require(!paused);\n    require(!finalized());\n    pausedTime = now;\n    Paused();\n}\n"
+  },
+  {
+   "sig": "DECIMALSFACTOR()+owner()+opsAddress()",
+   "sigs": [
+    "DECIMALSFACTOR()",
+    "owner()",
+    "opsAddress()"
+   ],
+   "ok": true,
+   "solidity": "function DECIMALSFACTOR() external constant returns (uint256) {\n    return DECIMALSFACTOR;\n}\n\nfunction owner() external constant returns (address) {\n    return owner;\n}\n\nfunction opsAddress() external constant returns (address) {\n    return opsAddress;\n}\n"
+  },
+  {
+   "sig": "burnUnsoldTokens()",
+   "sigs": [
+    "burnUnsoldTokens()"
+   ],
+   "ok": true,
+   "solidity": "function burnUnsoldTokens() external onlyFinalized returns (bool success) {\n    require(isAuthorized(msg.sender));\n\n    uint256 unsoldTokens = tokenContract.balanceOf(this);\n    require(trusteeContract.destroyTokens(this, unsoldTokens));\n    BurnUnsoldTokens(unsoldTokens);\n    return true;\n}\n"
+  },
+  {
+   "sig": "changeWallet(address)",
+   "sigs": [
+    "changeWallet(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeWallet(address newWallet) onlyOwner returns (bool success) {\n    require(newWallet != 0x0);\n    require(newWallet != address(this));\n    require(wallet != newWallet);\n    require(trusteeContract != newWallet);\n    wallet = newWallet;\n    WalletChanged(newWallet);\n    return true;\n}\n"
+  },
+  {
+   "sig": "whitelist(address)+totalPresaleBase()+tokensPerKEther()+TOKENS_MAX()+PHASE1_ACCOUNT_TOKENS_MAX()+pausedTime()+finalized()+CONTRIBUTION_MIN()",
+   "sigs": [
+    "whitelist(address)",
+    "totalPresaleBase()",
+    "tokensPerKEther()",
+    "TOKENS_MAX()",
+    "PHASE1_ACCOUNT_TOKENS_MAX()",
+    "pausedTime()",
+    "finalized()",
+    "CONTRIBUTION_MIN()"
+   ],
+   "ok": true,
+   "solidity": "function whitelist(address _beneficiary) external constant returns (uint8) {\n    return whitelist[_beneficiary];\n}\n\nfunction totalPresaleBase() external constant returns (uint256) {\n    return totalPresaleBase;\n}\n\nfunction tokensPerKEther() external constant returns (uint256) {\n    return tokensPerKEther;\n}\n\nfunction TOKENS_MAX() external constant returns (uint256) {\n    return TOKENS_MAX;\n}\n\nfunction PHASE1_ACCOUNT_TOKENS_MAX() external constant returns (uint256) {\n    return PHASE1_ACCOUNT_TOKENS_MAX;\n}\n\nfunction pausedTime() external constant returns (uint256) {\n    return pausedTime;\n}\n\nfunction finalized() external constant returns (bool) {\n    return finalized;\n}\n\nfunction CONTRIBUTION_MIN() external constant returns (uint256) {\n    return CONTRIBUTION_MIN;\n}\n"
+  },
+  {
+   "sig": "trusteeContract()+initiateOwnershipTransfer(address)+buyTokens()+proposedOwner()+currentTime()",
+   "sigs": [
+    "trusteeContract()",
+    "initiateOwnershipTransfer(address)",
+    "buyTokens()",
+    "proposedOwner()",
+    "currentTime()"
+   ],
+   "ok": true,
+   "solidity": "```solidity\nfunction trusteeContract() external constant returns (Trustee) {\n    return trusteeContract;\n}\n\nfunction initiateOwnershipTransfer(address newOwner) onlyOwner returns (bool success) {\n    proposedOwner = newOwner;\n    OwnershipTransferred(owner, newOwner);\n    return true;\n}\n\nfunction buyTokens() payable returns (bool success) {\n    require(!paused);\n    require((currentTime() < endTime) && (totalTokensSold < TOKENS_SALE));\n\n    uint256 bonus = 0;\n    uint256 kethers = msg.value.div(1000);\n    uint256 tokens = 0;\n    uint256 accountTokens = 0;\n    uint256 accountTokensLeft = 0;\n    uint256 accountTokensUsed = 0;\n    uint256 accountTokensRemaining = 0;\n    uint256 accountTokensAvailable = 0;\n    uint256 accountTokensBonus = 0;\n    uint256 accountTokensBonusLeft = 0;\n    uint256 accountTokensBonusUsed = 0;\n    uint256 accountTokensBonusRemaining = 0;\n    uint256 accountTokensBonusAvailable = 0;\n    uint256 accountTokensBonusAmount = 0;\n    uint256 accountTokensBonusAmountLeft = 0;\n    uint256 accountTokensBonusAmountUsed = 0;\n    uint256 accountTokensBonusAmountRemaining = 0;\n    uint256 accountTokensBonusAmountAvailable = 0;\n    uint256 accountTokensBonusAmountUsedLeft = 0;\n    uint256 accountTokensBonusAmountUsedRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRight = 0;\n    uint256 accountTokensBonusAmountUsedLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeftRightLeft\n"
+  },
+  {
+   "sig": "completeOwnershipTransfer()+phase1AccountTokensMax()+TOKENS_PER_KETHER()+TOKENS_FUTURE()+adminAddress()",
+   "sigs": [
+    "completeOwnershipTransfer()",
+    "phase1AccountTokensMax()",
+    "TOKENS_PER_KETHER()",
+    "TOKENS_FUTURE()",
+    "adminAddress()"
+   ],
+   "ok": true,
+   "solidity": "function completeOwnershipTransfer() onlyProposedOwner returns (bool success) {\n    owner = proposedOwner;\n    delete proposedOwner;\n    OwnershipTransferred(owner, proposedOwner);\n    return true;\n}\n\nfunction phase1AccountTokensMax() constant external returns (uint256) {\n    return phase1AccountTokensMax;\n}\n\nfunction TOKENS_PER_KETHER() constant external returns (uint256) {\n    return TOKENS_PER_KETHER;\n}\n\nfunction TOKENS_FUTURE() constant external returns (uint256) {\n    return TOKENS_FUTURE;\n}\n\nfunction adminAddress() constant external returns (address) {\n    return adminAddress;\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 54,
+ "seconds": 317.0,
+ "n_calls": 23
+}

@@ -1,0 +1,117 @@
+{
+ "id": "b7_contract_1073",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Token {\n    using SafeMath for uint256;\n    address public owner;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    uint256 public totalSupply;\n    mapping(address => uint256) public balanceOf;\n    mapping(address => mapping(address => uint256)) public allowance;\n    mapping(address => uint256) public lock;\n    mapping(address => bool) public freezeIn;\n    mapping(address => bool) public freezeOut;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n    event Burn(address indexed burner, uint256 value);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool success) {\n    require((_value == 0) || (allowance[msg.sender][_spender] == 0));\n\n    allowance[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    require(_value < allowance[_from][msg.sender]);\n    allowance[_from][msg.sender] = allowance[_from][msg.sender].sub(_value);\n    _transfer(_from, _to, _value);\n    return true;\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n    require(_to != 0x0);\n    require(balanceOf[_from] >= _value);\n    require(now >= lock[_from]);\n    require(!freezeIn[_from]);\n    require(!freezeOut[_to]);\n    balanceOf[_from] = balanceOf[_from].sub(_value);\n    balanceOf[_to] = balanceOf[_to].add(_value);\n    emit Transfer(_from, _to, _value);\n}\n"
+  },
+  {
+   "sig": "withdrawEther(uint256)",
+   "sigs": [
+    "withdrawEther(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawEther(uint256 amount) external onlyOwner {\n    owner.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "setLock(address[],uint256[])",
+   "sigs": [
+    "setLock(address[],uint256[])"
+   ],
+   "ok": true,
+   "solidity": "function setLock(address[] _addrs, uint256[] _locks) external onlyOwner {\n    require(_addrs.length == _locks.length);\n\n    for (uint i = 0; i < _addrs.length; i++) {\n        lock[_addrs[i]] = _locks[i];\n    }\n}\n"
+  },
+  {
+   "sig": "setFreezeOut(address[],bool)",
+   "sigs": [
+    "setFreezeOut(address[],bool)"
+   ],
+   "ok": true,
+   "solidity": "function setFreezeOut(address[] addresses, bool freeze) onlyOwner public {\n    for (uint i = 0; i < addresses.length; i++) {\n        freezeOut[addresses[i]] = freeze;\n    }\n    emit FreezeOutEvent(addresses, freeze);\n}\n"
+  },
+  {
+   "sig": "burn(uint256)",
+   "sigs": [
+    "burn(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burn(uint256 _value) public {\n    balanceOf[msg.sender] = balanceOf[msg.sender].sub(_value);\n    totalSupply = totalSupply.sub(_value);\n    Burn(msg.sender, _value);\n}\n"
+  },
+  {
+   "sig": "setNameSymbol(string,string)",
+   "sigs": [
+    "setNameSymbol(string,string)"
+   ],
+   "ok": true,
+   "solidity": "function setNameSymbol(string _name, string _symbol) public onlyOwner {\n    name = _name;\n    symbol = _symbol;\n}\n"
+  },
+  {
+   "sig": "mint(uint256)",
+   "sigs": [
+    "mint(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function mint(uint256 _amount) onlyOwner public {\n    balanceOf[owner] = balanceOf[owner].add(_amount);\n    totalSupply = totalSupply.add(_amount);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool success) {\n    _transfer(msg.sender, _to, _value);\n    return true;\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n    require(_to != 0x0);\n\n    require(balanceOf[_from] >= _value);\n\n    require(now >= lock[_from]);\n\n    require(!freezeIn[msg.sender]);\n    require(!freezeOut[_to]);\n\n    balanceOf[_from] = balanceOf[_from].sub(_value);\n    balanceOf[_to] = balanceOf[_to].add(_value);\n    Transfer(_from, _to, _value);\n}\n"
+  },
+  {
+   "sig": "setFreezeIn(address[],bool)",
+   "sigs": [
+    "setFreezeIn(address[],bool)"
+   ],
+   "ok": true,
+   "solidity": "function setFreezeIn(address[] _addrs, bool _freeze) public onlyOwner {\n    for (uint i = 0; i < _addrs.length; i++) {\n        freezeIn[_addrs[i]] = _freeze;\n    }\n    emit FreezeIn(_addrs, _freeze);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) onlyOwner public {\n    owner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "balanceOf(address)",
+  "owner()",
+  "symbol()",
+  "freezeIn(address)",
+  "freezeOut(address)",
+  "allowance(address,address)",
+  "lock(address)"
+ ],
+ "n_functions": 12,
+ "seconds": 48.4,
+ "n_calls": 13
+}

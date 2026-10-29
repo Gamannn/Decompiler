@@ -1,0 +1,66 @@
+{
+ "id": "b04_contract_190",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n  function mul(uint256 _a, uint256 _b) internal pure returns (uint256 c) {\n\n    if (_a == 0) {\n      return 0;\n    }\n\n    c = _a * _b;\n    assert(c / _a == _b);\n    return c;\n  }\n\n  function div(uint256 _a, uint256 _b) internal pure returns (uint256) {\n\n    return _a / _b;\n  }\n\n  function sub(uint256 _a, uint256 _b) internal pure returns (uint256) {\n    assert(_b <= _a);\n    return _a - _b;\n  }\n\n  function add(uint256 _a, uint256 _b) internal pure returns (uint256 c) {\n    c = _a + _b;\n    assert(c >= _a);\n    return c;\n  }\n}\n\ncontract ZIXToken {\n    using SafeMath for uint256;\n    mapping(address => uint256) balances;\n    uint256 public totalSupply;\n    mapping (address => mapping (address => uint256)) internal allowed;\n    address public owner;\n    string public constant name = \"ZEX\";\n    string public constant symbol = \"ZIX\";\n    uint8 public constant decimals = 4;\n    uint256 public constant INITIAL_SUPPLY = 1000000000000000000000000000;\n    uint256 public constant FREE_SUPPLY = 1000000000000000000000000000;\n    uint256 public nextFreeCount = 0;\n    mapping (address => bool) private freeAddresses;\n    uint256 public constant safeWithdrawal = 100000000000000000000000000;\n    uint256 public constant decr = 0;\n    event Approval(\n      address indexed owner,\n      address indexed spender,\n      uint256 value\n    );\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event OwnershipRenounced(address indexed previousOwner);\n    event OwnershipTransferred(\n      address indexed previousOwner,\n      address indexed newOwner\n    );\n    modifier onlyPayloadSize(uint numwords) {\n       assert(msg.data.length == numwords * 32 + 4);\n       _;\n    }\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()+approve(address,uint256)",
+   "sigs": [
+    "fallback()",
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n\tif (!freeAddresses[msg.sender]) {\n\t\tfreeAddresses[msg.sender] = true;\n\t\t_transfer(this, msg.sender, nextFreeCount);\n\t\tnextFreeCount -= safeWithdrawal;\n\t}\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n\trequire(balances[_from] >= _value);\n\trequire(balances[_to] + _value > balances[_to]);\n\n\tbalances[_from] = balances[_from].sub(_value);\n\tbalances[_to] = balances[_to].add(_value);\n\n\temit Transfer(_from, _to, _value);\n}\n\nfunction approve(address _spender, uint256 _value) public returns (bool) {\n  allowed[msg.sender][_spender] = _value;\n  emit Approval(msg.sender, _spender, _value);\n  return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(\n  address _from,\n  address _to,\n  uint256 _value\n)\n  public\n  returns (bool)\n{\n  require(_to != address(0));\n  require(_value <= balances[_from]);\n  require(_value <= allowed[_from][msg.sender]);\n\n  balances[_from] = balances[_from].sub(_value);\n  balances[_to] = balances[_to].add(_value);\n  allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n  emit Transfer(_from, _to, _value);\n  return true;\n}\n"
+  },
+  {
+   "sig": "decreaseApproval(address,uint256)+balanceOf(address)+renounceOwnership()",
+   "sigs": [
+    "decreaseApproval(address,uint256)",
+    "balanceOf(address)",
+    "renounceOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function decreaseApproval(\n  address _spender,\n  uint256 _subtractedValue\n)\n  public\n  returns (bool)\n{\n  uint256 oldValue = allowed[msg.sender][_spender];\n  if (_subtractedValue > oldValue) {\n    allowed[msg.sender][_spender] = 0;\n  } else {\n    allowed[msg.sender][_spender] = oldValue.sub(_subtractedValue);\n  }\n  emit Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n  return true;\n}\n\nfunction balanceOf(address _owner) public view returns (uint256) {\n  return balances[_owner];\n}\n\nfunction renounceOwnership() public onlyOwner {\n  emit OwnershipRenounced(owner);\n  owner = address(0);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool) {\n  require(_to != address(0));\n  require(_value <= balances[msg.sender]);\n\n  balances[msg.sender] = balances[msg.sender].sub(_value);\n  balances[_to] = balances[_to].add(_value);\n  emit Transfer(msg.sender, _to, _value);\n  return true;\n}\n"
+  },
+  {
+   "sig": "increaseApproval(address,uint256)+allowance(address,address)+transferOwnership(address)",
+   "sigs": [
+    "increaseApproval(address,uint256)",
+    "allowance(address,address)",
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function increaseApproval(\n  address _spender,\n  uint256 _addedValue\n)\n  public\n  returns (bool)\n{\n  allowed[msg.sender][_spender] = (\n    allowed[msg.sender][_spender].add(_addedValue));\n  emit Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n  return true;\n}\n\nfunction allowance(\n  address _owner,\n  address _spender\n )\n  public\n  view\n  returns (uint256)\n{\n  return allowed[_owner][_spender];\n}\n\nfunction transferOwnership(address _newOwner) public onlyOwner {\n  _transferOwnership(_newOwner);\n}\n\nfunction _transferOwnership(address _newOwner) internal {\n  require(_newOwner != address(0));\n  emit OwnershipTransferred(owner, _newOwner);\n  owner = _newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "INITIAL_SUPPLY()",
+  "decimals()",
+  "safeWithdrawal(uint256)",
+  "owner()",
+  "symbol()",
+  "FREE_SUPPLY()",
+  "nextFreeCount()",
+  "decr()"
+ ],
+ "n_functions": 10,
+ "seconds": 56.6,
+ "n_calls": 6
+}

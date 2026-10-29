@@ -1,0 +1,57 @@
+{
+ "id": "b7_contract_1261",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract eProxoyToken {\n    address public owner;\n    string public constant symbol = \"ePROXY\";\n    string public constant name = \"eProxy\";\n    uint8 public constant decimals = 8;\n    uint256 public constant totalSupply = 100000000 * 1 ether;\n    address public issuingTokenOwner;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowed;\n    bool public transfersEnabled = true;\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n    modifier onlyOwner()\n    {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value)\n    returns (bool success)\n{\n    if (!transfersEnabled) throw;\n    require(_spender != address(0));\n    require((_value == 0) || (allowed[msg.sender][_spender] == 0));\n\n    allowed[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "swapProxyTokens()",
+   "sigs": [
+    "swapProxyTokens()"
+   ],
+   "ok": true,
+   "solidity": "contract Token {\n\n  function totalSupply() constant returns (uint256 supply) {}\n\n  function balanceOf(address _owner) constant returns (uint256 balance) {}\n\n  function transfer(address _to, uint256 _value) returns (bool success) {}\n\n  function transferFrom(address _from, address _to, uint256 _value) returns (bool success) {}\n\n  function approve(address _spender, uint256 _value) returns (bool success) {}\n\n  function allowance(address _owner, address _spender) constant returns (uint256 remaining) {}\n\n  event Transfer(address indexed _from, address indexed _to, uint256 _value);\n  event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n\n  uint public decimals;\n}\n\nfunction swapProxyTokens()\n{\n  var tokenContract = Token(0x81BE91C7E74AD0957B4156F782263E7B0B88CF7B);\n  uint256 tokensToSwap = tokenContract.balanceOf(msg.sender);\n  require(tokensToSwap > 0);\n  if(tokenContract.transferFrom(msg.sender, issuingTokenOwner, tokensToSwap) && tokenContract.balanceOf(msg.sender) == 0)\n  {\n      uint256 ethAmount = tokensToSwap * 200;\n      tokenContract.transfer(owner, ethAmount);\n      Transfer(msg.sender, owner, tokensToSwap);\n  }\n\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)+changeOwner(address)+transfer(address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)",
+    "changeOwner(address)",
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value)\n    returns (bool success)\n{\n    if (msg.sender != owner)\n    {\n        require(transfersEnabled);\n\n        allowed[_from][msg.sender] = safeSub(allowed[_from][msg.sender], _value);\n    }\n\n    return doTransfer(_from, _to, _value);\n}\n\nfunction safeSub(uint256 x, uint256 y) internal returns (uint256 z)\n{\n    assert((z = x - y) <= x);\n}\n\nfunction doTransfer(address _from, address _to, uint256 _value)\n    internal\n    returns (bool success)\n{\n\n    require(_value != 0 && _to != 0x0 && _to != address(this));\n\n    balanceOf[_from] = safeSub(balanceOf[_from], _value);\n    balanceOf[_to] = safeAdd(balanceOf[_to], _value);\n\n    Transfer(_from, _to, _value);\n\n    return true;\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal returns (uint256 z)\n{\n    assert((z = x + y) >= x);\n}\n\nfunction changeOwner(address newOwner)\n    onlyOwner\n{\n    owner = newOwner;\n}\n\nfunction transfer(address _to, uint256 _value)\n    returns (bool success)\n{\n    if (msg.sender != owner)\n    {\n        require(transfersEnabled);\n    }\n\n    return doTransfer(msg.sender, _to, _value);\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)+claimTokens(address)+enableTransfers(bool)",
+   "sigs": [
+    "allowance(address,address)",
+    "claimTokens(address)",
+    "enableTransfers(bool)"
+   ],
+   "ok": true,
+   "solidity": "contract Token {\n\n    function totalSupply() constant returns (uint256 supply) {}\n\n    function balanceOf(address _owner) constant returns (uint256 balance) {}\n\n    function transfer(address _to, uint256 _value) returns (bool success) {}\n\n    function transferFrom(address _from, address _to, uint256 _value) returns (bool success) {}\n\n    function approve(address _spender, uint256 _value) returns (bool success) {}\n\n    function allowance(address _owner, address _spender) constant returns (uint256 remaining) {}\n\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n\n    uint public decimals;\n}\n\nfunction allowance(address _owner, address _spender) constant returns (uint256 remaining)\n{\n    return allowed[_owner][_spender];\n}\n\nfunction claimTokens(address tokenAddress)\nonlyOwner\n{\n    if (tokenAddress==0)\n    {\n        owner.transfer(this.balance);\n        return;\n    }\n\n    Token t = Token(tokenAddress);\n    uint256 amount = t.balanceOf(address(this));\n    t.transfer(owner, amount);\n\n    ClaimedTokens(tokenAddress, owner, amount);\n}\n\nevent ClaimedTokens(address indexed _token, address indexed _controller, uint _amount);\n\nfunction enableTransfers(bool _transfersEnabled)\nonlyOwner\npublic\n{\n    transfersEnabled = _transfersEnabled;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "totalSupply()",
+  "decimals()",
+  "allowed(address,address)",
+  "balanceOf(address)",
+  "owner()",
+  "symbol()",
+  "issuingTokenOwner()",
+  "transfersEnabled()",
+  "fallback()",
+  "name()"
+ ],
+ "n_functions": 8,
+ "seconds": 45.5,
+ "n_calls": 5
+}

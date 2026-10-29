@@ -1,0 +1,46 @@
+{
+ "id": "b05_contract_117",
+ "skeleton": "pragma solidity ^0.4.18;\n\ninterface token {\n    function transfer(address receiver, uint amount);\n}\n\ncontract Crowdsale {\n    address public beneficiary;\n    uint public fundingGoal;\n    uint public amountRaised;\n    uint public deadline;\n    uint public priceT1;\n    uint public priceT2;\n    uint public priceT3;\n    uint public priceT4;\n    uint public startDate;\n    token public tokenReward;\n    mapping(address => uint256) public balanceOf;\n    bool fundingGoalReached = false;\n    bool crowdsaleClosed = false;\n    event GoalReached(address recipient, uint totalAmountRaised);\n    event FundTransfer(address backer, uint amount, bool isContribution);\n    modifier afterStart() {\n        require(now >= startDate);\n        _;\n    }\n    modifier afterDeadline() {\n        require(now >= deadline);\n        _;\n    }\n    modifier beforeDeadline() {\n        require(now < deadline && now > startDate);\n        _;\n    }\n    modifier afterDeadlineAndNotClosed() {\n        require(now >= deadline && !crowdsaleClosed);\n        _;\n    }\n    modifier afterDeadlineAndClosed() {\n        require(now >= deadline && crowdsaleClosed);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "checkGoalReached()",
+   "sigs": [
+    "checkGoalReached()"
+   ],
+   "ok": true,
+   "solidity": "function checkGoalReached() afterDeadline {\n    if (amountRaised >= fundingGoal){\n        fundingGoalReached = true;\n        GoalReached(beneficiary, amountRaised);\n    }\n    crowdsaleClosed = true;\n}\n"
+  },
+  {
+   "sig": "safeWithdrawal()",
+   "sigs": [
+    "safeWithdrawal()"
+   ],
+   "ok": true,
+   "solidity": "function safeWithdrawal() afterDeadlineAndNotClosed() public {\n    uint amount = balanceOf[msg.sender];\n    balanceOf[msg.sender] = 0;\n    if (amount > 0) {\n        if (msg.sender.send(amount)) {\n            FundTransfer(msg.sender, amount, false);\n        } else {\n            balanceOf[msg.sender] = amount;\n        }\n    }\n}\n\nfunction safeWithdrawal() afterDeadlineAndClosed() public {\n    if (beneficiary == msg.sender) {\n        if (beneficiary.send(amountRaised)) {\n            FundTransfer(beneficiary, amountRaised, false);\n        } else {\n\n            fundingGoalReached = false;\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable afterDeadlineAndNotClosed {\n    uint amount = msg.value;\n    balanceOf[msg.sender] += amount;\n    amountRaised += amount;\n    uint rate = priceT1;\n    if(startDate + 7 days <= now){\n        rate = priceT2;\n    } else if(startDate + 14 days <= now){\n        rate = priceT3;\n    } else if(startDate + 21 days <= now){\n        rate = priceT4;\n    }\n\n    tokenReward.transfer(msg.sender, amount / rate * 1 ether);\n    FundTransfer(msg.sender, amount, true);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "startDate()",
+  "deadline()",
+  "beneficiary()",
+  "priceT2()",
+  "tokenReward()",
+  "balanceOf(address)",
+  "fundingGoal()",
+  "amountRaised()",
+  "priceT1()",
+  "priceT4()",
+  "priceT3()"
+ ],
+ "n_functions": 3,
+ "seconds": 24.7,
+ "n_calls": 4
+}

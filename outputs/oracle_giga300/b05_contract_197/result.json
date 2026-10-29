@@ -1,0 +1,95 @@
+{
+ "id": "b05_contract_197",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract EthGarden {\n    mapping (address => uint256) public investedETH;\n    mapping (address => uint256) public lastInvest;\n    mapping (address => uint256) public affiliateCommision;\n    address dev = 0xaF9C025Ce6322A23ac00301C714f4F42895c9818;\n    address promoter = 0xaF9C025Ce6322A23ac00301C714f4F42895c9818;\n}\n",
+ "functions": [
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() public{\n    uint256 profit = getProfit(msg.sender);\n    require(profit > 0);\n    lastInvest[msg.sender] = now;\n    msg.sender.transfer(profit);\n}\n"
+  },
+  {
+   "sig": "getAffiliateCommision()",
+   "sigs": [
+    "getAffiliateCommision()"
+   ],
+   "ok": true,
+   "solidity": "function getAffiliateCommision() public view returns(uint256){\n    return affiliateCommision[msg.sender];\n}\n"
+  },
+  {
+   "sig": "getProfitFromSender()",
+   "sigs": [
+    "getProfitFromSender()"
+   ],
+   "ok": true,
+   "solidity": "function getProfitFromSender() public view returns(uint256){\n    return getProfit(msg.sender);\n}\n"
+  },
+  {
+   "sig": "investETH(address)",
+   "sigs": [
+    "investETH(address)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction investETH(address referral) public payable {\n\n    require(msg.value >= 0.01 ether);\n\n    if(getProfit(msg.sender) > 0){\n        uint256 profit = getProfit(msg.sender);\n        lastInvest[msg.sender] = now;\n        msg.sender.transfer(profit);\n    }\n\n    uint256 amount = msg.value;\n    uint256 commision = SafeMath.div(amount, 20);\n    if(referral != msg.sender && referral != 0x1 && referral != dev && referral != promoter){\n        affiliateCommision[referral] = SafeMath.add(affiliateCommision[referral], commision);\n    }\n\n    affiliateCommision[dev] = SafeMath.add(affiliateCommision[dev], commision);\n    affiliateCommision[promoter] = SafeMath.add(affiliateCommision[promoter], commision);\n\n    investedETH[msg.sender] = SafeMath.add(investedETH[msg.sender], amount);\n    lastInvest[msg.sender] = now;\n}\n"
+  },
+  {
+   "sig": "getInvested()",
+   "sigs": [
+    "getInvested()"
+   ],
+   "ok": true,
+   "solidity": "function getInvested() public view returns(uint256){\n    return investedETH[msg.sender];\n}\n"
+  },
+  {
+   "sig": "getProfit(address)",
+   "sigs": [
+    "getProfit(address)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction getProfit(address customer) public view returns(uint256){\n    uint256 secondsPassed = SafeMath.sub(now, lastInvest[customer]);\n    return SafeMath.div(SafeMath.mul(secondsPassed, investedETH[customer]), 4320000);\n}\n"
+  },
+  {
+   "sig": "reinvestProfit()",
+   "sigs": [
+    "reinvestProfit()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction reinvestProfit() public {\n    uint256 profit = getProfit(msg.sender);\n    require(profit > 0);\n    lastInvest[msg.sender] = now;\n    investedETH[msg.sender] = SafeMath.add(investedETH[msg.sender], profit);\n}\n"
+  },
+  {
+   "sig": "withdrawAffiliateCommision()",
+   "sigs": [
+    "withdrawAffiliateCommision()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawAffiliateCommision() public {\n    require(affiliateCommision[msg.sender] > 0);\n    uint256 commision = affiliateCommision[msg.sender];\n    affiliateCommision[msg.sender] = 0;\n    msg.sender.transfer(commision);\n}\n"
+  },
+  {
+   "sig": "divestETH()",
+   "sigs": [
+    "divestETH()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction divestETH() public {\n    uint256 profit = getProfit(msg.sender);\n    lastInvest[msg.sender] = now;\n\n    uint256 capital = investedETH[msg.sender];\n    uint256 fee = SafeMath.div(capital, 5);\n    capital = SafeMath.sub(capital, fee);\n\n    uint256 total = SafeMath.add(capital, profit);\n    require(total > 0);\n    investedETH[msg.sender] = 0;\n    msg.sender.transfer(total);\n}\n"
+  },
+  {
+   "sig": "getBalance()",
+   "sigs": [
+    "getBalance()"
+   ],
+   "ok": true,
+   "solidity": "function getBalance() public view returns(uint256){\n    return this.balance;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "affiliateCommision(address)",
+  "lastInvest(address)",
+  "investedETH(address)",
+  "fallback()"
+ ],
+ "n_functions": 10,
+ "seconds": 0.0,
+ "n_calls": 10
+}

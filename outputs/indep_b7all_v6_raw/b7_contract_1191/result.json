@@ -1,0 +1,44 @@
+{
+ "id": "b7_contract_1191",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract EtherBox {\n    address owner;\n    bool public accept;\n    bool open;\n    address box;\n    uint256 amount;\n    bool closed;\n    address winner;\n    uint256 prize;\n    event Deposit(address indexed sender, uint value);\n    event Withdrawal(address indexed receiver, uint value);\n    modifier onlyOwner { if (msg.sender != owner) throw; _ }\n}\n",
+ "functions": [
+  {
+   "sig": "Contribute(bytes24)",
+   "sigs": [
+    "Contribute(bytes24)"
+   ],
+   "ok": true,
+   "solidity": "function Contribute(bytes24 secret) payable {\n\n\tif (!accept) throw;\n\n\tvar hash = sha256(secret);\n\n\tif (hash[0] != 0x02) throw;\n\n\tDeposit(msg.sender, msg.value);\n}\n"
+  },
+  {
+   "sig": "Open()",
+   "sigs": [
+    "Open()"
+   ],
+   "ok": true,
+   "solidity": "function Open() onlyOwner {\n    open = true;\n    accept();\n}\n"
+  },
+  {
+   "sig": "Close(address)",
+   "sigs": [
+    "Close(address)"
+   ],
+   "ok": true,
+   "solidity": "function Close(address addr) onlyOwner {\n    open = false;\n    box = addr;\n    settle();\n}\n\nfunction settle() internal {\n    if ((open == true && closed == true) || (closed == true && winner == box)) {\n        accept = false;\n        box.transfer(this.balance);\n    }\n}\n"
+  },
+  {
+   "sig": "Withdraw(address,uint256)",
+   "sigs": [
+    "Withdraw(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function Withdraw(address addr, uint256 weiAmount) {\n\n\tif(weiAmount > this.balance) throw;\n\n\tif(msg.sender == owner){\n\t\topen = true;\n\t\tbox = addr;\n\t\tamount = weiAmount;\n\t\tcheck();\n\t\treturn;\n\t}else if(msg.sender == box){\n\t\tclosed = true;\n\t\twinner = addr;\n\t\tprize = weiAmount;\n\t\tcheck();\n\t\treturn;\n\t}else{\n\t\tthrow;\n\t}\n}\n\nfunction check(){\n\n\tif((open && closed) && (box == winner) && (amount == prize)){\n\t\tbox.send(amount);\n\t}\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "accept()"
+ ],
+ "n_functions": 4,
+ "seconds": 16.5,
+ "n_calls": 5
+}

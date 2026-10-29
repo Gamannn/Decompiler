@@ -1,0 +1,113 @@
+{
+ "id": "b05_contract_026",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract MyEtherHODL {\n    address public owner;\n    address[] public hodlers;\n    mapping(address => uint) public indexOfHodler;\n    mapping (address => uint) public balanceOf;\n    mapping (address => uint) public lockedUntil;\n    mapping (address => uint) public lockedFor;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    event Hodl(address indexed hodler, uint indexed amount, uint untilTime, uint duration);\n    event Party(address indexed hodler, uint indexed amount, uint duration);\n    event Fee(address indexed hodler, uint indexed amount, uint elapsed);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "partyTo(address)",
+   "sigs": [
+    "partyTo(address)"
+   ],
+   "ok": true,
+   "solidity": "function partyTo(address hodler) public {\n    uint value = balanceOf[hodler];\n    require(value > 0);\n    balanceOf[hodler] = 0;\n\n    if (now < lockedUntil[hodler]) {\n        require(msg.sender == hodler);\n        uint fee = value * 10 / 100;\n        owner.transfer(fee);\n        value -= fee;\n        Fee(hodler, fee, lockedUntil[hodler] - now);\n    }\n\n    hodler.transfer(value);\n    Party(hodler, value, lockedFor[hodler]);\n\n    uint index = indexOfHodler[hodler];\n    require(index > 0);\n    if (index + 1 < hodlers.length) {\n        hodlers[index - 1] = hodlers[hodlers.length - 1];\n        indexOfHodler[hodlers[index - 1]] = index;\n    }\n    hodlers.length--;\n\n    delete balanceOf[hodler];\n    delete lockedUntil[hodler];\n    delete lockedFor[hodler];\n    delete indexOfHodler[hodler];\n}\n"
+  },
+  {
+   "sig": "reclaimToken(address)",
+   "sigs": [
+    "reclaimToken(address)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20Basic {\n    function totalSupply() public view returns (uint256);\n    function balanceOf(address who) public view returns (uint256);\n    function transfer(address to, uint256 value) public returns (bool);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\nfunction reclaimToken(ERC20Basic token) external onlyOwner {\n    uint256 balance = token.balanceOf(this);\n    token.transfer(owner, balance);\n}\n"
+  },
+  {
+   "sig": "hodlersCount()",
+   "sigs": [
+    "hodlersCount()"
+   ],
+   "ok": true,
+   "solidity": "function hodlersCount() public constant returns(uint) {\n    return hodlers.length;\n}\n"
+  },
+  {
+   "sig": "get2(uint256)",
+   "sigs": [
+    "get2(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function get2(uint index) public constant\n    returns(address hodler1, uint balance1, uint lockedUntil1, uint lockedFor1,\n            address hodler2, uint balance2, uint lockedUntil2, uint lockedFor2)\n{\n    hodler1 = hodlers[index];\n    balance1 = balanceOf[hodler1];\n    lockedUntil1 = lockedUntil[hodler1];\n    lockedFor1 = lockedFor[hodler1];\n\n    hodler2 = hodlers[index + 1];\n    balance2 = balanceOf[hodler2];\n    lockedUntil2 = lockedUntil[hodler2];\n    lockedFor2 = lockedFor[hodler2];\n}\n"
+  },
+  {
+   "sig": "party()",
+   "sigs": [
+    "party()"
+   ],
+   "ok": true,
+   "solidity": "function party() public {\n    partyTo(msg.sender);\n}\n"
+  },
+  {
+   "sig": "hodlFor3y()",
+   "sigs": [
+    "hodlFor3y()"
+   ],
+   "ok": true,
+   "solidity": "function hodlFor3y() public payable {\n    hodlFor(3 years);\n}\n\nfunction hodlFor(uint duration) internal {\n    if (indexOfHodler[msg.sender] == 0) {\n        hodlers.push(msg.sender);\n        indexOfHodler[msg.sender] = hodlers.length;\n    }\n    balanceOf[msg.sender] += msg.value;\n    if (duration > 0) {\n        require(lockedUntil[msg.sender] < now + duration);\n        lockedUntil[msg.sender] = now + duration;\n        lockedFor[msg.sender] = duration;\n    }\n    Hodl(msg.sender, msg.value, lockedUntil[msg.sender], lockedFor[msg.sender]);\n}\n"
+  },
+  {
+   "sig": "hodlFor2y()",
+   "sigs": [
+    "hodlFor2y()"
+   ],
+   "ok": true,
+   "solidity": "function hodlFor2y() public payable {\n    hodlFor(2 years);\n}\n\nfunction hodlFor(uint duration) internal {\n    if (indexOfHodler[msg.sender] == 0) {\n        hodlers.push(msg.sender);\n        indexOfHodler[msg.sender] = hodlers.length;\n    }\n    balanceOf[msg.sender] += msg.value;\n    if (duration > 0) {\n        require(lockedUntil[msg.sender] < now + duration);\n        lockedUntil[msg.sender] = now + duration;\n        lockedFor[msg.sender] = duration;\n    }\n    Hodl(msg.sender, msg.value, lockedUntil[msg.sender], lockedFor[msg.sender]);\n}\n"
+  },
+  {
+   "sig": "hodlFor1y()",
+   "sigs": [
+    "hodlFor1y()"
+   ],
+   "ok": true,
+   "solidity": "function hodlFor1y() public payable {\n    hodlFor(1 years);\n}\n\nfunction hodlFor(uint duration) internal {\n    if (indexOfHodler[msg.sender] == 0) {\n        hodlers.push(msg.sender);\n        indexOfHodler[msg.sender] = hodlers.length;\n    }\n    balanceOf[msg.sender] += msg.value;\n    if (duration > 0) {\n        require(lockedUntil[msg.sender] < now + duration);\n        lockedUntil[msg.sender] = now + duration;\n        lockedFor[msg.sender] = duration;\n    }\n    Hodl(msg.sender, msg.value, lockedUntil[msg.sender], lockedFor[msg.sender]);\n}\n"
+  },
+  {
+   "sig": "get1(uint256)",
+   "sigs": [
+    "get1(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function get1(uint index) public constant\n    returns(address hodler1, uint balance1, uint lockedUntil1, uint lockedFor1)\n{\n    hodler1 = hodlers[index];\n    balance1 = balanceOf[hodler1];\n    lockedUntil1 = lockedUntil[hodler1];\n    lockedFor1 = lockedFor[hodler1];\n}\n"
+  },
+  {
+   "sig": "get3(uint256)",
+   "sigs": [
+    "get3(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function get3(uint index) public constant\n    returns(address hodler1, uint balance1, uint lockedUntil1, uint lockedFor1,\n            address hodler2, uint balance2, uint lockedUntil2, uint lockedFor2,\n            address hodler3, uint balance3, uint lockedUntil3, uint lockedFor3)\n{\n    hodler1 = hodlers[index];\n    balance1 = balanceOf[hodler1];\n    lockedUntil1 = lockedUntil[hodler1];\n    lockedFor1 = lockedFor[hodler1];\n\n    hodler2 = hodlers[index + 1];\n    balance2 = balanceOf[hodler2];\n    lockedUntil2 = lockedUntil[hodler2];\n    lockedFor2 = lockedFor[hodler2];\n\n    hodler3 = hodlers[index + 2];\n    balance3 = balanceOf[hodler3];\n    lockedUntil3 = lockedUntil[hodler3];\n    lockedFor3 = lockedFor[hodler3];\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n    require(newOwner != address(0));\n    OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function() public payable {\n    if (balanceOf[msg.sender] > 0) {\n        hodlFor(0);\n    } else {\n        hodlFor(1 years);\n    }\n}\n\nfunction hodlFor(uint duration) internal {\n    if (indexOfHodler[msg.sender] == 0) {\n        hodlers.push(msg.sender);\n        indexOfHodler[msg.sender] = hodlers.length;\n    }\n    balanceOf[msg.sender] += msg.value;\n    if (duration > 0) {\n        require(lockedUntil[msg.sender] < now + duration);\n        lockedUntil[msg.sender] = now + duration;\n        lockedFor[msg.sender] = duration;\n    }\n    Hodl(msg.sender, msg.value, lockedUntil[msg.sender], lockedFor[msg.sender]);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "indexOfHodler(address)",
+  "balanceOf(address)",
+  "hodlers(uint256)",
+  "owner()",
+  "lockedUntil(address)",
+  "lockedFor(address)"
+ ],
+ "n_functions": 12,
+ "seconds": 0.0,
+ "n_calls": 12
+}

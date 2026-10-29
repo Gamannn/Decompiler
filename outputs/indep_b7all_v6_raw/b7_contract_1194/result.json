@@ -1,0 +1,161 @@
+{
+ "id": "b7_contract_1194",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract Token {\n    string public name;\n    string public symbol;\n    uint256 public decimals;\n    uint256 public totalSupply;\n    uint256 public remainingSupply;\n    mapping (address => uint256) balances;\n    mapping (address => mapping (address => uint256)) allowed;\n    mapping (address => uint256) freeze;\n    address[] public getOwners;\n    mapping (address => uint256) freezeTime;\n    bool isClosed;\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n    modifier onlyPayloadSize(uint numwords) {\n       if(msg.data.length < numwords * 32 + 4) {\n         throw;\n       }\n       _;\n    }\n    modifier onlyOwner(){\n        for (uint i=0; i<getOwners.length; i++)\n            if (msg.sender == getOwners[i]) {\n                _;\n                break;\n            }\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _amount) returns (bool success) {\n\n    require(_amount >= 0);\n\n    require(msg.sender != 0x0);\n\n    require(_spender != 0x0);\n\n    return super.approve(_spender, _amount);\n}\n"
+  },
+  {
+   "sig": "setRemainingSupply(uint256)",
+   "sigs": [
+    "setRemainingSupply(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setRemainingSupply(uint256 _remainingSupply) returns(bool success){\n    if(freeze[msg.sender] != 99)\n        throw;\n    if(now < freezeTime[msg.sender])\n        throw;\n    return super.setRemainingSupply(_remainingSupply);\n}\n"
+  },
+  {
+   "sig": "mint(address,uint256,uint256)",
+   "sigs": [
+    "mint(address,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function mint(address target, uint256 amount, uint256 time) onlyOwner {\n\n    require(freeze[msg.sender] >= now);\n\n    require(isClosed == true);\n\n    require(getRemainingSupply() >= getTotalSupply());\n\n    doMint(target,amount,time);\n}\n\nfunction doMint(address target, uint256 amount, uint256 time) onlyOwner{\n\n    require(freeze[msg.sender] >= now);\n\n    uint256 currentRemain = getRemainingSupply();\n\n    require(currentRemain >= amount);\n\n    uint256 newAmount = safeAdd(amount,balances[target]);\n\n    balances[target] = safeSub(newAmount,currentRemain);\n\n    freeze[target] = time;\n\n    Transfer(0, target, amount);\n\n    Approval(target, msg.sender, amount);\n\n}\n\nfunction safeAdd(uint256 x, uint256 y) constant internal returns (uint256) {\n    uint256 z = x + y;\n    assert((z >= x) && (z >= y));\n    return z;\n}\n\nfunction safeSub(uint256 x, uint256 y) constant internal returns (uint256) {\n    assert(x >= y);\n    uint256 z = x - y;\n    assert(z <= x);\n    return z;\n}\n"
+  },
+  {
+   "sig": "removeOwner(address)",
+   "sigs": [
+    "removeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function removeOwner(address owner) external {\n    if(freeze[msg.sender] != 99){\n        throw;\n    }\n\n    if(now < freezeTime[msg.sender]){\n        throw;\n    }\n\n    if(owner == 0x0){\n        throw;\n    }\n\n    if(getOwners.length <= 1){\n        throw;\n    }\n\n    freeze[owner] = 0;\n\n    for (uint i=0; i<getOwners.length; i++){\n        if (getOwners[i] == owner){\n            delete getOwners[i];\n            break;\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _amount) returns (bool success){\n    require(freeze[msg.sender] <= now);\n    require(_amount > 0);\n    require(_from != address(0));\n    require(_to != address(0));\n    require(!isFrozen(_from));\n    require(balanceOf(_from) >= _amount);\n    require(balanceOf(_to) + _amount >= balanceOf(_to));\n\n    assert(balanceOf(_to) + _amount >= balanceOf(_to));\n    assert(balanceOf(_from) - _amount == balanceOf(_from) - _amount);\n\n    assert((balanceOf(_to) + _amount) - _amount == balanceOf(_to));\n    assert((balanceOf(_from) - _amount) + _amount == balanceOf(_from));\n\n    Transfer(_from, _to, _amount);\n    assert(balanceOf(_to) + _amount - _amount == balanceOf(_to));\n    assert(balanceOf(_from) - _amount + _amount == balanceOf(_from));\n\n    return true;\n}\n\nfunction isFrozen(address _addr) constant returns (bool frozen) {\n    if(now < freezeTime[_addr])\n        return false;\n    else\n        return true;\n}\n"
+  },
+  {
+   "sig": "mintOpen()",
+   "sigs": [
+    "mintOpen()"
+   ],
+   "ok": true,
+   "solidity": "function mintOpen() returns(bool success){\n    if(freeze[msg.sender] != 99)\n        throw;\n    if(now < freezeTime[msg.sender])\n        throw;\n    if(isClosed)\n        throw;\n    isClosed = true;\n    return true;\n}\n"
+  },
+  {
+   "sig": "setFreeze(address,uint256)",
+   "sigs": [
+    "setFreeze(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setFreeze(address target, uint256 timestamp) returns (bool success){\n    if(freeze[msg.sender] != 99)\n        throw;\n    if(now < freezeTime[msg.sender])\n        throw;\n    if(target==0)\n        throw;\n    freeze[target] = timestamp;\n}\n"
+  },
+  {
+   "sig": "addOwner(address)",
+   "sigs": [
+    "addOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function addOwner(address newOwner) onlyOwner{\n    require(freeze[msg.sender] >= now);\n    require(newOwner != 0x0);\n    freeze[newOwner] = 99;\n    getOwners.push(newOwner);\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) constant returns (uint256 balance) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "getFreezeTimestamp(address)",
+   "sigs": [
+    "getFreezeTimestamp(address)"
+   ],
+   "ok": true,
+   "solidity": "function getFreezeTimestamp(address _owner) constant returns (uint256){\n    require(freeze[msg.sender] == 99);\n    require(now >= freezeTime[msg.sender]);\n    return freezeTime[_owner];\n}\n"
+  },
+  {
+   "sig": "mintClose()",
+   "sigs": [
+    "mintClose()"
+   ],
+   "ok": true,
+   "solidity": "function mintClose() returns(bool success){\n    if(freeze[msg.sender] != 99)\n        throw;\n    if(block.timestamp < freezeTime[msg.sender])\n        throw;\n    if(isClosed == true)\n        throw;\n    isClosed = false;\n    return true;\n}\n"
+  },
+  {
+   "sig": "setTokenName(string)",
+   "sigs": [
+    "setTokenName(string)"
+   ],
+   "ok": true,
+   "solidity": "function setTokenName(string _name) returns(bool success){\n    if(freeze[msg.sender] != 99) throw;\n    if(now < freezeTime[msg.sender]) throw;\n    return AbstractToken.setTokenName(_name);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _amount) returns (bool success){\n    require(freeze[msg.sender] <= now);\n    require(_amount > 0);\n    require(_to != address(0));\n    require(balanceOf(msg.sender) >= _amount);\n\n    var senderBalance = balanceOf(_to);\n    assert(senderBalance + _amount >= senderBalance);\n\n    return doTransfer(msg.sender, _to, _amount);\n}\n\nfunction doTransfer(address _from, address _to, uint256 _amount) private returns(bool success){\n    require(freeze[_from] <= now);\n    var fromBalance = balanceOf(_from);\n    assert(fromBalance - _amount >= 0);\n    assert((fromBalance - _amount) + _amount == fromBalance);\n\n    balances[_from] = safeSub(fromBalance, _amount);\n    balances[_to] = safeAdd(balances[_to], _amount);\n\n    Transfer(_from, _to, _amount);\n    return true;\n}\n\nfunction safeSub(uint256 a, uint256 b) internal constant returns (uint256) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction safeAdd(uint256 a, uint256 b) internal constant returns (uint256) {\n    uint256 c = a + b;\n    assert(c>=a && c>=b);\n    return c;\n}\n"
+  },
+  {
+   "sig": "setTokenSymbol(string)",
+   "sigs": [
+    "setTokenSymbol(string)"
+   ],
+   "ok": true,
+   "solidity": "function setTokenSymbol(string _symbol) onlyOwner returns (bool success){\n    require(freeze[msg.sender] >= now);\n    return AbstractToken.setTokenSymbol(_symbol);\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) constant returns (uint256 remaining) {\n    return allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "getRemainingSupply()",
+   "sigs": [
+    "getRemainingSupply()"
+   ],
+   "ok": true,
+   "solidity": "function getRemainingSupply() constant returns (uint256){\n    require(freeze[msg.sender] == 99);\n    require(now >= freezeTime[msg.sender]);\n    return getRemain();\n}\n\nfunction getRemain() constant returns (uint256){\n    return remainingSupply;\n}\n"
+  },
+  {
+   "sig": "setTotalSupply(uint256)",
+   "sigs": [
+    "setTotalSupply(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setTotalSupply(uint256 _totalSupply) returns (bool success){\n    if(freeze[msg.sender] != 99)\n        throw;\n    if(now < freezeTime[msg.sender])\n        throw;\n    return super.setTotalSupply(_totalSupply);\n}\n"
+  },
+  {
+   "sig": "superMint(address,uint256)",
+   "sigs": [
+    "superMint(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function superMint(address target, uint256 amount) {\n\n    if(freeze[msg.sender] != 99){\n        throw;\n    }\n\n    if(now < freezeTime[msg.sender]){\n        throw;\n    }\n\n    uint256 tsupply = getRemainingSupply();\n    if(tsupply < amount) {\n        throw;\n    }\n\n    var newBalance = safeAdd(balanceOf(target),amount);\n    var newRemaining = safeSub(remainingSupply,amount);\n\n    updateRemaining(newRemaining);\n\n    setBalance(target,newBalance);\n\n    Transfer(0, target, amount);\n    Approval(target, msg.sender, amount);\n}\n\nfunction safeAdd(uint256 x, uint256 y) constant returns(uint256) {\n    uint256 z = x + y;\n    assert(z >= x);\n    return z;\n}\n\nfunction safeSub(uint256 x, uint256 y) constant returns(uint256) {\n    assert(x >= y);\n    uint256 z = x - y;\n    return z;\n}\n\nfunction updateRemaining(uint256 _remaining) onlyOwner {\n    if(now < freezeTime[msg.sender]){\n        throw;\n    }\n    remainingSupply = _remaining;\n}\n\nfunction setBalance(address _addr, uint256 _balance) onlyOwner {\n    if(now < freezeTime[msg.sender]){\n        throw;\n    }\n    balances[_addr] = _balance;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "symbol()",
+  "getOwners()"
+ ],
+ "n_functions": 18,
+ "seconds": 88.5,
+ "n_calls": 19
+}

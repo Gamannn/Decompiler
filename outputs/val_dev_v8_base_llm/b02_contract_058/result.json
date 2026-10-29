@@ -1,0 +1,76 @@
+{
+ "id": "b02_contract_058",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract DSAuthority {\n    function canCall(\n        address src, address dst, bytes4 sig\n    ) public view returns (bool);\n}\n\ncontract NicknameRegistrar {\n    DSAuthority  public  authority;\n    address      public  owner;\n    uint public namePrice = 1 ether / 10;\n    mapping (address => string) public names;\n    mapping (address => address) public addresses;\n    mapping (string => bool) public nameTaken;\n    mapping (address => address) public pendingNameTransfers;\n    event LogSetAuthority (address indexed authority);\n    event LogSetOwner     (address indexed owner);\n    event NameSet(address addr, string name);\n    event NameUnset(address addr);\n    event NameTransferRequested(address from, address to, string name);\n    event NameTransferAccepted(address by, string name);\n    modifier auth {\n        require(isAuthorized(msg.sender, msg.sig));\n        _;\n    }\n    modifier onlyUniqueName(string name) {\n        require(!nameTaken[name], \"Name taken\");\n        _;\n    }\n    modifier limitedLength(string s) {\n        require(bytes(s).length <= 32, \"Name too long\");\n        _;\n    }\n    modifier ownedName(address addr) {\n        require(hasName(addr), \"No name set for this address\");\n        _;\n    }\n    function isAuthorized(address src, bytes4 sig) internal view returns (bool) {\n        if (src == address(this)) {\n            return true;\n        } else if (src == owner) {\n            return true;\n        } else if (authority == DSAuthority(0)) {\n            return false;\n        } else {\n            return authority.canCall(src, this, sig);\n        }\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "transferMyName(address)",
+   "sigs": [
+    "transferMyName(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferMyName(address newAddress) public payable limitedLength(names[msg.sender]) {\n    require(msg.value >= namePrice, \"Not enough value sent!\");\n    require(hasName(msg.sender), \"You don't have a name to transfer!\");\n\n    names[newAddress] = names[msg.sender];\n    delete names[msg.sender];\n\n    emit NameTransferRequested(msg.sender, newAddress, names[newAddress]);\n    names[msg.sender] = \"\";\n}\n"
+  },
+  {
+   "sig": "setAuthority(address)+getMoney()",
+   "sigs": [
+    "setAuthority(address)",
+    "getMoney()"
+   ],
+   "ok": true,
+   "solidity": "function setAuthority(DSAuthority authority_)\n    public\n    auth\n{\n    authority = authority_;\n    emit LogSetAuthority(authority);\n}\n\nfunction getMoney()\n    public\n    auth\n{\n\n    owner.transfer(address(this).balance);\n}\n"
+  },
+  {
+   "sig": "acceptNameTranfer()",
+   "sigs": [
+    "acceptNameTranfer()"
+   ],
+   "ok": true,
+   "solidity": "function acceptNameTranfer()\n    public\n    limitedLength(pendingNameTransfers[msg.sender])\n    ownedName(pendingNameTransfers[msg.sender])\n{\n    string memory name = pendingNameTransfers[msg.sender];\n    delete pendingNameTransfers[msg.sender];\n\n    names[msg.sender] = names[pendingNameTransfers[msg.sender]];\n    delete names[pendingNameTransfers[msg.sender]];\n\n    emit NameTransferAccepted(msg.sender, name);\n}\n"
+  },
+  {
+   "sig": "hasName(address)",
+   "sigs": [
+    "hasName(address)"
+   ],
+   "ok": true,
+   "solidity": "function hasName(address addr) public view returns(bool) {\n    return bytes(names[addr]).length > 0;\n}\n"
+  },
+  {
+   "sig": "setMyName(string)",
+   "sigs": [
+    "setMyName(string)"
+   ],
+   "ok": true,
+   "solidity": "function setMyName(string name) public payable limitedLength(name) onlyUniqueName(name) {\n    require(msg.value >= namePrice, \"Not enough value sent!\");\n    addresses[msg.sender] = msg.sender;\n    emit NameSet(msg.sender, name);\n}\n"
+  },
+  {
+   "sig": "unsetMyName()",
+   "sigs": [
+    "unsetMyName()"
+   ],
+   "ok": true,
+   "solidity": "function unsetMyName() public ownedName(msg.sender) {\n    delete addresses[addresses[msg.sender]];\n    names[msg.sender] = \"\";\n    emit NameUnset(msg.sender);\n}\n"
+  },
+  {
+   "sig": "setOwner(address)",
+   "sigs": [
+    "setOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function setOwner(address owner_)\n    public\n    auth\n{\n    owner = owner_;\n    emit LogSetOwner(owner);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "pendingNameTransfers(address)",
+  "names(address)",
+  "owner()",
+  "nameTaken(string)",
+  "namePrice()",
+  "addresses(string)",
+  "authority()",
+  "fallback()"
+ ],
+ "n_functions": 8,
+ "seconds": 44.5,
+ "n_calls": 8
+}

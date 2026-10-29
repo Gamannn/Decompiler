@@ -1,0 +1,46 @@
+{
+ "id": "b03_contract_086",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Bitbox {\n    using SafeMath for uint256;\n    mapping(address => uint256) public holding;\n    mapping(address => uint256) public percentage;\n    mapping(address => uint256) public time_stamp;\n    address public marketing_wallet = 0x0F0A6B0C7E046000000000000000000000000000;\n    uint256 public marketing_percent = 10;\n    uint256 public max_contribution = 1 ether;\n    uint256 public max_percentage = 100;\n    uint256 public hourly_percentage = 1;\n    uint256 public payment_delay = 1 hours;\n    uint256 public referral_percent = 10;\n    uint256 public count_investors = 0;\n    event Invest(address investor, uint256 amount);\n    event Withdrawal(address indexed investor, uint256 amount);\n    modifier isHuman() {\n        address _addr = msg.sender;\n        uint256 _codeLength;\n\n        assembly {_codeLength := extcodesize(_addr)}\n        require(_codeLength == 0, \"sorry humans only\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "getBonus(uint256)",
+   "sigs": [
+    "getBonus(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getBonus(uint256 _amount) public view returns (uint256) {\n    if (_amount >= 100 finney && _amount < 5 ether) {\n        return _amount.mul(5).div(1000);\n    } else if (_amount >= 5 ether && _amount < 10 ether) {\n        return _amount.mul(75).div(10000);\n    } else if (_amount == 10 ether) {\n        return _amount.mul(1).div(100);\n    }\n}\n"
+  },
+  {
+   "sig": "elapsedTime()",
+   "sigs": [
+    "elapsedTime()"
+   ],
+   "ok": true,
+   "solidity": "function elapsedTime() view public returns (uint256) {\n    return now.sub(time_stamp[msg.sender]);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable isHuman() public {\n    if (msg.value > 0) {\n        if (msg.value == 50 ether) {\n            invest();\n        } else {\n            if (holding[msg.sender] > 0 && getBonus(holding[msg.sender]) > 0) {\n                withdraw();\n            }\n            if (msg.data.length == 20 && msg.sender != address(msg.data[11:31])) {\n                address referrer = address(msg.data[11:31]);\n                uint256 bonus = msg.value.mul(referral_percent).div(1000);\n                referrer.transfer(bonus);\n            }\n            if (holding[msg.sender] == 0) {\n                count_investors += 1;\n            }\n            marketing_wallet.transfer(msg.value.mul(marketing_percent).div(100));\n            uint256 amount = msg.value.sub(getRefund());\n            holding[msg.sender] += amount;\n            time_stamp[msg.sender] = now;\n        }\n    } else {\n        require(holding[msg.sender] > 0);\n        withdraw();\n    }\n}\n\nfunction invest() internal {\n    uint256 current_time = elapsedTime();\n    require(current_time > 0, \"You can receive payment 1 time per hour\");\n    if (msg.data.length == 20) {\n        address referrer = address(msg.data[11:31]);\n        uint256 bonus = msg.value.mul(referral_percent).div(1000);\n        referrer.transfer(bonus);\n    }\n    if (holding[msg.sender] == 0) {\n        count_investors += 1;\n    }\n    marketing_wallet.transfer(msg.value.mul(marketing_percent).div(100));\n    uint256 amount = msg.value.sub(getRefund());\n    holding[msg.sender] += amount;\n    time_stamp[msg.sender] = now;\n}\n\nfunction withdraw() internal {\n    uint256 current_time = elapsedTime();\n    require(current_time > 0, \"You can receive payment 1 time per hour\");\n    uint256 amount = getBonus(holding[msg.sender]);\n    uint256 total_amount = amount.add(percentage[msg.sender]);\n    uint256 max_withdrawal = holding[msg.sender].mul(max_percentage).div(100);\n    if (total_amount > max_withdrawal) {\n        holding[msg.sender] = 0;\n        percentage[msg.sender] = 0;\n        amount -= max_withdrawal;\n        uint256 refund = amount.mul(payment_delay).div(now.sub(time_stamp[msg.sender]));\n        msg.sender.transfer(refund);\n    } else {\n        percentage[msg.sender] += amount;\n        time_stamp[msg.sender] = now;\n        msg.sender.transfer(amount);\n    }\n}\n\nfunction getRefund() internal view returns (uint256) {\n    uint256 current_time = elapsedTime();\n    uint256 refund = 0;\n    if (current_time > 0) {\n        refund = holding[msg.sender].mul(hourly_percentage).div(100).mul(current_time.sub(time_stamp[msg.sender])).div(payment_delay);\n    }\n    return refund;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "max_contribution()",
+  "holding(address)",
+  "marketing_wallet()",
+  "time_stamp(address)",
+  "count_investors()",
+  "max_percentage()",
+  "percentage(address)",
+  "hourly_percentage()",
+  "marketing_percent()",
+  "referral_percent()",
+  "payment_delay()"
+ ],
+ "n_functions": 3,
+ "seconds": 49.4,
+ "n_calls": 4
+}

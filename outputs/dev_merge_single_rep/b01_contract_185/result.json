@@ -1,0 +1,161 @@
+{
+ "id": "b01_contract_185",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract ShpToken is StandardToken {\n\n    string public constant name = \"ShapeShift\";\n    string public constant symbol = \"SHP\";\n    uint8 public constant decimals = 18;\n    uint256 public constant INITIAL_SUPPLY = 100000000 * (10 ** uint256(decimals));\n\n    address public minter;\n\n    modifier onlyMinter() {\n        require(msg.sender == minter);\n        _;\n    }\n\n    function ShpToken() {\n        totalSupply = INITIAL_SUPPLY;\n        balances[msg.sender] = INITIAL_SUPPLY;\n        minter = msg.sender;\n    }\n\n    function mint(address who, uint256 value) onlyMinter returns (bool) {\n        assert(totalSupply.add(value) > totalSupply);\n        assert(balances[who].add(value) > balances[who]);\n        balances[who] = balances[who].add(value);\n        totalSupply = totalSupply.add(value);\n        Transfer(0x0, who, value);\n        return true;\n    }\n}\n\ncontract StandardToken is Token {\n\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n\n    mapping (address => mapping (address => uint256)) allowed;\n\n    function allowance(address _owner, address _spender) constant returns (uint256 remaining) {\n      return allowed[_owner][_spender];\n    }\n\n    function approve(address _spender, uint256 _value) returns (bool success) {\n        if ((_value != 0) && (allowed[msg.sender][_spender] != 0)) throw;\n        allowed[msg.sender][_spender] = _value;\n        Approval(msg.sender, _spender, _value);\n        return true;\n    }\n\n    function approveAndCall(address _spender, uint256 _value, bytes _extraData) returns (bool success) {\n        tokenRecipient spender = tokenRecipient(_spender);\n        if (approve(_spender, _value)) {\n            spender.receiveApproval(msg.sender, _value, this, _extraData);\n            return true;\n        }\n    }\n\n    function transferFrom(address _from, address _to, uint256 _value) returns (bool success) {\n\n        var _allowance = allowed[_from][msg.sender];\n\n        balances[_to] = balances[_to].add(_value);\n        balances[_from] = balances[_from].sub(_value);\n        allowed[_from][msg.sender] = _allowance.sub(_value);\n        Transfer(_from, _to, _value);\n        return true;\n    }\n\n}\n\ncontract Token {\n\n    function totalSupply() constant returns (uint256 supply) {}\n\n    function balanceOf(address _owner) constant returns (uint256 balance) {}\n\n    function transfer(address _to, uint256 _value) returns (bool success) {}\n\n    function transferFrom(address _from, address _to, uint256 _value) returns (bool success) {}\n\n    function approve(address _spender, uint256 _value) returns (bool success) {}\n\n    function allowance(address _owner, address _spender) constant returns (uint256 remaining) {}\n\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n\n}\n\ncontract ShapeShiftPreSale {\n    address public owner;\n    address public newOwner;\n    ShpToken public shp;\n    address public trustee;\n    address public etherEscrowAddress;\n    address public bountyAddress;\n    address public etherReserveAddress;\n    uint256 public founderTokenCount;\n    uint256 public reserveTokenCount;\n    uint256 public shpExchangeRate;\n    bool public closed;\n    bool public paused;\n    bool public allowTransfer;\n    mapping (address => bool) public approvedAddresses;\n    uint256 public etherPaid;\n    uint256 public totalContributions;\n    uint256 public minPresaleContributionEther;\n    uint256 public maxPresaleContributionEther;\n    uint256 public minDiscountEther;\n    uint256 public firstTierDiscountUpperLimitEther;\n    uint256 public secondTierDiscountUpperLimitEther;\n    uint256 public thirdTierDiscountUpperLimitEther;\n    uint256 public FOURTH_TIER_DISCOUNT;\n    uint256 public THIRD_TIER_DISCOUNT;\n    uint256 public SECOND_TIER_DISCOUNT;\n    uint256 public FIRST_TIER_DISCOUNT;\n    uint256 public BOUNTY_EXCHANGE_SHARE;\n    uint256 public CALLER_EXCHANGE_SHARE;\n    uint256 public FOUNDER_EXCHANGE_SHARE;\n    uint256 public RESERVE_EXCHANGE_SHARE;\n    uint256 public MAX_GAS_PRICE;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    event ContributionReceived(address indexed contributor, uint256 weiAmount, uint256 shpAmount);\n    event TokensDestroyed(uint256 amount);\n    event TokenPurchase(address indexed purchaser, address indexed beneficiary, uint256 value, uint256 amount);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier onlyNewOwner() {\n        require(msg.sender == newOwner);\n        _;\n    }\n    modifier whenNotClosed() {\n        require(!closed);\n        _;\n    }\n    modifier whenClosed() {\n        require(closed);\n        _;\n    }\n    modifier whenNotPaused() {\n        require(!paused);\n        _;\n    }\n    modifier whenPaused() {\n        require(paused);\n        _;\n    }\n    modifier whenAllowTransfer() {\n        require(allowTransfer);\n        _;\n    }\n    modifier whenDisallowTransfer() {\n        require(!allowTransfer);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setAllowTransfer(bool)",
+   "sigs": [
+    "setAllowTransfer(bool)"
+   ],
+   "ok": true,
+   "solidity": "function setAllowTransfer(bool _allowTransfer) onlyOwner {\n    allowTransfer = _allowTransfer;\n}\n"
+  },
+  {
+   "sig": "mintTokens(uint256,address)",
+   "sigs": [
+    "mintTokens(uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function mintTokens(uint256 _amount, address _recipient) onlyOwner {\n    shp.mint(_recipient, _amount);\n    TokenPurchase(0x0, _recipient, 0, _amount);\n}\n"
+  },
+  {
+   "sig": "trusteeAddress()",
+   "sigs": [
+    "trusteeAddress()"
+   ],
+   "ok": true,
+   "solidity": "function trusteeAddress() constant returns (address) {\n    return trustee;\n}\n"
+  },
+  {
+   "sig": "pauseContribution()",
+   "sigs": [
+    "pauseContribution()"
+   ],
+   "ok": true,
+   "solidity": "function pauseContribution() onlyOwner {\n    paused = true;\n}\n"
+  },
+  {
+   "sig": "onTransfer(address,address,uint256)",
+   "sigs": [
+    "onTransfer(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function onTransfer(address from, address to, uint256 amount) constant returns (bool) {\n    return allowTransfer;\n}\n"
+  },
+  {
+   "sig": "setShpExchangeRate(uint256)",
+   "sigs": [
+    "setShpExchangeRate(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setShpExchangeRate(uint256 _shpExchangeRate) external onlyOwner {\n    shpExchangeRate = _shpExchangeRate;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address,address)",
+   "sigs": [
+    "transferOwnership(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwnerAddress, address trusteeAddress) onlyOwner whenClosed {\n    require(newOwnerAddress != address(0));\n    require(trusteeAddress != address(0));\n    OwnershipTransferred(owner, newOwnerAddress);\n    owner = newOwnerAddress;\n    trustee = trusteeAddress;\n}\n"
+  },
+  {
+   "sig": "pegEtherValues(uint256,uint256,uint256,uint256,uint256,uint256)",
+   "sigs": [
+    "pegEtherValues(uint256,uint256,uint256,uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function pegEtherValues(\n    uint256 _minPresaleContribution,\n    uint256 _maxPresaleContribution,\n    uint256 _minDiscount,\n    uint256 _firstTierDiscountUpperLimit,\n    uint256 _secondTierDiscountUpperLimit,\n    uint256 _thirdTierDiscountUpperLimit\n) onlyOwner external {\n    minPresaleContributionEther = _minPresaleContribution;\n    maxPresaleContributionEther = _maxPresaleContribution;\n    minDiscountEther = _minDiscount;\n    firstTierDiscountUpperLimitEther = _firstTierDiscountUpperLimit;\n    secondTierDiscountUpperLimitEther = _secondTierDiscountUpperLimit;\n    thirdTierDiscountUpperLimitEther = _thirdTierDiscountUpperLimit;\n}\n"
+  },
+  {
+   "sig": "onApprove(address,address,uint256)",
+   "sigs": [
+    "onApprove(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function onApprove(address _owner, address _spender, uint256 _value) constant returns (bool) {\n    return allowTransfer;\n}\n"
+  },
+  {
+   "sig": "changeOwner(address)",
+   "sigs": [
+    "changeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeOwner(address nextOwner) onlyOwner {\n    if (msg.sender == owner) {\n        owner = nextOwner;\n    }\n}\n"
+  },
+  {
+   "sig": "resumeContribution()",
+   "sigs": [
+    "resumeContribution()"
+   ],
+   "ok": true,
+   "solidity": "function resumeContribution() external onlyOwner {\n    paused = false;\n}\n"
+  },
+  {
+   "sig": "destroyTokens(uint256,address)",
+   "sigs": [
+    "destroyTokens(uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function destroyTokens(uint256 _amount, address _recipient) external onlyOwner {\n    shp.destroyTokens(_amount, _recipient);\n}\n"
+  },
+  {
+   "sig": "closeSale()",
+   "sigs": [
+    "closeSale()"
+   ],
+   "ok": true,
+   "solidity": "function closeSale() onlyOwner {\n    closed = true;\n    TokenPurchase(this, msg.sender, now, 0);\n}\n"
+  },
+  {
+   "sig": "proxyPayment(address)",
+   "sigs": [
+    "proxyPayment(address)"
+   ],
+   "ok": true,
+   "solidity": "function proxyPayment(address _beneficiary) payable whenNotClosed returns (bool) {\n    return true;\n}\n"
+  },
+  {
+   "sig": "setShp(address)",
+   "sigs": [
+    "setShp(address)"
+   ],
+   "ok": true,
+   "solidity": "function setShp(address _shp) external onlyOwner {\n    shp = ShpToken(_shp);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "totalContributions()",
+  "etherEscrowAddress()",
+  "firstTierDiscountUpperLimitEther()",
+  "closed()",
+  "FOURTH_TIER_DISCOUNT()",
+  "paused()",
+  "founderTokenCount()",
+  "THIRD_TIER_DISCOUNT()",
+  "shpExchangeRate()",
+  "shp()",
+  "RESERVE_EXCHANGE_SHARE()",
+  "CALLER_EXCHANGE_SHARE()",
+  "FOUNDER_EXCHANGE_SHARE()",
+  "minDiscountEther()",
+  "owner()",
+  "BOUNTY_EXCHANGE_SHARE()",
+  "thirdTierDiscountUpperLimitEther()",
+  "allowTransfer()",
+  "reserveTokenCount()",
+  "secondTierDiscountUpperLimitEther()",
+  "maxPresaleContributionEther()",
+  "SECOND_TIER_DISCOUNT()",
+  "minPresaleContributionEther()",
+  "etherPaid()",
+  "bountyAddress()",
+  "newOwner()",
+  "MAX_GAS_PRICE()",
+  "FIRST_TIER_DISCOUNT()",
+  "approvedAddresses(address)",
+  "trustee()"
+ ],
+ "n_functions": 15,
+ "seconds": 84.1,
+ "n_calls": 16
+}

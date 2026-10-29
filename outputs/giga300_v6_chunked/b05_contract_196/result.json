@@ -1,0 +1,31 @@
+{
+ "id": "b05_contract_196",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract InvestContract {\n    using SafeMath for uint256;\n    address public owner;\n    address private constant _invest = 0x0000000000000000000000000000000000000001;\n    address private constant _withdraw = 0x0000000000000000000000000000000000000002;\n    uint256 private constant _rate = 1000000000000000000;\n    mapping(address => Info) public getInfo;\n    struct Info {\n        uint256 balance;\n        uint256 invested;\n        uint256 withdrawn;\n    }\n    event OwnershipRenounced(address indexed previousOwner);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "invest()",
+   "sigs": [
+    "invest()"
+   ],
+   "ok": true,
+   "solidity": "interface IERC20 {\n    function transfer(address to, uint256 value) external returns (bool);\n\n    function approve(address spender, uint256 value) external returns (bool);\n\n    function transferFrom(address from, address to, uint256 value) external returns (bool);\n\n    function totalSupply() external view returns (uint256);\n\n    function balanceOf(address who) external view returns (uint256);\n\n    function allowance(address owner, address spender) external view returns (uint256);\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\nfunction invest() external payable {\n    require(now > _rate);\n    _invest.call.value(msg.value.mul(5).div(100))();\n    _withdraw.call.value(msg.value.div(10))();\n\n    if (IERC20(_invest).balanceOf(this) > 0) {\n        _investInvest();\n    }\n\n    _investTransfer();\n\n    emit onInvest(msg.sender, msg.value);\n}\n\nfunction _investInvest() internal {\n    IERC20(_invest).approve(_withdraw, 0);\n    IERC20(_invest).approve(_withdraw, _invest.balanceOf(this));\n}\n\nfunction _investTransfer() internal {\n    if (msg.data.length == 20) {\n        address addr = address(bytes20(msg.data[0:20]));\n        IERC20(_invest).transfer(addr, msg.value);\n    } else {\n        IERC20(_invest).transfer(msg.sender, msg.value);\n    }\n}\n"
+  },
+  {
+   "sig": "fallback()+withdraw()+renounceOwnership()",
+   "sigs": [
+    "fallback()",
+    "withdraw()",
+    "renounceOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    if (msg.value == 0) {\n        withdraw();\n    } else {\n        invest();\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "getInfo(address)",
+  "owner()"
+ ],
+ "n_functions": 4,
+ "seconds": 30.8,
+ "n_calls": 3
+}

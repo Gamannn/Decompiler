@@ -1,0 +1,119 @@
+{
+ "id": "b05_contract_089",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract Arbitrator {\n    address public owner;\n    Realitio public realitio;\n    mapping(bytes32 => uint256) public arbitration_bounties;\n    uint256 dispute_fee;\n    mapping(bytes32 => uint256) custom_dispute_fees;\n    string public metadata;\n    event LogRequestArbitration(\n        bytes32 indexed question_id,\n        uint256 fee_paid,\n        address requester,\n        uint256 remaining\n    );\n    event LogSetRealitio(\n        address realitio\n    );\n    event LogSetQuestionFee(\n        uint256 fee\n    );\n    event LogSetDisputeFee(\n        uint256 fee\n    );\n    event LogSetCustomDisputeFee(\n        bytes32 indexed question_id,\n        uint256 fee\n    );\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setDisputeFee(uint256)",
+   "sigs": [
+    "setDisputeFee(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setDisputeFee(uint256 fee)\n    onlyOwner\npublic {\n    dispute_fee = fee;\n    emit LogSetDisputeFee(fee);\n}\n"
+  },
+  {
+   "sig": "setCustomDisputeFee(bytes32,uint256)",
+   "sigs": [
+    "setCustomDisputeFee(bytes32,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setCustomDisputeFee(bytes32 question_id, uint256 fee)\n    onlyOwner\npublic {\n    custom_dispute_fees[question_id] = fee;\n    emit LogSetCustomDisputeFee(question_id, fee);\n}\n"
+  },
+  {
+   "sig": "setQuestionFee(uint256)",
+   "sigs": [
+    "setQuestionFee(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setQuestionFee(uint256 fee)\n    onlyOwner\npublic {\n    realitio.setQuestionFee(fee);\n    emit LogSetQuestionFee(fee);\n}\n"
+  },
+  {
+   "sig": "withdraw(address)",
+   "sigs": [
+    "withdraw(address)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(address addr)\n    onlyOwner\npublic {\n    addr.transfer(address(this).balance);\n}\n"
+  },
+  {
+   "sig": "setRealitio(address)",
+   "sigs": [
+    "setRealitio(address)"
+   ],
+   "ok": true,
+   "solidity": "function setRealitio(address addr)\n    onlyOwner\npublic {\n    realitio = Realitio(addr);\n    emit LogSetRealitio(addr);\n}\n"
+  },
+  {
+   "sig": "getDisputeFee(bytes32)",
+   "sigs": [
+    "getDisputeFee(bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function getDisputeFee(bytes32 question_id)\npublic view returns (uint256) {\n    return (custom_dispute_fees[question_id] > 0) ? custom_dispute_fees[question_id] : dispute_fee;\n}\n"
+  },
+  {
+   "sig": "requestArbitration(bytes32,uint256)",
+   "sigs": [
+    "requestArbitration(bytes32,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function requestArbitration(bytes32 question_id, uint256 max_previous)\nexternal payable returns (bool) {\n\n    uint256 arbitration_fee = getDisputeFee(question_id);\n    require(arbitration_fee > 0, \"The arbitrator must have set a non-zero fee for the question\");\n\n    arbitration_bounties[question_id] += msg.value;\n    uint256 paid = arbitration_bounties[question_id];\n\n    if (paid >= arbitration_fee) {\n        realitio.notifyOfArbitrationRequest(question_id, msg.sender, max_previous);\n        emit LogRequestArbitration(question_id, msg.value, msg.sender, 0);\n        return true;\n    } else {\n        require(!realitio.isFinalized(question_id), \"The question must not have been finalized\");\n        emit LogRequestArbitration(question_id, msg.value, msg.sender, arbitration_fee - paid);\n        return false;\n    }\n\n}\n"
+  },
+  {
+   "sig": "setMetaData(string)",
+   "sigs": [
+    "setMetaData(string)"
+   ],
+   "ok": true,
+   "solidity": "function setMetaData(string _metadata)\n    onlyOwner\npublic {\n    metadata = _metadata;\n}\n"
+  },
+  {
+   "sig": "callWithdraw()",
+   "sigs": [
+    "callWithdraw()"
+   ],
+   "ok": true,
+   "solidity": "function callWithdraw()\n    onlyOwner\npublic {\n    realitio.withdraw();\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner)\n    onlyOwner\npublic {\n    owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "submitAnswerByArbitrator(bytes32,bytes32,address)",
+   "sigs": [
+    "submitAnswerByArbitrator(bytes32,bytes32,address)"
+   ],
+   "ok": true,
+   "solidity": "function submitAnswerByArbitrator(bytes32 question_id, bytes32 answer, address answerer)\n    onlyOwner\npublic {\n    delete arbitration_bounties[question_id];\n    realitio.submitAnswerByArbitrator(question_id, answer, answerer);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function()\nexternal payable {\n}\n"
+  },
+  {
+   "sig": "realitycheck()",
+   "sigs": [
+    "realitycheck()"
+   ],
+   "ok": true,
+   "solidity": "function realitycheck()\nexternal view returns(Realitio) {\n    return realitio;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "metadata()",
+  "owner()",
+  "arbitration_bounties(bytes32)",
+  "realitio()"
+ ],
+ "n_functions": 13,
+ "seconds": 0.0,
+ "n_calls": 13
+}

@@ -1,0 +1,95 @@
+{
+ "id": "b05_contract_100",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n     if (a == 0) {\n         return 0;\n     }\n     uint256 c = a * b;\n     assert(c / a == b);\n     return c;\n }\n\n function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n     uint256 c = a / b;\n\n     return c;\n }\n\n function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n     assert(b <= a);\n     return a - b;\n }\n\n function add(uint256 a, uint256 b) internal pure returns (uint256) {\n     uint256 c = a + b;\n     assert(c >= a);\n     return c;\n }\n}\n\ncontract CryptoTrader {\n    using SafeMath for uint256;\n    mapping(address => uint256) balances;\n    mapping (address => mapping (address => uint256)) internal allowed;\n    mapping (address => uint256) public ETHBalance;\n    uint256 public totalSupply;\n    address public contract_owner_address;\n    string public constant name = \"Digital Humanity Token\";\n    string public constant symbol = \"DHT\";\n    uint8 public decimals = 0;\n    uint public start_sale = 1537952400;\n    uint public presalePeriod = 61;\n    address public affiliateAddress ;\n    uint public maxAmountPresale_USD = 40000000;\n    uint public soldAmount_USD = 0;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed buyer, uint256 value);\n    event Burn(address indexed burner, uint256 value);\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _buyer, uint256 _value) public returns (bool) {\n    allowed[msg.sender][_buyer] = _value;\n    emit Approval(msg.sender, _buyer, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferSale(address,uint256,uint256,uint256)",
+   "sigs": [
+    "transferSale(address,uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferSale(address _to, uint256 _value, uint256 _eth_price, uint256 _usd_amount) public  returns (bool success) {\n    transfer(_to, _value);\n    ETHBalance[_to] = ETHBalance[_to].add(_eth_price);\n    soldAmount_USD += _usd_amount;\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n    require(_to != address(0));\n    require(_value <= balances[_from]);\n    require(_value <= allowed[_from][msg.sender]);\n\n    balances[_from] = balances[_from].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n    emit Transfer(_from, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "burn(uint256)",
+   "sigs": [
+    "burn(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burn(uint256 _value) public {\n    require(_value <= balances[msg.sender]);\n    address burner = msg.sender;\n    balances[burner] = balances[burner].sub(_value);\n    totalSupply = totalSupply.sub(_value);\n    emit Burn(burner, _value);\n}\n"
+  },
+  {
+   "sig": "depositContrac(uint256)",
+   "sigs": [
+    "depositContrac(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function depositContrac(uint256 _value) public payable returns(bool){\n    approve(address(this), _value);\n    return  address(this).send(_value);\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public view returns (uint256 balance) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool) {\n    require(_to != address(0));\n    require(_value <= balances[msg.sender]);\n\n    balances[msg.sender] = balances[msg.sender].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    emit Transfer(msg.sender, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _buyer) public view returns (uint256) {\n    return allowed[_owner][_buyer];\n}\n"
+  },
+  {
+   "sig": "refund(address)",
+   "sigs": [
+    "refund(address)"
+   ],
+   "ok": true,
+   "solidity": "function refund(address _to) public payable returns(bool){\n    require(address(this).balance > 0);\n    uint256 _value = balances[_to];\n    uint256 ether_value = ETHBalance[_to];\n    require(now > start_sale + presalePeriod * 1 days && soldAmount_USD < maxAmountPresale_USD);\n    require(_value > 0);\n    require(ether_value > 0);\n    balances[_to] = balances[_to].sub(_value);\n    balances[contract_owner_address] = balances[contract_owner_address].add(_value);\n    ETHBalance[_to] = 0;\n    approve(_to, ether_value);\n    address(_to).transfer(ether_value);\n    return true;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "name()",
+  "totalSupply()",
+  "maxAmountPresale_USD()",
+  "decimals()",
+  "start_sale()",
+  "soldAmount_USD()",
+  "symbol()",
+  "ETHBalance(address)",
+  "affiliateAddress()",
+  "presalePeriod()",
+  "contract_owner_address()"
+ ],
+ "n_functions": 9,
+ "seconds": 0.0,
+ "n_calls": 9
+}

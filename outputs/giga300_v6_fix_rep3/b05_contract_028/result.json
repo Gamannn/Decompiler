@@ -1,0 +1,90 @@
+{
+ "id": "b05_contract_028",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract ERC20Interface {\n    function totalSupply() public constant returns (uint);\n    function balanceOf(address tokenOwner) public constant returns (uint balance);\n    function allowance(address tokenOwner, address spender) public constant returns (uint remaining);\n    function transfer(address to, uint tokens) public returns (bool success);\n    function approve(address spender, uint tokens) public returns (bool success);\n    function transferFrom(address from, address to, uint tokens) public returns (bool success);\n\n    event Transfer(address indexed from, address indexed to, uint tokens);\n    event Approval(address indexed tokenOwner, address indexed spender, uint tokens);\n}\n\ncontract Sale {\n    address public owner;\n    uint public tokenReward;\n    uint public saleFee;\n    address public relayContractAddress;\n    address public tokenContractAddress;\n    uint public version;\n    address public withdrawAddress;\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setRelayContractAddress(address)",
+   "sigs": [
+    "setRelayContractAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function setRelayContractAddress(address newRelayContractAddress) public onlyOwner {\n    require(newRelayContractAddress != address(0));\n    relayContractAddress = newRelayContractAddress;\n}\n"
+  },
+  {
+   "sig": "makeSale(uint256)",
+   "sigs": [
+    "makeSale(uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction makeSale(uint _amount) payable public {\n    require(_amount != 0);\n    ERC20Interface relayContract = ERC20Interface(relayContractAddress);\n    Relay relayer = Relay(relayContract.transfer(tokenContractAddress, _amount));\n    require(\n      msg.value >= relayer.minSaleValue()\n      && relayer.tokenAddress() != 0x0\n      && relayer.relayerAddress() != 0x0\n      && relayer.saleTokenAddress() != 0x0\n      && relayer.saleTokenAddress() != 0x0000000000000000000000000000000000000000\n    );\n    uint fee = SafeMath.div(SafeMath.mul(msg.value, saleFee), 100);\n    uint amountToSend = msg.value - fee;\n    emit SaleMade(relayer.tokenAddress(), msg.sender, relayer.minSaleValue(), now, fee, relayer.saleTokenAddress());\n    relayer.withdraw();\n    relayer.relayerAddress().transfer(amountToSend);\n}\n"
+  },
+  {
+   "sig": "setWithdrawAddress(address)",
+   "sigs": [
+    "setWithdrawAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function setWithdrawAddress(address newWithdrawAddress) public onlyOwner {\n    require(newWithdrawAddress != address(0));\n    withdrawAddress = newWithdrawAddress;\n}\n"
+  },
+  {
+   "sig": "setTokenReward(uint256)",
+   "sigs": [
+    "setTokenReward(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setTokenReward (uint _tokenReward) public onlyOwner{\n    tokenReward = _tokenReward;\n}\n"
+  },
+  {
+   "sig": "withdrawEther()",
+   "sigs": [
+    "withdrawEther()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawEther() public {\n    require(msg.sender == withdrawAddress);\n    withdrawAddress.transfer(this.balance);\n}\n"
+  },
+  {
+   "sig": "setTokenContractAddress(address)",
+   "sigs": [
+    "setTokenContractAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function setTokenContractAddress(address newTokenContractAddress) public onlyOwner {\n    require(newTokenContractAddress != address(0));\n    tokenContractAddress = newTokenContractAddress;\n}\n"
+  },
+  {
+   "sig": "setSaleFee(uint256)",
+   "sigs": [
+    "setSaleFee(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setSaleFee(uint _saleFee) public onlyOwner{\n    saleFee = _saleFee;\n}\n"
+  },
+  {
+   "sig": "transferAnyERC20Token(address,uint256)",
+   "sigs": [
+    "transferAnyERC20Token(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferAnyERC20Token(address tokenAddress, uint tokens) public onlyOwner returns (bool success) {\n    return ERC20Interface(tokenAddress).transfer(owner, tokens);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n    require(newOwner != address(0));\n    OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "version()",
+  "tokenReward()",
+  "tokenContractAddress()",
+  "owner()",
+  "relayContractAddress()",
+  "fallback()",
+  "saleFee()"
+ ],
+ "n_functions": 9,
+ "seconds": 44.1,
+ "n_calls": 10
+}

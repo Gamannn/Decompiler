@@ -1,0 +1,35 @@
+{
+ "id": "b05_contract_074",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract BancorContractInterface {\n    function quote(\n        address _supplyToken,\n        address _returnToken,\n        uint256 _amount\n    )\n        external\n        view\n        returns (\n            uint256\n        );\n}\n\ncontract KyberNetworkProxy {\n    function getExpectedRate(\n        address src,\n        address dest,\n        uint256 srcQty\n    ) public view returns (uint256 expectedRate, uint256 slippageRate);\n\n    function tradeWithEstimate(\n        address src,\n        uint256 srcAmount,\n        address dest,\n        address walletId,\n        uint256 minConversionRate\n    ) public payable returns (uint256);\n}\n\ncontract ERC20 is ERC20Basic {\n    function allowance(address owner, address spender) public view returns (uint256);\n    function transferFrom(address from, address to, uint256 value) public returns (bool);\n    function approve(address spender, uint256 value) public returns (bool);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract ERC20Basic {\n    function totalSupply() public view returns (uint256);\n    function balanceOf(address who) public view returns (uint256);\n    function transfer(address to, uint256 value) public returns (bool);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract DAI_BNT_Kyber_Bancor_Converter {\n    using SafeMath for uint256;\n    address constant public BANCOR_ETHER_ADDRESS = 0xC0829421C1d260BD3CB3E0F06cFe2D52DB2Ce315;\n    address constant public KYBER_ETHER_ADDRESS = 0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;\n    BancorContractInterface public bancorConverter;\n    KyberNetworkProxy public kyberNetworkProxy;\n    ERC20 public daiTokenAddress;\n    ERC20 public daiBntTokenAddress;\n    ERC20 public bntTokenAddress;\n    event GetRateFromBancorEvent(\n        address _fromToken,\n        address _toToken,\n        uint256 _amount,\n        uint256 _rate\n    );\n    event GetRateFromKyberEvent(\n        address _fromToken,\n        address _toToken,\n        uint256 _amount,\n        uint256 _rate\n    );\n}\n",
+ "functions": [
+  {
+   "sig": "getRateFromBancor(address,address,uint256)+getRateFromKyber(address,address,uint256)",
+   "sigs": [
+    "getRateFromBancor(address,address,uint256)",
+    "getRateFromKyber(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getRateFromBancor(\n    address _fromToken,\n    address _toToken,\n    uint256 _amount\n)\n    external\n    view\n    returns (uint256 _expectedRate, uint256 _slippageRate)\n{\n    _expectedRate = bancorConverter.quote(_fromToken, _toToken, _amount);\n    emit GetRateFromBancorEvent(_fromToken, _toToken, _amount, _expectedRate);\n}\n\nfunction getRateFromKyber(\n    address _fromToken,\n    address _toToken,\n    uint256 _amount\n)\n    external\n    view\n    returns (uint256 _expectedRate, uint256 _slippageRate)\n{\n    (_expectedRate, _slippageRate) = kyberNetworkProxy.getExpectedRate(_fromToken, _toToken, _amount);\n    emit GetRateFromKyberEvent(_fromToken, _toToken, _amount, _expectedRate);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    require(msg.value >= 0.0001 ether, \"Min trading amount not received.\");\n\n    uint256 bntToBuy = msg.value.mul(daiBntTokenAddress.balanceOf(this)).div(daiTokenAddress.balanceOf(this));\n    uint256 bntToSell = msg.value.mul(bntTokenAddress.balanceOf(this)).div(daiTokenAddress.balanceOf(this));\n\n    if (bntToBuy > bntToSell.add(getRateFromBancor(KYBER_ETHER_ADDRESS, BANCOR_ETHER_ADDRESS, msg.value))) {\n        emit GetRateFromBancorEvent(KYBER_ETHER_ADDRESS, BANCOR_ETHER_ADDRESS, msg.value, bntToBuy.sub(bntToSell));\n        emit GetRateFromKyberEvent(KYBER_ETHER_ADDRESS, BANCOR_ETHER_ADDRESS, msg.value, bntToSell);\n    } else {\n        emit GetRateFromKyberEvent(KYBER_ETHER_ADDRESS, BANCOR_ETHER_ADDRESS, msg.value, bntToSell);\n        emit GetRateFromBancorEvent(KYBER_ETHER_ADDRESS, BANCOR_ETHER_ADDRESS, msg.value, bntToBuy.sub(bntToSell));\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "daiBntTokenAddress()",
+  "daiTokenAddress()",
+  "BANCOR_ETHER_ADDRESS()",
+  "bancorConverter()",
+  "bntTokenAddress()",
+  "kyberNetworkProxy()",
+  "KYBER_ETHER_ADDRESS()"
+ ],
+ "n_functions": 3,
+ "seconds": 48.5,
+ "n_calls": 3
+}

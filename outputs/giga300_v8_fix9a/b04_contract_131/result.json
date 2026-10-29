@@ -1,0 +1,49 @@
+{
+ "id": "b04_contract_131",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC20 is ERC20Basic {\n  function allowance(address owner, address spender) public view returns (uint256);\n  function transferFrom(address from, address to, uint256 value) public returns (bool);\n  function approve(address spender, uint256 value) public returns (bool);\n  event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract ERC20Basic {\n  function totalSupply() public view returns (uint256);\n  function balanceOf(address who) public view returns (uint256);\n  function transfer(address to, uint256 value) public returns (bool);\n  event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract SwapDEX {\n    using SafeMath for uint256;\n    address public owner;\n    ERC20 public token;\n    uint256 public inRate;\n    uint256 public outRate;\n    uint256 public minRate;\n    uint256 public minLot;\n    uint256 public leveRage;\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "TokensIn(uint256)+WithdrawEther(uint256)+SetInRate(uint256)",
+   "sigs": [
+    "TokensIn(uint256)",
+    "WithdrawEther(uint256)",
+    "SetInRate(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function TokensIn(uint256 ethervalue) public{\nrequire(inRate != 0);\nuint256 maxTokens = address(this).balance.div(inRate);\nif(ethervalue > maxTokens) ethervalue = maxTokens;\nrequire(ethervalue >= minLot);\nuint256 tokens = ethervalue.mul(inRate);\nrequire(token.transferFrom(msg.sender,address(this),tokens));\nmsg.sender.transfer(tokens);\nuint256 fee = tokens.mul(leveRage);\ninRate -= fee;\noutRate -= fee.mul(inRate);\nemit TokenIn(msg.sender,tokens);\n}\n\nfunction WithdrawEther(uint256 amount) public onlyOwner {\nrequire(address(this).balance >= amount);\nowner.transfer(amount);\n}\n\nfunction SetInRate(uint256 newInRate) public onlyOwner {\ninRate = newInRate;\n}\n"
+  },
+  {
+   "sig": "SetLot(uint256)+WithdrawToken(address,uint256)+ChangeToken(address)+SetOutRate(uint256)+transferOwnership(address)",
+   "sigs": [
+    "SetLot(uint256)",
+    "WithdrawToken(address,uint256)",
+    "ChangeToken(address)",
+    "SetOutRate(uint256)",
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function SetLot(uint256 newLot) external onlyOwner{\n    require(newLot > 0);\n    minLot = newLot;\n}\n\nfunction WithdrawToken(ERC20 tokenAddr,address to,uint256 amount) external onlyOwner{\n\n    require(tokenAddr.transfer(to,amount));\n}\n\nfunction ChangeToken(address newToken) external onlyOwner{\n    require(newToken != address(0));\n    token = ERC20(newToken);\n}\n\nfunction SetOutRate(uint256 newOutRate) external onlyOwner{\n    outRate = newOutRate;\n}\n\nfunction transferOwnership(address newOwner) public onlyOwner {\n  emit OwnershipTransferred(owner, newOwner);\n  owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "fallback()+TokensOut()",
+   "sigs": [
+    "fallback()",
+    "TokensOut()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable{\n    TokensOut();\n}\n\nfunction TokensOut() public payable {\n    require(outRate != 0);\n    uint256 tokens = msg.value.div(outRate);\n    require(tokens >= minLot);\n    uint256 ethBalance = token.balanceOf(this);\n    require(ethBalance > 0);\n\n    uint256 fee = 0;\n    if(msg.value > ethBalance.mul(outRate)){\n        fee = msg.value - ethBalance.mul(outRate);\n    }\n\n    if(fee > 0){\n        msg.sender.transfer(fee);\n    }\n\n    require(token.transfer(msg.sender, tokens));\n    outRate += tokens*leveRage;\n    inRate += tokens*inRate;\n    emit TokenTransferred(msg.sender,msg.value,tokens);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "outRate()",
+  "inRate()",
+  "owner()",
+  "minLot()",
+  "leveRage()",
+  "token()",
+  "minRate()"
+ ],
+ "n_functions": 10,
+ "seconds": 40.2,
+ "n_calls": 4
+}

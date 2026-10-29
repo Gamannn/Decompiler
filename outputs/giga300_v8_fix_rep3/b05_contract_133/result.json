@@ -1,0 +1,53 @@
+{
+ "id": "b05_contract_133",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ETHDivest {\n    using SafeMath for uint256;\n    mapping (address => uint256) public getInvested;\n    mapping (address => uint256) public lastInvest;\n    mapping (address => uint256) public getProfit;\n    address owner;\n    address private wallet = 0x0000000000000000000000000000000000000001;\n}\n",
+ "functions": [
+  {
+   "sig": "withdraw()+getAffiliateCommision()+affiliateCommision(address)+getProfitFromSender()",
+   "sigs": [
+    "withdraw()",
+    "getAffiliateCommision()",
+    "affiliateCommision(address)",
+    "getProfitFromSender()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() public{\n    uint256 profit = getProfit(msg.sender);\n    require(profit > 0);\n    lastInvest[msg.sender] = now;\n    msg.sender.transfer(profit);\n}\n\nfunction getAffiliateCommision() public view returns(uint256){\n    return getProfit(msg.sender);\n}\n\nfunction affiliateCommision(address _investor) public view returns(uint256){\n    return getProfit(_investor);\n}\n\nfunction getProfitFromSender() public view returns(uint256){\n    return getProfit(msg.sender);\n}\n"
+  },
+  {
+   "sig": "investETH(address)",
+   "sigs": [
+    "investETH(address)"
+   ],
+   "ok": true,
+   "solidity": "function investETH(address _affiliate) public payable {\n    require(msg.value >= .01 ether);\n\n    if(getProfit[msg.sender] > 0){\n        uint256 profit = getProfit(msg.sender);\n        lastInvest[msg.sender] = now;\n        msg.sender.transfer(profit);\n    }\n\n    uint256 amount = msg.value.div(10);\n    uint256 commision = 0;\n\n    if(_affiliate != msg.sender && _affiliate != 1 && _affiliate != owner){\n\n        getProfit[_affiliate] = getProfit[_affiliate].add(amount.mul(10).div(40));\n    }\n\n    getProfit[owner] = getProfit[owner].add(amount.mul(4).div(40));\n\n    getProfit[wallet] = getProfit[wallet].add(amount.mul(4).div(40));\n\n    getInvested[msg.sender] = getInvested[msg.sender].add(msg.value);\n    lastInvest[msg.sender] = now;\n}\n"
+  },
+  {
+   "sig": "investedETH(address)+reinvestProfit()+withdrawAffiliateCommision()+divestETH()",
+   "sigs": [
+    "investedETH(address)",
+    "reinvestProfit()",
+    "withdrawAffiliateCommision()",
+    "divestETH()"
+   ],
+   "ok": true,
+   "solidity": "function investedETH(address _investor) public view returns (uint256) {\n    return getInvested[_investor];\n}\n\nfunction reinvestProfit() public {\n    uint256 profit = getProfit(msg.sender);\n    require(profit > 0);\n\n    lastInvest[msg.sender] = now;\n    getInvested[msg.sender] = getInvested[msg.sender].add(profit);\n}\n\nfunction withdrawAffiliateCommision() public {\n    require(getProfit(msg.sender) > 0);\n    uint256 commision = getProfit(msg.sender);\n    getProfit[msg.sender] = 0;\n    msg.sender.transfer(commision);\n}\n\nfunction divestETH() public {\n    uint256 profit = getProfit(msg.sender);\n    lastInvest[msg.sender] = now;\n    uint256 capital = getInvested[msg.sender];\n    uint256 fee = capital.mul(2).div(100);\n    uint256 amount = capital.sub(fee).sub(profit);\n    require(amount > 0);\n    getInvested[msg.sender] = 0;\n    msg.sender.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "getBalance()",
+   "sigs": [
+    "getBalance()"
+   ],
+   "ok": true,
+   "solidity": "function getBalance() public view returns(uint256){\n    return address(this).balance;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "lastInvest(address)",
+  "getInvested()",
+  "getProfit(address)",
+  "fallback()"
+ ],
+ "n_functions": 10,
+ "seconds": 39.0,
+ "n_calls": 5
+}

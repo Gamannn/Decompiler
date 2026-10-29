@@ -1,0 +1,88 @@
+{
+ "id": "b05_contract_035",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Erc20Token {\n    function balanceOf(address _owner) constant public returns (uint256);\n\n    function transfer(address _to, uint256 _value) public returns (bool);\n}\n\ncontract AirDropContract {\n    using SafeMath for uint256;\n    address public owner;\n    Erc20Token public tokenRewardContract;\n    uint256 public totalAirDropToken;\n    address public collectorAddress;\n    mapping(address => uint256) public balanceOf;\n    event FundTransfer(address backer, uint256 amount, bool isContribution);\n    event Additional(uint amount);\n    event Burn(uint amount);\n    event CollectAirDropTokenBack(address collectorAddress,uint256 airDropTokenNum);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "modifyCollectorAddress(address)",
+   "sigs": [
+    "modifyCollectorAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function modifyCollectorAddress(address newCollectorAddress) public onlyOwner returns (bool) {\n    collectorAddress = newCollectorAddress;\n}\n"
+  },
+  {
+   "sig": "burn(uint256)",
+   "sigs": [
+    "burn(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burn(uint256 amount) public onlyOwner {\n    require(amount > 0);\n\n    totalAirDropToken = totalAirDropToken.sub(amount);\n    emit Burn(amount);\n}\n"
+  },
+  {
+   "sig": "collectOtherTokens(address)",
+   "sigs": [
+    "collectOtherTokens(address)"
+   ],
+   "ok": true,
+   "solidity": "function collectOtherTokens(address tokenContract) onlyOwner public returns (bool) {\n    Erc20Token t = Erc20Token(tokenContract);\n\n    uint256 b = t.balanceOf(address(this));\n    return t.transfer(collectorAddress, b);\n}\n"
+  },
+  {
+   "sig": "collectEtherBack()",
+   "sigs": [
+    "collectEtherBack()"
+   ],
+   "ok": true,
+   "solidity": "function collectEtherBack() public onlyOwner {\n    uint256 b = address(this).balance;\n    require(b > 0);\n    require(collectorAddress != 0x0);\n\n    collectorAddress.transfer(b);\n}\n"
+  },
+  {
+   "sig": "getTokenBalance(address,address)",
+   "sigs": [
+    "getTokenBalance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function getTokenBalance(address tokenAddress, address who) view public returns (uint){\n    Erc20Token t = Erc20Token(tokenAddress);\n    return t.balanceOf(who);\n}\n"
+  },
+  {
+   "sig": "collectAirDropTokenBack(uint256)",
+   "sigs": [
+    "collectAirDropTokenBack(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function collectAirDropTokenBack(uint256 airDropTokenNum) public onlyOwner {\n    require(totalAirDropToken > 0);\n    require(collectorAddress != 0x0);\n\n    if (airDropTokenNum > 0) {\n        tokenRewardContract.transfer(collectorAddress, airDropTokenNum * 1e18);\n    } else {\n        tokenRewardContract.transfer(collectorAddress, totalAirDropToken * 1e18);\n        totalAirDropToken = 0;\n    }\n    emit CollectAirDropTokenBack(collectorAddress, airDropTokenNum);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) onlyOwner public {\n    owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "additional(uint256)",
+   "sigs": [
+    "additional(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function additional(uint256 amount) public onlyOwner {\n    require(amount > 0);\n\n    totalAirDropToken = totalAirDropToken.add(amount);\n    emit Additional(amount);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function() payable public {\n    require(totalAirDropToken > 0);\n    require(balanceOf[msg.sender] == 0);\n    uint256 amount = getCurrentCandyAmount();\n    require(amount > 0);\n\n    totalAirDropToken = totalAirDropToken.sub(amount);\n    balanceOf[msg.sender] = amount;\n\n    tokenRewardContract.transfer(msg.sender, amount * 1e18);\n    emit FundTransfer(msg.sender, amount, true);\n}\n\nfunction getCurrentCandyAmount() private view returns (uint256 amount){\n    if (totalAirDropToken >= 10e6) {\n        return 200;\n    } else if (totalAirDropToken >= 2.5e6) {\n        return 150;\n    } else if (totalAirDropToken >= 0.5e6) {\n        return 100;\n    } else if (totalAirDropToken >= 50) {\n        return 50;\n    } else {\n        return 0;\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "tokenRewardContract()",
+  "balanceOf(address)",
+  "owner()",
+  "collectorAddress()",
+  "totalAirDropToken()"
+ ],
+ "n_functions": 9,
+ "seconds": 0.0,
+ "n_calls": 9
+}

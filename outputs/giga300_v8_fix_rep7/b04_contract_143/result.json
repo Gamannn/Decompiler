@@ -1,0 +1,36 @@
+{
+ "id": "b04_contract_143",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract EtherBox {\n    address owner;\n    uint constant private boxPrice = 0.001 ether;\n    uint constant private minBet = 0.01 ether;\n    mapping(address => uint) pendingWithdrawals;\n    event Bet(address indexed sender, uint amount);\n    event Collect(address indexed sender, uint amount);\n    modifier onlyOwner { if (msg.sender != owner) throw; _ }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()+kill()+checkContractBalance()",
+   "sigs": [
+    "fallback()",
+    "kill()",
+    "checkContractBalance()"
+   ],
+   "ok": true,
+   "solidity": "function () {\n    throw;\n}\n\nfunction kill() onlyOwner {\n    suicide(owner);\n}\n\nfunction checkContractBalance() constant returns (uint balance) {\n    return this.balance;\n}\n"
+  },
+  {
+   "sig": "bet(uint256,uint256)",
+   "sigs": [
+    "bet(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function bet(uint firstNumber, uint secondNumber) payable {\n\tif (tx.origin != msg.sender) throw;\n\n\tif (!(firstNumber > 0 && firstNumber <= 6)) throw;\n\tif (!(secondNumber > 0 && secondNumber <= 6)) throw;\n\n\tif (msg.value < boxPrice) throw;\n\n\tuint random = getRandom();\n\tuint sum = (random % 6) + 1 + ((getPendingWithdrawal() % 6) + 1);\n\n\tif (sum == firstNumber + secondNumber) {\n\n\t\tuint payout = 0;\n\n\t\tif (firstNumber == secondNumber) {\n\t\t\tpayout = msg.value * 30;\n\n\t\t\tif (random % 6 == 0 || random % 6 == 5) {\n\t\t\t\tpayout *= 3;\n\t\t\t} else if (random % 6 == 1 || random % 6 == 4) {\n\t\t\t\tpayout *= 4;\n\t\t\t} else if (random % 6 == 2 || random % 6 == 3) {\n\t\t\t\tpayout *= 5;\n\t\t\t}\n\t\t} else {\n\t\t\tswitch(sum) {\n\t\t\t\tcase 7:\n\t\t\t\t\tpayout = msg.value * 5;\n\t\t\t\t\tbreak;\n\t\t\t\tcase 8:\n\t\t\t\tcase 9:\n\t\t\t\t\tpayout = msg.value * 6;\n\t\t\t\t\tbreak;\n\t\t\t\tcase 10:\n\t\t\t\tcase 11:\n\t\t\t\t\tpayout = msg.value * 8;\n\t\t\t\t\tbreak;\n\t\t\t\tcase 12:\n\t\t\t\tcase 13:\n\t\t\t\t\tpayout = msg.value * 10;\n\t\t\t\t\tbreak;\n\t\t\t\tcase 14:\n\t\t\t\tcase 15:\n\t\t\t\t\tpayout = msg.value * 20;\n\t\t\t\t\tbreak;\n\t\t\t}\n\t\t}\n\n\t\tBet(msg.sender, firstNumber, secondNumber, random % 6 + 1, sum - 1, payout);\n\t\tmsg.sender.transfer(payout);\n\t} else {\n\t\tBet(msg.sender, firstNumber, secondNumber, random % 6 + 1, sum - 1, 0);\n\t}\n}\n\nfunction getRandom() private returns (uint) {\n\treturn uint(sha3(\n\t\tblock.difficulty,\n\t\tblock.timestamp,\n\t\ttx.origin,\n\t\tthis.balance,\n\t\tgetPendingWithdrawal(),\n\t\tbalanceOf(this),\n\t\tcheckContractBalance()\n\t));\n}\n"
+  },
+  {
+   "sig": "collect(uint256)",
+   "sigs": [
+    "collect(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function collect(uint amount) onlyOwner {\n\n    if (amount >= this.balance) throw;\n\n    if (!owner.send(amount)) throw;\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 5,
+ "seconds": 26.4,
+ "n_calls": 4
+}

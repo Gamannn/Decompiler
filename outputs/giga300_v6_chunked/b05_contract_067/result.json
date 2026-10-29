@@ -1,0 +1,45 @@
+{
+ "id": "b05_contract_067",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract Proxy {\n\n    address owner;\n    mapping (address => uint) balances;\n    event KyberTrade(address token, uint eth);\n    event UniswapTrade(address token, uint eth);\n\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n\ncontract ERC20Interface {\n    function totalSupply() public constant returns (uint);\n    function balanceOf(address tokenOwner) public constant returns (uint balance);\n    function allowance(address tokenOwner, address spender) public constant returns (uint remaining);\n    function transfer(address to, uint tokens) public returns (bool success);\n    function approve(address spender, uint tokens) public returns (bool success);\n    function transferFrom(address from, address to, uint tokens) public returns (bool success);\n\n    event Transfer(address indexed from, address indexed to, uint tokens);\n    event Approval(address indexed tokenOwner, address indexed spender, uint tokens);\n}\n\ninterface KyberNetworkProxy {\n    function getExpectedRate(ERC20 src, ERC20 dest, uint srcQty) external view returns(uint expectedRate, uint slippageRate);\n    function tradeWithFees(ERC20 src, uint srcAmount, ERC20 dest, address payable destAddress, uint maxDestAmount, uint minConversionRate, address walletId) external payable returns(uint);\n}\n\ninterface UniswapExchange {\n    function getEthToTokenInputPrice(uint eth_sold) external view returns (uint tokens_bought);\n    function getTokenToEthInputPrice(uint tokens_sold) external view returns (uint eth_bought);\n    function ethToTokenSwapInput(uint min_tokens, uint deadline) external payable returns (uint  tokens_bought);\n    function tokenToEthSwapInput(uint min_eth, uint deadline, address token) external returns (uint  eth_bought);\n}\n\ncontract KyberToUniswapArbitrage {\n    Proxy public proxy;\n    KyberNetworkProxy kyberProxy;\n    UniswapExchange uniswapExchange;\n    string private arbitrageType;\n    ERC20Interface private kyberFeeToken;\n    event KyberToUniswapArbitrageExecuted(\n        address token,\n        uint ethReceived,\n        uint kyberFeePaid,\n        uint uniswapFeePaid,\n        uint profit\n    );\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()+getUniswapSellPrice()",
+   "sigs": [
+    "fallback()",
+    "getUniswapSellPrice()"
+   ],
+   "ok": true,
+   "solidity": "function getUniswapSellPrice() public view returns (uint) {\n    return uniswapExchange.getTokenToEthInputPrice(1 ether, now, ERC20Interface(0));\n}\n"
+  },
+  {
+   "sig": "getKyberBuyPrice()",
+   "sigs": [
+    "getKyberBuyPrice()"
+   ],
+   "ok": true,
+   "solidity": "function getKyberBuyPrice() public view returns (uint) {\n    return kyberProxy.getExpectedRate(kyberFeeToken, ERC20Interface(0), 1 ether);\n}\n"
+  },
+  {
+   "sig": "withdrawETHAndTokens()",
+   "sigs": [
+    "withdrawETHAndTokens()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawETHAndTokens() public onlyOwner {\n    msg.sender.transfer(address(this).balance);\n    uint feeBalance = kyberFeeToken.balanceOf(address(this));\n    kyberFeeToken.transfer(msg.sender, feeBalance);\n}\n"
+  },
+  {
+   "sig": "kyberToUniSwapArb(address,address,uint256)",
+   "sigs": [
+    "kyberToUniSwapArb(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function kyberToUniSwapArb(address _token, address _recipient, uint _eth) public onlyOwner returns(bool) {\n    ERC20Interface kyberToken = ERC20Interface(_token);\n    uint kyberFeePaid = 0;\n    uint uniswapFeePaid = 0;\n\n    (kyberFeePaid,) = kyberProxy.getExpectedRate(kyberToken, ERC20Interface(0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE), _eth);\n    kyberToken.approve(address(kyberProxy), kyberFeePaid);\n    kyberProxy.tradeWithFees(kyberToken, kyberFeePaid, ERC20Interface(0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE), _recipient, _eth, kyberFeePaid, 0x0000000000000000000000000000000000000000);\n\n    (uniswapFeePaid,) = uniswapExchange.getEthToTokenInputPrice(_eth);\n    uniswapExchange.ethToTokenSwapInput.value(_eth)(uniswapFeePaid, now + 1 hours, 0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE);\n\n    emit KyberToUniswapArbitrageExecuted(\n        _token,\n        uniswapFeePaid,\n        kyberFeePaid,\n        uniswapFeePaid - kyberFeePaid,\n        uniswapFeePaid - kyberFeePaid\n    );\n\n    return true;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "proxy()"
+ ],
+ "n_functions": 5,
+ "seconds": 42.7,
+ "n_calls": 5
+}

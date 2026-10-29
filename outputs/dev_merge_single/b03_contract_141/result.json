@@ -1,0 +1,106 @@
+{
+ "id": "b03_contract_141",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract EtherDelta {\n    address owner;\n    address etherAddress = 0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;\n    uint etherPrecision = 10**18;\n    mapping (address => uint) tokenBalances;\n    mapping (address => uint) ethBalances;\n    mapping (address => uint) nftBalances;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "withdrawBoth(uint256,uint256)",
+   "sigs": [
+    "withdrawBoth(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20Interface {\n    function totalSupply() public constant returns (uint);\n    function balanceOf(address tokenOwner) public constant returns (uint balance);\n    function allowance(address tokenOwner, address spender) public constant returns (uint remaining);\n    function transfer(address to, uint tokens) public returns (bool success);\n    function approve(address spender, uint tokens) public returns (bool success);\n    function transferFrom(address from, address to, uint tokens) public returns (bool success);\n\n    event Transfer(address indexed from, address indexed to, uint tokens);\n    event Approval(address indexed tokenOwner, address indexed spender, uint tokens);\n}\n\nfunction withdrawBoth(uint amountETH, uint amountToken) public onlyOwner {\n\n    uint thisBalanceETH = address(this).balance;\n    uint thisBalanceToken = ERC20Interface(etherAddress).balanceOf(address(this));\n\n    require(amountETH <= thisBalanceETH);\n    require(amountToken <= thisBalanceToken);\n\n    msg.sender.transfer(amountETH);\n\n    if (!ERC20Interface(etherAddress).transfer(msg.sender, amountToken)) revert();\n}\n"
+  },
+  {
+   "sig": "depositBoth(uint256)",
+   "sigs": [
+    "depositBoth(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function depositBoth(uint amount) public payable onlyOwner {\n\n    require(this.balance >= amount);\n\n    bool success = EtherDelta(etherAddress).deposit.value(amount)(msg.sender);\n    require(success);\n}\n"
+  },
+  {
+   "sig": "limitSell(uint256,uint256)",
+   "sigs": [
+    "limitSell(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n\n    if (a == 0) {\n      return 0;\n    }\n\n    c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    return a / b;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction limitSell(uint volume, uint price) public payable{\n    require(SafeMath.sub(tokenBalances[msg.sender], volume) < tokenBalances[msg.sender]);\n    uint amount = calcSELLoffer(volume);\n    require(amount >= price);\n    require(amount > 0);\n\n    require(transferTokenToContract(owner, msg.sender, volume));\n    msg.sender.transfer(amount);\n}\n\nfunction transferTokenToContract(address tokenAddress, address from, uint tokens) private returns (bool success){\n    ERC20Interface erc20 = ERC20Interface(tokenAddress);\n    require(erc20.balanceOf(from) >= tokens);\n    require(erc20.transferFrom(from, this, tokens));\n    return true;\n}\n"
+  },
+  {
+   "sig": "calcSELLoffer(uint256)",
+   "sigs": [
+    "calcSELLoffer(uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20Interface {\n    function totalSupply() public constant returns (uint);\n    function balanceOf(address tokenOwner) public constant returns (uint balance);\n    function allowance(address tokenOwner, address spender) public constant returns (uint remaining);\n    function transfer(address to, uint tokens) public returns (bool success);\n    function approve(address spender, uint tokens) public returns (bool success);\n    function transferFrom(address from, address to, uint tokens) public returns (bool success);\n\n    event Transfer(address indexed from, address indexed to, uint tokens);\n    event Approval(address indexed tokenOwner, address indexed spender, uint tokens);\n }\n\nfunction calcSELLoffer(uint amount) public view returns(uint){\n    uint ethBalance = address(this).balance;\n    uint tokenBalance = ERC20Interface(etherAddress).balanceOf(this);\n    require((ethBalance > 0) && (tokenBalance > 0));\n    require(amount + tokenBalance >= tokenBalance);\n    uint numerator = ethBalance * amount * etherPrecision;\n    uint denominator = tokenBalance + amount;\n    return ((numerator / denominator) - (numerator / (denominator + amount))) / etherPrecision;\n}\n"
+  },
+  {
+   "sig": "moveERC20Tokens(address,address,uint256)",
+   "sigs": [
+    "moveERC20Tokens(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20Interface {\n    function transfer(address to, uint tokens) external returns (bool success);\n}\n\nfunction moveERC20Tokens(address tokenContract, address sendTo, uint amount) public payable {\n    require(msg.sender==owner);\n\n    if (!ERC20Interface(tokenContract).transfer(sendTo, amount)) revert();\n}\n"
+  },
+  {
+   "sig": "setSpread(uint256)",
+   "sigs": [
+    "setSpread(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setSpread(uint spread) public onlyOwner{\n    require(spread <= 50);\n\n    etherPrecision = spread;\n}\n"
+  },
+  {
+   "sig": "limitBuy(uint256)",
+   "sigs": [
+    "limitBuy(uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    if (a == 0) {\n      return 0;\n    }\n    c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    return a / b;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction limitBuy(uint amount) payable public {\n    require(amount > 0);\n\n    uint fee = calcBUYoffer( msg.value, amount );\n    require(fee <= msg.value);\n\n    uint change = msg.value - fee;\n    require(change < msg.value);\n\n    if (change > 0){\n        msg.sender.transfer(change);\n    }\n\n    bool success = ERC20Interface(etherAddress).transferFrom(msg.sender, this, amount);\n    require(success);\n}\n"
+  },
+  {
+   "sig": "moveERC721Tokens(address,address,uint256)",
+   "sigs": [
+    "moveERC721Tokens(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC721Interface {\n    function safeTransferFrom(address from, address to, uint256 tokenId) external;\n}\n\nfunction moveERC721Tokens(address _nftContract, address _to, uint _tokenId) public {\n    require(msg.sender == etherAddress);\n\n    ERC721Interface(_nftContract).safeTransferFrom(this, _to, _tokenId);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n\n}\n"
+  },
+  {
+   "sig": "calcBUYoffer(uint256,uint256)",
+   "sigs": [
+    "calcBUYoffer(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20Interface {\n    function totalSupply() public constant returns (uint);\n    function balanceOf(address tokenOwner) public constant returns (uint balance);\n    function allowance(address tokenOwner, address spender) public constant returns (uint remaining);\n    function transfer(address to, uint tokens) public returns (bool success);\n    function approve(address spender, uint tokens) public returns (bool success);\n    function transferFrom(address from, address to, uint tokens) public returns (bool success);\n\n    event Transfer(address indexed from, address indexed to, uint tokens);\n    event Approval(address indexed tokenOwner, address indexed spender, uint tokens);\n }\n\nfunction calcBUYoffer(uint ethOffer, uint price) public view returns(uint){\n    require(this.balance > ethOffer);\n    uint ethRemainder = this.balance - ethOffer;\n    uint ethBalance = ERC20Interface(etherAddress).balanceOf(address(this));\n    require((ethBalance>0)&&(ethBalance>price));\n\n    if(price <= ethBalance){\n        revert();\n    }else{\n        require(((price-ethBalance)*(ethRemainder)/(ethBalance-ethOffer))<price);\n    }\n\n    return ((price-ethBalance)*(ethRemainder)/(ethBalance-ethOffer))*(1000-etherPrecision)/1000;\n}\n"
+  },
+  {
+   "sig": "setOwner(address)",
+   "sigs": [
+    "setOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function setOwner(address newOwner) external onlyOwner {\n\towner = newOwner;\n}\n"
+  },
+  {
+   "sig": "moveEther(address,uint256)",
+   "sigs": [
+    "moveEther(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function moveEther(address _to, uint _amount) external onlyOwner {\n\n    require(_amount <= this.balance);\n\n    _to.transfer(_amount);\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 12,
+ "seconds": 71.1,
+ "n_calls": 13
+}

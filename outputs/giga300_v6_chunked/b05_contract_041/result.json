@@ -1,0 +1,55 @@
+{
+ "id": "b05_contract_041",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC20Interface {\n    function totalSupply() public constant returns (uint);\n    function balanceOf(address tokenOwner) public constant returns (uint balance);\n    function allowance(address tokenOwner, address spender) public constant returns (uint remaining);\n    function transfer(address to, uint tokens) public returns (bool success);\n    function approve(address spender, uint tokens) public returns (bool success);\n    function transferFrom(address from, address to, uint tokens) public returns (bool success);\n\n    event Transfer(address indexed from, address indexed to, uint tokens);\n    event Approval(address indexed tokenOwner, address indexed spender, uint tokens);\n}\n\ncontract EtherGame {\n    using SafeMath for uint;\n    address public owner;\n    GameState public gameState;\n    uint public createTime;\n    uint public gameState;\n    uint public gameCount;\n    uint public minEth;\n    uint public maxEth;\n    uint public cut;\n    uint public ethQuantity;\n    address public opponent;\n    uint public opponentAmount;\n    ERC20Interface public tokenContract;\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()+bet()+random(uint64)+setTokenAddress(address)",
+   "sigs": [
+    "fallback()",
+    "bet()",
+    "random(uint64)",
+    "setTokenAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {\n    bet();\n}\n\nfunction bet() payable public {\n    require(gameState == GameState.Running);\n    require(msg.value >= minEth && msg.value <= maxEth);\n    require(opponent != address(0));\n    require(tokenContract.transferFrom(msg.sender, this, msg.value));\n\n    ethQuantity = ethQuantity.add(msg.value);\n    opponentAmount = opponentAmount.add(msg.value.mul(99).div(100));\n\n    if (ethQuantity >= maxEth) {\n        gameState = GameState.Finished;\n    }\n}\n\nfunction random(uint64 seed) view public returns (uint64) {\n    return uint64(uint(blockhash(block.number - 1)) ^ uint(seed) ^ now);\n}\n"
+  },
+  {
+   "sig": "withdraw(uint256)+setMaxEth(uint256)+setFinished()+setCut(uint256)",
+   "sigs": [
+    "withdraw(uint256)",
+    "setMaxEth(uint256)",
+    "setFinished()",
+    "setCut(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(uint amount) external onlyOwner {\n    require(amount < this.balance.sub(opponentAmount));\n    msg.sender.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "acceptOwnership()+setMinEth(uint256)+setRunning()+transferOwnership(address)",
+   "sigs": [
+    "acceptOwnership()",
+    "setMinEth(uint256)",
+    "setRunning()",
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function acceptOwnership() public {\n    require(msg.sender == owner);\n    owner = msg.sender;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "gameCount()",
+  "maxEth()",
+  "tokenContract()",
+  "createTime()",
+  "ethQuantity()",
+  "owner()",
+  "opponent()",
+  "opponentAmount()",
+  "gameState()",
+  "cut()",
+  "minEth()"
+ ],
+ "n_functions": 12,
+ "seconds": 28.0,
+ "n_calls": 4
+}

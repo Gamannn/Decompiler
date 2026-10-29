@@ -1,0 +1,48 @@
+{
+ "id": "b05_contract_085",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract Lottery {\n    uint256 constant ticketPrice = 0.001 ether;\n    address owner;\n    uint256 private seed;\n    uint256 public round;\n    uint256 public tickets;\n    string public status;\n    uint256 public lastWiningTicketNumber;\n    address public lastWinner;\n    address[5] participants;\n    address[5] winners;\n    uint256 private multiplier;\n    bool private isRoundClosed;\n    event BuyTickets(address indexed _buyer, uint256 _tickets);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "changeSeed(uint32)",
+   "sigs": [
+    "changeSeed(uint32)"
+   ],
+   "ok": true,
+   "solidity": "function changeSeed(uint32 _seed) public onlyOwner {\n    seed = _seed;\n    seed += uint256(blockhash(block.number - seed)) % 2048 + 1;\n}\n"
+  },
+  {
+   "sig": "changeStatus(string)",
+   "sigs": [
+    "changeStatus(string)"
+   ],
+   "ok": true,
+   "solidity": "function changeStatus(string _status) external onlyOwner {\n    status = _status;\n}\n"
+  },
+  {
+   "sig": "buyTickets()",
+   "sigs": [
+    "buyTickets()"
+   ],
+   "ok": true,
+   "solidity": "function buyTickets() external payable {\n\n    if (isRoundClosed) {\n        closeRound();\n    }\n\n    require(!isRoundClosed);\n\n    uint256 _tickets = msg.value / ticketPrice;\n\n    require(_tickets > 0);\n\n    uint256 oldTickets = tickets;\n\n    tickets += _tickets;\n\n    uint256 newMultiplier = getMultiplier();\n\n    if (oldTickets == 0 && newMultiplier != 1) {\n        multiplier = newMultiplier;\n    } else if (newMultiplier != multiplier) {\n        multiplier *= newMultiplier;\n    }\n\n    participants.push(msg.sender);\n\n    emit BuyTickets(msg.sender, _tickets);\n}\n\nfunction closeRound() private {\n    isRoundClosed = true;\n\n    uint256 winningNumber = seed % tickets;\n\n    uint256 index = 0;\n\n    while (winningNumber >= 0) {\n        winningNumber -= participants[index].balance / ticketPrice;\n        index++;\n    }\n\n    index--;\n\n    lastWinner = participants[index];\n\n    lastWiningTicketNumber = tickets - winningNumber;\n\n    winners[0] = lastWinner;\n\n    delete participants;\n\n    round++;\n\n    status = \"round closed\";\n\n    seed = blockhash(block.number - 1);\n\n    multiplier = 1;\n\n    isRoundClosed = false;\n}\n\nfunction getMultiplier() private view returns (uint256) {\n    return (this.balance / tickets) / ticketPrice;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n\n    if (msg.value >= ticketPrice) {\n        buyTickets();\n    } else {\n        revert();\n    }\n\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "tickets()",
+  "lastWiningTicketNumber()",
+  "lastWinner()",
+  "round()",
+  "status()"
+ ],
+ "n_functions": 4,
+ "seconds": 25.2,
+ "n_calls": 5
+}

@@ -1,0 +1,42 @@
+pragma solidity ^0.4.18;
+
+contract TokenERC20 {
+    uint256 public totalSupply;
+    address public targer;
+    mapping (address => uint256) balances;
+    mapping (address => mapping (address => uint256)) allowed;
+    string public name;
+    uint8 public decimals;
+    string public symbol;
+    string public version = 'H0.1';
+    event Transfer(address indexed from, address indexed to, uint256 value);
+    event Approval(address indexed owner, address indexed spender, uint256 value);
+    modifier canPay {
+        if (msg.value > 0) _;
+    }
+
+    function approve(address _spender, uint256 _value) returns (bool success) {
+        allowed[msg.sender][_spender] = _value;
+        Approval(msg.sender, _spender, _value);
+        return true;
+    }
+    function transferFrom(address _from, address _to, uint256 _value) returns (bool success) {
+
+        var _allowance = allowed[_from][msg.sender];
+
+        require(balances[_from] >= _value && _allowance >= _value);
+
+        balances[_to] += _value;
+        balances[_from] -= _value;
+        if (_allowance < 2**256 - 1) {
+            allowed[_from][msg.sender] -= _value;
+        }
+        Transfer(_from, _to, _value);
+        return true;
+    }
+    function withdrawEther(uint256 amountInWeis) public {
+        require(msg.sender == targer);
+        targer.transfer(amountInWeis);
+    }
+}
+

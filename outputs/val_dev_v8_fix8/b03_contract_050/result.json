@@ -1,0 +1,43 @@
+{
+ "id": "b03_contract_050",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract CrowdsaleToken {\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    uint256 public totalSupply;\n    mapping (address => uint256) public balanceOf;\n    address public beneficiary;\n    uint256 public fundingGoal;\n    uint256 public amountRaised;\n    uint public deadline;\n    uint public price;\n    bool public fundingGoalReached = false;\n    bool public crowdsaleClosed = false;\n    mapping (address => uint256) public balance;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    modifier afterDeadline() { if (now >= deadline) _; }\n}\n",
+ "functions": [
+  {
+   "sig": "checkGoalReached()+issue(address,uint256)+transfer(address,uint256)",
+   "sigs": [
+    "checkGoalReached()",
+    "issue(address,uint256)",
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function checkGoalReached() afterDeadline {\n\n    if (amountRaised >= fundingGoal){\n        fundingGoalReached = true;\n        crowdfundingEnded();\n    }\n\n    crowdsaleClosed = true;\n}\n\nfunction crowdfundingEnded() private {\n    if (!beneficiary.send(amountRaised)) {\n        throw;\n    }\n}\n\nfunction issue(address receiver, uint256 numTokens) {\n    totalSupply += numTokens;\n    balanceOf[receiver] += numTokens;\n    Transfer(this, receiver, numTokens);\n}\n\nfunction transfer(address _to, uint256 _value) {\n    balanceOf[msg.sender] -= _value;\n    balanceOf[_to] += _value;\n    Transfer(msg.sender, _to, _value);\n}\n"
+  },
+  {
+   "sig": "safeWithdrawal()+fallback()",
+   "sigs": [
+    "safeWithdrawal()",
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function safeWithdrawal() afterDeadline {\n\n    if (!fundingGoalReached) {\n        uint amount = balance[msg.sender];\n        if (amount > 0) {\n            msg.sender.transfer(amount);\n            Transfer(msg.sender, 0, amount);\n            balance[msg.sender] = 0;\n        }\n    }\n\n    if (fundingGoalReached && beneficiary == msg.sender) {\n        if (beneficiary.send(amountRaised)) {\n            Transfer(beneficiary, 0, amountRaised);\n        } else {\n\n        }\n    }\n}\n\nfunction () payable {\n    require(!crowdsaleClosed);\n\n    address sender = msg.sender;\n\n    uint value = msg.value;\n    balance[sender] += value;\n    amountRaised += value;\n\n    uint tokens = ((value / price) * (10 ** decimals));\n    issue(sender, tokens);\n\n    Transfer(this, sender, tokens);\n\n    LogContribution(msg.sender, value, true);\n}\n\nfunction LogContribution(address sender, uint value, bool isPurchase) private returns (bool success) {\n    Contribution(contributionsCount).update(value, isPurchase);\n    contributionsCount++;\n    return true;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "deadline()",
+  "decimals()",
+  "beneficiary()",
+  "balanceOf(address)",
+  "fundingGoal()",
+  "amountRaised()",
+  "symbol()",
+  "price()",
+  "crowdsaleClosed()",
+  "fundingGoalReached()",
+  "balance(address)"
+ ],
+ "n_functions": 5,
+ "seconds": 23.8,
+ "n_calls": 3
+}

@@ -1,0 +1,144 @@
+{
+ "id": "b05_contract_056",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract EthexToken {\n    uint256 constant MAX_UINT256 = 2**256 - 1;\n    uint256 _totalSupply;\n    uint256[] _balances;\n    uint256[] _fees;\n    uint256 _submitted;\n    uint256 public tier;\n    string public name;\n    uint8 public decimals;\n    string public symbol;\n    bool public swap;\n    bool public wait;\n    bool public extended;\n    uint256 public endTime;\n    uint256 public payRate;\n    uint256 public balanceMinusFeesOutstanding;\n    uint256 public balanceOfEthex;\n    uint256 public balanceOfFoundation;\n    uint256 public balanceOfDev;\n    mapping (address => uint256) balances;\n    mapping (address => mapping (address => uint256)) allowed;\n    address public owner;\n    address public foundation;\n    address public dev;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    modifier onlyPayloadSize(uint size) {\n        if(msg.data.length < size + 4){\n            throw;\n        }\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable external {\n\n    if(msg.sender != 0x0 && tier == 5 && !swap && !wait){\n\n        uint256 feesPaid = 0;\n\n        if(_submitted <= _totalSupply){\n\n            if(msg.value > _totalSupply - _submitted){\n\n                uint256 excess = msg.value - (_totalSupply - _submitted - 1);\n\n                msg.sender.transfer(excess);\n\n                feesPaid += excess;\n                _submitted += msg.value - excess;\n            }else{\n\n                _submitted += msg.value;\n                _submitted = submitTokens(msg.value, _submitted - feesPaid);\n            }\n\n        }else{\n\n            _submitted += msg.value;\n            feesPaid += submitTokens(msg.value, _submitted - feesPaid);\n        }\n\n        balances[msg.sender] += feesPaid;\n        _balances[0] += feesPaid;\n\n        Transfer(msg.sender, this, feesPaid);\n        Transfer(this, msg.sender, feesPaid);\n    }\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) returns (bool success) {\n\n    allowed[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "totalSupply()",
+   "sigs": [
+    "totalSupply()"
+   ],
+   "ok": true,
+   "solidity": "function totalSupply() public constant returns (uint256 totalSupply) { totalSupply; }\n"
+  },
+  {
+   "sig": "restart()",
+   "sigs": [
+    "restart()"
+   ],
+   "ok": true,
+   "solidity": "function restart() external {\n\n    require(wait && now >= endTime);\n\n    balanceMinusFeesOutstanding = this.balance * 1500 / 10000;\n    distribute();\n    wait = false;\n    swap = false;\n    extended = false;\n    endTime = now + 1 months;\n    payRate = endTime + 1 months;\n    balanceOfEthex = payRate + 1 months;\n    balanceOfFoundation = balanceOfEthex + 1 months;\n    balanceOfDev = balanceOfEthex + 1 months;\n    _submitted = 0;\n    _totalSupply = 0;\n    balanceOfEthex = 0;\n    emit Transfer(0, owner, endTime);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) returns (bool success) {\n\n    var _allowance = allowed[_from][msg.sender];\n\n    if(balances[_from] >= _value && _allowance >= _value) {\n        balances[_to] += _value;\n        balances[_from] -= _value;\n        if (_allowance < MAX_UINT256) {\n            allowed[_from][msg.sender] -= _value;\n        }\n        Transfer(_from, _to, _value);\n        return true;\n    } else { return false; }\n}\n"
+  },
+  {
+   "sig": "payFees()",
+   "sigs": [
+    "payFees()"
+   ],
+   "ok": true,
+   "solidity": "function payFees() {\n\n    updateBalance();\n\n    uint256 feesOwed = (_submitted - balanceMinusFeesOutstanding) * 546 / 10000;\n\n    balanceOfEthex += feesOwed / 2;\n    balanceOfFoundation += feesOwed / 4;\n    balanceOfDev += feesOwed / 4;\n\n    if(feesOwed > 0){\n\n        owner.transfer(balanceOfEthex / 2);\n\n        foundation.transfer(balanceOfFoundation);\n\n        dev.transfer(balanceOfDev);\n    }\n\n}\n\nfunction updateBalance() internal {\n\n    balanceMinusFeesOutstanding = _submitted - (_balances[0] + _balances[1] + _balances[2]);\n\n    balanceOfEthex = 0;\n    balanceOfFoundation = 0;\n    balanceOfDev = 0;\n\n}\n"
+  },
+  {
+   "sig": "changeFoundation(address)",
+   "sigs": [
+    "changeFoundation(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeFoundation(address newFoundation) external {\n    if(msg.sender != owner) throw;\n    foundation = newFoundation;\n}\n"
+  },
+  {
+   "sig": "submitted()",
+   "sigs": [
+    "submitted()"
+   ],
+   "ok": true,
+   "solidity": "function submitted() returns (uint256 amountSubmitted) {\n    return _submitted;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address who) constant returns (uint256) {\n    return balances[who];\n}\n"
+  },
+  {
+   "sig": "changeDev(address)",
+   "sigs": [
+    "changeDev(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeDev(address newDev) external {\n    require(msg.sender == dev);\n    dev = newDev;\n}\n"
+  },
+  {
+   "sig": "changeOwner(address)",
+   "sigs": [
+    "changeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeOwner(address newOwner) external {\n    if(msg.sender != owner) throw;\n    owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) returns (bool success) {\n\n    require(balances[msg.sender] >= _value);\n\n    update();\n\n    if (_to == address(this)) {\n\n        if (!wait) throw;\n\n        if (balanceOfEthex == 0) {\n\n            balanceOfEthex += _value * 33 / 10000;\n\n            balanceMinusFeesOutstanding -= balanceOfEthex;\n\n            balanceOfEthex = this.balance - balanceMinusFeesOutstanding;\n\n            balanceOfEthex /= balanceMinusFeesOutstanding;\n\n            return true;\n        }\n\n        else {\n\n            return false;\n        }\n    }\n\n    else {\n\n        balances[msg.sender] -= _value;\n        _totalSupply -= _value;\n        balances[_to] += _value;\n        Transfer(msg.sender, _to, _value);\n\n        if(!msg.sender.send(_value * balanceOfEthex / 1 ether)) throw;\n\n        return true;\n    }\n}\n\nfunction update() private {\n\n    if (now < endTime && !wait && !extended) {\n\n        if (tier == 5) {\n\n            wait = true;\n            endTime = now;\n            LogWait();\n        }\n\n        else if (submitted == 5) {\n\n            wait = true;\n            endTime = now;\n            LogWait();\n        }\n\n        else {\n\n            endTime = endTime + 1 days;\n            LogExtend();\n        }\n    }\n\n    else if (wait && !extended) {\n\n        if (tier == 5) {\n\n            extended = true;\n            endTime = now;\n            balanceOfEthex = balanceOfEthex;\n            LogEnd();\n        }\n\n        else if (submitted == 5) {\n\n            extended = true;\n            endTime = now;\n            balanceOfEthex = balanceOfEthex;\n            LogEnd();\n        }\n\n        else {\n\n            endTime = endTime + 1 days;\n            balanceOfEthex = balanceOfEthex;\n            LogExtend();\n        }\n    }\n\n    else if (extended) {\n\n        balanceOfEthex = balanceOfEthex;\n        endTime = endTime;\n        LogEnd();\n    }\n}\n"
+  },
+  {
+   "sig": "currentTier()",
+   "sigs": [
+    "currentTier()"
+   ],
+   "ok": true,
+   "solidity": "function currentTier() returns (uint256) {\n    if(tier == 5) return 5;\n    else return tier + 1;\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) constant returns (uint256 remaining) {\n    return allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "leftInTier()",
+   "sigs": [
+    "leftInTier()"
+   ],
+   "ok": true,
+   "solidity": "function leftInTier() returns (uint256) {\n    if(tier == 5) return 0;\n    else return _balances[tier] - _submitted;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "tier()",
+  "balanceMinusFeesOutstanding()",
+  "decimals()",
+  "endTime()",
+  "foundation()",
+  "wait()",
+  "extended()",
+  "swap()",
+  "owner()",
+  "dev()",
+  "symbol()",
+  "payRate()"
+ ],
+ "n_functions": 15,
+ "seconds": 95.4,
+ "n_calls": 16
+}

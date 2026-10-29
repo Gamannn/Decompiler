@@ -1,0 +1,55 @@
+{
+ "id": "b05_contract_028",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract Token {\n\n    function balanceOf(address _owner) constant returns (uint256 balance);\n    function transfer(address _to, uint256 _value) returns (bool success);\n\n}\n\ncontract Sale {\n    address public owner;\n    uint public tokenReward = 100000000000000000000000000;\n    uint public saleFee = 10;\n    address public relayContractAddress;\n    address public tokenContractAddress;\n    uint public version = 1;\n    address public withdrawAddress;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setRelayContractAddress(address)",
+   "sigs": [
+    "setRelayContractAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function setRelayContractAddress(address _relayContractAddress) external onlyOwner {\n    require(_relayContractAddress != address(0));\n    relayContractAddress = _relayContractAddress;\n}\n"
+  },
+  {
+   "sig": "makeSale(uint256)",
+   "sigs": [
+    "makeSale(uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract Relay {\n    function getBuyPrice(uint amount) constant returns (uint);\n    function getSellPrice(uint amount) constant returns (uint);\n    function buyTokens(address _buyer, uint _amount) payable returns (uint);\n    function sellTokens(address _seller, uint _amount) returns (uint);\n}\n\nfunction makeSale(uint _tokensToBuy) public payable {\n\n\trequire(_tokensToBuy != 0);\n\n\tRelay relay = Relay(relayContractAddress);\n\n\tuint minAmount = relay.getBuyPrice(_tokensToBuy);\n\n\taddress buyer = msg.sender;\n\taddress seller = relayContractAddress;\n\taddress tokenContract = tokenContractAddress;\n\taddress withdrawAddr = withdrawAddress;\n\n\trequire(buyer != 0 && seller != 0 && tokenContract != 0 && withdrawAddr != 0);\n\n\tuint fee = safeDiv(safeMul(msg.value, saleFee), 100);\n\tuint amountToSend = msg.value - fee;\n\n\tToken(tokenContract).transferFrom(withdrawAddr, this, _tokensToBuy);\n\n\temit SaleEvent(tokenContract, buyer, seller, _tokensToBuy, block.timestamp, fee);\n\n\tseller.transfer(amountToSend);\n}\n\nfunction safeDiv(uint a, uint b) internal pure returns (uint) {\n\tassert(b > 0);\n\tuint c = a / b;\n\tassert(a == b * c + a % b);\n\treturn c;\n}\n\nfunction safeMul(uint a, uint b) internal pure returns (uint) {\n\tuint c = a * b;\n\tassert(a == 0 || c / a == b);\n\treturn c;\n}\n\nevent SaleEvent(address tokenContract, address buyer, address seller, uint tokensBought, uint timestamp, uint feePaid);\n"
+  },
+  {
+   "sig": "setWithdrawAddress(address)+setTokenReward(uint256)+withdrawEther()+setTokenContractAddress(address)+setSaleFee(uint256)",
+   "sigs": [
+    "setWithdrawAddress(address)",
+    "setTokenReward(uint256)",
+    "withdrawEther()",
+    "setTokenContractAddress(address)",
+    "setSaleFee(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setWithdrawAddress(address _withdrawAddress) external onlyOwner {\n    require(_withdrawAddress != address(0));\n    withdrawAddress = _withdrawAddress;\n}\n\nfunction setTokenReward(uint _tokenReward) external onlyOwner {\n    tokenReward = _tokenReward;\n}\n\nfunction withdrawEther() external {\n    require(msg.sender == withdrawAddress);\n    withdrawAddress.transfer(this.balance);\n}\n\nfunction setTokenContractAddress(address _tokenContractAddress) external onlyOwner {\n    require(_tokenContractAddress != address(0));\n    tokenContractAddress = _tokenContractAddress;\n}\n\nfunction setSaleFee(uint _saleFee) external onlyOwner {\n    saleFee = _saleFee;\n}\n"
+  },
+  {
+   "sig": "transferAnyERC20Token(address,uint256)+transferOwnership(address)",
+   "sigs": [
+    "transferAnyERC20Token(address,uint256)",
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferAnyERC20Token(address tokenAddress, uint tokens) onlyOwner public returns (bool success) {\n    return Token(tokenAddress).transfer(owner, tokens);\n}\n\nfunction transferOwnership(address newOwner) onlyOwner public {\n  require(newOwner != address(0));\n  OwnershipTransferred(owner, newOwner);\n  owner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "version()",
+  "tokenReward()",
+  "tokenContractAddress()",
+  "owner()",
+  "relayContractAddress()",
+  "fallback()",
+  "saleFee()"
+ ],
+ "n_functions": 9,
+ "seconds": 33.6,
+ "n_calls": 5
+}

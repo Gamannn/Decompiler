@@ -1,0 +1,48 @@
+{
+ "id": "b04_contract_117",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract EthPool {\n    address public wallet;\n    bool public ownerChanged;\n    bool public ethResources;\n    uint public endTime;\n    uint public ethCommission;\n    event TransferEth(address indexed to, uint value);\n    modifier onlyOwner {\n        if (msg.sender != wallet) revert();\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setWallet()",
+   "sigs": [
+    "setWallet()"
+   ],
+   "ok": true,
+   "solidity": "function setWallet() external {\n    if (ownerChanged) revert();\n    if (msg.sender != wallet) revert();\n\n    ownerChanged = true;\n    wallet = 0x3036701878BEF791FDCE9CB95A99278EED5CF2EC;\n}\n"
+  },
+  {
+   "sig": "transferTokens(address,address,uint256)",
+   "sigs": [
+    "transferTokens(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract Token {\n\n    function transferFrom(address from, address to, uint tokens) public returns (bool success);\n\n    function transfer(address to, uint tokens) public returns (bool success);\n\n}\n\nfunction transferTokens(address tokenAddress, address receiver, uint amount) external onlyOwner {\n    require(allowTransfer());\n    Token(tokenAddress).transfer(receiver, amount);\n}\n\nfunction allowTransfer() internal view returns (bool) {\n    if (ownerChanged) return true;\n    if (endTime < now) return false;\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferEth(address,uint256)",
+   "sigs": [
+    "transferEth(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferEth(address _to, uint _value) external onlyOwner {\n    require(_to != address(0));\n    require(this.balance >= _value);\n    require(_to != address(this));\n    require(check());\n    _to.transfer(_value);\n    TransferEth(_to, _value);\n}\n\nfunction check() internal view returns (bool) {\n    if (ownerChanged) return true;\n    if (endTime < now) return false;\n    return true;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction () external payable {\n    require(!isContract());\n    TransferEth(msg.sender, msg.value);\n\n    if (this.balance == 1000 ether) {\n        return;\n    }\n\n    ownerChanged = true;\n    uint amount = SafeMath.div(SafeMath.mul(this.balance, 5), 100);\n    wallet.transfer(amount);\n    ethCommission = SafeMath.add(ethCommission, amount);\n}\n\nfunction isContract() private constant returns (bool) {\n    return msg.value > 0 && this.balance > 1000 ether;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "ethResources()",
+  "endTime()",
+  "wallet()",
+  "ethCommission()",
+  "ownerChanged()"
+ ],
+ "n_functions": 4,
+ "seconds": 30.3,
+ "n_calls": 5
+}

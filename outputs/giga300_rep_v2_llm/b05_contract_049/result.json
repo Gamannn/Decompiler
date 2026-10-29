@@ -1,0 +1,51 @@
+{
+ "id": "b05_contract_049",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract EtherCraps {\n    mapping (address => uint256) private balances;\n    mapping (address => uint256) public playerCount;\n    mapping (address => uint256) public currentGame;\n    mapping (address => uint256) public currentPlayersRequired;\n    mapping (address => bool) private hasPlayed;\n    mapping (address => uint256) private betAmounts;\n    address[] private players;\n    uint256 public currentBet;\n    address public contractAddress;\n    address public owner;\n    address public lastWinner;\n    event BetPlaced(address indexed _player, uint256 _amount);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "changeBet(uint256)",
+   "sigs": [
+    "changeBet(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changeBet(uint256 _newBet) public {\n    require(currentGame[msg.sender] == 0);\n    require(msg.sender == owner);\n    currentBet = _newBet;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n    require(newOwner != address(0));\n    emit OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "placeBet(uint256)",
+   "sigs": [
+    "placeBet(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function placeBet(uint256 _timeUntilNextRoll) public payable {\n\n    require(currentGame[msg.sender] < currentGame[contractAddress]);\n    require(currentBet != 0);\n\n    require(msg.value == currentBet);\n    require(_timeUntilNextRoll > 0 && _timeUntilNextRoll == 0);\n\n    hasPlayed[msg.sender] = false;\n    playerCount[contractAddress]++;\n    currentGame[msg.sender] = block.timestamp + _timeUntilNextRoll;\n    betAmounts[msg.sender] = currentGame[contractAddress];\n    players.push(msg.sender);\n\n    if(playerCount[contractAddress] == currentPlayersRequired[contractAddress]){\n\n        currentGame[contractAddress]++;\n        uint256 roll = uint256(keccak256(betAmounts[msg.sender], currentGame[contractAddress])) % 100 + 1;\n        uint256 winnings = roll * currentBet / 100;\n        require(contractAddress.send(winnings));\n        require(lastWinner.send(currentBet));\n        lastWinner = msg.sender;\n        currentGame[contractAddress] = 0;\n        currentGame[contractAddress] = block.timestamp + 100;\n        balances[lastWinner] = 0;\n        playerCount[contractAddress] = 0;\n    }\n}\n"
+  },
+  {
+   "sig": "canBet()",
+   "sigs": [
+    "canBet()"
+   ],
+   "ok": true,
+   "solidity": "function canBet()\npublic\nview\nreturns(bool _canBet, uint256 _betAmount, uint256 _playersRequired)\n{\n    _canBet = hasPlayed[msg.sender] < currentPlayersRequired[contractAddress];\n    _betAmount = betAmounts[msg.sender];\n    _playersRequired = currentPlayersRequired[contractAddress];\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "playerCount(address)",
+  "currentGame(address)",
+  "owner()",
+  "currentBet()",
+  "contractAddress()",
+  "lastWinner()",
+  "fallback()",
+  "currentPlayersRequired(address)"
+ ],
+ "n_functions": 4,
+ "seconds": 29.8,
+ "n_calls": 5
+}

@@ -1,0 +1,92 @@
+{
+ "id": "b04_contract_148",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract CryptoCoin {\n    address public owner;\n    address public newOwner;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    uint public totalSupply;\n    bool public allowTransactions;\n    uint public amount_eth;\n    mapping (address => uint) public balanceOf;\n    mapping (address => mapping (address => uint)) public allowance;\n    event Transfer(address indexed from, address indexed to, uint value);\n    event Approval(address indexed _owner, address indexed _spender, uint _value);\n    modifier onlyPayloadSize(uint size) {\n       if(msg.data.length < size + 4) {\n         revert();\n       }\n       _;\n    }\n    modifier onlyPayloadSize(uint size) {\n       if(msg.data.length < size + 4) {\n         revert();\n       }\n       _;\n    }\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint _value) public returns (bool success) {\n    allowance[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint _value) public returns (bool success) {\n\n    balanceOf[_from] = sub(balanceOf[_from], _value);\n    allowance[_from][msg.sender] = sub(allowance[_from][msg.sender], _value);\n    balanceOf[_to] = add(balanceOf[_to], _value);\n\n    Transfer(_from, _to, _value);\n    return true;\n}\n\nfunction sub(uint a, uint b) internal pure returns (uint) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction add(uint a, uint b) internal pure returns (uint) {\n    uint c = a + b;\n    assert(c >= a);\n    return c;\n}\n"
+  },
+  {
+   "sig": "acceptOwnership()",
+   "sigs": [
+    "acceptOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function acceptOwnership() public {\n    require(msg.sender == newOwner);\n    OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n    newOwner = address(0);\n}\n"
+  },
+  {
+   "sig": "token_price()",
+   "sigs": [
+    "token_price()"
+   ],
+   "ok": true,
+   "solidity": "function token_price() public constant returns (bool){\n    return allowTransactions;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint _value) public returns (bool success) {\n\n    balanceOf[msg.sender] = safeSub(balanceOf[msg.sender], _value);\n    balanceOf[_to] = safeAdd(balanceOf[_to], _value);\n\n    Transfer(msg.sender, _to, _value);\n\n    return true;\n}\n\nfunction safeSub(uint a, uint b) internal pure returns (uint c) {\n    require(b <= a);\n    c = a - b;\n}\n\nfunction safeAdd(uint a, uint b) internal pure returns (uint c) {\n    c = a + b;\n    require(c >= a);\n}\n"
+  },
+  {
+   "sig": "approveAndCall(address,uint256,bytes)",
+   "sigs": [
+    "approveAndCall(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "function approveAndCall(address _spender, uint _value, bytes _extraData)\npublic\nreturns (bool success) {\n    allowance[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n\n    if(!_spender.call(bytes4(bytes32(sha3(\"approveAndCall(address,uint256,bytes)\"))), msg.sender, _value, _extraData)) { revert(); }\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferAnyERC20Token(address,uint256)",
+   "sigs": [
+    "transferAnyERC20Token(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferAnyERC20Token(address tokenAddress, uint tokens) public onlyOwner returns (bool success) {\n    return ERC20Interface(tokenAddress).transfer(owner, tokens);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address _newOwner) public onlyOwner {\n    newOwner = _newOwner;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {\n\n    require(msg.value > 0);\n\n    if(allowTransactions && msg.value * allowTransactions >= balanceOf[this]) revert();\n\n    totalSupply += msg.value;\n    balanceOf[this] -= msg.value * allowTransactions;\n    balanceOf[msg.sender] += msg.value * allowTransactions;\n\n    Transfer(this, msg.sender, msg.value * allowTransactions);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "amount_eth()",
+  "balanceOf(address)",
+  "owner()",
+  "symbol()",
+  "newOwner()",
+  "allowance(address,address)"
+ ],
+ "n_functions": 9,
+ "seconds": 43.0,
+ "n_calls": 10
+}

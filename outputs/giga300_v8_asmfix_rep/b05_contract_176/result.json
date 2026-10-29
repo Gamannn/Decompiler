@@ -1,0 +1,28 @@
+{
+ "id": "b05_contract_176",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract EasyInvestForever {\n    using SafeMath for uint256;\n    mapping(address => uint256) public balance;\n    mapping(address => uint256) public time;\n    mapping(address => uint256) public percentWithdraw;\n    mapping(address => uint256) public allPercentWithdraw;\n    uint256 public stepTime = 1 minutes;\n    uint256 public countOfInvestors = 0;\n    address public ownerAddress;\n    uint256 constant public payoutAmount = 1000000000000000000;\n    uint256 constant public percentRate = 100;\n    event Invest(address investor, uint256 amount);\n    event Withdraw(address investor, uint256 amount);\n    modifier isIssetUser() {\n    \trequire(balance[msg.sender] > 0, \"The user does not exist.\");\n    \t_;\n    }\n    modifier onlyOwner(){\n        require(msg.sender == ownerAddress, \"Only the owner can do this.\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n\tcheckBefore();\n\tif (msg.value > 0) {\n\t\tcheckAndPay();\n\t\tbalance[msg.sender] = balance[msg.sender].add(msg.value);\n\t\ttime[msg.sender] = block.timestamp;\n\t\tuint256 fee = msg.value.mul(1).div(100);\n\t\townerAddress.transfer(fee);\n\t\temit Invest(msg.sender, msg.value);\n\t} else {\n\t\tcheckAndPay();\n\t}\n}\n\nfunction checkBefore() private {\n\tif (balance[msg.sender] == 0) {\n\t\tcountOfInvestors++;\n\t}\n}\n\nfunction checkAndPay() private {\n\tpayout();\n\tif (balance[msg.sender] > 0) {\n\t\tpercentWithdraw[msg.sender] = 0;\n\t}\n}\n\nfunction payout() private {\n\trequire(balance[msg.sender] > 0, \"Address not found\");\n\trequire(block.timestamp > time[msg.sender].add(stepTime), \"Too fast pay out request\");\n\n\tif (allPercentWithdraw[msg.sender].mul(percentRate) <= balance[msg.sender].mul(2)) {\n\t\tbalance[msg.sender] = 0;\n\t\ttime[msg.sender] = 0;\n\t\tpercentWithdraw[msg.sender] = 0;\n\t\treturn;\n\t}\n\n\tuint256 pay = payoutAmount;\n\tallPercentWithdraw[msg.sender] = allPercentWithdraw[msg.sender].add(pay);\n\tpercentWithdraw[msg.sender] = percentWithdraw[msg.sender].add(pay);\n\n\tmsg.sender.transfer(pay);\n\temit Withdraw(msg.sender, pay);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "time(address)",
+  "percentRate()",
+  "ownerAddress()",
+  "balance(address)",
+  "countOfInvestors()",
+  "stepTime()",
+  "allPercentWithdraw(address)",
+  "payoutAmount()",
+  "percentWithdraw(address)"
+ ],
+ "n_functions": 1,
+ "seconds": 28.7,
+ "n_calls": 2
+}

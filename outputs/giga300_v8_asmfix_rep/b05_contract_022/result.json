@@ -1,0 +1,67 @@
+{
+ "id": "b05_contract_022",
+ "skeleton": "pragma solidity ^0.4.22;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract DSWP {\n    using SafeMath for uint256;\n    uint256 public totalSupply;\n    address owner = msg.sender;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    mapping (address => bool) public blacklist;\n    string public name = \"DSWP\";\n    string public symbol = \"DSWP\";\n    uint256 public decimals = 18;\n    uint256 public totalDistributed = 0;\n    uint256 public totalRemaining = totalSupply.sub(totalDistributed);\n    uint256 public value = 0.001 ether;\n    bool public distributionFinished = false;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event DSWPMinted(address indexed to, uint256 value);\n    event DSWPBurned(address indexed burner, uint256 value);\n    modifier canDistribute() {\n        require(!distributionFinished);\n        _;\n    }\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier onlyWhitelist() {\n        require(blacklist[msg.sender] == false);\n        _;\n    }\n    modifier onlyPayloadSize(uint size) {\n        assert(msg.data.length >= size + 4);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "getTokens()",
+   "sigs": [
+    "getTokens()"
+   ],
+   "ok": true,
+   "solidity": "function getTokens() payable canDistribute onlyWhitelist public {\n    uint256 tokens = 0;\n\n    tokens = value.mul(msg.value) / 1000000000000000000;\n\n    if (tokens > 0) {\n        blacklist[msg.sender] = true;\n    }\n\n    if (totalRemaining < totalSupply) {\n        distributionFinished = true;\n    }\n\n    tokens = tokens.div(100000);\n\n    mint(this, tokens);\n}\n\nfunction mint(address target, uint256 mintedAmount) internal returns (bool success) {\n    totalDistributed = totalDistributed.add(mintedAmount);\n    totalRemaining = totalRemaining.sub(mintedAmount);\n    balanceOf[target] = balanceOf[target].add(mintedAmount);\n    emit DSWPMinted(target, mintedAmount));\n    emit Transfer(address(0), target, mintedAmount);\n    return true;\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address spender, uint256 value)\n    public\n    returns (bool success)\n{\n    if (value != 0 && allowance[msg.sender][spender] != 0) { return false; }\n    allowance[msg.sender][spender] = value;\n    emit Approval(msg.sender, spender, value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)+withdraw()",
+   "sigs": [
+    "transferFrom(address,address,uint256)",
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) onlyPayloadSize(3 * 32) public returns (bool success) {\n\n      require(_to != address(0));\nrequire(_value <= balanceOf[_from]);\nrequire(_value <= allowance[_from][msg.sender]);\n\nbalanceOf[_from] = balanceOf[_from].sub(_value);\nallowance[_from][msg.sender] = allowance[_from][msg.sender].sub(_value);\nbalanceOf[_to] = balanceOf[_to].add(_value);\nemit Transfer(_from, _to, _value);\n\n      return true;\n  }\n\nfunction withdraw() onlyOwner public {\n    uint256 etherBalance = address(this).balance;\n    owner.transfer(etherBalance);\n}\n"
+  },
+  {
+   "sig": "burn(uint256)+finishDistribution()+transfer(address,uint256)",
+   "sigs": [
+    "burn(uint256)",
+    "finishDistribution()",
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burn(uint256 _value) onlyOwner public {\n    require(_value <= balanceOf[msg.sender]);\n\n    address burner = msg.sender;\n    balanceOf[burner] = balanceOf[burner].sub(_value);\n    totalSupply = totalSupply.sub(_value);\n    totalDistributed = totalDistributed.sub(_value);\n    emit DSWPBurned(burner, _value);\n}\n\nfunction finishDistribution() onlyOwner canDistribute public returns(bool) {\n    distributionFinished = true;\n    emit DSWPFinishDistribution();\n    return true;\n}\n\nfunction transfer(address _to, uint256 _value)\nonlyPayloadSize(2 * 32)\npublic\nreturns (bool success) {\n    require(_to != address(0));\n    require(_value <= balanceOf[msg.sender]);\n    balanceOf[msg.sender] = balanceOf[msg.sender].sub(_value);\n    balanceOf[_to] = balanceOf[_to].add(_value);\n    emit Transfer(msg.sender, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "getTokenBalance(address,address)+withdrawForeignTokens(address)+transferOwnership(address)",
+   "sigs": [
+    "getTokenBalance(address,address)",
+    "withdrawForeignTokens(address)",
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "contract ForeignToken {\n    function balanceOf(address _owner) constant public returns (uint256);\n    function transfer(address _to, uint256 _value) public returns (bool);\n}\n\nfunction getTokenBalance(address tokenAddress, address who) constant public returns (uint){\n    ForeignToken t = ForeignToken(tokenAddress);\n    uint bal = t.balanceOf(who);\n    return bal;\n}\n\nfunction withdrawForeignTokens(address tokenAddress) onlyOwner public returns (bool) {\n    ForeignToken t = ForeignToken(tokenAddress);\n    uint256 amount = t.balanceOf(address(this));\n    return t.transfer(owner, amount);\n}\n\nfunction transferOwnership(address newOwner) onlyOwner public {\n    if (newOwner != address(0)) {\n        owner = newOwner;\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "value()",
+  "balanceOf(address)",
+  "symbol()",
+  "distributionFinished()",
+  "totalRemaining()",
+  "allowance(address,address)",
+  "totalDistributed()",
+  "blacklist(address)"
+ ],
+ "n_functions": 10,
+ "seconds": 57.2,
+ "n_calls": 6
+}

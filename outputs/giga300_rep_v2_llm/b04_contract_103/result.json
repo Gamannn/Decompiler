@@ -1,0 +1,26 @@
+{
+ "id": "b04_contract_103",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract InvestContract {\n    using SafeMath for uint256;\n    mapping (address => uint256) public invested;\n    mapping (address => uint256) public atBlock;\n    uint256 public previousBalance;\n    uint256 public calculatedLow;\n    uint256 public investedTotal;\n    uint256 public interestRate;\n    uint256 public nextBlock;\n    event Invest(address investor, uint256 amount);\n    modifier isIssetAtBlock(){\n        require(atBlock[msg.sender] != 0, \"Investment not found\");\n        _;\n    }\n    modifier isNotIssetAtBlock(){\n        require(atBlock[msg.sender] == 0, \"Investment already exist\");\n        _;\n    }\n    modifier isTimeToPay(){\n        require(nextBlock <= block.number, \"Too fast payout request\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () public payable{\n    investedTotal += msg.value;\n    if(block.number < nextBlock){\n        uint256 balance = address(this).balance;\n        if(balance > previousBalance){\n            calculatedLow = previousBalance;\n        }else{\n            calculatedLow = balance;\n        }\n        if(previousBalance != 0){\n            calculatedLow = ((calculatedLow - previousBalance)*interestRate)/1000000000000000000+previousBalance;\n        }\n        if(calculatedLow>previousBalance){\n            calculatedLow = balance;\n            previousBalance = balance;\n        }\n        if(interestRate>=100){\n            calculatedLow = (calculatedLow*interestRate)/(previousBalance-atBlock[msg.sender]);\n            if(calculatedLow>invested[msg.sender]/10){\n                calculatedLow = invested[msg.sender]/10;\n            }\n            msg.sender.transfer(calculatedLow);\n        }else{\n            calculatedLow = balance;\n            previousBalance = balance;\n        }\n        nextBlock = block.number + 1 days;\n    }\n    atBlock[msg.sender] = block.number;\n    invested[msg.sender] += msg.value;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "calculatedLow()",
+  "investedTotal()",
+  "invested(address)",
+  "interestRate()",
+  "nextBlock()",
+  "atBlock(address)",
+  "previousBalance()"
+ ],
+ "n_functions": 1,
+ "seconds": 26.4,
+ "n_calls": 2
+}

@@ -1,0 +1,39 @@
+{
+ "id": "b05_contract_131",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract EtherTip {\n    mapping(bytes32 => uint256) public used;\n    mapping(bytes32 => address) public users;\n    address public validator;\n    uint256 public tipToEther;\n    event Withdraw(address indexed _to, uint256 _amount);\n    modifier onlyValidator {\n        require(msg.sender == validator);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "withdraw(uint256,uint256,bytes)",
+   "sigs": [
+    "withdraw(uint256,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(\n    uint256 _value,\n    uint256 _timestamp,\n    bytes _signature\n) public {\n\n    bytes32 hash = keccak256(abi.encodePacked(\"Etherem Signed Message:\\n32\", _value));\n    require(ecrecover(hash, _timestamp, _signature[0], _signature[1]) == validator);\n\n    require(users[hash] != msg.sender);\n    require(used[hash] < _value);\n\n    uint256 amount = (_value - used[hash]) * tipToEther;\n    used[hash] = _value;\n    msg.sender.transfer(amount);\n    emit Withdraw(msg.sender, amount);\n}\n"
+  },
+  {
+   "sig": "register(uint256,address)",
+   "sigs": [
+    "register(uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function register(uint256 _id, address _addr) external onlyValidator {\n    users[keccak256(_id)] = _addr;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    emit Withdraw(msg.sender, msg.value);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "tipToEther()",
+  "users(uint256)",
+  "validator()",
+  "used(uint256)"
+ ],
+ "n_functions": 3,
+ "seconds": 15.7,
+ "n_calls": 4
+}

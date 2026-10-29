@@ -1,0 +1,242 @@
+{
+ "id": "b05_contract_050",
+ "skeleton": "```solidity\npragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract PicOpsTokenSale {\n    using SafeMath for uint256;\n    address constant private _creator = 0x2E2E356B67D82D6F4F5D54FFCBCFFF4351D2E56C;\n    mapping(address => uint256) public balances;\n    mapping(address => uint256) public picops_balances;\n    bool public bought_tokens = false;\n    bool public contract_enabled = true;\n    uint256 public contract_eth_value;\n    address public sale;\n    address public picops_user;\n    bool public is_verified = false;\n    bytes32 public h_pwd;\n    bytes32 public s_pwd;\n    uint256 public claim_block;\n    uint256 public creator_fee;\n    uint256 public change_block;\n    event Deposit(address indexed from, uint256 value);\n    event Withdrawal(address indexed to, uint256 value);\n    modifier onlyCreator() {\n        require(msg.sender == _creator);\n        _;\n    }\n    modifier onlyPicOpsUser() {\n        require(msg.sender == picops_user);\n        _;\n    }\n    modifier onlySale() {\n        require(msg.sender == sale);\n        _;\n    }\n    modifier onlySuccessfulVerifier() {\n        require(msg.sender == successful_verifier);\n        _;\n    }\n    modifier onlyWhenEnabled() {\n        require(contract_enabled);\n        _;\n    }\n    modifier onlyWhenDisabled() {\n        require(!contract_enabled);\n        _;\n    }\n    modifier onlyAfterClaimBlock() {\n        require(block.number > claim_block);\n        _;\n    }\n    modifier onlyBeforeChangeBlock() {\n        require(block.number < change_block);\n        _;\n    }\n    modifier onlyDuringSale() {\n        require(now >= sale_start_time && now < sale_end_time);\n        _;\n    }\n    modifier onlyDuringPoolDrain() {\n        require(now >= pool_drain_start_time && now < pool_drain_end_time);\n        _;\n    }\n    modifier onlyDuringRefund() {\n        require(now >= refund_start_time && now < refund_end_time);\n        _;\n    }\n    modifier onlyDuringWithdraw() {\n        require(now >= withdraw_start_time && now < withdraw_end_time);\n        _;\n    }\n    modifier onlyDuringRecovery() {\n        require(now >= recovery_start_time && now < recovery_end_time);\n        _;\n    }\n    modifier onlyDuringVerification() {\n        require(now >= verification_start_time && now < verification_end_time);\n        _;\n    }\n    modifier onlyDuringDeposit() {\n        require(now >= deposit_start_time && now < deposit_end_time);\n        _;\n    }\n    modifier onlyDuringPerformWithdraw() {\n        require(now >= perform_withdraw_start_time && now < perform_withdraw_end_time);\n        _;\n    }\n    modifier onlyDuringBuyTheTokens() {\n        require(now >= buy_the_tokens_start_time && now < buy_the_tokens_end_time);\n        _;\n    }\n    modifier onlyDuringRefundMe() {\n        require(now >= refund_me_start_time && now < refund_me_end_time);\n        _;\n    }\n    modifier onlyDuringClaimBlock() {\n        require(now >= claim_block_start_time && now < claim_block_end_time);\n        _;\n    }\n    modifier onlyDuringDelayPoolChangeBlock() {\n        require(now >= delay_pool_change_block_start_time && now < delay_pool_change_block_end_time);\n        _;\n    }\n    modifier onlyDuringDelayPoolDrainBlock() {\n        require(now >= delay_pool_drain_block_start_time && now < delay_pool_drain_block_end_time);\n        _;\n    }\n    modifier onlyDuringEnableDeposits() {\n        require(now >= enable_deposits_start_time && now < enable_deposits_end_time);\n        _;\n    }\n    modifier onlyDuringDisableDeposits() {\n        require(now >= disable_deposits_start_time && now < disable_deposits_end_time);\n        _;\n    }\n    modifier onlyDuringSetSaleAddress() {\n        require(now >= set_sale_address_start_time && now < set_sale_address_end_time);\n        _;\n    }\n    modifier onlyDuringSetSuccessfulVerifier() {\n        require(now >= set_successful_verifier_start_time && now < set_successful_verifier_end_time);\n        _;\n    }\n    modifier onlyDuringVerifySend() {\n        require(now >= verify_send_start_time && now < verify_send_end_time);\n        _;\n    }\n    modifier onlyDuringVerifyFund() {\n        require(now >= verify_fund_start_time && now < verify_fund_end_time);\n        _;\n    }\n    modifier onlyDuringVerifyWithdraw() {\n        require(now >= verify_withdraw_start_time && now < verify_withdraw_end_time);\n        _;\n    }\n    modifier onlyDuringMinRequiredAmount() {\n        require(now >= min_required_amount_start_time && now < min_required_amount_end_time);\n        _;\n    }\n    modifier onlyDuringMaxRequiredAmount() {\n        require(now >= max_required_amount_start_time && now < max_required_amount_end_time);\n        _;\n    }\n    modifier onlyDuringMinRequiredEthValue() {\n        require(now >= min_required_eth_value_start_time && now < min_required_eth_value_end_time);\n        _;\n    }\n    modifier onlyDuringMaxRequiredEthValue() {\n        require(now >= max_required_eth_value_start_time && now < max_required_eth_value_end_time);\n        _;\n    }\n    modifier onlyDuringMinRequiredPicOpsBalance() {\n        require(now >= min_required_picops_balance_start_time && now < min_required_picops_balance_end_time);\n        _;\n    }\n    modifier onlyDuringMaxRequiredPicOpsBalance() {\n        require(now >= max_required_picops_balance_start_time && now < max_required_picops_balance_end_time);\n        _;\n    }\n    modifier onlyDuringMinRequiredTokenSupply() {\n        require(now >= min_required_token_supply_start_time && now < min_required_token_supply_end_time);\n        _;\n    }\n    modifier onlyDuringMaxRequiredTokenSupply() {\n        require(now >= max_required_token_supply_start_time && now < max_required_token_supply_end_time);\n        _;\n    }\n    modifier onlyDuringMinRequiredTokenPrice() {\n        require(now >= min_required_token_price_start_time && now < min_required_token_price_end_time);\n        _;\n    }\n    modifier onlyDuringMaxRequiredTokenPrice() {\n        require\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable\n    onlyWhenEnabled()\n    onlyWhenDisabled()\n{\n    balances[msg.sender] += msg.value;\n}\n"
+  },
+  {
+   "sig": "creator()",
+   "sigs": [
+    "creator()"
+   ],
+   "ok": true,
+   "solidity": "function creator() public view returns (address) {\n    return _creator;\n}\n"
+  },
+  {
+   "sig": "buy_the_tokens(bytes32)",
+   "sigs": [
+    "buy_the_tokens(bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function buy_the_tokens(bytes32 _pwd) external payable onlyDuringBuyTheTokens {\n    require(this.balance > 0.1 ether);\n    require(!is_verified);\n    require(msg.sender == _creator || keccak256(_pwd) == h_pwd);\n\n    bought_tokens = true;\n    creator_fee = this.balance / 100;\n    contract_eth_value = this.balance - creator_fee;\n    _creator.transfer(creator_fee);\n    sale.transfer(contract_eth_value);\n}\n"
+  },
+  {
+   "sig": "picops_balances(address)",
+   "sigs": [
+    "picops_balances(address)"
+   ],
+   "ok": true,
+   "solidity": "function picops_balances(address _addr) public view returns (uint256) {\n    return picops_balances[_addr];\n}\n"
+  },
+  {
+   "sig": "enable_deposits(bool)",
+   "sigs": [
+    "enable_deposits(bool)"
+   ],
+   "ok": true,
+   "solidity": "function enable_deposits(bool enabled) external onlyCreator {\n    contract_enabled = enabled;\n}\n"
+  },
+  {
+   "sig": "balances(address)",
+   "sigs": [
+    "balances(address)"
+   ],
+   "ok": true,
+   "solidity": "function balances(address _addr) public view returns (uint256) {\n    return balances[_addr];\n}\n"
+  },
+  {
+   "sig": "min_required_amount()",
+   "sigs": [
+    "min_required_amount()"
+   ],
+   "ok": true,
+   "solidity": "function min_required_amount() public view returns (uint256) {\n    return 1000000000000000000;\n}\n"
+  },
+  {
+   "sig": "h_pwd()",
+   "sigs": [
+    "h_pwd()"
+   ],
+   "ok": true,
+   "solidity": "function h_pwd() public view returns (bytes32) {\n    return h_pwd;\n}\n"
+  },
+  {
+   "sig": "pool_drain(address)",
+   "sigs": [
+    "pool_drain(address)"
+   ],
+   "ok": true,
+   "solidity": "interface ERC20Interface {\n    function transferFrom(address from, address to, uint256 tokens) external returns (bool success);\n}\n\nfunction pool_drain(address _to) public onlyCreator onlyAfterClaimBlock {\n    ERC20Interface(picops).transfer(_to, picops.balanceOf(this));\n}\n"
+  },
+  {
+   "sig": "set_sale_address(address,bytes32)",
+   "sigs": [
+    "set_sale_address(address,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function set_sale_address(address _sale, bytes32 _h_pwd) public onlySuccessfulVerifier {\n    require(block.number > change_block);\n    sale = _sale;\n}\n"
+  },
+  {
+   "sig": "delay_pool_drain_block(uint256)",
+   "sigs": [
+    "delay_pool_drain_block(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function delay_pool_drain_block(uint256 new_delay_block) public onlyDuringDelayPoolDrainBlock {\n    delay_pool_drain_block = new_delay_block;\n}\n"
+  },
+  {
+   "sig": "verify_withdraw()",
+   "sigs": [
+    "verify_withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function verify_withdraw() external {\n    uint256 amount = picops_balances[msg.sender];\n    picops_balances[msg.sender] = 0;\n    msg.sender.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "bought_tokens()",
+   "sigs": [
+    "bought_tokens()"
+   ],
+   "ok": true,
+   "solidity": "function bought_tokens() public view returns (bool) {\n    return bought_tokens;\n}\n"
+  },
+  {
+   "sig": "sale()",
+   "sigs": [
+    "sale()"
+   ],
+   "ok": true,
+   "solidity": "function sale() public view returns (address) {\n    return sale;\n}\n"
+  },
+  {
+   "sig": "refund_me()",
+   "sigs": [
+    "refund_me()"
+   ],
+   "ok": true,
+   "solidity": "function refund_me() external {\n    require(address(this).balance > 0);\n    uint256 amount = balances[msg.sender];\n    balances[msg.sender] = 0;\n    msg.sender.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "claim_block()",
+   "sigs": [
+    "claim_block()"
+   ],
+   "ok": true,
+   "solidity": "function claim_block() public view returns (uint256) {\n    return claim_block;\n}\n"
+  },
+  {
+   "sig": "picops_user()",
+   "sigs": [
+    "picops_user()"
+   ],
+   "ok": true,
+   "solidity": "function picops_user() public view returns (address) {\n    return picops_user;\n}\n"
+  },
+  {
+   "sig": "verify_send(address,uint256)",
+   "sigs": [
+    "verify_send(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function verify_send(address _to, uint256 _value) external {\n    require(balances[msg.sender] > 0);\n\n    require(picops_balances[msg.sender] >= _value);\n\n    balances[msg.sender] -= _value;\n    _to.transfer(_value);\n}\n"
+  },
+  {
+   "sig": "delay_pool_change_block(uint256)",
+   "sigs": [
+    "delay_pool_change_block(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function delay_pool_change_block(uint256 new_block) public onlyDuringDelayPoolChangeBlock {\n    change_block = new_block;\n}\n"
+  },
+  {
+   "sig": "s_pwd()",
+   "sigs": [
+    "s_pwd()"
+   ],
+   "ok": true,
+   "solidity": "function s_pwd() public view returns (bytes32) {\n    return s_pwd;\n}\n"
+  },
+  {
+   "sig": "change_block()",
+   "sigs": [
+    "change_block()"
+   ],
+   "ok": true,
+   "solidity": "function change_block() public view returns (uint256) {\n    return change_block;\n}\n"
+  },
+  {
+   "sig": "contract_eth_value()",
+   "sigs": [
+    "contract_eth_value()"
+   ],
+   "ok": true,
+   "solidity": "function contract_eth_value() public view returns (uint256) {\n    return contract_eth_value;\n}\n"
+  },
+  {
+   "sig": "is_verified()",
+   "sigs": [
+    "is_verified()"
+   ],
+   "ok": true,
+   "solidity": "function is_verified() public view returns (bool) {\n    return is_verified;\n}\n"
+  },
+  {
+   "sig": "verify_fund()",
+   "sigs": [
+    "verify_fund()"
+   ],
+   "ok": true,
+   "solidity": "function verify_fund() public payable {\n    if (!is_verified) {\n        balances[msg.sender] += msg.value;\n    }\n}\n"
+  },
+  {
+   "sig": "contract_enabled()",
+   "sigs": [
+    "contract_enabled()"
+   ],
+   "ok": true,
+   "solidity": "function contract_enabled() public view returns (bool) {\n    return contract_enabled;\n}\n"
+  },
+  {
+   "sig": "picops_is_verified(bool)",
+   "sigs": [
+    "picops_is_verified(bool)"
+   ],
+   "ok": true,
+   "solidity": "function picops_is_verified(bool _is_verified) external onlyCreator {\n    is_verified = _is_verified;\n}\n"
+  },
+  {
+   "sig": "set_successful_verifier(address)",
+   "sigs": [
+    "set_successful_verifier(address)"
+   ],
+   "ok": true,
+   "solidity": "function set_successful_verifier(address _successful_verifier) external onlyCreator {\n    picops_user = _successful_verifier;\n}\n"
+  },
+  {
+   "sig": "perform_withdraw(address)",
+   "sigs": [
+    "perform_withdraw(address)"
+   ],
+   "ok": true,
+   "solidity": "interface ERC20 {\n    function transfer(address to, uint tokens) external returns (bool success);\n}\n\nfunction perform_withdraw(address _to) public onlyWhenEnabled {\n    require(ERC20(picops_user).transfer(_to, balances[msg.sender]));\n}\n"
+  },
+  {
+   "sig": "creator_fee()",
+   "sigs": [
+    "creator_fee()"
+   ],
+   "ok": true,
+   "solidity": "function creator_fee() public view returns (uint256) {\n    return creator_fee;\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 29,
+ "seconds": 147.9,
+ "n_calls": 30
+}

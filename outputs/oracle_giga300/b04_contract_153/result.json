@@ -1,0 +1,73 @@
+{
+ "id": "b04_contract_153",
+ "skeleton": "pragma solidity ^0.4.8;\n\ncontract FidgetSpinner {\n    address public owner;\n    int omega;\n    int theta;\n    uint public lastUpdate;\n    uint public decayRate;\n    uint public omegaPerEther;\n    int public largestRetro;\n    int public largestPro;\n    event Spin(\n      address indexed from,\n      int indexed direction,\n      uint amount\n    );\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "withdraw(uint256)",
+   "sigs": [
+    "withdraw(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(uint amount) onlyOwner {\n  owner.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "getCurrentVelocity()",
+   "sigs": [
+    "getCurrentVelocity()"
+   ],
+   "ok": true,
+   "solidity": "function getCurrentVelocity() constant returns(int) {\n  if(decayRate == 0) {\n    return omega;\n  }\n\n  int dir = -1;\n  if(omega == 0) {\n    return 0;\n  } else if(omega < 0) {\n    dir = 1;\n  }\n\n  uint timeElapsed = deltaTime();\n  uint deltaOmega = timeElapsed * decayRate;\n  int newOmega = omega + (int(deltaOmega) * dir);\n\n  if((omega > 0 && newOmega < 0) || (omega < 0 && newOmega > 0)) {\n    return 0;\n  }\n\n  return newOmega;\n}\n"
+  },
+  {
+   "sig": "deltaTime()",
+   "sigs": [
+    "deltaTime()"
+   ],
+   "ok": true,
+   "solidity": "function deltaTime() constant returns(uint) {\n  return now - lastUpdate;\n}\n"
+  },
+  {
+   "sig": "getCurrentDisplacement()",
+   "sigs": [
+    "getCurrentDisplacement()"
+   ],
+   "ok": true,
+   "solidity": "function getCurrentDisplacement() constant returns(int) {\n\n  int timeElapsed = int(deltaTime());\n\n  if(decayRate == 0) {\n    return theta + (timeElapsed * omega);\n  }\n\n  int maxTime = omega / int(decayRate);\n\n  if (maxTime < 0) {\n    maxTime *= -1;\n  }\n\n  if(timeElapsed > maxTime) {\n    timeElapsed = maxTime;\n  }\n\n  int deltaTheta = ((omega + getCurrentVelocity()) * timeElapsed) / 2;\n  return theta + deltaTheta;\n}\n"
+  },
+  {
+   "sig": "withdrawAll()",
+   "sigs": [
+    "withdrawAll()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawAll() onlyOwner {\n  withdraw(address(this).balance);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) external onlyOwner {\n  owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "spin(int256)",
+   "sigs": [
+    "spin(int256)"
+   ],
+   "ok": true,
+   "solidity": "function spin(int direction) payable {\n  require(direction == -1 || direction == 1);\n\n  int deltaOmega = (int(msg.value) * direction * int(omegaPerEther)) / 1 ether;\n  int newOmega = getCurrentVelocity() + deltaOmega;\n  int newTheta = getCurrentDisplacement();\n\n  omega = newOmega;\n  theta = newTheta;\n\n  if(-omega > largestRetro) {\n    largestRetro = -omega;\n  } else if(omega > largestPro) {\n    largestPro = omega;\n  }\n\n  Spin(msg.sender, direction, msg.value);\n  lastUpdate = now;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "largestPro()",
+  "owner()",
+  "decayRate()",
+  "lastUpdate()",
+  "omegaPerEther()",
+  "largestRetro()"
+ ],
+ "n_functions": 7,
+ "seconds": 0.0,
+ "n_calls": 7
+}

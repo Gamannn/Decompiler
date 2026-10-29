@@ -1,0 +1,65 @@
+{
+ "id": "b05_contract_177",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract BetContract {\n    using SafeMath for uint256;\n    address public owner;\n    address public pendingOwner;\n    mapping(uint256 => address) public winners;\n    mapping(uint256 => uint256) public balances;\n    uint256 private _round = 0;\n    uint256 private _startTime = now;\n    uint256 private _roundTime = 1 hours;\n    address public wallet;\n    address public jackpot;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    bet(msg.sender);\n}\n\nfunction bet(address beneficiary) private {\n    require(msg.value >= _round);\n\n    uint256 currentRound = (_startTime.add(_roundTime.mul(block.number.sub(_startTime.div(_roundTime)))).div(_roundTime));\n\n    uint256 gain = msg.value.mul(20).div(100);\n    uint256 fee = msg.value.mul(15).div(100);\n    uint256 refFee = msg.value.mul(15).div(100);\n    uint256 ref1 = msg.value.mul(15).div(100);\n    uint256 ref2 = msg.value.mul(15).div(100);\n    uint256 ref3 = msg.value.mul(15).div(100);\n\n    winners[currentRound] = beneficiary;\n    balances[currentRound] = balances[currentRound].add(msg.value).sub(gain).sub(fee).sub(refFee);\n    balances[currentRound.add(1)] = balances[currentRound.add(1)].add(gain);\n    balances[currentRound.add(1)].add(ref1);\n    balances[currentRound.add(2)].add(ref2);\n    balances[currentRound.add(3)].add(ref3);\n\n    jackpot.transfer(refFee);\n    wallet.transfer(fee);\n}\n"
+  },
+  {
+   "sig": "getGain(uint256)+getRoundBalance(uint256)+getWinner(uint256)+claimOwnership()+changeRoundTime(uint256)",
+   "sigs": [
+    "getGain(uint256)",
+    "getRoundBalance(uint256)",
+    "getWinner(uint256)",
+    "claimOwnership()",
+    "changeRoundTime(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getGain(uint256 _round) external {\n\trequire(_round < (_startTime.sub(now).div(_roundTime)));\n\trequire(winners[_round] == msg.sender);\n\n\tuint256 gain = balances[_round];\n\tbalances[_round] = 0;\n\tmsg.sender.transfer(gain);\n}\n\nfunction getRoundBalance(uint256 _round) external view returns (uint256) {\n\treturn balances[_round];\n}\n\nfunction getWinner(uint256 _round) external view returns (address) {\n\tif (winners[_round] != address(0)) {\n\t\treturn winners[_round];\n\t} else {\n\t\treturn owner;\n\t}\n}\n\nfunction claimOwnership() external {\n\trequire(pendingOwner == msg.sender);\n\temit OwnershipTransferred(owner, pendingOwner);\n\towner = pendingOwner;\n\tpendingOwner = address(0);\n}\n\nfunction changeRoundTime(uint256 _time) external onlyOwner {\n\t_roundTime = _time;\n}\n"
+  },
+  {
+   "sig": "getRoundByTime(uint256)+changeStartTime(uint256)+changeWallet(address)+getCurrentRound()",
+   "sigs": [
+    "getRoundByTime(uint256)",
+    "changeStartTime(uint256)",
+    "changeWallet(address)",
+    "getCurrentRound()"
+   ],
+   "ok": true,
+   "solidity": "function getRoundByTime(uint256 time) public view returns (uint256) {\n\treturn time.sub(_startTime).div(_roundTime);\n}\n\nfunction changeStartTime(uint256 start) public onlyOwner {\n\t_startTime = start;\n}\n\nfunction changeWallet(address _newWallet) public onlyOwner {\n\twallet = _newWallet;\n}\n\nfunction getCurrentRound() public view returns (uint256) {\n\treturn now.sub(_startTime).div(_roundTime);\n}\n"
+  },
+  {
+   "sig": "setBet(address)",
+   "sigs": [
+    "setBet(address)"
+   ],
+   "ok": true,
+   "solidity": "function setBet(address _winner) external payable {\n\trequire(msg.value >= _round);\n\n\tuint256 currentRound = _getRound();\n\tbalances[currentRound] = balances[currentRound].add(msg.value.sub(_value(0.02 ether)).sub(_value(0.01 ether)).sub(_value(0.01 ether)));\n\twinners[currentRound] = _winner;\n\n\tbalances[currentRound] = balances[currentRound].add(_value(0.01 ether));\n\n\tjackpot.transfer(_value(0.01 ether));\n\twallet.transfer(_value(0.01 ether));\n}\n\nfunction _getRound() internal view returns (uint256) {\n\treturn _round.add((now.sub(_startTime)) / _roundTime);\n}\n\nfunction _value(uint256 _v) internal pure returns (uint256) {\n\treturn _v.mul(1 ether);\n}\n"
+  },
+  {
+   "sig": "changeJackpot(address)+transferOwnership(address)",
+   "sigs": [
+    "changeJackpot(address)",
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeJackpot(address _jackpot) external onlyOwner {\n    jackpot = _jackpot;\n}\n\nfunction transferOwnership(address newOwner) public onlyOwner {\n    pendingOwner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "balances(uint256)",
+  "wallet()",
+  "jackpot()",
+  "owner()",
+  "winners(uint256)",
+  "pendingOwner()"
+ ],
+ "n_functions": 13,
+ "seconds": 50.5,
+ "n_calls": 6
+}

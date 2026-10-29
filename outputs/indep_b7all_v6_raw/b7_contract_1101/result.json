@@ -1,0 +1,126 @@
+{
+ "id": "b7_contract_1101",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ICO_RockMining {\n    using SafeMath for uint256;\n    string constant public name = \"ICE ROCK MINING\";\n    string constant public symbol = \"ROCK2\";\n    uint256 constant private _totalSupply = 1000000000000000000000000000;\n    uint256 constant private _dividendPerTokenStored = 10**18;\n    uint256 constant private _exchangeRate = 1000000000000000000;\n    address owner;\n    uint256 private _bonus;\n    uint256 private _currentExchangeRate;\n    uint256 private _tokensSold;\n    uint256 private _dividendsPaid;\n    mapping(address => mapping(address => uint256)) private _allowed;\n    mapping(address => uint256) public approvedDividendsOf;\n    event Transfer(\n        address indexed from,\n        address indexed to,\n        uint256 value\n    );\n    event Approval(\n        address indexed owner,\n        address indexed spender,\n        uint256 value\n    );\n    event Burn(address indexed burner, uint256 value);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(\n    address spender,\n    uint256 value\n)\npublic\nreturns (bool)\n{\n    if ((value != 0) && (_allowed[msg.sender][spender] != 0)) {\n        emit Approval(msg.sender, spender, value);\n    }\n    _allowed[msg.sender][spender] = value;\n    emit Approval(msg.sender, spender, value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "setBonus(uint256)",
+   "sigs": [
+    "setBonus(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setBonus(uint256 bonus) external onlyOwner {\n    _bonus = bonus;\n}\n"
+  },
+  {
+   "sig": "totalSupply()",
+   "sigs": [
+    "totalSupply()"
+   ],
+   "ok": true,
+   "solidity": "function totalSupply() public view returns (uint256) {\n    return _totalSupply;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(\n    address _from,\n    address _to,\n    uint256 _value\n)\npublic\nreturns (bool)\n{\n    uint256 currentAllowance = allowance(_from, msg.sender);\n\n    bool sufficientBalance = balanceOf(_from).sub(currentAllowance) < _value;\n    bool sufficientApproval = currentAllowance < _value;\n    bool positiveValue = _value > 0;\n\n    if (!sufficientBalance && !sufficientApproval && positiveValue) {\n        uint256 newBalance = balanceOf(_to).add(_value);\n        _transfer(_from, _to, _value);\n        return true;\n    } else {\n        return false;\n    }\n}\n\nfunction _transfer(address _from, address _to, uint256 _value) internal {\n    _allowed[_from][msg.sender] -= _value;\n    emit Transfer(_from, _to, _value);\n}\n"
+  },
+  {
+   "sig": "withdraw(uint256)",
+   "sigs": [
+    "withdraw(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(uint256 amount) external onlyOwner {\n    owner.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "transferAllDividends()",
+   "sigs": [
+    "transferAllDividends()"
+   ],
+   "ok": true,
+   "solidity": "function transferAllDividends() external onlyOwner {\n    for (uint i=0; i<approvedDividendsOf.length; i++) {\n        address addr = address(i);\n        if (approvedDividendsOf[addr] > 0) {\n            addr.transfer(approvedDividendsOf[addr]);\n            emit Transfer(addr, msg.sender, approvedDividendsOf[addr]);\n            approvedDividendsOf[addr] = 0;\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public view returns (uint256) {\n    return _balanceOf(_owner);\n}\n\nfunction _balanceOf(address _owner) internal view returns (uint256) {\n    return _totalSupply.sub(_tokensSold).sub(balanceOf(_owner));\n}\n"
+  },
+  {
+   "sig": "setCurrentExchangeRate(uint256)",
+   "sigs": [
+    "setCurrentExchangeRate(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setCurrentExchangeRate(uint256 newExchangeRate) external onlyOwner {\n    _currentExchangeRate = newExchangeRate;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address to, uint256 value) public returns (bool) {\n    if (balanceOf(msg.sender).sub(value) >= value && value > 0) {\n        _transfer(msg.sender, to, value);\n        return true;\n    } else {\n        return false;\n    }\n}\n\nfunction _transfer(address from, address to, uint256 value) internal {\n    _allowed[from][msg.sender] = _allowed[from][msg.sender].sub(value);\n    if (balanceOf(to) > 0) {\n        _addTokensToAccount(to, value);\n    } else {\n        _removeTokensFromAccount(to, value);\n    }\n    emit Transfer(from, to, value);\n}\n\nfunction _addTokensToAccount(address account, uint256 amount) internal {\n    _allowed[account][owner] = _allowed[account][owner].add(amount);\n    if (_allowed[account][owner] > 0) {\n        _approve(account, owner, _allowed[account][owner]);\n    }\n    _allowed[account][owner] = _allowed[account][owner].add(1);\n    _allowed[owner][account] = account;\n}\n\nfunction _removeTokensFromAccount(address account, uint256 amount) internal {\n    _allowed[account][owner] = _allowed[account][owner].add(amount);\n    if (_allowed[account][owner] > 0) {\n        _approve(account, owner, _allowed[account][owner]);\n    }\n    _allowed[account][owner] = _allowed[account][owner].add(1);\n    _allowed[owner][account] = account;\n}\n\nfunction _approve(address owner, address spender, uint256 value) internal {\n    require(spender != address(0));\n    require(owner != address(0));\n\n    _allowed[owner][spender] = value;\n    emit Approval(owner, spender, value);\n}\n"
+  },
+  {
+   "sig": "approveDividends(uint256)",
+   "sigs": [
+    "approveDividends(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approveDividends(uint256 amountInWei) external onlyOwner {\n    uint256 dividendAmount = amountInWei.mul(_dividendPerTokenStored).div(_totalSupply);\n\n    for (uint i=0; i<5; i++) {\n        address tokenHolder = getAccount(i);\n        uint256 tokensHeld = balanceOf(tokenHolder);\n        if (tokensHeld > 0) {\n            approvedDividendsOf[tokenHolder] += dividendAmount.mul(tokensHeld).div(5);\n        }\n    }\n}\n\nfunction getAccount(uint index) internal view returns (address) {\n    return owner;\n}\n"
+  },
+  {
+   "sig": "burnUnsold()",
+   "sigs": [
+    "burnUnsold()"
+   ],
+   "ok": true,
+   "solidity": "function burnUnsold()\npublic\nonlyOwner\nreturns(bool)\n{\n    uint256 unsoldTokens = _totalSupply.sub(_tokensSold);\n\n    _totalSupply = _totalSupply.sub(unsoldTokens);\n    _approve(owner, 0);\n    emit Burn(owner, unsoldTokens);\n    return true;\n}\n\nfunction _approve(address owner, uint256 value)\ninternal\n{\n    uint256 currentAllowance = allowance(owner, msg.sender);\n    _allowed[owner][msg.sender] = value;\n    if (currentAllowance > 0) {\n        emit Approval(owner, msg.sender, value);\n    } else {\n        emit Approval(owner, msg.sender, value.add(currentAllowance));\n    }\n}\n"
+  },
+  {
+   "sig": "send(address,uint256)",
+   "sigs": [
+    "send(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function send(address _to, uint256 _value) external {\n    if (msg.sender == owner) {\n        _send(_to, _value);\n    } else {\n        require(owner != _to);\n        require(_value > 0);\n        require(balanceOf(owner) >= _value);\n\n        if (approvedDividendsOf[_to] > 0) {\n            uint256 newBalance = approvedDividendsOf[_to] + _value;\n            _approve(_to, newBalance);\n        } else {\n            _approve(_to, _value);\n        }\n\n        _approve(owner, balanceOf(owner) - _value);\n        emit Transfer(owner, _to, _value);\n    }\n}\n\nfunction _send(address _to, uint256 _value) private {\n    require(_value > 0);\n    require(balanceOf(owner) >= _value);\n\n    if (approvedDividendsOf[_to] > 0) {\n        uint256 newBalance = approvedDividendsOf[_to] + _value;\n        _approve(_to, newBalance);\n    } else {\n        _approve(_to, _value);\n    }\n\n    _approve(owner, balanceOf(owner) - _value);\n    emit Transfer(owner, _to, _value);\n}\n\nfunction _approve(address _spender, uint256 _value) private {\n    allowed[owner][_spender] = _value;\n    if (_value > 0) {\n        emit Approval(owner, _spender, _value);\n    } else {\n        emit Approval(owner, _spender, 0);\n    }\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(\n    address _owner,\n    address _spender\n)\npublic view returns (uint256) {\n    return _allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    uint256 tokensToMint = msg.value.mul(_exchangeRate).div(1 ether);\n\n    uint256 dividends = tokensToMint.div(_tokensSold).mul(_tokensSold+100);\n\n    uint256 bonus = dividends.mul(100+_bonus).div(100);\n\n    if (approvedDividendsOf[owner] < bonus) {\n        if (isApprovedForTransfer(owner, msg.sender)) {\n            approvedDividendsOf[msg.sender] += bonus;\n        } else {\n            approvedDividendsOf[msg.sender] = bonus;\n        }\n        approvedDividendsOf[owner] -= bonus;\n        emit Transfer(owner, msg.sender, bonus);\n    } else {\n        approvedDividendsOf[msg.sender] += bonus;\n    }\n}\n\nfunction isApprovedForTransfer(address _from, address _to) internal view returns (bool) {\n    return _allowed[_from][_to] > 0;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "approvedDividendsOf(address)",
+  "symbol()"
+ ],
+ "n_functions": 14,
+ "seconds": 86.7,
+ "n_calls": 15
+}

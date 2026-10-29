@@ -1,0 +1,41 @@
+{
+ "id": "b04_contract_158",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract TwoHundredPercent {\n    using SafeMath for uint;\n    mapping(address => uint) public balance;\n    mapping(address => uint) public time;\n    mapping(address => uint) public percentWithdraw;\n    uint public stepTime = 1 hours;\n    uint public countOfInvestors = 0;\n    address public ownerAddress = 0x84B7EEB9b876fB522Ea39e6201652Da11298A5fF;\n    uint projectPercent = 20;\n    event Invest(address investor, uint256 amount);\n    event Withdraw(address investor, uint256 amount);\n    modifier userExist() {\n        require(balance[msg.sender] > 0, \"Address not found\");\n        _;\n    }\n    modifier checkTime() {\n        require(now >= time[msg.sender].add(stepTime), \"Too fast payout request\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "percentRate()",
+   "sigs": [
+    "percentRate()"
+   ],
+   "ok": true,
+   "solidity": "function percentRate() public view returns(uint) {\n    uint contractBalance = address(this).balance;\n\n    if (contractBalance < 1000 ether) {\n        return (250);\n    }\n    if (contractBalance >= 1000 ether && contractBalance < 2500 ether) {\n        return (300);\n    }\n    if (contractBalance >= 2500 ether && contractBalance < 5000 ether) {\n        return (350);\n    }\n    if (contractBalance >= 5000 ether) {\n        return (375);\n    }\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function() external payable {\n    deposit();\n}\n\nfunction deposit() private {\n    if (msg.value > 0) {\n        if (balance[msg.sender] == 0) {\n            countOfInvestors += 1;\n        }\n        if (balance[msg.sender] > 0 && now > time[msg.sender].add(stepTime)) {\n            collectPercent();\n        }\n        balance[msg.sender] = balance[msg.sender].add(msg.value);\n        time[msg.sender] = now;\n\n        ownerAddress.transfer(msg.value.mul(projectPercent).div(100));\n        emit Invest(msg.sender, msg.value);\n    } else {\n        collectPercent();\n    }\n}\n\nfunction collectPercent() userExist checkTime internal {\n    if ((balance[msg.sender].mul(2)) <= percentWithdraw[msg.sender]) {\n        balance[msg.sender] = 0;\n        time[msg.sender] = 0;\n        percentWithdraw[msg.sender] = 0;\n    } else {\n        uint payout = payoutAmount();\n        time[msg.sender] = now;\n        percentWithdraw[msg.sender] += payout;\n        msg.sender.transfer(payout);\n        emit Withdraw(msg.sender, payout);\n    }\n}\n"
+  },
+  {
+   "sig": "payoutAmount()",
+   "sigs": [
+    "payoutAmount()"
+   ],
+   "ok": true,
+   "solidity": "function payoutAmount() public view returns(uint) {\n    uint percent = percentRate();\n    uint rate = balance[msg.sender].mul(percent).div(100000);\n    uint interestRate = now.sub(time[msg.sender]).div(stepTime);\n    uint withdrawalAmount = rate.mul(interestRate);\n    return (withdrawalAmount);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "ownerAddress()",
+  "balance(address)",
+  "countOfInvestors()",
+  "stepTime()",
+  "percentWithdraw(address)",
+  "time(address)"
+ ],
+ "n_functions": 3,
+ "seconds": 0.0,
+ "n_calls": 3
+}

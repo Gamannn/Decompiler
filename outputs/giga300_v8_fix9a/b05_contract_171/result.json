@@ -1,0 +1,30 @@
+{
+ "id": "b05_contract_171",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract JackPot {\n    uint constant JACKPOT_PRIZE_IN_WEI = 1 ether;\n    uint constant JACKPOT_WINNING_CHANCE = 100;\n    uint constant JACKPOT_REWARD_PERCENT = 10;\n    uint constant MIN_AMOUNT_TO_REGISTER = 0.01 ether;\n    uint constant MAX_AMOUNT_TO_REGISTER = 0.1 ether;\n    uint constant JACKPOT_INTERVAL_IN_SECONDS = 1 hours;\n    uint private lastJackpotTime;\n    uint private jackpotPrizeInWei;\n    uint private jackpotRewardPercent;\n    uint private jackpotWinningChance;\n    address[] public amountOfRegisters;\n    address public ourLastWinner;\n    address public ourLastJackpotWinner;\n    mapping(address => bool) private isRegistered;\n    event WinnerFound(\n        address winner,\n        uint prizeAmountInWei,\n        uint winningNumber\n    );\n    modifier onlyHuman() {\n        require(isRegistered[msg.sender]);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "currentJackpotInWei()",
+   "sigs": [
+    "currentJackpotInWei()"
+   ],
+   "ok": true,
+   "solidity": "function currentJackpotInWei()\nexternal\nview\nreturns(uint)\n{\n    return jackpotPrizeInWei;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n\n    emit ReceivedNewFunds(msg.value);\n\n    if (msg.value >= JACKPOT_PRIZE_IN_WEI) {\n        if (!isRegistered[msg.sender]) {\n            isRegistered[msg.sender] = true;\n            amountOfRegisters.push(msg.sender);\n            jackpotPrizeInWei += msg.value;\n            uint randomSeed = uint(keccak256(block.blockhash(block.number - 1), block.timestamp)) % amountOfRegisters.length;\n            ourLastWinner = amountOfRegisters[randomSeed];\n            jackpotWinningChance = uint(keccak256(abi.encodePacked(block.timestamp, block.number))) % 100;\n            if (jackpotWinningChance < 2) {\n                ourLastJackpotWinner = ourLastWinner;\n                ourLastWinner.transfer(msg.value + jackpotRewardPercent * jackpotPrizeInWei / 100);\n                jackpotPrizeInWei = 0;\n                emit JackpotIsHit();\n            } else {\n                jackpotPrizeInWei += msg.value;\n                ourLastWinner.transfer(msg.value + MAX_AMOUNT_TO_REGISTER - 1 wei);\n                emit WeHaveAWinner();\n            }\n        } else {\n            msg.sender.transfer(msg.value);\n            emit Filled: already joined! Sending back received ether...);\n        }\n    } else {\n        msg.sender.transfer(msg.value);\n        emit Filled: not enough Ether sent! Sending back received ether...);\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "ourLastJackpotWinner()",
+  "amountOfRegisters()",
+  "ourLastWinner()"
+ ],
+ "n_functions": 2,
+ "seconds": 23.7,
+ "n_calls": 3
+}

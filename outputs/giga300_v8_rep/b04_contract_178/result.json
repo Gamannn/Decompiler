@@ -1,0 +1,43 @@
+{
+ "id": "b04_contract_178",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC20 is ERC20Basic {\n    function allowance(address owner, address spender) public view returns (uint256);\n    function transferFrom(address from, address to, uint256 value) public returns (bool);\n    function approve(address spender, uint256 value) public returns (bool);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract ERC20Basic {\n    function totalSupply() public view returns (uint256);\n    function balanceOf(address who) public view returns (uint256);\n    function transfer(address to, uint256 value) public returns (bool);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract TokenSale {\n    using SafeMath for uint256;\n    address public owner;\n    uint256 constant BONUS_TOKENS = 1000000000;\n    uint256 constant TOTAL_SUPPLY = 100000000000;\n    uint256 constant MIN_ETH = 0.001 ether;\n    uint256 constant MAX_ETH = 100 ether;\n    uint256 constant TOKEN_RATIO = 1000;\n    uint256 constant DECIMALS = 10 ** 18;\n    uint256 constant INITIAL_PRICE = 1000;\n    uint256 constant PRICE_RISE = 100;\n    uint256 constant BURN_PERCENT = 10;\n    ERC20 public token;\n    uint256 public price = INITIAL_PRICE;\n    uint256 public priceWithBonus = INITIAL_PRICE.mul(TOKEN_RATIO).add(BONUS_TOKENS.mul(DECIMALS));\n    uint256 public totalRise = 0;\n    uint256 public tokensToSale = TOTAL_SUPPLY.sub(BONUS_TOKENS);\n    bool public burnUnsold = true;\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "sendTokens(address,uint256)",
+   "sigs": [
+    "sendTokens(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function sendTokens(address beneficiary, uint256 amount) external onlyOwner {\n    require(token.balanceOf(this) > amount);\n\n    token.transfer(beneficiary, amount);\n\n    priceWithBonus = price.mul(TOKEN_RATIO).add(amount.mul(DECIMALS));\n\n    totalRise = totalRise.add(priceWithBonus.sub(INITIAL_PRICE.mul(TOKEN_RATIO)).mul(amount).div(DECIMALS));\n}\n"
+  },
+  {
+   "sig": "withdraw()+transferOwnership(address)",
+   "sigs": [
+    "withdraw()",
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() external onlyOwner returns(bool){\n    return token.transfer(owner, this.balance);\n}\n\nfunction transferOwnership(address newOwner) public onlyOwner {\n  require(newOwner != address(0));\n  OwnershipTransferred(owner, newOwner);\n  owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    uint256 amount = msg.value.mul(DECIMALS).div(price);\n    assert(amount > 0);\n\n    assert(token.balanceOf(this) >= amount);\n    token.transfer(msg.sender, amount);\n\n    totalRise = totalRise.add(msg.value);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "totalRise()",
+  "tokensToSale()",
+  "owner()",
+  "price()",
+  "burnUnsold()",
+  "token()",
+  "priceWithBonus()"
+ ],
+ "n_functions": 4,
+ "seconds": 35.8,
+ "n_calls": 4
+}

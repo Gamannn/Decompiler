@@ -1,0 +1,49 @@
+{
+ "id": "b05_contract_179",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract StandardToken is owned, safeMath {\n    function balanceOf(address who) constant returns (uint);\n    function transfer(address to, uint value) returns (bool ok);\n    function transferFrom(address from, address to, uint value) returns (bool ok);\n    function approve(address spender, uint value) returns (bool ok);\n    function allowance(address owner, address spender) constant returns (uint remaining);\n\n    event Transfer(address indexed from, address indexed to, uint value);\n    event Approval(address indexed owner, address indexed spender, uint value);\n}\n\ncontract owned {\n    address public owner;\n    function owned() { owner = msg.sender; }\n    modifier onlyOwner {\n        if (msg.sender != owner) throw;\n        _;\n    }\n}\n\ncontract safeMath {\n    function safeAdd(uint a, uint b) internal returns (uint) {\n        uint c = a + b;\n        assert(c>=a && c>=b);\n        return c;\n    }\n\n    function safeSub(uint a, uint b) internal returns (uint) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function safeMul(uint a, uint b) internal returns (uint) {\n        uint c = a * b;\n        assert(a == 0 || c / a == b);\n        return c;\n    }\n\n    function assert(bool assertion) internal {\n        if (!assertion) throw;\n    }\n}\n\ncontract TokenSale {\n    mapping (address => uint) public balances;\n    uint public buy_bounty = 1 finney;\n    uint public withdraw_bounty = 1 finney;\n    bool public bought_tokens = false;\n    uint public contract_eth_value = 0;\n    bool public kill_switch = false;\n    uint public earliest_buy_time = 0;\n    uint public eth_cap = 1 ether;\n    address public developer;\n    StandardToken public sale;\n    StandardToken public token;\n    event LogWithdrawal(address indexed _to, uint _value);\n    event LogClaimBounty(address indexed _to, uint _value);\n    event LogBuyBounty(address indexed _from, uint _value);\n    event LogKillSwitchActivated(string reason);\n    modifier onlyDeveloperOrOwner {\n        if ((msg.sender != developer) && (msg.sender != owner)) throw;\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "claim_bounty()+add_to_withdraw_bounty()+set_addresses(address,address)",
+   "sigs": [
+    "claim_bounty()",
+    "add_to_withdraw_bounty()",
+    "set_addresses(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function claim_bounty() {\n\n    if (bought_tokens) return;\n\n    if (now < earliest_buy_time) return;\n\n    if (kill_switch) return;\n\n    if (token == 0x0) throw;\n\n    bought_tokens = true;\n\n    uint total_bounty = buy_bounty + withdraw_bounty;\n\n    contract_eth_value = this.balance - total_bounty;\n\n    if (!token.transfer(developer, contract_eth_value)) throw;\n\n    if (!msg.sender.send(buy_bounty)) throw;\n}\n\nfunction add_to_withdraw_bounty() payable onlyDeveloperOrOwner {\n    withdraw_bounty += msg.value;\n}\n\nfunction set_addresses(address new_token, StandardToken new_sale) onlyDeveloperOrOwner {\n    if (token != 0x0) throw;\n    token = new_token;\n    sale = new_sale;\n}\n"
+  },
+  {
+   "sig": "withdraw(address)",
+   "sigs": [
+    "withdraw(address)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(address beneficiary) {\n\n    if ((!bought_tokens) && (now <= (earliest_buy_time + 1 weeks))) throw;\n\n    if (balances[beneficiary] == 0) return;\n\n    if (!bought_tokens) {\n\n        uint amount = balances[beneficiary];\n        balances[beneficiary] = 0;\n        if (!beneficiary.send(amount)) throw;\n    } else {\n\n        uint amount = balances[beneficiary] * contract_eth_value;\n        uint fee = amount / 100;\n        balances[beneficiary] = 0;\n\n        if (!developer.send(fee)) throw;\n\n        if (!token.transfer(beneficiary, amount - fee)) throw;\n    }\n}\n"
+  },
+  {
+   "sig": "add_to_buy_bounty()+activate_kill_switch(string)",
+   "sigs": [
+    "add_to_buy_bounty()",
+    "activate_kill_switch(string)"
+   ],
+   "ok": true,
+   "solidity": "function add_to_buy_bounty() onlyDeveloperOrOwner {\n\n    buy_bounty = safeAdd(buy_bounty, msg.value);\n}\n\nfunction activate_kill_switch(string reason) onlyDeveloperOrOwner {\n    if (keccak256(reason) != keccak256(sale.bonusPurchaseData())) throw;\n\n    buy_bounty = 0;\n    kill_switch = true;\n    if (!msg.sender.send(contract_eth_value)) throw;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "buy_bounty()",
+  "balances(address)",
+  "bought_tokens()",
+  "sale()",
+  "kill_switch()",
+  "withdraw_bounty()",
+  "contract_eth_value()",
+  "developer()",
+  "eth_cap()",
+  "earliest_buy_time()",
+  "token()"
+ ],
+ "n_functions": 6,
+ "seconds": 38.5,
+ "n_calls": 4
+}

@@ -1,0 +1,52 @@
+{
+ "id": "pa_b6x_1014",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract FastnFurious {\n    mapping (address => uint) public participation;\n    Deposit[] public getDeposit;\n    uint public constant MIN_DEPOSIT = 1 ether / 100 * 100;\n    uint public constant MAX_DEPOSIT = 1 ether / 100 * 10000;\n    uint public constant START_MULTIPLIER = 125;\n    uint public constant PROMO_PERCENT = 6;\n    uint public constant TECH_PERCENT = 2;\n    uint public currentReceiverIndex;\n    struct Deposit {\n        address depositer;\n        address referrer;\n        uint depositAmount;\n        uint multiplier;\n        uint date;\n    }\n    event DepositEvent(\n        address indexed depositer,\n        address indexed referrer,\n        uint amount,\n        uint date\n    );\n    event WithdrawalEvent(\n        address indexed withdrawer,\n        uint amount,\n        uint date\n    );\n}\n",
+ "functions": [
+  {
+   "sig": "percentRate(address)",
+   "sigs": [
+    "percentRate(address)"
+   ],
+   "ok": true,
+   "solidity": "function percentRate(address _depositar) public view returns (uint) {\n    uint rate = START_MULTIPLIER + (participation[_depositar] * 5);\n    if (rate > 150) {\n        rate = 150;\n    }\n    return rate;\n}\n"
+  },
+  {
+   "sig": "getDeposits(address)",
+   "sigs": [
+    "getDeposits(address)"
+   ],
+   "ok": true,
+   "solidity": "function getDeposits(address _investorAddress) public view returns (\n    uint[] memory depositsAmounts,\n    address[] memory referrers,\n    uint[] memory dates\n) {\n    uint count = getDepositsCount(_investorAddress);\n    if(count > 0){\n        depositsAmounts = new uint[](count);\n        referrers = new address[](count);\n        dates = new uint[](count);\n\n        uint pos = 0;\n        for(uint i = 0; i < getDeposit.length; i++){\n            if(getDeposit[i].depositer == _investorAddress){\n                depositsAmounts[pos] = getDeposit[i].depositAmount;\n                referrers[pos] = getDeposit[i].referrer;\n                dates[pos] = getDeposit[i].date;\n                pos++;\n            }\n        }\n    } else {\n        depositsAmounts = new uint[](0);\n        referrers = new address[](0);\n        dates = new uint[](0);\n    }\n}\n"
+  },
+  {
+   "sig": "getQueueLength()+getDepositsCount(address)",
+   "sigs": [
+    "getQueueLength()",
+    "getDepositsCount(address)"
+   ],
+   "ok": true,
+   "solidity": "function getQueueLength() public view returns (uint) {\n    return getDeposit.length - currentReceiverIndex;\n}\n\nfunction getDepositsCount(address _investor) public view returns (uint) {\n    uint count;\n    for (uint i = currentReceiverIndex; i < getDeposit.length; i++) {\n        if (getDeposit[i].depositer == _investor) {\n            count++;\n        }\n    }\n    return count;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n\n    require(gasleft() >= 500000, \"We require gas!\");\n\n    require(msg.value >= MIN_DEPOSIT && msg.value <= MAX_DEPOSIT);\n\n    uint promoPercent = PROMO_PERCENT;\n    uint techPercent = TECH_PERCENT;\n\n    uint rate = percentRate(msg.sender);\n    if(rate > 150){\n        rate = 150;\n    }\n\n    Deposit memory newDeposit = Deposit({\n        depositer: msg.sender,\n        referrer: msg.referrer == address(0) ? address(0) : msg.referrer,\n        depositAmount: msg.value,\n        multiplier: START_MULTIPLIER + rate,\n        date: now\n    });\n\n    getDeposit.push(newDeposit);\n\n    participation[msg.sender]++;\n\n    uint promoReward = msg.value * PROMO_PERCENT / 100;\n    address(0x0A4DB4F62314Db6539B60F0E1CBe2377B918953BD).transfer(promoReward);\n\n    uint techReward = msg.value * TECH_PERCENT / 100;\n    address(0x93D552BDe4D55D2e32DEDA3a04D3B2CeA2B5595).transfer(techReward);\n\n    payOut();\n}\n\nfunction payOut() private {\n    uint balance = this.balance;\n    uint i = 0;\n    while(i < getDeposit.length) {\n        uint totalPay = 0;\n        uint j = currentReceiverIndex + i;\n        if(j < getDeposit.length) {\n            totalPay = getDeposit[j].depositAmount * getDeposit[j].multiplier - getDeposit[j].date;\n            if(totalPay >= getDeposit[j].depositAmount) {\n                address(getDeposit[j].depositer).transfer(getDeposit[j].depositAmount);\n                delete getDeposit[j];\n            } else {\n                address(getDeposit[j].depositer).transfer(totalPay);\n                getDeposit[j].depositAmount -= totalPay;\n                getDeposit[j].date = totalPay;\n            }\n        }\n        balance -= totalPay;\n        i++;\n        if(gasleft() <= 500000) break;\n    }\n    currentReceiverIndex += i;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "currentReceiverIndex()",
+  "participation(address)",
+  "getDeposit(uint256)",
+  "TECH_PERCENT()",
+  "PROMO_PERCENT()",
+  "START_MULTIPLIER()",
+  "MAX_DEPOSIT()",
+  "MIN_DEPOSIT()"
+ ],
+ "n_functions": 5,
+ "seconds": 39.4,
+ "n_calls": 5
+}

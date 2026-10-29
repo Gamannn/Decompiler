@@ -1,0 +1,24 @@
+{
+ "id": "b05_contract_196",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 _a, uint256 _b) internal pure returns (uint256 c) {\n        if (_a == 0) {\n            return 0;\n        }\n        c = _a * _b;\n        assert(c / _a == _b);\n        return c;\n    }\n\n    function div(uint256 _a, uint256 _b) internal pure returns (uint256) {\n        return _a / _b;\n    }\n\n    function sub(uint256 _a, uint256 _b) internal pure returns (uint256) {\n        assert(_b <= _a);\n        return _a - _b;\n    }\n\n    function add(uint256 _a, uint256 _b) internal pure returns (uint256 c) {\n        c = _a + _b;\n        assert(c >= _a);\n        return c;\n    }\n}\n\ncontract Invest {\n    using SafeMath for uint256;\n    address public owner;\n    address private constant wallet1 = 0x0000000000000000000000000000000000000001;\n    address private constant wallet2 = 0x0000000000000000000000000000000000000002;\n    uint256 private constant rate = 1000;\n    uint256 private constant minimalInvestment = 0.1 ether;\n    mapping (address => Info) public getInfo;\n    struct Info {\n        uint256 invested;\n        uint256 percent;\n        uint256 atBlock;\n    }\n    event OwnershipRenounced(address indexed previousOwner);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "invest()+fallback()+withdraw()+renounceOwnership()",
+   "sigs": [
+    "invest()",
+    "fallback()",
+    "withdraw()",
+    "renounceOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function invest() external payable {\n    require(getInfo[msg.sender].atBlock <= block.number);\n\n    wallet1.transfer(msg.value.mul(5).div(100));\n    wallet2.transfer(msg.value.div(10));\n\n    if (getInfo[msg.sender].percent > 0) {\n        withdraw();\n    }\n\n    getInfo[msg.sender] = Info({\n        invested: getInfo[msg.sender].invested.add(msg.value),\n        percent: rate,\n        atBlock: block.number\n    });\n\n    if (msg.data.length == 20) {\n        setPercent(msg.sender, msg.value);\n    }\n\n    emit onInvest(msg.sender, msg.value);\n}\n\nfunction setPercent(address _sender, uint256 _value) private {\n    getInfo[_sender].percent = _value.mul(100).div(_value.add(getInfo[_sender].invested));\n}\n\nfunction () external payable {\n    if (msg.value == 0) {\n        withdraw();\n    } else {\n        invest();\n    }\n}\n\nfunction withdraw() public {\n    require(getInfo[msg.sender].atBlock < block.number);\n\n    uint256 amount = getInfo[msg.sender].invested.mul(getInfo[msg.sender].percent).div(rate);\n    uint256 currentPercent = getInfo[msg.sender].percent;\n    getInfo[msg.sender].percent = 0;\n    wallet1.transfer(amount.div(2));\n    wallet2.transfer(amount.sub(amount.div(2)));\n    emit onWithdraw(msg.sender, amount, currentPercent);\n}\n\nfunction onWithdraw(address, uint256, uint256) public pure;\n\nfunction onInvest(address, uint256) public pure;\n\nfunction renounceOwnership() public onlyOwner {\n    owner = address(0);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "getInfo(address)",
+  "owner()"
+ ],
+ "n_functions": 4,
+ "seconds": 30.2,
+ "n_calls": 2
+}

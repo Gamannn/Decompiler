@@ -1,0 +1,168 @@
+{
+ "id": "b7_contract_1148",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract Token {\n    uint256 public totalSupply;\n    address public owner;\n    address public pendingOwner;\n    mapping (address => bool) public supportAccounts;\n    State public state = State.OpenForBusiness;\n    address public migrationAgent;\n    mapping (address => uint256) public balanceOf;\n    State public state;\n    uint256 public tokensPerEther;\n    address constant MANUAL_MIGRATE_ACCOUNT = 0x0000000000000000000000000000000000000000;\n    address public manualMigrate;\n    string public name = \"Simplicity\";\n    string public symbol = \"SIMPL\";\n    uint8 public decimals = 18;\n    mapping (address => mapping (address => uint256)) public allowance;\n    enum State { OpenForBusiness, MigrationStarted, MigrationFinished, ICOClosed }\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier onlySupportedAccount() {\n        require(supportAccounts[msg.sender]);\n        _;\n    }\n    modifier onlyPendingOwner() {\n      require(msg.sender == pendingOwner);\n      _;\n    }\n    modifier onlyState(State _state) {\n        require(state == _state);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable external {\n    require(msg.sender != 0x0);\n\n    if (state == State.MigrationStarted || state == State.ICOClosed) {\n        revert();\n    }\n\n    if (state == State.MigrationStarted) {\n\n        require(msg.value >= 0.001 ether);\n\n        uint256 tokenAmount = msg.value * tokensPerEther / 1 ether;\n\n        require(balanceOf[this] >= tokenAmount);\n\n        balanceOf[this] -= tokenAmount;\n        balanceOf[msg.sender] += tokenAmount;\n\n        Transfer(this, msg.sender, tokenAmount);\n\n        uint256 fee = msg.value * 25 / 100;\n\n        if (!manualMigrate.call.value(fee)()) {\n            revert();\n        }\n    } else {\n\n        require(msg.value == 0);\n\n        refundTokens(msg.sender, balanceOf[msg.sender]);\n    }\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value)\n    returns (bool success)\n{\n    require(balanceOf[msg.sender] >= _value);\n    require(_spender != 0x0);\n\n    if ((now <= tokensPerEther || msg.sender == owner) && !supportAccounts[msg.sender]) {\n        revert();\n    }\n\n    if (_value != 0 && allowance[msg.sender][_spender] != 0) { revert(); }\n\n    allowance[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "cancelMigration()",
+   "sigs": [
+    "cancelMigration()"
+   ],
+   "ok": true,
+   "solidity": "function cancelMigration()\n    onlyOwner\n    onlyState(State.MigrationFinished)\n{\n    require(totalSupply != 0);\n\n    migrationAgent = address(0);\n    state = State.ICOClosed;\n\n    MigrationCanceled(state);\n}\n"
+  },
+  {
+   "sig": "startMigration()",
+   "sigs": [
+    "startMigration()"
+   ],
+   "ok": true,
+   "solidity": "function startMigration()\n    onlyOwner\n{\n    require(migrationAgent != 0);\n\n    require(state == State.MigrationFinished);\n\n    state = State.MigrationStarted;\n\n    MigrationStarted(state);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value)\n    returns (bool success)\n{\n    require(_to != address(0));\n    require(balanceOf[_from] >= _value);\n    require(allowance[_from][msg.sender] >= _value);\n\n    balanceOf[_from] = safeSub(balanceOf[_from], _value);\n    balanceOf[_to] = safeAdd(balanceOf[_to], _value);\n    allowance[_from][msg.sender] = safeSub(allowance[_from][msg.sender], _value);\n    Transfer(_from, _to, _value);\n    return true;\n}\n\nfunction safeSub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction safeAdd(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n}\n"
+  },
+  {
+   "sig": "withdrawTokens(uint256)",
+   "sigs": [
+    "withdrawTokens(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawTokens(uint256 amount) external onlyOwner onlyState(State.MigrationFinished) onlyState(State.ICOClosed) {\n\n    require(balanceOf[this] > 0 && balanceOf[this] >= amount);\n\n    balanceOf[this] = safeSub(balanceOf[this], amount);\n    balanceOf[msg.sender] = safeAdd(balanceOf[msg.sender], amount);\n\n    Transfer(this, msg.sender, amount);\n}\n\nfunction safeSub(uint256 x, uint256 y) internal returns (uint256 z) {\n    assert((z = x - y) <= x);\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal returns (uint256 z) {\n    assert((z = x + y) >= x);\n}\n"
+  },
+  {
+   "sig": "removeSupport(address)",
+   "sigs": [
+    "removeSupport(address)"
+   ],
+   "ok": true,
+   "solidity": "function removeSupport(address account) external onlyOwner {\n    require(supportAccounts[account]);\n    delete supportAccounts[account];\n    SupportRemoved(account);\n}\n\nevent SupportRemoved(address indexed account);\n"
+  },
+  {
+   "sig": "withdrawEther(uint256)",
+   "sigs": [
+    "withdrawEther(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawEther(uint256 amount) external onlyOwner {\n\n    require(this.balance >= amount);\n\n    if (!owner.send(amount)) revert();\n}\n"
+  },
+  {
+   "sig": "closeICO()",
+   "sigs": [
+    "closeICO()"
+   ],
+   "ok": true,
+   "solidity": "function closeICO() external onlyOwner onlyState(State.MigrationStarted) {\n    state = State.ICOClosed;\n    ICOClosed();\n}\n\nfunction ICOClosed() internal {\n    Transfer(this, msg.sender, balanceOf[this]);\n}\n"
+  },
+  {
+   "sig": "refundTokens(address,uint256)",
+   "sigs": [
+    "refundTokens(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function refundTokens(address _to, uint256 _value) external onlyOwner onlyState(State.MigrationStarted) {\n\n    require(balanceOf[_to] >= _value);\n\n    balanceOf[_to] = safeSub(balanceOf[_to], _value);\n    balanceOf[address(this)] = safeAdd(balanceOf[address(this)], _value);\n\n    Transfer(_to, this, _value);\n}\n\nfunction safeSub(uint256 x, uint256 y) internal returns (uint256 z) {\n    assert((z = x - y) <= x);\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal returns (uint256 z) {\n    assert((z = x + y) >= x);\n}\n"
+  },
+  {
+   "sig": "setMigrationAgent(address)",
+   "sigs": [
+    "setMigrationAgent(address)"
+   ],
+   "ok": true,
+   "solidity": "function setMigrationAgent(address agent) external onlyOwner onlyState(State.MigrationStarted) {\n    migrationAgent = agent;\n}\n"
+  },
+  {
+   "sig": "acceptOwnership()",
+   "sigs": [
+    "acceptOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function acceptOwnership() public onlyPendingOwner {\n  OwnershipTransferred(owner, pendingOwner);\n  owner = pendingOwner;\n  pendingOwner = address(0);\n}\n"
+  },
+  {
+   "sig": "startICO()",
+   "sigs": [
+    "startICO()"
+   ],
+   "ok": true,
+   "solidity": "function startICO()\n    public\n    onlyOwner\n    onlyState(State.OpenForBusiness)\n{\n    state = State.ICOClosed;\n    StateChanged(state);\n}\n\nfunction StateChanged(State _state) internal;\n"
+  },
+  {
+   "sig": "migrate()",
+   "sigs": [
+    "migrate()"
+   ],
+   "ok": true,
+   "solidity": "contract MigrationAgent {\n\n    function migrateFrom(address _from, uint256 _value);\n    function token();\n}\n\nfunction migrate() external onlyState(State.MigrationFinished) {\n    var amount = balanceOf[msg.sender];\n    require(amount > 0);\n\n    balanceOf[msg.sender] = safeSub(balanceOf[msg.sender], amount);\n    totalSupply = safeSub(totalSupply, amount);\n\n    Transfer(msg.sender, this, amount);\n\n    MigrationAgent(migrationAgent).migrateFrom(msg.sender, amount);\n}\n\nfunction safeSub(uint256 x, uint256 y) internal returns (uint256 z) {\n    assert((z = x - y) <= x);\n}\n"
+  },
+  {
+   "sig": "setTokensPerEther(uint256)",
+   "sigs": [
+    "setTokensPerEther(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setTokensPerEther(uint256 _tokensPerEther) external onlySupportedAccount onlyState(State.MigrationStarted) onlyState(State.ICOClosed) {\n    require(_tokensPerEther <= 1 finney);\n\n    tokensPerEther = _tokensPerEther;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) returns (bool success) {\n    require(_to != address(0));\n    require(balanceOf[msg.sender] >= _value);\n\n    if (!(now > tokensPerEther || msg.sender == owner || supportAccounts[msg.sender])) throw;\n\n    balanceOf[msg.sender] = safeSub(balanceOf[msg.sender], _value);\n    balanceOf[_to] = safeAdd(balanceOf[_to], _value);\n    Transfer(msg.sender, _to, _value);\n    return true;\n}\n\nfunction safeSub(uint256 a, uint256 b) internal returns (uint256) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction safeAdd(uint256 a, uint256 b) internal returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n}\n"
+  },
+  {
+   "sig": "addSupport(address)",
+   "sigs": [
+    "addSupport(address)"
+   ],
+   "ok": true,
+   "solidity": "function addSupport(address account) external onlyOwner {\n    require(account != 0x0);\n    require(account != owner);\n\n    require(!supportAccounts[account]);\n\n    supportAccounts[account] = true;\n    SupportAdded(account);\n}\n\nevent SupportAdded(address indexed account);\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n  require(newOwner != address(0));\n  pendingOwner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "manualMigrate(address)",
+  "decimals()",
+  "balanceOf(address)",
+  "supportAccounts(address)",
+  "migrationAgent()",
+  "owner()",
+  "symbol()",
+  "state()",
+  "allowance(address,address)",
+  "pendingOwner()",
+  "tokensPerEther()"
+ ],
+ "n_functions": 18,
+ "seconds": 86.8,
+ "n_calls": 19
+}

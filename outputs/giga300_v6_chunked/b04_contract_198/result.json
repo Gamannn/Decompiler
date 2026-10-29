@@ -1,0 +1,44 @@
+{
+ "id": "b04_contract_198",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract InvestContract {\n    address owner;\n    Info public getInfo;\n    mapping (address => uint256) investments;\n    mapping (address => uint256) withdrawals;\n    mapping (address => uint256) joined;\n    struct Info{\n        uint256 totalInvestments;\n        uint256 totalWithdrawals;\n        uint256 profitRate;\n    }\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable{\n    invest();\n}\n"
+  },
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    if (a == 0) {\n      return 0;\n    }\n    c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    return a / b;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction withdraw() public{\n\n    uint256 amount = SafeMath.div(SafeMath.mul(investments[msg.sender], 3), 100);\n\n    uint256 profit = SafeMath.sub(amount, SafeMath.div((SafeMath.sub(now, joined[msg.sender]) * getInfo.profitRate), 1 days));\n\n    uint256 finalAmount = SafeMath.add(profit, amount);\n\n    uint256 balance = SafeMath.div(finalAmount, 100);\n\n    require(balance != 0);\n\n    withdrawals[msg.sender] = SafeMath.add(withdrawals[msg.sender], balance);\n\n    joined[msg.sender] = now;\n\n    msg.sender.transfer(balance);\n}\n"
+  },
+  {
+   "sig": "invest()",
+   "sigs": [
+    "invest()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n\n    if (a == 0) {\n      return 0;\n    }\n\n    c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    return a / b;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction invest() payable public{\n\n    require(msg.value > 0.001 ether);\n\n    owner.transfer(SafeMath.mul(5,msg.value));\n\n    if(investments[msg.sender] > 0){\n\n        uint256 amount = SafeMath.div(SafeMath.sub(getInfo.totalInvestments,investments[msg.sender]),getInfo.profitRate);\n        uint256 interest = SafeMath.add(amount,SafeMath.div((SafeMath.mul(joined[msg.sender],now)-joined[msg.sender]*1000000000),1000000000));\n        uint256 withdrawalAmount = SafeMath.sub(interest,amount);\n\n        if(withdrawalAmount != 0){\n            withdrawals[msg.sender] = SafeMath.add(withdrawals[msg.sender],withdrawalAmount);\n            msg.sender.transfer(withdrawalAmount);\n        }\n\n        joined[msg.sender] = now;\n    }else{\n        joined[msg.sender] = now;\n    }\n\n    investments[msg.sender] = SafeMath.add(investments[msg.sender],msg.value);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n  require(newOwner != address(0));\n  emit OwnershipTransferred(owner, newOwner);\n  owner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "getInfo()"
+ ],
+ "n_functions": 4,
+ "seconds": 39.1,
+ "n_calls": 5
+}

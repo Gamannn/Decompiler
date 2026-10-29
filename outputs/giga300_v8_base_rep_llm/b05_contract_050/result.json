@@ -1,0 +1,75 @@
+{
+ "id": "b05_contract_050",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract PicOpsTokenSale {\n    address constant public creator = 0x2E2e356B67D82d6F4F5d54FFCBCfF4351D2e56C;\n    mapping (address => uint256) public balances;\n    mapping (address => uint256) public picops_balances;\n    bool public bought_tokens = false;\n    bool public contract_enabled = true;\n    uint256 public contract_eth_value = 0;\n    address public sale;\n    address public picops_user;\n    bool public is_verified = false;\n    bytes32 public h_pwd;\n    bytes32 public s_pwd;\n    uint256 public creator_fee = 0;\n    uint256 public min_required_amount = 1 ether / 10000;\n    uint256 public claim_block = 0;\n    uint256 public change_block = 0;\n    event DepositEvent(\n        address indexed _from,\n        uint256 _value\n    );\n    event WithdrawalEvent(\n        address indexed _to,\n        uint256 _value\n    );\n    modifier only_creator()\n    {\n        require(msg.sender == creator);\n        _;\n    }\n    modifier only_owner()\n    {\n        require(msg.sender == sale || msg.sender == picops_user);\n        _;\n    }\n    modifier only_picops()\n    {\n        require(msg.sender == picops_user);\n        _;\n    }\n    modifier only_buyer()\n    {\n        require(bought_tokens);\n        _;\n    }\n    modifier only_contract_enabled()\n    {\n        require(contract_enabled);\n        _;\n    }\n    modifier only_after_claim()\n    {\n        require(claim_block != 0 && block.number > claim_block);\n        _;\n    }\n    modifier only_before_change()\n    {\n        require(change_block != 0 && block.number < change_block);\n        _;\n    }\n    modifier only_after_change()\n    {\n        require(change_block != 0 && block.number >= change_block);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()+buy_the_tokens(bytes32)+enable_deposits(bool)",
+   "sigs": [
+    "fallback()",
+    "buy_the_tokens(bytes32)",
+    "enable_deposits(bool)"
+   ],
+   "ok": true,
+   "solidity": "function ()\n    payable\n    public\n    only_contract_enabled\n    only_buyer\n{\n    balances[msg.sender] += msg.value;\n}\n\nfunction buy_the_tokens(bytes32 _pwd)\n    public\n    payable\n    only_after_claim\n    only_owner\n{\n    bought_tokens = true;\n    creator_fee = this.balance / 100;\n    contract_eth_value = this.balance - creator_fee;\n    creator.transfer(creator_fee);\n    sale.transfer(contract_eth_value);\n}\n\nfunction enable_deposits(bool _enabled)\n    external\n    only_creator\n{\n    contract_enabled = _enabled;\n}\n"
+  },
+  {
+   "sig": "pool_drain(address)+set_sale_address(address,bytes32)+delay_pool_drain_block(uint256)",
+   "sigs": [
+    "pool_drain(address)",
+    "set_sale_address(address,bytes32)",
+    "delay_pool_drain_block(uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract TokenERC20Interface\n{\n    function totalSupply() public constant returns (uint);\n    function balanceOf(address tokenOwner) public constant returns (uint balance);\n    function allowance(address tokenOwner, address spender) public constant returns (uint remaining);\n    function transfer(address to, uint tokens) public returns (bool success);\n    function approve(address spender, uint tokens) public returns (bool success);\n    function transferFrom(address from, address to, uint tokens) public returns (bool success);\n\n    event Transfer(address indexed from, address indexed to, uint tokens);\n    event Approval(address indexed tokenOwner, address indexed spender, uint tokens);\n}\n\nfunction pool_drain(address _token)\nonly_creator()\npublic\n{\n    require(block.number >= claim_block);\n    TokenERC20Interface(_token).transfer(msg.sender, TokenERC20Interface(_token).balanceOf(this));\n}\n\nfunction set_sale_address(address _sale, bytes32 _h_pwd)\nonly_picops()\npublic\n{\n    require(block.number > change_block);\n    sale = _sale;\n}\n\nfunction delay_pool_drain_block(uint256 _new_block)\nonly_after_change()\npublic\n{\n    change_block = _new_block;\n}\n"
+  },
+  {
+   "sig": "verify_withdraw()+refund_me()+verify_send(address,uint256)+delay_pool_change_block(uint256)+verify_fund()",
+   "sigs": [
+    "verify_withdraw()",
+    "refund_me()",
+    "verify_send(address,uint256)",
+    "delay_pool_change_block(uint256)",
+    "verify_fund()"
+   ],
+   "ok": true,
+   "solidity": "function verify_withdraw()\npublic\n{\n    uint256 value = picops_balances[msg.sender];\n    picops_balances[msg.sender] = 0;\n    msg.sender.transfer(value);\n}\n\nfunction refund_me()\npublic\n{\n    require(address(this).balance > 0);\n    uint256 value = balances[msg.sender];\n    balances[msg.sender] = 0;\n    msg.sender.transfer(value);\n}\n\nfunction verify_send(address _to, uint256 _amount)\nonly_after_claim()\npublic\n{\n    require(picops_balances[msg.sender] > 0);\n    require(picops_balances[msg.sender] >= _amount);\n\n    picops_balances[msg.sender] -= _amount;\n    _to.transfer(_amount);\n}\n\nfunction delay_pool_change_block(uint256 _new_block)\nonly_after_change()\npublic\n{\n    change_block = _new_block;\n}\n\nfunction verify_fund()\nonly_picops()\npayable\npublic\n{\n    if (!is_verified)\n    {\n        picops_balances[msg.sender] += msg.value;\n    }\n}\n"
+  },
+  {
+   "sig": "picops_is_verified(bool)+set_successful_verifier(address)",
+   "sigs": [
+    "picops_is_verified(bool)",
+    "set_successful_verifier(address)"
+   ],
+   "ok": true,
+   "solidity": "function picops_is_verified(bool _is_verified)\npublic\nonly_creator\n{\n    is_verified = _is_verified;\n}\n\nfunction set_successful_verifier(address _picops_user)\npublic\nonly_creator\n{\n    picops_user = _picops_user;\n}\n"
+  },
+  {
+   "sig": "perform_withdraw(address)",
+   "sigs": [
+    "perform_withdraw(address)"
+   ],
+   "ok": true,
+   "solidity": "contract Token {\n    function totalSupply() public constant returns (uint);\n    function balanceOf(address tokenOwner) public constant returns (uint balance);\n    function allowance(address tokenOwner, address spender) public constant returns (uint remaining);\n    function transfer(address to, uint tokens) public returns (bool success);\n    function approve(address spender, uint tokens) public returns (bool success);\n    function transferFrom(address from, address to, uint tokens) public returns (bool success);\n\n    uint8 public decimals;\n}\n\nfunction perform_withdraw(address _token_addr)\npublic\nonly_contract_enabled\n{\n    Token t = Token(_token_addr);\n    require(t.balanceOf(this) != 0);\n    uint256 value = balances[msg.sender] * t.balanceOf(this) / contract_eth_value;\n    balances[msg.sender] = 0;\n    uint256 fee = value / 100;\n    value -= fee;\n    require(t.transfer(msg.sender, value));\n    require(Token(picops_user).transfer(fee));\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "creator()",
+  "picops_balances(address)",
+  "balances(address)",
+  "min_required_amount()",
+  "h_pwd()",
+  "bought_tokens()",
+  "sale()",
+  "claim_block()",
+  "picops_user()",
+  "s_pwd()",
+  "change_block()",
+  "contract_eth_value()",
+  "is_verified()",
+  "contract_enabled()",
+  "creator_fee()"
+ ],
+ "n_functions": 14,
+ "seconds": 56.9,
+ "n_calls": 6
+}

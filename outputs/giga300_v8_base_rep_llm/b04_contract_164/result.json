@@ -1,0 +1,58 @@
+{
+ "id": "b04_contract_164",
+ "skeleton": "pragma solidity ^0.6.0;\n\ncontract Randomness {\n    address payable public mne;\n    RANDBIT public rng;\n    uint256 public stakeHoldersfee=10;\n    uint256 public percentWin=10;\n    uint256 public mnefee=10;\n    uint256 public ethfee=10;\n    uint256 public totalPaidOut=0;\n    uint256 public totalSentToStakeHolders=0;\n    uint256 public ticketsSold=0;\n    address[] public winner;\n    uint256[] public winnerTickets;\n    uint256[] public winnerETHAmount;\n    uint256[] public winnerTimestamp;\n    address[] public lost;\n    uint256[] public lostTickets;\n    uint256[] public lostTimestamp;\n    event Transfer(\n        address indexed from,\n        address indexed to,\n        uint256 value\n    );\n    modifier onlyOwner(){\n        require(msg.sender==mne);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "updateFees(uint256,uint256,uint256)+transferFundsOut()+maxNumber()",
+   "sigs": [
+    "updateFees(uint256,uint256,uint256)",
+    "transferFundsOut()",
+    "maxNumber()"
+   ],
+   "ok": true,
+   "solidity": "function updateFees(uint256 _stakeHoldersfee,uint256 _mnefee,uint256 _ethfee) public onlyOwner{\n    stakeHoldersfee=_stakeHoldersfee;\n    mnefee=_mnefee;\n    ethfee=_ethfee;\n}\n\nfunction transferFundsOut() public onlyOwner{\n    msg.sender.transfer(address(this).balance);\n}\n\nfunction maxNumber() public view returns(uint256){\n    return(ticketsSold);\n}\n"
+  },
+  {
+   "sig": "BuyTickets(address,uint256[])",
+   "sigs": [
+    "BuyTickets(address,uint256[])"
+   ],
+   "ok": true,
+   "solidity": "interface RANDBIT{\n    function getWinner(uint256 _numOfWinners,uint256 _maxNum,uint256 _seed) external view returns(address[] memory,uint256[] memory);\n}\n\nfunction BuyTickets(address payable _winner,address[] calldata _tickets) public payable virtual override returns(uint256){\n    require(msg.sender==mne);\n    if(block.timestamp>previousEndPeriod()){\n        RANDBIT newRNG = new RANDBIT();\n        rng=newRNG;\n    }\n\n    uint256 numOfTickets=_tickets.length;\n    require(numOfTickets>0);\n\n    uint256 seed=uint256(keccak256(abi.encodePacked(block.difficulty, block.timestamp, block.number)));\n    (address[] memory winners,uint256[] memory ticketNumbers)=rng.getWinner(numOfTickets,maxNumber(),seed);\n\n    uint256 ethValue=msg.value;\n    uint256 winShare=(ethValue*percentWin)/100;\n    uint256 stakeHolderShare=(winShare-(stakeHoldersfee*(winShare/100)));\n\n    if(winShares!=0){\n\n        emit Transfer(address(this),msg.sender,winShares);\n        address payable payWinner=payable(_winner);\n        payWinner.transfer(stakeHolderShare);\n        totalPaidOut+=stakeHolderShare;\n    }else{\n\n        lost.push(payable(_winner));\n        lostTickets.push(ticketNumbers[0]);\n        lostTimestamp.push(block.timestamp);\n        emit Transfer(address(this),msg.sender,ticketNumbers[0]);\n    }\n\n    ticketsSold+=ticketNumbers[0];\n    uint256 mneFee=(ethValue*mnefee)/100;\n    require(mneFee>=((ethValue*ethfee)/100),\"Not enough ETH.\");\n    mne.transfer(mneFee);\n    totalSentToStakeHolders+=(mneFee-(mneFee/100));\n\n    return ticketNumbers[0];\n}\n"
+  },
+  {
+   "sig": "owner()+systemNumber()+updateMNEContract(address)+updateSystemNumber(uint256)+updateMaxNumber(uint256)+previousEndPeriod()",
+   "sigs": [
+    "owner()",
+    "systemNumber()",
+    "updateMNEContract(address)",
+    "updateSystemNumber(uint256)",
+    "updateMaxNumber(uint256)",
+    "previousEndPeriod()"
+   ],
+   "ok": true,
+   "solidity": "function owner() public view returns(address){\n    return(mne);\n}\n\nfunction systemNumber() public view returns(uint256){\n    return(ticketsSold);\n}\n\nfunction updateMNEContract(address newMneAddress) public onlyOwner{\n    mne=newMneAddress;\n}\n\nfunction updateSystemNumber(uint256 newSystemNumber) public onlyOwner{\n    ticketsSold=newSystemNumber;\n}\n\nfunction updateMaxNumber(uint256 newMaxNumber) public onlyOwner{\n    maxNumber=newMaxNumber;\n}\n\nfunction previousEndPeriod() public view returns(uint256){\n    return(previousEndPeriod);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "totalPaidOut()",
+  "winner(uint256)",
+  "percentWin()",
+  "lostTickets(uint256)",
+  "mnefee()",
+  "lost(uint256)",
+  "ticketsSold()",
+  "winnerETHAmount(uint256)",
+  "lostTimestamp(uint256)",
+  "winnerTimestamp(uint256)",
+  "mne()",
+  "totalSentToStakeHolders()",
+  "ethfee()",
+  "rng()",
+  "winnerTickets(uint256)",
+  "stakeHoldersfee()"
+ ],
+ "n_functions": 10,
+ "seconds": 41.0,
+ "n_calls": 4
+}

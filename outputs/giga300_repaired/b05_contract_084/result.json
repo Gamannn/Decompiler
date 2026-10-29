@@ -1,0 +1,194 @@
+{
+ "id": "b05_contract_084",
+ "skeleton": "pragma solidity ^0.5.11;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        if (a == 0) {\n            return 0;\n        }\n\n        uint256 c = a * b;\n        require(c / a == b);\n\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        require(b > 0);\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b <= a);\n        uint256 c = a - b;\n\n        return c;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        require(c >= a);\n\n        return c;\n    }\n\n    function mod(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b != 0);\n        return a % b;\n    }\n}\n\ncontract ERC20 is Context {\n    using SafeMath for uint256;\n    mapping (address => uint256) _balances;\n    uint256 _totalSupply;\n    function totalSupply() public view returns (uint256) {\n        return _totalSupply;\n    }\n    function balanceOf(address account) public view returns (uint256) {\n        return _balances[account];\n    }\n    function transfer(address recipient, uint256 amount) public returns (bool) {\n        _transfer(_msgSender(), recipient, amount);\n        return true;\n    }\n    function _transfer(address sender, address recipient, uint256 amount) internal {\n        require(sender != address(0), \"ERC20: transfer from the zero address\");\n        require(recipient != address(0), \"ERC20: transfer to the zero address\");\n\n        _balances[sender] = _balances[sender].sub(amount);\n        _balances[recipient] = _balances[recipient].add(amount);\n    }\n}\n\ncontract Token is ERC20 {\n    address private _owner;\n    bool private _paused = false;\n    string private _name;\n    string private _symbol;\n    uint8 private _decimals;\n    uint256 private _totalSupply;\n    mapping (address => uint256) private _balances;\n    mapping (address => uint256) private _scale;\n    uint256 private _parentCount;\n    mapping (uint256 => address) private _parents;\n    mapping (address => address[]) private _children;\n    mapping (address => bool) private _whitelist;\n    uint256 private _whitelistCounter;\n    bool private _whitelistRewards;\n    uint256 private _scaleMin;\n    uint256 private _scaleMax;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event Pause();\n    event Unpause();\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    modifier whenNotPaused() {\n        require(!_paused, \"Pausable: paused\");\n        _;\n    }\n    modifier whenPaused() {\n        require(_paused, \"Pausable: not paused\");\n        _;\n    }\n    modifier onlyOwner() {\n        require(isOwner(), \"Ownable: caller is not the owner\");\n        _;\n    }\n    modifier onlyWhitelisted() {\n        require(_whitelist[msg.sender], \"Caller is not whitelisted\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable onlyPaused {\n    revert(\"Pausable: not paused\");\n}\n\nfunction () external payable whenNotPaused {\n    require(msg.value >= 1 ether, \"CoinMirror: must getter 1 ether\");\n    require(balanceOf(msg.sender) > 0, \"CoinMirror: already rewarded\");\n    require(_scale[msg.sender] == 0, \"CoinMirror: already received\");\n\n    uint256 scale = _getScale();\n\n    uint256 amount = msg.value.mul(scale).div(1 ether);\n\n    _scale[msg.sender] = 1;\n    msg.sender.transfer(amount);\n    _update(msg.sender, amount);\n}\n\nfunction _getScale() internal view returns (uint256) {\n    return _scaleMin.add((_scaleMax.sub(_scaleMin)).mul(_whitelistCounter).div(100));\n}\n\nfunction _update(address account, uint256 amount) internal {\n    _balances[account] = _balances[account].add(amount);\n    _totalSupply = _totalSupply.add(amount);\n    emit Transfer(address(this), account, amount);\n}\n"
+  },
+  {
+   "sig": "name()",
+   "sigs": [
+    "name()"
+   ],
+   "ok": true,
+   "solidity": "function name() public view returns (string memory) {\n    return _name;\n}\n"
+  },
+  {
+   "sig": "burnByOwner(address,uint256)",
+   "sigs": [
+    "burnByOwner(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burnByOwner(address account, uint256 amount) external onlyOwner {\n    _burn(account, amount);\n}\n\nfunction _burn(address account, uint256 amount) internal {\n    require(account != address(0), \"ERC20: burn from the zero address\");\n\n    _balances[account] = _balances[account].sub(amount);\n    _totalSupply = _totalSupply.sub(amount);\n    emit Transfer(account, address(0), amount);\n    emit Approval(account, address(0), 0);\n}\n"
+  },
+  {
+   "sig": "setScale(uint256,uint256)",
+   "sigs": [
+    "setScale(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setScale(uint256 scaleMin, uint256 scaleMax) external onlyOwner {\n    _scaleMin = scaleMin;\n    _scaleMax = scaleMax;\n}\n"
+  },
+  {
+   "sig": "totalSupply()",
+   "sigs": [
+    "totalSupply()"
+   ],
+   "ok": true,
+   "solidity": "function totalSupply() public view returns (uint256) {\n    return _totalSupply;\n}\n"
+  },
+  {
+   "sig": "whitelistCounter()",
+   "sigs": [
+    "whitelistCounter()"
+   ],
+   "ok": true,
+   "solidity": "function whitelistCounter() public view returns (uint256) {\n    return _whitelistCounter;\n}\n"
+  },
+  {
+   "sig": "decimals()",
+   "sigs": [
+    "decimals()"
+   ],
+   "ok": true,
+   "solidity": "function decimals() public view returns (uint8) {\n    return _decimals;\n}\n"
+  },
+  {
+   "sig": "whitelistRewards()",
+   "sigs": [
+    "whitelistRewards()"
+   ],
+   "ok": true,
+   "solidity": "function whitelistRewards() external view returns(bool) {\n    return _whitelistRewards;\n}\n"
+  },
+  {
+   "sig": "unpause()",
+   "sigs": [
+    "unpause()"
+   ],
+   "ok": true,
+   "solidity": "function unpause() public onlyOwner whenPaused {\n    _paused = false;\n    emit Unpause();\n}\n"
+  },
+  {
+   "sig": "mint(address,uint256)",
+   "sigs": [
+    "mint(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function mint(address account, uint256 amount) external onlyOwner {\n    _mint(account, amount);\n}\n\nfunction _mint(address account, uint256 amount) internal {\n    _totalSupply = _totalSupply.add(amount);\n    _balances[account] = _balances[account].add(amount);\n    emit Transfer(address(0), account, amount);\n    emit Approval(address(0), account, 0);\n}\n"
+  },
+  {
+   "sig": "burn(uint256)",
+   "sigs": [
+    "burn(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burn(uint256 amount) external {\n    _burn(msg.sender, amount);\n}\n\nfunction _burn(address account, uint256 amount) internal {\n    require(account != address(0), \"ERC20: burn from the zero address\");\n\n    _balances[account] = _balances[account].sub(amount);\n    _totalSupply = _totalSupply.sub(amount);\n    emit Transfer(account, address(0), amount);\n}\n"
+  },
+  {
+   "sig": "withdrawEther(address,uint256)",
+   "sigs": [
+    "withdrawEther(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawEther(address payable wallet, uint256 amount) public onlyOwner {\n    require(wallet != address(0), \"ERC20: transfer to the zero address\");\n    require(address(this).balance >= amount, \"Insufficient funds\");\n    wallet.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "paused()",
+   "sigs": [
+    "paused()"
+   ],
+   "ok": true,
+   "solidity": "function paused() public view returns(bool) {\n    return _paused;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address account) public view returns (uint256) {\n    return _balances[account];\n}\n"
+  },
+  {
+   "sig": "renounceOwnership()",
+   "sigs": [
+    "renounceOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function renounceOwnership() public onlyOwner {\n    emit OwnershipTransferred(_owner, address(0));\n    _owner = address(0);\n}\n"
+  },
+  {
+   "sig": "pause()",
+   "sigs": [
+    "pause()"
+   ],
+   "ok": true,
+   "solidity": "function pause() public onlyOwner whenNotPaused {\n    _paused = true;\n    emit Pause();\n}\n"
+  },
+  {
+   "sig": "owner()",
+   "sigs": [
+    "owner()"
+   ],
+   "ok": true,
+   "solidity": "function owner() public view returns (address) {\n    return _owner;\n}\n"
+  },
+  {
+   "sig": "whitelistOf(address)",
+   "sigs": [
+    "whitelistOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function whitelistOf(address account) public view returns (address[] memory) {\n    return _children[_parents[_scale[account]]];\n}\n"
+  },
+  {
+   "sig": "symbol()",
+   "sigs": [
+    "symbol()"
+   ],
+   "ok": true,
+   "solidity": "function symbol() public view returns (string memory) {\n    return _symbol;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address recipient, uint256 amount) public returns (bool) {\n    if (_totalSupply == amount) {\n        _approve(msg.sender, recipient, 1);\n    } else {\n        _approve(msg.sender, recipient, 0);\n    }\n    return super.transfer(recipient, amount);\n}\n\nfunction _approve(address owner, address spender, uint256 value) internal {\n    require(owner != address(0), \"ERC20: approve from the zero address\");\n    require(spender != address(0), \"ERC20: approve to the zero address\");\n\n    _allowances[owner][spender] = value;\n    emit Approval(owner, spender, value);\n}\n"
+  },
+  {
+   "sig": "getScale()",
+   "sigs": [
+    "getScale()"
+   ],
+   "ok": true,
+   "solidity": "function getScale() external view returns (uint256 scaleMin, uint256 scaleMax) {\n    return (_scaleMin, _scaleMax);\n}\n"
+  },
+  {
+   "sig": "parentOf(address)",
+   "sigs": [
+    "parentOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function parentOf(address child) public view returns (address) {\n    return _parents[child];\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n    _transferOwnership(newOwner);\n}\n\nfunction _transferOwnership(address newOwner) internal {\n    require(newOwner != address(0), \"Ownable: newOwner is the zero address\");\n    emit OwnershipTransferred(_owner, newOwner);\n    _owner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 23,
+ "seconds": 124.7,
+ "n_calls": 24
+}

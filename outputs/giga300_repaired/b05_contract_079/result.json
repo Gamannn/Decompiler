@@ -1,0 +1,104 @@
+{
+ "id": "b05_contract_079",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract GladiatorsArena {\n    address public m_Owner;\n    address public partner;\n    mapping (address => uint) public gladiatorToPower;\n    mapping (address => uint) public gladiatorToCooldown;\n    mapping (address => uint) public gladiatorToQueuePosition;\n    mapping (address => bool) public trustedContracts;\n    uint public m_OwnerFees = 10 finney;\n    uint public initGameAt = now + 1 days;\n    address public kingGladiator;\n    address public kingGladiatorFounder;\n    address public oraclizeContract;\n    address[] public queue;\n    bool private stopped = false;\n    event JoinArenaEvent(address indexed _gladiator);\n    event FightEvent(address indexed _gladiator1, address indexed _gladiator2, string _result);\n    modifier onlyOwner()\n    {\n        require(msg.sender == m_Owner);\n        _;\n    }\n    modifier onlyTrustedContracts()\n    {\n        require(trustedContracts[msg.sender]);\n        _;\n    }\n    modifier onlyBeforeInitGame()\n    {\n        require(now < initGameAt);\n        _;\n    }\n    modifier onlyAfterInitGame()\n    {\n        require(now >= initGameAt);\n        _;\n    }\n    modifier onlyOraclize()\n    {\n        require(msg.sender == oraclizeContract);\n        _;\n    }\n    modifier onlyNotStopped()\n    {\n        require(!stopped);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "getGladiatorPower(address)",
+   "sigs": [
+    "getGladiatorPower(address)"
+   ],
+   "ok": true,
+   "solidity": "function getGladiatorPower(address _gladiator)\npublic\nconstant\nreturns (uint)\n{\n    return gladiatorToPower[_gladiator];\n}\n"
+  },
+  {
+   "sig": "removeOrc(address)",
+   "sigs": [
+    "removeOrc(address)"
+   ],
+   "ok": true,
+   "solidity": "function removeOrc(address _orc)\npublic\nonlyOraclize\n{\n    _removeOrc(_orc);\n}\n\nfunction _removeOrc(address _orc)\nprivate\nreturns(bool)\n{\n    if(queue.length > gladiatorToQueuePosition[_orc] && queue[gladiatorToQueuePosition[_orc]] == _orc &&\n       gladiatorToQueuePosition[_orc] < queue.length - 1)\n    {\n        queue[gladiatorToQueuePosition[_orc]] = queue[queue.length - 1];\n        gladiatorToQueuePosition[queue[gladiatorToQueuePosition[_orc]]] = gladiatorToQueuePosition[_orc];\n        delete queue[queue.length - 1];\n        queue.length--;\n        _updateGladiatorCooldown(kingGladiator, gladiatorToCooldown[kingGladiator] + 1);\n        return true;\n    }else\n    {\n        return false;\n    }\n}\n\nfunction _updateGladiatorCooldown(address _gladiator, uint _newCooldown)\ninternal\n{\n    if(gladiatorToCooldown[_gladiator] <= _newCooldown)\n    {\n        gladiatorToCooldown[_gladiator] += _incrementTime(gladiatorToCooldown[_gladiator], _newCooldown);\n    }\n}\n\nfunction _incrementTime(uint _currentTime, uint _newTime)\ninternal\nconstant\nreturns(uint)\n{\n    if(_currentTime <= _newTime)\n    {\n        return (_newTime - _currentTime);\n    }else\n    {\n        return 0;\n    }\n}\n"
+  },
+  {
+   "sig": "withdraw(uint256)",
+   "sigs": [
+    "withdraw(uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction withdraw(uint amount)\npublic\nreturns(bool)\n{\n    if ((msg.sender == m_Owner || msg.sender == partner))\n    {\n        uint ownerFees = amount.div(10);\n\n        uint fees = ownerFees.add(amount.mul(9).div(10));\n\n        uint finalAmount = fees.sub(ownerFees.mul(9).div(10));\n\n        m_Owner.transfer(finalAmount);\n        partner.transfer(ownerFees);\n        oraclizeContract.transfer(ownerFees.mul(9).div(10));\n        return true;\n    }\n    else\n    {\n        if (gladiatorToCooldown[msg.sender] < now && gladiatorToPower[msg.sender] >= amount)\n        {\n            gladiatorToPower[msg.sender] = SafeMath.sub(gladiatorToPower[msg.sender],amount);\n            if (gladiatorToPower[msg.sender] < 0.0001 ether)\n            {\n                gladiatorToPower[msg.sender] = 0;\n            }\n            msg.sender.transfer(amount);\n            return true;\n        }\n        else\n        {\n            return false;\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "setOraclize(address)",
+   "sigs": [
+    "setOraclize(address)"
+   ],
+   "ok": true,
+   "solidity": "function setOraclize(address _oraclize)\npublic\nonlyOwner()\n{\n    require(stopped);\n\n    oraclizeContract = _oraclize;\n    stopped = false;\n}\n"
+  },
+  {
+   "sig": "joinArena()",
+   "sigs": [
+    "joinArena()"
+   ],
+   "ok": true,
+   "solidity": "function joinArena()\npublic\npayable\nreturns(bool)\n{\n    require(msg.value >= 0.1 ether && msg.sender == tx.origin);\n\n    if(queue.length > gladiatorToQueuePosition[msg.sender] &&\n       queue[gladiatorToQueuePosition[msg.sender]] != msg.sender)\n    {\n        return false;\n    }\n\n    if(kingGladiator != address(0))\n    {\n        if(gladiatorToPower[msg.sender] > gladiatorToPower[kingGladiator])\n        {\n            kingGladiator = msg.sender;\n        }\n    }\n    else\n    {\n        kingGladiator = msg.sender;\n    }\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "setPartner(address)",
+   "sigs": [
+    "setPartner(address)"
+   ],
+   "ok": true,
+   "solidity": "function setPartner(address _partner)\npublic\nonlyOwnerOrTrustedContract\n{\n    partner = _partner;\n}\n"
+  },
+  {
+   "sig": "fight(address,string)",
+   "sigs": [
+    "fight(address,string)"
+   ],
+   "ok": true,
+   "solidity": "interface OraclizeInterface\n{\n    function query(uint _timestamp, string _datasource, string _arg1) external payable returns (bytes32 _id);\n    function query_withGasLimit(uint _timestamp, string _datasource, string _arg1, uint _gaslimit) external payable returns (bytes32 _id);\n    function query2(uint _timestamp, string _datasource, string _arg1, string _arg2) public payable returns (bytes32 _id);\n    function query2_withGasLimit(uint _timestamp, string _datasource, string _arg1, string _arg2, uint _gaslimit) public payable returns (bytes32 _id);\n    function queryN(uint _timestamp, string _datasource, bytes _argN) public payable returns (bytes32 _id);\n    function queryN_withGasLimit(uint _timestamp, string _datasource, bytes _argN, uint _gaslimit) public payable returns (bytes32 _id);\n    function getPrice(string _datasource) public returns (uint _dsprice);\n    function getPrice(string _datasource, uint gaslimit) public returns (uint _dsprice);\n\n    function useCoupon(address _coupon) public;\n    function setProofType(byte _proofType) public;\n    function setConfig(bytes32 _config) public;\n    function setCustomGasPrice(uint _customGasPrice) public;\n    function randomDS_getSessionPubKeyHash() public view returns(bytes32);\n}\n\nfunction fight(address _gladiator, string _result)\npublic\nonlyAfterInitGame()\nonlyNotStopped()\npayable\n{\n    require(gladiatorToPower[_gladiator] > 0);\n    require(_result == \"win\" || _result == \"lose\");\n\n    if (_result == \"win\")\n    {\n\n        if (kingGladiator != address(0))\n        {\n            require(gladiatorToPower[queue[0]] <= gladiatorToPower[kingGladiator]);\n\n            gladiatorToPower[kingGladiator] += gladiatorToPower[_gladiator];\n            gladiatorToCooldown[kingGladiator] = initGameAt;\n\n            delete gladiatorToPower[_gladiator];\n\n            if (gladiatorToPower[queue[0]] < gladiatorToPower[kingGladiator])\n            {\n                kingGladiator = queue[0];\n                kingGladiatorFounder = msg.sender;\n            }\n\n            gladiatorToQueuePosition[_gladiator] = 0;\n            gladiatorToQueuePosition[queue[0]] = 0;\n            queue[0] = address(0);\n            queue.length--;\n        }\n        else\n        {\n            kingGladiator = _gladiator;\n            kingGladiatorFounder = msg.sender;\n        }\n\n        gladiatorToPower[_gladiator] = 0;\n        gladiatorToCooldown[_gladiator] = initGameAt;\n\n        JoinArenaEvent(kingGladiator);\n    }\n    else\n    {\n        require(queue.length > 0);\n\n        if (gladiatorToPower[queue[0]] <= gladiatorToPower[_gladiator])\n        {\n            gladiatorToPower[kingGladiator] -= gladiatorToPower[_gladiator];\n            gladiatorToCooldown[kingGladiator] = initGameAt;\n\n            gladiatorToPower[_gladiator] = 0;\n            gladiatorToCooldown[_gladiator] = initGameAt;\n\n            gladiatorToQueuePosition[kingGladiator] = 0;\n            gladiatorToQueuePosition[_gladiator] = 0;\n\n            JoinArenaEvent(kingGladiator);\n        }\n        else\n        {\n            gladiatorToPower[_gladiator] = 0;\n            gladiatorToCooldown[_gladiator] = initGameAt;\n\n            gladiatorToQueuePosition[_gladiator] = 0;\n\n            JoinArenaEvent(queue[0]);\n        }\n    }\n\n    FightEvent(_gladiator, queue[0], _result);\n\n    if (msg.value > 0)\n    {\n        if (_result == \"win\")\n        {\n            if (msg.value >= m_OwnerFees)\n            {\n                msg.sender.transfer(msg.value - m_OwnerFees);\n                partner.transfer(m_OwnerFees / 2);\n                m_Owner.transfer(m_OwnerFees - (m_OwnerFees / 2));\n            }\n            else\n            {\n                msg.sender.transfer(msg.value);\n            }\n        }\n        else\n        {\n            msg.sender.transfer(msg.value);\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "getQueueLenght()",
+   "sigs": [
+    "getQueueLenght()"
+   ],
+   "ok": true,
+   "solidity": "function getQueueLenght()\npublic\nconstant\nreturns (uint)\n{\n    return queue.length;\n}\n"
+  },
+  {
+   "sig": "ChangeAddressTrust(address,bool)",
+   "sigs": [
+    "ChangeAddressTrust(address,bool)"
+   ],
+   "ok": true,
+   "solidity": "function ChangeAddressTrust(address _address, bool _trust)\npublic\nonlyOwnerOrTrustedContract\n{\n    trustedContracts[_address] = _trust;\n}\n\nfunction onlyOwnerOrTrustedContract()\nprivate\nview\n{\n    require((msg.sender == m_Owner) || (trustedContracts[msg.sender]));\n}\n"
+  },
+  {
+   "sig": "getGladiatorCooldown(address)",
+   "sigs": [
+    "getGladiatorCooldown(address)"
+   ],
+   "ok": true,
+   "solidity": "function getGladiatorCooldown(address _gladiator)\npublic constant returns (uint)\n{\n    return gladiatorToCooldown[_gladiator];\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "gladiatorToPower(address)",
+  "initGameAt()",
+  "kingGladiator()",
+  "kingGladiatorFounder()",
+  "oraclizeContract()",
+  "partner()",
+  "gladiatorToQueuePosition(address)",
+  "m_Owner()",
+  "m_OwnerFees()",
+  "gladiatorToCooldown(address)",
+  "queue(uint256)",
+  "trustedContracts(address)"
+ ],
+ "n_functions": 10,
+ "seconds": 108.4,
+ "n_calls": 11
+}

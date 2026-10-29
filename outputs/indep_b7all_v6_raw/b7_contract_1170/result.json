@@ -1,0 +1,331 @@
+{
+ "id": "b7_contract_1170",
+ "skeleton": "```solidity\npragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Token is Ownable, MintableToken {\n\n    string public constant name = \"Simple Token\";\n    string public constant symbol = \"ST\";\n    uint8 public constant decimals = 18;\n\n    uint256 public constant TOKENS_SALE = 100000000000000000000000000;\n    uint256 public constant TOKENS_ADVISORS = 100000000000000000000000000;\n    uint256 public constant TOKENS_FOUNDERS = 100000000000000000000000000;\n    uint256 public constant TOKENS_EARLY_BACKERS = 100000000000000000000000000;\n    uint256 public constant TOKENS_FUTURE = 1000000000000000000000000000;\n    uint256 public constant TOKENS_ACCELERATOR = 10000000000000000000000000000;\n    uint256 public constant TOKENS_MAX = 10000000000000000000000000000;\n\n    uint256 public constant TOKENS_PER_KETHER = 1000000000000000000;\n\n    uint256 public constant CONTRIBUTION_MIN = 1 ether / 100;\n    uint256 public constant CONTRIBUTION_MAX = 100 ether;\n\n    uint256 public constant PURCHASE_DIVIDER = 1000;\n\n    uint256 public constant PHASE1_START_TIME = 1513030400;\n    uint256 public constant PHASE2_START_TIME = 1513116800;\n    uint256 public constant END_TIME = 1515708799;\n\n    uint256 public constant DECIMALSFACTOR = 10 ** uint256(decimals);\n\n    address public multisig = 0x0;\n\n    bool public finalized = false;\n\n    event Finalized();\n\n    modifier canMint() {\n        require(!finalized);\n        _;\n    }\n\n    function Token() public {\n        mint(msg.sender, TOKENS_SALE);\n        mint(multisig, TOKENS_ADVISORS);\n        mint(multisig, TOKENS_FOUNDERS);\n        mint(multisig, TOKENS_EARLY_BACKERS);\n        mint(multisig, TOKENS_FUTURE);\n        mint(multisig, TOKENS_ACCELERATOR);\n        totalSupply = totalSupply.add(TOKENS_MAX);\n        transferOwnership(0x0);\n    }\n\n    function finalize() onlyOwner public {\n        require(totalSupply == TOKENS_MAX);\n        super.finalize();\n    }\n}\n\ncontract MintableToken is StandardToken, Ownable {\n    event Mint(address indexed to, uint256 amount);\n    event MintFinished();\n\n    bool public mintingFinished = false;\n\n    modifier canMint() {\n        require(!mintingFinished);\n        _;\n    }\n\n    function mint(address _to, uint256 _amount) onlyOwner canMint public returns (bool) {\n        totalSupply = totalSupply.add(_amount);\n        balances[_to] = balances[_to].add(_amount);\n        Mint(_to, _amount);\n        Transfer(0x0, _to, _amount);\n        return true;\n    }\n\n    function finishMinting() onlyOwner canMint public returns (bool) {\n        mintingFinished = true;\n        MintFinished();\n        return true;\n    }\n}\n\ncontract StandardToken is ERC20, BasicToken {\n\n    mapping (address => mapping (address => uint256)) allowed;\n\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n        require(_to != address(0));\n        require(_value <= balances[_from]);\n        require(_value <= allowed[_from][msg.sender]);\n\n        balances[_from] = balances[_from].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n        Transfer(_from, _to, _value);\n        return true;\n    }\n\n    function approve(address _spender, uint256 _value) public returns (bool) {\n        allowed[msg.sender][_spender] = _value;\n        Approval(msg.sender, _spender, _value);\n        return true;\n    }\n\n    function allowance(address _owner, address _spender) public view returns (uint256) {\n        return allowed[_owner][_spender];\n    }\n\n    function increaseApproval(address _spender, uint _addedValue) public returns (bool) {\n        allowed[msg.sender][_spender] = allowed[msg.sender][_spender].add(_addedValue);\n        Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n        return true;\n    }\n\n    function decreaseApproval(address _spender, uint _subtractedValue) public returns (bool) {\n        uint oldValue = allowed[msg.sender][_spender];\n        if (_subtractedValue > oldValue) {\n            allowed[msg.sender][_spender] = 0;\n        } else {\n            allowed[msg.sender][_spender] = oldValue.sub(_subtractedValue);\n        }\n        Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n        return true;\n    }\n\n}\n\ncontract ERC20 is ERC20Basic {\n    function allowance(address owner, address spender) public view returns (uint256);\n    function transferFrom(address from, address to, uint256 value) public returns (bool);\n   \n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    require(!paused);\n    require(presaleActive());\n    buyTokens();\n}\n\nfunction presaleActive() internal view returns (bool) {\n    return now >= PHASE1_START_TIME && now < PHASE2_START_TIME || now >= PHASE2_START_TIME && now < endTime();\n}\n"
+  },
+  {
+   "sig": "setTokensPerKEther(uint256)",
+   "sigs": [
+    "setTokensPerKEther(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setTokensPerKEther(uint256 _tokensPerKEther) external onlyOwner whenNotPaused returns (bool success) {\n    require(currentTime() < PHASE1_START_TIME);\n    require(_tokensPerKEther > 0);\n    tokensPerKEther = _tokensPerKEther;\n    TokensPerKetherUpdated(tokensPerKEther);\n    return true;\n}\n"
+  },
+  {
+   "sig": "TOKEN_NAME()",
+   "sigs": [
+    "TOKEN_NAME()"
+   ],
+   "ok": true,
+   "solidity": "function TOKEN_NAME() public pure returns (string) { return \"Simple Token\"; }\n"
+  },
+  {
+   "sig": "totalPresaleBonus()",
+   "sigs": [
+    "totalPresaleBonus()"
+   ],
+   "ok": true,
+   "solidity": "function totalPresaleBonus() public view returns (uint256) {\n    return presaleBonus;\n}\n"
+  },
+  {
+   "sig": "TOKEN_SYMBOL()",
+   "sigs": [
+    "TOKEN_SYMBOL()"
+   ],
+   "ok": true,
+   "solidity": "function TOKEN_SYMBOL() public pure returns (string) { return \"ST\"; }\n"
+  },
+  {
+   "sig": "setAdminAddress(address)",
+   "sigs": [
+    "setAdminAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function setAdminAddress(address _adminAddress) external returns (bool) {\n    require((isOwner() || isAdmin()) && _adminAddress != adminAddress && _adminAddress != address(this) && !isContract(_adminAddress));\n    adminAddress = _adminAddress;\n    AdminAddressUpdated(adminAddress);\n    return true;\n}\n\nfunction isOwner() internal view returns (bool) {\n    return msg.sender == owner;\n}\n\nfunction isAdmin() internal view returns (bool) {\n    return msg.sender == adminAddress;\n}\n\nfunction isContract(address _addr) internal view returns (bool) {\n    uint size;\n    assembly { size := extcodesize(_addr) }\n    return size > 0;\n}\n"
+  },
+  {
+   "sig": "endTime()",
+   "sigs": [
+    "endTime()"
+   ],
+   "ok": true,
+   "solidity": "function endTime() public view returns (uint256) {\n    return END_TIME;\n}\n"
+  },
+  {
+   "sig": "unpause()",
+   "sigs": [
+    "unpause()"
+   ],
+   "ok": true,
+   "solidity": "function unpause() onlyOwner whenPaused public {\n    uint256 presaleBase = totalPresaleBase();\n    uint256 presaleBonus = totalPresaleBonus();\n\n    if (presaleBase > 100000000000000000000000000) {\n        presaleBase = 100000000000000000000000000;\n    }\n\n    uint256 presaleTotal = presaleBase.add(presaleBonus);\n\n    if (presaleTotal < 100000000000000000000000000) {\n        presaleTotal = presaleTotal.add(100000000000000000000000000.sub(presaleTotal));\n    }\n\n    totalPresaleBase() = presaleTotal;\n    totalPresaleBonus() = 0;\n\n    super.unpause();\n}\n"
+  },
+  {
+   "sig": "finalize()",
+   "sigs": [
+    "finalize()"
+   ],
+   "ok": true,
+   "solidity": "function finalize() onlyOwner public returns (bool) {\n    return super.finalize();\n}\n"
+  },
+  {
+   "sig": "updateWhitelist(address,uint8)",
+   "sigs": [
+    "updateWhitelist(address,uint8)"
+   ],
+   "ok": true,
+   "solidity": "function updateWhitelist(address _account, uint8 _whitelist) public returns (bool) {\n    require(isOwner());\n    require(_account != address(0));\n    require(_whitelist <= 2);\n    require(!presaleFinalized());\n\n    whitelist[_account] = _whitelist;\n    Whitelisted(_account, _whitelist);\n    return true;\n}\n\nfunction presaleFinalized() internal view returns (bool) {\n    return now < PHASE1_START_TIME || (now >= PHASE1_START_TIME && now < PHASE2_START_TIME && currentPresaleBase() >= TOKENS_SALE);\n}\n"
+  },
+  {
+   "sig": "wallet()",
+   "sigs": [
+    "wallet()"
+   ],
+   "ok": true,
+   "solidity": "function wallet() public view returns (address) {\n    return wallet_;\n}\n"
+  },
+  {
+   "sig": "tokenContract()",
+   "sigs": [
+    "tokenContract()"
+   ],
+   "ok": true,
+   "solidity": "function tokenContract() public view returns (Token) {\n    return token;\n}\n"
+  },
+  {
+   "sig": "TOKEN_DECIMALS()",
+   "sigs": [
+    "TOKEN_DECIMALS()"
+   ],
+   "ok": true,
+   "solidity": "function TOKEN_DECIMALS() public pure returns (uint8) {\n    return Token.decimals;\n}\n"
+  },
+  {
+   "sig": "paused()",
+   "sigs": [
+    "paused()"
+   ],
+   "ok": true,
+   "solidity": "function paused() public view returns (bool) {\n    return paused;\n}\n"
+  },
+  {
+   "sig": "totalTokensSold()",
+   "sigs": [
+    "totalTokensSold()"
+   ],
+   "ok": true,
+   "solidity": "function totalTokensSold() public view returns (uint256) {\n    return tokenContract.totalSupply();\n}\n"
+  },
+  {
+   "sig": "setPhase1AccountTokensMax(uint256)",
+   "sigs": [
+    "setPhase1AccountTokensMax(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setPhase1AccountTokensMax(uint256 _phase1AccountTokensMax) external onlyOwner whenNotPaused returns (bool success) {\n    require(phase1AccountTokensMax() < 100000000000000000000000000);\n    require(_phase1AccountTokensMax > 0);\n    phase1AccountTokensMax = _phase1AccountTokensMax;\n    Phase1AccountTokensMaxSet(_phase1AccountTokensMax);\n    return true;\n}\n"
+  },
+  {
+   "sig": "addPresale(address,uint256,uint256)",
+   "sigs": [
+    "addPresale(address,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function addPresale(address _presale, uint256 _tokens, uint256 _bonus) external onlyOwner whenNotPaused returns (bool) {\n    require(currentTime() < PHASE1_START_TIME);\n    require(_tokens > 0);\n    require(_bonus < _tokens);\n\n    presaleTotalTokens = presaleTotalTokens.add(_tokens);\n    require(presaleTotalTokens <= TOKENS_SALE);\n\n    require(_presale != address(0));\n\n    Presale p = Presale(_presale);\n    require(p.totalContributed() <= _tokens);\n\n    presaleTotalBonus = presaleTotalBonus.add(_bonus);\n    presaleTotalTokensSpent = presaleTotalTokensSpent.add(_tokens);\n\n    p.mint(this, _tokens);\n    p.setBonus(_tokens, _bonus);\n\n    emit AddPresale(_presale, _tokens, _bonus);\n    return true;\n}\n"
+  },
+  {
+   "sig": "setOpsAddress(address)",
+   "sigs": [
+    "setOpsAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function setOpsAddress(address _opsAddress) public returns (bool) {\n    require(ownerIsSender() || senderIsOps());\n    require(_opsAddress != address(this));\n    require(isNotContract(_opsAddress));\n\n    opsAddress = _opsAddress;\n    OpsAddressUpdated(_opsAddress);\n    return true;\n}\n\nfunction ownerIsSender() internal view returns (bool) {\n    return msg.sender == owner;\n}\n\nfunction senderIsOps() internal view returns (bool) {\n    return msg.sender == opsAddress;\n}\n\nfunction isNotContract(address _addr) internal view returns (bool) {\n    uint size;\n    assembly { size := extcodesize(_addr) }\n    return size == 0;\n}\n\nevent OpsAddressUpdated(address newOpsAddress);\n"
+  },
+  {
+   "sig": "reclaimTokens(uint256)",
+   "sigs": [
+    "reclaimTokens(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function reclaimTokens(uint256 _tokensAmount) onlyOwner canMint public returns (bool) {\n    require(_tokensAmount <= Token(tokenContract).balanceOf(this));\n    address tokenContractAddress = tokenContract;\n    require(Token(tokenContractAddress).transfer(owner, _tokensAmount));\n    ReclaimTokens(_tokensAmount);\n    return true;\n}\n"
+  },
+  {
+   "sig": "initialize()",
+   "sigs": [
+    "initialize()"
+   ],
+   "ok": true,
+   "solidity": "function initialize() onlyOwner public returns (bool) {\n    require(phase1StartTime == 0);\n    require(phase2StartTime == 0);\n    require(tokenContract().totalSupply() == Token.TOKENS_SALE);\n    require(tokenContract().balanceOf(wallet()) >= Token.TOKENS_ADVISORS);\n    emit Initialized();\n    return true;\n}\n"
+  },
+  {
+   "sig": "pause()",
+   "sigs": [
+    "pause()"
+   ],
+   "ok": true,
+   "solidity": "function pause() onlyOwner whenNotPaused public {\n    require(paused());\n    _pause();\n}\n\nfunction _pause() internal {\n    require(!paused());\n    paused = true;\n    Pause();\n}\n"
+  },
+  {
+   "sig": "owner()",
+   "sigs": [
+    "owner()"
+   ],
+   "ok": true,
+   "solidity": "function owner() public view returns (address) {\n    return super.owner();\n}\n"
+  },
+  {
+   "sig": "opsAddress()",
+   "sigs": [
+    "opsAddress()"
+   ],
+   "ok": true,
+   "solidity": "function opsAddress() public view returns (address) {\n    return ops;\n}\n"
+  },
+  {
+   "sig": "burnUnsoldTokens()",
+   "sigs": [
+    "burnUnsoldTokens()"
+   ],
+   "ok": true,
+   "solidity": "function burnUnsoldTokens() onlyOwner canMint public returns (bool) {\n    require(trusteeContract.burnUnsoldTokens());\n    emit BurnedTokens(tokenContract.balanceOf(this));\n    return true;\n}\n"
+  },
+  {
+   "sig": "changeWallet(address)",
+   "sigs": [
+    "changeWallet(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeWallet(address _wallet) public onlyOwner returns (bool) {\n    require(_wallet != address(0));\n    require(_wallet != address(this));\n    require(_wallet != multisig);\n    require(_wallet != wallet);\n    multisig = _wallet;\n    WalletChanged(multisig);\n    return true;\n}\n"
+  },
+  {
+   "sig": "whitelist(address)",
+   "sigs": [
+    "whitelist(address)"
+   ],
+   "ok": true,
+   "solidity": "function whitelist(address _account) public view returns (uint8) {\n    return whitelistData[_account];\n}\n"
+  },
+  {
+   "sig": "totalPresaleBase()",
+   "sigs": [
+    "totalPresaleBase()"
+   ],
+   "ok": true,
+   "solidity": "function totalPresaleBase() public view returns (uint256) {\n    return presaleBase;\n}\n"
+  },
+  {
+   "sig": "tokensPerKEther()",
+   "sigs": [
+    "tokensPerKEther()"
+   ],
+   "ok": true,
+   "solidity": "function tokensPerKEther() public view returns (uint256) {\n    return tokensPerKEther_;\n}\n"
+  },
+  {
+   "sig": "PHASE1_ACCOUNT_TOKENS_MAX()",
+   "sigs": [
+    "PHASE1_ACCOUNT_TOKENS_MAX()"
+   ],
+   "ok": true,
+   "solidity": "function PHASE1_ACCOUNT_TOKENS_MAX() public pure returns (uint256) {\n    return 100000000000000000000000000;\n}\n"
+  },
+  {
+   "sig": "pausedTime()",
+   "sigs": [
+    "pausedTime()"
+   ],
+   "ok": true,
+   "solidity": "function pausedTime() public view returns (uint256) {\n    return pausedAt;\n}\n"
+  },
+  {
+   "sig": "trusteeContract()",
+   "sigs": [
+    "trusteeContract()"
+   ],
+   "ok": true,
+   "solidity": "function trusteeContract() public view returns (address) {\n    return multisig;\n}\n"
+  },
+  {
+   "sig": "initiateOwnershipTransfer(address)",
+   "sigs": [
+    "initiateOwnershipTransfer(address)"
+   ],
+   "ok": true,
+   "solidity": "function initiateOwnershipTransfer(address newOwner) onlyOwner public returns (bool) {\n    owner = newOwner;\n    OwnershipTransferred(owner, newOwner);\n    return true;\n}\n"
+  },
+  {
+   "sig": "buyTokens()",
+   "sigs": [
+    "buyTokens()"
+   ],
+   "ok": true,
+   "solidity": "function buyTokens() payable public returns (bool) {\n    require(msg.value >= CONTRIBUTION_MIN && msg.value <= CONTRIBUTION_MAX);\n    require(now >= PHASE1_START_TIME && now < END_TIME);\n    require(tokenSaleActive());\n\n    uint256 bonus = 0;\n    if (now >= PHASE2_START_TIME) {\n        bonus = 10;\n    }\n\n    uint256 weiAmount = msg.value;\n    uint256 tokens = getTokenAmount(weiAmount).mul(PURCHASE_DIVIDER).div(100 + bonus);\n\n    require(tokens <= getAvailableTokens());\n    createTokens(msg.sender, tokens);\n    forwardFunds(weiAmount);\n\n    return true;\n}\n\nfunction tokenSaleActive() internal view returns (bool) {\n    return (totalTokensSold() < Token.TOKENS_SALE);\n}\n\nfunction getTokenAmount(uint256 weiAmount) internal view returns (uint256) {\n    return weiAmount.mul(Token.TOKENS_PER_KETHER);\n}\n\nfunction getAvailableTokens() internal view returns (uint256) {\n    return Token.TOKENS_SALE.sub(totalTokensSold());\n}\n\nfunction createTokens(address beneficiary, uint256 tokenAmount) internal {\n    require(tokenAmount > 0);\n    token.mint(beneficiary, tokenAmount);\n}\n\nfunction forwardFunds(uint256 weiAmount) internal {\n    wallet.transfer(weiAmount);\n}\n"
+  },
+  {
+   "sig": "proposedOwner()",
+   "sigs": [
+    "proposedOwner()"
+   ],
+   "ok": true,
+   "solidity": "function proposedOwner() public view returns (address) {\n    return newOwner;\n}\n"
+  },
+  {
+   "sig": "currentTime()",
+   "sigs": [
+    "currentTime()"
+   ],
+   "ok": true,
+   "solidity": "function currentTime() public view returns (uint256) {\n    return block.timestamp;\n}\n"
+  },
+  {
+   "sig": "completeOwnershipTransfer()",
+   "sigs": [
+    "completeOwnershipTransfer()"
+   ],
+   "ok": true,
+   "solidity": "function completeOwnershipTransfer() public returns (bool) {\n    require(msg.sender == newOwner);\n    owner = newOwner;\n    delete newOwner;\n    OwnershipTransferred(owner, newOwner);\n    return true;\n}\n"
+  },
+  {
+   "sig": "phase1AccountTokensMax()",
+   "sigs": [
+    "phase1AccountTokensMax()"
+   ],
+   "ok": true,
+   "solidity": "function phase1AccountTokensMax() public view returns (uint256) {\n    return PHASE1_ACCOUNT_TOKENS_MAX;\n}\n"
+  },
+  {
+   "sig": "adminAddress()",
+   "sigs": [
+    "adminAddress()"
+   ],
+   "ok": true,
+   "solidity": "function adminAddress() public view returns (address) {\n    return admin;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "TOKENS_ADVISORS()",
+  "TOKENS_FOUNDERS()",
+  "PHASE1_START_TIME()",
+  "PURCHASE_DIVIDER()",
+  "CONTRIBUTION_MAX()",
+  "TOKENS_ACCELERATOR()",
+  "TOKENS_SALE()",
+  "PHASE2_START_TIME()",
+  "END_TIME()",
+  "TOKENS_EARLY_BACKERS()",
+  "DECIMALSFACTOR()",
+  "TOKENS_MAX()",
+  "finalized()",
+  "CONTRIBUTION_MIN()",
+  "TOKENS_PER_KETHER()",
+  "TOKENS_FUTURE()"
+ ],
+ "n_functions": 38,
+ "seconds": 176.8,
+ "n_calls": 39
+}

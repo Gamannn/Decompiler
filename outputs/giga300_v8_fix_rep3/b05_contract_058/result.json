@@ -1,0 +1,129 @@
+{
+ "id": "b05_contract_058",
+ "skeleton": "```solidity\npragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Token is MintableToken, BurnableToken, PausableToken, Ownable {\n\n    string public constant name = \"BitPayCoin\";\n    string public constant symbol = \"BPC\";\n    uint8 public constant decimals = 18;\n\n    event IssuanceFinished();\n\n    bool public issuanceFinished = false;\n\n    modifier canIssue() {\n        require(!issuanceFinished);\n        _;\n    }\n\n    function issue(uint256 _amount) onlyOwner canIssue public {\n        totalSupply_ = totalSupply_.add(_amount);\n        balances[msg.sender] = balances[msg.sender].add(_amount);\n        Transfer(0x0, msg.sender, _amount);\n    }\n\n    function finishIssuance() onlyOwner public {\n        issuanceFinished = true;\n        IssuanceFinished();\n    }\n\n}\n\ncontract MintableToken is StandardToken, Ownable {\n    event Mint(address indexed to, uint256 amount);\n    event MintFinished();\n\n    bool public mintingFinished = false;\n\n    modifier canMint() {\n        require(!mintingFinished);\n        _;\n    }\n\n    function mint(address _to, uint256 _amount) onlyOwner canMint public returns (bool) {\n        totalSupply_ = totalSupply_.add(_amount);\n        balances[_to] = balances[_to].add(_amount);\n        Mint(_to, _amount);\n        Transfer(0x0, _to, _amount);\n        return true;\n    }\n\n    function finishMinting() onlyOwner canMint public returns (bool) {\n        mintingFinished = true;\n        MintFinished();\n        return true;\n    }\n}\n\ncontract BurnableToken is BasicToken {\n\n    event Burn(address indexed burner, uint256 value);\n\n    function burn(uint256 _value) public {\n        _burn(msg.sender, _value);\n    }\n\n    function _burn(address _who, uint256 _value) internal {\n        require(_value <= balances[_who]);\n\n        balances[_who] = balances[_who].sub(_value);\n        totalSupply_ = totalSupply_.sub(_value);\n        Burn(_who, _value);\n        Transfer(_who, address(0), _value);\n    }\n}\n\ncontract PausableToken is StandardToken, Pausable {\n\n    function transfer(address _to, uint256 _value) public whenNotPaused returns (bool) {\n        return super.transfer(_to, _value);\n    }\n\n    function transferFrom(address _from, address _to, uint256 _value) public whenNotPaused returns (bool) {\n        return super.transferFrom(_from, _to, _value);\n    }\n\n    function approve(address _spender, uint256 _value) public whenNotPaused returns (bool) {\n        return super.approve(_spender, _value);\n    }\n\n    function increaseApproval(address _spender, uint _addedValue) public whenNotPaused returns (bool success) {\n        return super.increaseApproval(_spender, _addedValue);\n    }\n\n    function decreaseApproval(address _spender, uint _subtractedValue) public whenNotPaused returns (bool success) {\n        return super.decreaseApproval(_spender, _subtractedValue);\n    }\n}\n\ncontract StandardToken is ERC20, BasicToken {\n\n    mapping (address => mapping (address => uint256)) allowed;\n\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n        require(_to != address(0));\n        require(_value <= balances[_from]);\n        require(_value <= allowed[_from][msg.sender]);\n\n        balances[_from] = balances[_from].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n        Transfer(_from, _to, _value);\n        return true;\n    }\n\n    function approve(address _spender, uint256 _value) public returns (bool) {\n        allowed[msg.sender][_spender] = _value;\n        Approval(msg.sender, _spender, _value);\n        return true;\n    }\n\n    function allowance(address _owner, address _spender) public view returns (uint256 remaining) {\n        return allowed[_owner][_spender];\n    }\n\n    function increaseApproval(address _spender, uint _addedValue) public returns (bool success) {\n        allowed[msg.sender][_spender] = allowed[msg.sender][_spender].add(_addedValue);\n        Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n        return true;\n    }\n\n    function decreaseApproval(address _spender, uint _subtractedValue) public returns (bool success) {\n        uint oldValue = allowed[msg.sender][_spender];\n        if (_subtractedValue > oldValue) {\n            allowed[msg.sender][_spender] = 0;\n        } else {\n            allowed[msg.sender][_spender] = oldValue.sub(_subtractedValue);\n        }\n        Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n        return true;\n    }\n\n}\n\ncontract BasicToken is ERC20Basic {\n    using SafeMath for uint256;\n\n    mapping(address => uint256) balances;\n\n    uint256 totalSupply_;\n\n    function totalSupply() public view returns (uint256) {\n        return totalSupply_;\n    }\n\n    function transfer(address _to, uint256 _value) public returns (bool) {\n        require(_to != address(0));\n        require(_value <= balances[msg.sender]);\n\n        balances[msg.sender] = balances[msg.sender].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        Transfer(msg.sender, _to, _value);\n        return true;\n    }\n\n    function balanceOf(address _owner) public view returns (uint256 balance) {\n        return balances[_owner];\n    }\n\n}\n\ncontract ERC20 is ERC20Basic {\n    function allowance(address owner, address spender) public view returns (uint256);\n    function transferFrom(address from, address to, uint256 value) public returns (bool);\n    function approve(address spender, uint256 value) public returns (bool);\n    event Approval(address\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    buyTokens();\n}\n"
+  },
+  {
+   "sig": "rateCent()+setPriceUSD(uint256)+ICOTokenHardCap()+finishPreIco()",
+   "sigs": [
+    "rateCent()",
+    "setPriceUSD(uint256)",
+    "ICOTokenHardCap()",
+    "finishPreIco()"
+   ],
+   "ok": true,
+   "solidity": "function rateCent() public view returns (uint256) {\n    return 10**18;\n}\n\nfunction setPriceUSD(uint256 newPrice) external {\n    require((msg.sender == oracle) || (msg.sender == owner));\n\n    priceUSD = newPrice;\n}\n\nfunction ICOTokenHardCap() public view returns (uint256) {\n    return 1000000000*rateCent();\n}\n\nfunction finishPreIco() external {\n    require(msg.sender == owner);\n    require(state != State.PreICO);\n    setState(State.Pause);\n    token.transfer(owner, this.balance);\n}\n\nfunction setState(State newState) internal {\n    State oldState = state;\n    state = newState;\n    StateChanged(oldState, newState);\n}\n"
+  },
+  {
+   "sig": "pausePreSale()+changeOracle(address)+pauseSale()",
+   "sigs": [
+    "pausePreSale()",
+    "changeOracle(address)",
+    "pauseSale()"
+   ],
+   "ok": true,
+   "solidity": "function pausePreSale() external onlyOwner {\n    require(state == State.PreICO);\n    _pause(State.PausePreSale);\n}\n\nfunction _pause(State _state) internal {\n    State oldState = state;\n    state = _state;\n    Pause(oldState, _state);\n}\n\nfunction changeOracle(address newOracle) external onlyOwner {\n    require(newOracle != address(0));\n    oracle = newOracle;\n}\n\nfunction pauseSale() external onlyOwner {\n    require(state == State.ICO);\n    _pause(State.PauseSale);\n}\n"
+  },
+  {
+   "sig": "soldTokens()+startCompanySell()+finishMinting()",
+   "sigs": [
+    "soldTokens()",
+    "startCompanySell()",
+    "finishMinting()"
+   ],
+   "ok": true,
+   "solidity": "function soldTokens() public view returns (uint256) {\n    return soldTokens_;\n}\n\nfunction startCompanySell() external {\n    require(msg.sender == owner);\n    require(state == State.PreICO);\n    setState(State.Sell);\n}\n\nfunction setState(State newState) internal {\n    State oldState = state;\n    state = newState;\n    StateChanged(oldState, newState);\n}\n\nfunction finishMinting() onlyOwner public returns (bool) {\n    return token.finishMinting();\n}\n"
+  },
+  {
+   "sig": "oracle()+startICO()+owner()+preICOTokenHardCap()+priceUSD()",
+   "sigs": [
+    "oracle()",
+    "startICO()",
+    "owner()",
+    "preICOTokenHardCap()",
+    "priceUSD()"
+   ],
+   "ok": true,
+   "solidity": "function oracle() public view returns (address) {\n    return oracleAddress;\n}\n\nfunction startICO() public view returns (uint256) {\n    return startICOTime;\n}\n\nfunction owner() public view returns (address) {\n    return ownership.owner;\n}\n\nfunction preICOTokenHardCap() public pure returns (uint256) {\n    return 100000000000000000000000000;\n}\n\nfunction priceUSD() public view returns (uint256) {\n    return currentPriceUSD;\n}\n"
+  },
+  {
+   "sig": "startIco(uint256,uint256)",
+   "sigs": [
+    "startIco(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function startIco(uint256 _period, uint256 _rate) external onlyOwner {\n    require(_rate > 0);\n    require(state() == State.PREICO || state() == State.SALE || state() == State.COMPANY_SELL);\n    period = _period;\n    startDate = now;\n    tokensPerEth = _rate * rateCent();\n    setState(State.SALE);\n}\n\nfunction setState(State _newState) internal {\n    State oldState = state();\n    state = _newState;\n    StateChanged(oldState, _newState);\n}\n"
+  },
+  {
+   "sig": "getDouble()",
+   "sigs": [
+    "getDouble()"
+   ],
+   "ok": true,
+   "solidity": "function getDouble() external {\n    require(state != State.Paused);\n    state = State.Paused;\n    require(state == State.Paused || state == State.SaleEnded);\n    if(state == State.Paused){\n        uint256 tokens = balances[msg.sender];\n        balances[msg.sender] = 0;\n        token.mint(msg.sender, tokens);\n        balances[msg.sender] += tokens;\n    }else{\n        uint256 tokens = balances[msg.sender];\n        uint256 bonus = balances[msg.sender];\n        balances[msg.sender] = 0;\n        balances[msg.sender] = 0;\n        token.mint(msg.sender, tokens+bonus);\n    }\n    state = State.None;\n}\n"
+  },
+  {
+   "sig": "collectedCent()",
+   "sigs": [
+    "collectedCent()"
+   ],
+   "ok": true,
+   "solidity": "function collectedCent() public view returns (uint256) {\n    return collectedCent_;\n}\n"
+  },
+  {
+   "sig": "usdSale(address,uint256)",
+   "sigs": [
+    "usdSale(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function usdSale(address _investor, uint256 _usdAmount) external onlyOwner {\n    uint256 tokens = _usdAmount.mul(100);\n    tokens = SafeMath.div(tokens, priceUSD());\n    soldTokens += tokens;\n    token.mint(_investor, tokens);\n    if(state == State.PausePreSale || state == State.PauseSale){\n        balances[_investor] += tokens;\n    }else{\n        balances[oracle] += tokens;\n    }\n}\n"
+  },
+  {
+   "sig": "startPreICO()+state()+finishICO()",
+   "sigs": [
+    "startPreICO()",
+    "state()",
+    "finishICO()"
+   ],
+   "ok": true,
+   "solidity": "function startPreICO() public view returns (uint256) {\n    return preICOStartBlock;\n}\n\nfunction state() public view returns (State) {\n    return State(currentState);\n}\n\nfunction finishICO() external {\n    require(msg.sender == owner);\n    require(currentState == State.FINISH_PREICO);\n    setState(State.COMPANY_SALE);\n    companyWallet.transfer(this.balance);\n}\n\nfunction setState(State _state) internal {\n    currentState = _state;\n    StateChanged(currentState, _state);\n}\n"
+  },
+  {
+   "sig": "startPreIco(uint256,uint256)",
+   "sigs": [
+    "startPreIco(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function startPreIco(uint256 _startDate, uint256 _durationDays) external onlyOwner {\n    require(_durationDays > 0);\n    require(state == State.None || state == State.PreIco);\n    startDate = _startDate;\n    startTime = now;\n    endTime = startTime.add(_durationDays.mul(1 days));\n    setState(State.PreIco);\n}\n\nfunction setState(State _newState) internal {\n    State oldState = state;\n    state = _newState;\n    StateChanged(oldState, _newState);\n}\n"
+  },
+  {
+   "sig": "mintTokens()",
+   "sigs": [
+    "mintTokens()"
+   ],
+   "ok": true,
+   "solidity": "function mintTokens() payable public {\n    require((state == State.PreICO && now < startTimePreICO + durationPreICO) || (state == State.ICO && now < startTimeICO + durationICO));\n\n    require(collectedCent() >= hardCap());\n\n    require(mintingFinished == false);\n\n    mintingFinished = true;\n\n    uint256 centAmount = msg.value;\n    uint256 tokens = centAmount.mul(rateCent());\n    uint256 bonusTokens = tokens.mul(getDouble()).div(10**18);\n    uint256 maxBonusTokens = hardCap().mul(10).div(100);\n    if (soldTokens() + tokens + bonusTokens > hardCap()) {\n        bonusTokens = maxBonusTokens.sub(soldTokens());\n        tokens = (maxBonusTokens.sub(bonusTokens)).sub(soldTokens());\n    }\n\n    uint256 refund = centAmount - tokens.sub(bonusTokens);\n\n    msg.sender.transfer(refund);\n\n    token.mint(msg.sender, tokens);\n    token.mint(msg.sender, bonusTokens);\n\n    soldTokens_ += tokens + bonusTokens;\n    collectedCent_ += tokens;\n\n    if(state == State.PreICO){\n        balances_[msg.sender] += tokens + bonusTokens;\n    }else{\n        balances_[msg.sender] += tokens + bonusTokens;\n    }\n\n    mintingFinished = false;\n}\n"
+  },
+  {
+   "sig": "period()+transferOwnership(address)+token()",
+   "sigs": [
+    "period()",
+    "transferOwnership(address)",
+    "token()"
+   ],
+   "ok": true,
+   "solidity": "function period() public view returns (uint256) {\n    return endICO - now;\n}\n\nfunction transferOwnership(address newOwner) public onlyOwner {\n    require(newOwner != address(0));\n    owner = newOwner;\n}\n\nfunction token() public view returns (Token) {\n    return tokenContract;\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 28,
+ "seconds": 135.9,
+ "n_calls": 14
+}

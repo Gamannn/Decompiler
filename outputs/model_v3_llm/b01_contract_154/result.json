@@ -1,0 +1,86 @@
+{
+ "id": "b01_contract_154",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ICO {\n    using SafeMath for uint256;\n    string public name;\n    string public symbol;\n    uint8 public decimals = 18;\n    uint256 public totalSupply;\n    mapping(address => uint256) public balanceOf;\n    mapping(address => mapping(address => uint256)) public allowance;\n    uint256 public icoRatio = 1000;\n    uint256 public icoBegintime;\n    uint256 public icoEndtime;\n    address public icoSender;\n    address public icoHolder;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed _owner, address indexed spender, uint256 value);\n    modifier timeRange(){\n        require(now >= icoBegintime && now <= icoEndtime);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool success) {\n    allowance[msg.sender][_spender] = _value;\n    emit Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "totalSupply()",
+   "ok": true,
+   "solidity": "function totalSupply() public constant returns (uint256 tsupply){\n    tsupply = totalSupply;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    require(_value <= allowance[_from][msg.sender]);\n    allowance[_from][msg.sender] -= _value;\n    _transfer(_from, _to, _value);\n    return true;\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n    require(_to != address(0x0));\n    require(balanceOf[_from] >= _value);\n    require(balanceOf[_to] + _value > balanceOf[_to]);\n\n    uint previousBalances = balanceOf[_from] + balanceOf[_to];\n\n    balanceOf[_from] -= _value;\n    balanceOf[_to] += _value;\n\n    emit Transfer(_from, _to, _value);\n\n    assert(balanceOf[_from] + balanceOf[_to] == previousBalances);\n}\n"
+  },
+  {
+   "sig": "withdraw()",
+   "ok": true,
+   "solidity": "function withdraw() public{\n    uint256 amount = address(this).balance;\n    icoHolder.transfer(amount);\n    emit Transfer(msg.sender, icoHolder, amount);\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "ok": true,
+   "solidity": "function balanceOf(address who) public constant returns (uint256) {\n    return balanceOf[who];\n}\n"
+  },
+  {
+   "sig": "symbol()",
+   "ok": true,
+   "solidity": "function symbol() public view returns (string) {\n    return symbol;\n}\n"
+  },
+  {
+   "sig": "icoHolder()",
+   "ok": true,
+   "solidity": "function icoHolder() public view returns (address){\n    return icoHolder;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool success) {\n    _transfer(msg.sender, _to, _value);\n    return true;\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n    require(_to != address(0));\n    require(balanceOf[_from] >= _value);\n    require(balanceOf[_to] + _value > balanceOf[_to]);\n    uint previousBalances = balanceOf[_from] + balanceOf[_to];\n    balanceOf[_from] -= _value;\n    balanceOf[_to] += _value;\n    assert(balanceOf[_from] + balanceOf[_to] == previousBalances);\n    emit Transfer(_from, _to, _value);\n}\n"
+  },
+  {
+   "sig": "icoRatio()",
+   "ok": true,
+   "solidity": "function icoRatio() public view returns (uint256){\n    return icoRatio;\n}\n"
+  },
+  {
+   "sig": "icoEndtime()",
+   "ok": true,
+   "solidity": "function icoEndtime() public view returns (uint256){\n    return icoEndtime;\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) public constant returns (uint256 remaining) {\n    return allowance[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "icoSender()",
+   "ok": true,
+   "solidity": "function icoSender() public view returns (address){\n    return icoSender;\n}\n"
+  },
+  {
+   "sig": "icoBegintime()",
+   "ok": true,
+   "solidity": "function icoBegintime() public view returns (uint256){\n    return icoBegintime;\n}\n"
+  },
+  {
+   "sig": "ico()",
+   "ok": true,
+   "solidity": "function ico() payable public timeRange{\n    uint256 tokens = msg.value.mul(icoRatio).div(1 ether);\n    require(tokens > 0 && balanceOf[icoSender] >= tokens);\n    _transfer(icoSender,msg.sender,tokens);\n    emit Transfer(msg.sender, msg.sender, tokens);\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n    require(_to != address(0));\n    require(balanceOf[_from] >= _value);\n    require(balanceOf[_to].add(_value) > balanceOf[_to]);\n    uint previousBalances = balanceOf[_from].add(balanceOf[_to]);\n    balanceOf[_from] -= _value;\n    balanceOf[_to] += _value;\n    assert(balanceOf[_from].add(balanceOf[_to]) == previousBalances);\n    emit Transfer(_from, _to, _value);\n}\n"
+  },
+  {
+   "sig": "name()",
+   "ok": true,
+   "solidity": "function name() public view returns (string) {\n    return name;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "decimals()"
+ ],
+ "seconds": 136.8,
+ "n_calls": 16
+}

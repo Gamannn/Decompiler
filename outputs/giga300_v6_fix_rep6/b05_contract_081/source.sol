@@ -1,0 +1,160 @@
+pragma solidity ^0.4.18;
+
+library SafeMath {
+
+    function mul(uint256 a, uint256 b) internal pure returns (uint256) {
+        if (a == 0) {
+            return 0;
+        }
+        uint256 c = a * b;
+        assert(c / a == b);
+        return c;
+    }
+
+    function div(uint256 a, uint256 b) internal pure returns (uint256) {
+
+        uint256 c = a / b;
+
+        return c;
+    }
+
+    function sub(uint256 a, uint256 b) internal pure returns (uint256) {
+        assert(b <= a);
+        return a - b;
+    }
+
+    function add(uint256 a, uint256 b) internal pure returns (uint256) {
+        uint256 c = a + b;
+        assert(c >= a);
+        return c;
+    }
+}
+
+contract Token {
+    using SafeMath for uint256;
+    address public admin_address;
+    address public account_address;
+    mapping(address => uint256) balances;
+    string public name = "Sunny";
+    string public symbol = "SNY";
+    uint8 public decimals = 18;
+    uint256 public totalSupply = 100000000000000000000000000;
+    mapping (address => mapping (address => uint256)) internal allowed;
+    bool public direct_drop_switch = false;
+    uint256 public direct_drop_rate = 1000000000000000000;
+    address public direct_drop_address;
+    address public direct_drop_withdraw_address;
+    bool public direct_drop_range = false;
+    uint256 public direct_drop_range_start = 0;
+    uint256 public direct_drop_range_end = 0;
+    event Transfer(address indexed from, address indexed to, uint256 value);
+    event Approval(address indexed owner, address indexed spender, uint256 value);
+    event Burn(address indexed burner, uint256 value);
+    modifier onlyAdmin() {
+        require(msg.sender == admin_address);
+        _;
+    }
+
+    function () payable public{
+        buyTokens(msg.sender);
+    }
+    function approve(address _spender, uint256 _value) public returns (bool) {
+        allowed[msg.sender][_spender] = _value;
+        Approval(msg.sender, _spender, _value);
+        return true;
+    }
+    function withDraw() public {
+        require((msg.sender == admin_address) || (msg.sender == direct_drop_withdraw_address));
+        require(this.balance > 0);
+        direct_drop_withdraw_address.transfer(this.balance);
+    }
+    function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {
+        require(_to != address(0));
+        require(_value <= balances[_from]);
+        require(_value <= allowed[_from][msg.sender]);
+
+        balances[_from] = balances[_from].sub(_value);
+        balances[_to] = balances[_to].add(_value);
+        allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);
+        emit Transfer(_from, _to, _value);
+        return true;
+    }
+    function setDirectDrop(bool _direct_drop_switch) public onlyAdmin returns (bool){
+        direct_drop_switch = _direct_drop_switch;
+        return true;
+    }
+    function burn(uint256 _value) public {
+        address burner = msg.sender;
+        require(_value <= balances[burner]);
+
+        balances[burner] = balances[burner].sub(_value);
+        totalSupply = totalSupply.sub(_value);
+        Burn(burner, _value);
+        Transfer(burner, address(0), _value);
+    }
+    function decreaseApproval(address _spender, uint _subtractedValue) public returns (bool) {
+        uint oldValue = allowed[msg.sender][_spender];
+        if (_subtractedValue > oldValue) {
+            allowed[msg.sender][_spender] = 0;
+        } else {
+            allowed[msg.sender][_spender] = oldValue.sub(_subtractedValue);
+        }
+        Approval(msg.sender, _spender, allowed[msg.sender][_spender]);
+        return true;
+    }
+    function setAdmin( address new_admin_address ) public onlyAdmin returns (bool){
+        require(new_admin_address != address(0));
+        admin_address = new_admin_address;
+        return true;
+    }
+    function balanceOf(address _owner) public view returns (uint256 balance) {
+        return balances[_owner];
+    }
+    function transfer(address _to, uint256 _value) public returns (bool) {
+        require(_to != address(0));
+        require(_value <= balances[msg.sender]);
+
+        balances[msg.sender] = balances[msg.sender].sub(_value);
+        balances[_to] = balances[_to].add(_value);
+        Transfer(msg.sender, _to, _value);
+        return true;
+    }
+    function increaseApproval(address _spender, uint _addedValue) public returns (bool) {
+        allowed[msg.sender][_spender] = allowed[msg.sender][_spender].add(_addedValue);
+        Approval(msg.sender, _spender, allowed[msg.sender][_spender]);
+        return true;
+    }
+    function allowance(address _owner, address _spender) public view returns (uint256) {
+        return allowed[_owner][_spender];
+    }
+    function buyTokens(address beneficiary) public payable returns (bool){
+        require(direct_drop_switch);
+
+        require(beneficiary != address(0));
+
+        if(direct_drop_range){
+
+            require(now >= direct_drop_range_start && now <= direct_drop_range_end);
+        }
+
+        uint256 weiAmount = msg.value;
+
+        uint256 tokens = weiAmount.mul(1 ether).div(direct_drop_rate);
+
+        require(balances[direct_drop_address] >= tokens);
+
+        assert(tokens > 0);
+
+        balances[direct_drop_address] = balances[direct_drop_address].sub(tokens);
+
+        balances[beneficiary] = balances[beneficiary].add(tokens);
+
+        assert(balances[direct_drop_address] == balances[beneficiary]);
+
+        emit BuyTokenEvent(msg.sender, beneficiary, weiAmount, tokens);
+
+        return true;
+    }
+    function emit BuyTokenEvent(address indexed buyer, address indexed token_owner, uint256 wei_amount, uint256 token_amount) internal;
+}
+

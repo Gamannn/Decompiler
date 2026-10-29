@@ -1,0 +1,35 @@
+{
+ "id": "b05_contract_166",
+ "skeleton": "pragma solidity ^0.4.25;\n\nlibrary SafeMath {\n\tfunction mul(uint256 a, uint256 b) internal pure returns (uint256) {\n\t\tif (a == 0) {\n\t\t\treturn 0;\n\t\t}\n\t\tuint256 c = a * b;\n\t\trequire(c / a == b);\n\t\treturn c;\n\t}\n\tfunction div(uint256 a, uint256 b) internal pure returns (uint256) {\n\t\trequire(b > 0);\n\t\tuint256 c = a / b;\n\t\treturn c;\n\t}\n\tfunction sub(uint256 a, uint256 b) internal pure returns (uint256) {\n\t\trequire(b <= a);\n\t\tuint256 c = a - b;\n\t\treturn c;\n\t}\n\tfunction add(uint256 a, uint256 b) internal pure returns (uint256) {\n\t\tuint256 c = a + b;\n\t\trequire(c >= a);\n\t\treturn c;\n\t}\n\tfunction mod(uint256 a, uint256 b) internal pure returns (uint256) {\n\t\trequire(b != 0);\n\t\treturn a % b;\n\t}\n}\n\ncontract SmartLand_5x2 {\n    using SafeMath for uint;\n    mapping(address => uint) public userDeposit;\n    mapping(address => uint) public userTime;\n    mapping(address => uint) public userWithdraw;\n    address public projectWallet = 0xe06405Be05e91C85d769C095Da6d394C5fe59778;\n    uint userProfit = 110;\n    uint projectPercent = 2;\n    uint public chargingTime = 86400 seconds;\n    uint public percentDay = 22000;\n    uint public countOfInvestments = 0;\n    uint public maxInvest = 5 ether;\n    modifier ifIssetUser() {\n    \trequire(userDeposit[msg.sender] > 0, \"Deposit not found\");\n    \t_;\n    }\n    modifier timePayment() {\n    \trequire(now >= userTime[msg.sender].add(chargingTime), \"Deposit not found\");\n    \t_;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "payoutAmount()",
+   "sigs": [
+    "payoutAmount()"
+   ],
+   "ok": true,
+   "solidity": "function payoutAmount() public view returns(uint) {\n\tuint percent = (percentDay);\n\tuint rate = userDeposit[msg.sender].mul(percent).div(100000);\n\tuint interestRate = now.sub(userTime[msg.sender]).div(chargingTime);\n\tuint withdrawalAmount = rate.mul(interestRate);\n\treturn (withdrawalAmount);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function() external payable {\n\tif (msg.value == 0.000111 ether) {\n\t\treturnDeposit();\n\t} else {\n\t\tmakeDeposit();\n\t}\n}\n\nfunction returnDeposit() ifIssetUser private {\n\tuint withdrawalAmount = userDeposit[msg.sender].sub(userWithdraw[msg.sender]).sub(userDeposit[msg.sender].mul(projectPercent).div(100));\n\trequire(userDeposit[msg.sender] > withdrawalAmount, 'You have already repaid your deposit');\n\tuserDeposit[msg.sender] = 0;\n\tuserTime[msg.sender] = 0;\n\tuserWithdraw[msg.sender] = 0;\n\tmsg.sender.transfer(withdrawalAmount);\n}\n\nfunction makeDeposit() private {\n\trequire (msg.value <= (maxInvest), 'Excess max invest');\n\tif (msg.value > 0) {\n\t\tif (userDeposit[msg.sender] == 0) {\n\t\t\tcountOfInvestments += 1;\n\t\t}\n\t\tif (userDeposit[msg.sender] > 0 && now > userTime[msg.sender].add(chargingTime)) {\n\t\t\tcollectPercent();\n\t\t}\n\t\tuserDeposit[msg.sender] = userDeposit[msg.sender].add(msg.value);\n\t\tuserTime[msg.sender] = now;\n\t\tprojectWallet.transfer(msg.value.mul(projectPercent).div(100));\n\t} else {\n\t\tcollectPercent();\n\t}\n}\n\nfunction collectPercent() ifIssetUser timePayment internal {\n\tif ((userDeposit[msg.sender].mul(userProfit).div(100)) <= userWithdraw[msg.sender]) {\n\t\tuserDeposit[msg.sender] = 0;\n\t\tuserTime[msg.sender] = 0;\n\t\tuserWithdraw[msg.sender] = 0;\n\t} else {\n\t\tuint payout = payoutAmount();\n\t\tuserTime[msg.sender] = now;\n\t\tuserWithdraw[msg.sender] += payout;\n\t\tmsg.sender.transfer(payout);\n\t}\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "chargingTime()",
+  "percentDay()",
+  "userTime(address)",
+  "projectWallet()",
+  "countOfInvestments()",
+  "userDeposit(address)",
+  "userWithdraw(address)",
+  "maxInvest()"
+ ],
+ "n_functions": 2,
+ "seconds": 0.0,
+ "n_calls": 2
+}

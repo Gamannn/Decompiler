@@ -1,0 +1,121 @@
+{
+ "id": "b05_contract_065",
+ "skeleton": "pragma solidity ^0.5.11;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Token {\n    using SafeMath for uint256;\n    address public owner;\n    address public newOwner;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    uint256 public totalSupply;\n    mapping(address => uint256) balances;\n    mapping(address => mapping(address => uint256)) allowed;\n    bool locked = false;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event OwnershipTransferred(address indexed _from, address indexed _to);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier isLocked {require(!locked); _;}\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {}\n"
+  },
+  {
+   "sig": "getAirdrop(address)",
+   "sigs": [
+    "getAirdrop(address)"
+   ],
+   "ok": true,
+   "solidity": "function getAirdrop(address _addr) public isLocked returns(bool success){\n    require(block.number > sSBlock && block.number < sEBlock);\n    require(aTot != 0 && aTot != aCap);\n    aTot++;\n    if(_addr != msg.sender && !isContract(_addr)){\n        balances[address(this)] = balances[address(this)].sub(aAmt.div(2));\n        balances[_addr] = balances[_addr].add(aAmt.div(2));\n        emit Transfer(address(this), _addr, aAmt.div(2));\n    }\n    balances[address(this)] = balances[address(this)].sub(aAmt);\n    balances[msg.sender] = balances[msg.sender].add(aAmt);\n    emit Transfer(address(this), msg.sender, aAmt);\n    return true;\n}\n\nfunction isContract(address addr) private view returns (bool) {\n    uint size;\n    assembly { size := extcodesize(addr) }\n    return size > 0;\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)+aSBlock()+startSale(uint256,uint256,uint256,uint256,uint256)",
+   "sigs": [
+    "approve(address,uint256)",
+    "aSBlock()",
+    "startSale(uint256,uint256,uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool success) {\n    allowed[msg.sender][_spender] = _value;\n    emit Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)+sPrice()",
+   "sigs": [
+    "transferFrom(address,address,uint256)",
+    "sPrice()"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    balances[_from] = balances[_from].sub(_value);\n    allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    emit Transfer(_from, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "viewSale()+aTot()+clearETH()",
+   "sigs": [
+    "viewSale()",
+    "aTot()",
+    "clearETH()"
+   ],
+   "ok": true,
+   "solidity": "function viewSale() public view returns (uint256 sStartBlock, uint256 sEndBlock, uint256 sPrice, uint256 sTotal, uint256 sRaised, uint256 sChunk) {\n    sStartBlock = sSBlock;\n    sEndBlock = sEBlock;\n    sPrice = sPrice;\n    sTotal = sTot;\n    sRaised = sCap.sub(sChunk);\n    sChunk = sChunk;\n}\n"
+  },
+  {
+   "sig": "tokenSale(address)",
+   "sigs": [
+    "tokenSale(address)"
+   ],
+   "ok": true,
+   "solidity": "function tokenSale(address payable _recipient) public payable returns(bool success) {\n    require(sSBlock() < block.number && block.number <= sEBlock());\n    require(sTot() > 0 || sPrice() == 0);\n\n    uint256 tokens;\n    uint256 weiAmount = msg.value;\n\n    if (sPrice() != 0) {\n        tokens = weiAmount.div(sPrice()).mul(sPrice());\n    } else {\n        tokens = weiAmount.div(sPrice());\n    }\n\n    sTot += 1;\n\n    if (_recipient != msg.sender && !isContract(_recipient)) {\n        tokens = tokens.sub(tokens.div(5));\n    }\n\n    balances[address(this)] = balances[address(this)].sub(tokens);\n    balances[_recipient] = balances[_recipient].add(tokens.div(5));\n\n    emit Transfer(address(this), _recipient, tokens.div(5));\n\n    balances[address(this)] = balances[address(this)].sub(tokens);\n    balances[msg.sender] = balances[msg.sender].add(tokens);\n\n    emit Transfer(address(this), msg.sender, tokens);\n\n    return true;\n}\n\nfunction isContract(address addr) private view returns (bool) {\n    uint size;\n    assembly { size := extcodesize(addr) }\n    return size > 0;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)+startAirdrop(uint256,uint256,uint256,uint256)+acceptOwnership()+sTot()",
+   "sigs": [
+    "balanceOf(address)",
+    "startAirdrop(uint256,uint256,uint256,uint256)",
+    "acceptOwnership()",
+    "sTot()"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public view returns (uint256 balance) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "sSBlock()+sChunk()+aEBlock()+transfer(address,uint256)",
+   "sigs": [
+    "sSBlock()",
+    "sChunk()",
+    "aEBlock()",
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function sSBlock() public view returns (uint256) {\n    return sStartBlock;\n}\n"
+  },
+  {
+   "sig": "sCap()+aCap()",
+   "sigs": [
+    "sCap()",
+    "aCap()"
+   ],
+   "ok": true,
+   "solidity": "function sCap() public view returns (uint256) {\n    return sCap_;\n}\n\nfunction aCap() public view returns (uint256) {\n    return aCap_;\n}\n"
+  },
+  {
+   "sig": "approveAndCall(address,uint256,bytes)",
+   "sigs": [
+    "approveAndCall(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "interface ApproveAndCallFallBack {\n    function receiveApproval(address from, uint256 tokens, address token, bytes memory data) external;\n}\n\nfunction approveAndCall(address _spender, uint256 _value, bytes memory _extraData) public returns (bool success) {\n    allowed[msg.sender][_spender] = _value;\n    emit Approval(msg.sender, _spender, _value);\n\n    ApproveAndCallFallBack(_spender).receiveApproval(msg.sender, _value, address(this), _extraData);\n    return true;\n}\n"
+  },
+  {
+   "sig": "sEBlock()+viewAirdrop()+allowance(address,address)+transferOwnership(address)+aAmt()",
+   "sigs": [
+    "sEBlock()",
+    "viewAirdrop()",
+    "allowance(address,address)",
+    "transferOwnership(address)",
+    "aAmt()"
+   ],
+   "ok": true,
+   "solidity": "function sEBlock() public view returns (uint256) {\n    return sEBlock_;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "owner()",
+  "symbol()",
+  "newOwner()"
+ ],
+ "n_functions": 27,
+ "seconds": 67.6,
+ "n_calls": 12
+}

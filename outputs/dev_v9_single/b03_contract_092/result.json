@@ -1,0 +1,164 @@
+{
+ "id": "b03_contract_092",
+ "skeleton": "```solidity\npragma solidity ^0.4.24;\n\ncontract CardGame {\n    uint256 private _items;\n    uint256 private _nextId;\n    mapping (address => uint256[]) private _balancesOfOwner;\n    mapping (uint256 => address) private _ownerOf;\n    mapping (uint256 => address) private _tokenApprovals;\n    mapping (address => uint256) private _approvals;\n    event Transfer(\n        address indexed from,\n        address indexed to,\n        uint256 indexed tokenId\n    );\n    event Approval(\n        address indexed owner,\n        address indexed approved,\n        uint256 indexed tokenId\n    );\n    event ApprovalForAll(\n        address indexed owner,\n        address indexed operator,\n        bool approved\n    );\n    modifier canTransfer(address claimant, uint256 tokenId) {\n\n        require(_canTransfer(claimant, tokenId));\n        _;\n    }\n    function _canTransfer(address claimant, uint256 tokenId) internal view returns(bool) {\n        address owner = ownerOf(tokenId);\n\n        return\n            claimant == owner ||\n            isApprovedFor(owner, claimant) ||\n            isApprovedForAll(owner, claimant);\n    }\n}\n\ncontract Payout {\n    mapping (address => uint256) public pf;\n    mapping (address => uint256) private xPayout;\n    mapping (address => uint256) private lastBlock;\n    mapping (address => uint256) private xLastBlock;\n    mapping (address => uint256) private xAmount;\n    address public opAddr;\n    CardGame private cgc;\n    address private newOpAddr;\n    uint256[8] public cd = [\n        1000000000000000000,\n        1000000000000000000,\n        1000000000000000000,\n        1000000000000000000,\n        1000000000000000000,\n        1000000000000000000,\n        1000000000000000000,\n        1000000000000000000];\n    uint256[8] private cd1 = [\n        1000000000000000000,\n        1000000000000000000,\n        1000000000000000000,\n        1000000000000000000,\n        1000000000000000000,\n        1000000000000000000,\n        1000000000000000000,\n        1000000000000000000];\n    struct Bet {\n        uint256 amount;\n        uint256 blockNumber;\n        uint256 card;\n        uint256 value;\n        uint256 result;\n    }\n    event LogBet (\n        address indexed sender,\n        uint256 amount,\n        uint256 blockNumber,\n        uint256 card,\n        uint256 value,\n        uint256 result\n    );\n    event LogWithdrawal (\n        address indexed sender,\n        uint256 amount\n    );\n    event LogPayout (\n        address indexed sender,\n        uint256 amount\n    );\n    event LogNewOp (\n        address indexed oldOp,\n        address indexed newOp\n    );\n    event LogChangeDivs (\n        uint256[8] divs\n    );\n    event LogChangeWinners (\n        uint256[8] winners\n    );\n    event LogChangeMultisend (\n        uint256 multisend\n    );\n    event LogChangeBase (\n        uint256 base\n    );\n    event LogSpend (\n        address indexed sender,\n        uint256 amount\n    );\n    event LogReceive (\n        address indexed sender,\n        uint256 amount\n    );\n    modifier onlyValidAddress(address target) {\n        assembly { if iszero(extcodesize(target)) { mstore(0, 0); } else { mstore(0, 1) } }\n        require(mload(0), \"target must be a contract\");\n        _;\n    }\n    modifier onlyOp() {\n        require(msg.sender == opAddr, \"only op\");\n        _;\n    }\n    modifier onlyNonZero(uint256 value) {\n        require(value > 0, \"value must be greater than zero\");\n        _;\n    }\n    modifier onlyNonZeroAddress(address addr) {\n        require(addr != address(0), \"addr must be non-zero\");\n        _;\n    }\n    modifier onlyNotSameAddress(address a, address b) {\n        require(a != b, \"addresses cannot be the same\");\n        _;\n    }\n    modifier onlyDifferentValues(uint256 a, uint256 b) {\n        require(a != b, \"values cannot be the same\");\n        _;\n    }\n    modifier onlyFutureBlocks(uint256 blockNum) {\n        require(blockNum > block.number, \"block number must be in the future\");\n        _;\n    }\n    modifier onlyValidCard(uint256 card) {\n        require(card >= 1 && card <= 8, \"card must be between 1 and 8\");\n        _;\n    }\n    modifier onlyValidValue(uint256 value) {\n        require(value >= 1 && value <= 8, \"value must be between 1 and 8\");\n        _;\n    }\n    modifier onlyValidResult(uint256 result) {\n        require(result >= 1 && result <= 8, \"result must be between 1 and 8\");\n        _;\n    }\n    modifier onlyValidBet(Bet memory bet) {\n        require(bet.amount > 0, \"amount must be greater than zero\");\n        require(bet.blockNumber > block.number, \"block number must be in the future\");\n        require(bet.card >= 1 && bet.card <= 8, \"card must be between 1 and 8\");\n        require(bet.value >= 1 && bet.value <= 8, \"value must be between 1 and 8\");\n        require(bet.result >= 1 && bet.result <= 8, \"result must be between 1 and 8\");\n        _;\n    }\n    modifier onlyValidArray(uint2\n",
+ "functions": [
+  {
+   "sig": "cd()",
+   "sigs": [
+    "cd()"
+   ],
+   "ok": true,
+   "solidity": "function cd() external view returns(uint256, uint256, uint256, uint256, uint256, uint256, uint256, uint256) {\n    return _getBalances(msg.sender);\n}\n\nfunction _getBalances(address who) internal view returns(uint256, uint256, uint256, uint256, uint256, uint256, uint256, uint256) {\n    uint256 items = cgc.balanceOf(who);\n    uint256 nextId = _nextId;\n    uint256 itemsO = 0;\n    uint256 nextIdO = 0;\n    uint256 itemsA = 0;\n    uint256 nextIdA = 0;\n    uint256 itemsB = 0;\n    uint256 nextIdB = 0;\n    uint256 itemsC = 0;\n    uint256 nextIdC = 0;\n    for(uint256 i = 0; i < items; i++) {\n        uint256 id = _balancesOfOwner[who][i];\n        address owner = _ownerOf[id];\n        if(owner == opAddr) {\n            itemsO++;\n            nextIdO = max(nextIdO, id);\n        } else if(_tokenApprovals[id] == opAddr) {\n            itemsA++;\n            nextIdA = max(nextIdA, id);\n        } else ifmsg(cgc.isApprovedForAll(owner, opAddr)) {\n            itemsB++;\n            nextIdB = max(nextIdB, id);\n        } else {\n            itemsC++;\n            nextIdC = max(nextIdC, id);\n        }\n    }\n    return (items, nextId, itemsO, nextIdO, itemsA, nextIdA, itemsB, nextIdB, itemsC, nextIdC);\n}\n\nfunction max(uint256 a, uint256 b) private pure returns(uint256) {\n    return a > b ? a : b;\n}\n"
+  },
+  {
+   "sig": "pf(address)",
+   "sigs": [
+    "pf(address)"
+   ],
+   "ok": true,
+   "solidity": "function pf(address player) external view returns(uint256) {\n    uint256 win = cgc.balanceOf(player);\n    uint256 p = 10000;\n    if (win == 0) {\n        p -= lastBlock[player];\n        p *= 10000 / 100;\n    }\n\n    uint256 x = xPayout[player];\n    if (x > 0) {\n        p += ((10000 - x) * p) / 100;\n    }\n\n    return p;\n}\n"
+  },
+  {
+   "sig": "bmc(uint256,uint256,address)",
+   "sigs": [
+    "bmc(uint256,uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "interface TokenReceiver {\n    function tokenFallback(address from, uint256 value, bytes data) external;\n}\n\nfunction bmc(uint256 amount, uint256 blockNum, address target) external payable\n    onlyValidBet(Bet(amount, blockNum, 1, 1, 1))\n    onlyOp\n{\n    require(tx.origin == msg.sender, \"tx origin must equal msg sender\");\n\n    emit LogBet(msg.sender, amount, blockNum, 1, 1, 1);\n\n    uint256 tid = _nextId;\n    _nextId += 1;\n    _items += 1;\n    _balancesOfOwner[target].push(tid);\n    _ownerOf[tid] = target;\n    emit Transfer(address(0), target, tid);\n\n    Bet storage b = _getBet(tid);\n    b.amount = amount;\n    b.blockNumber = blockNum;\n    b.card = 1;\n    b.value = 1;\n    b.result = 1;\n\n    xPayout[target] += amount * 10 ** 18;\n    lastBlock[target] = blockNum;\n    xLastBlock[target] = blockNum;\n    xAmount[target] = amount;\n}\n\nfunction _getBet(uint256 itemId) internal view returns (Bet storage) {\n    return _bets[itemId];\n}\n\nmapping (uint256 => Bet) private _bets;\n"
+  },
+  {
+   "sig": "snpb(uint256)",
+   "sigs": [
+    "snpb(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function snpb(uint256 newBlock) external {\n    require(msg.sender == opAddr);\n    cd[7] = newBlock;\n}\n"
+  },
+  {
+   "sig": "bc(uint256,address)",
+   "sigs": [
+    "bc(uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "interface TokenReceiver {\n    function tokenFallback(address from, uint256 value, bytes data) external;\n}\n\nfunction bc(uint256 amount, address to) public payable {\n    require(to != msg.sender, \"to cannot be sender\");\n\n    require(amount > 0, \"amount must be greater than zero\");\n\n    require(msg.value >= amount, \"msg.value must be >= amount\");\n\n    if (!address(cgc).call.value(msg.value - amount)(abi.encodeWithSignature(\"bc(uint256)\", amount))) {\n        revert();\n    }\n\n    emit LogSpend(msg.sender, amount);\n}\n"
+  },
+  {
+   "sig": "opAddr()",
+   "sigs": [
+    "opAddr()"
+   ],
+   "ok": true,
+   "solidity": "function opAddr() external view returns(address) {\n    return address(cgc);\n}\n"
+  },
+  {
+   "sig": "gcard(uint256,address)",
+   "sigs": [
+    "gcard(uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function gcard(uint256 id, address addr) external view returns(\n    uint256 balance,\n    uint256 token,\n    uint256 owner,\n    uint256 operatorFilter,\n    uint256 filter\n) {\n    balance = _balancesOfOwner[addr].length;\n    token = _balancesOfOwner[addr][id];\n    owner = uint256(_ownerOf[token]);\n    operatorFilter = uint256(_tokenApprovals[token]);\n    filter = _approvals[addr];\n}\n"
+  },
+  {
+   "sig": "sgc(uint256)",
+   "sigs": [
+    "sgc(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function sgc(uint256 nextId) external {\n    require(msg.sender == opAddr);\n    _nextId = nextId;\n}\n"
+  },
+  {
+   "sig": "cd1(address)",
+   "sigs": [
+    "cd1(address)"
+   ],
+   "ok": true,
+   "solidity": "function cd1(address addr) external view returns(uint256, uint256, bool, uint256, uint256, uint256, uint256, uint256, uint256) {\n    return (\n        cgc.balanceOf(addr),\n        cgc.totalSupply(),\n        cgc.exists(cgc.tokenOfOwnerByIndex(addr, 0)),\n        cd[cg()],\n        cd1[cg()],\n        lastBlock[addr],\n        xLastBlock[addr],\n        pf[addr],\n        xPayout[addr],\n        xAmount[addr]\n    );\n}\n"
+  },
+  {
+   "sig": "sdc(address)",
+   "sigs": [
+    "sdc(address)"
+   ],
+   "ok": true,
+   "solidity": "function sdc(address addr) external {\n    require(msg.sender == opAddr);\n    if (addr != address(0)) {\n        opAddr = addr;\n    }\n}\n"
+  },
+  {
+   "sig": "payoutX(address,uint256)",
+   "sigs": [
+    "payoutX(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function payoutX(address payable target, uint256 amount) external onlyOp onlyNonZeroAddress(target) {\n    if (amount > address(this).balance) {\n        target.transfer(address(this).balance);\n    } else {\n        target.transfer(amount);\n    }\n}\n"
+  },
+  {
+   "sig": "sgpc(uint256)",
+   "sigs": [
+    "sgpc(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function sgpc(uint256 newCp) external payable onlyOp {\n    cd1 = [newCp,newCp,newCp,newCp,newCp,newCp,newCp,newCp];\n}\n"
+  },
+  {
+   "sig": "smg(uint256)",
+   "sigs": [
+    "smg(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function smg(uint256 newLimit) external {\n    require(msg.sender == opAddr);\n    _nextId = newLimit;\n}\n"
+  },
+  {
+   "sig": "setOp(address)",
+   "sigs": [
+    "setOp(address)"
+   ],
+   "ok": true,
+   "solidity": "function setOp(address newOp) external {\n    require(msg.sender == opAddr);\n    require(newOp != address(0));\n\n    newOpAddr = newOp;\n}\n"
+  },
+  {
+   "sig": "cg()",
+   "sigs": [
+    "cg()"
+   ],
+   "ok": true,
+   "solidity": "function cg() external {\n    cgc.transferFrom(msg.sender, opAddr, _nextId - 1);\n    cgc.approve(opAddr, _nextId - 1);\n    emit LogReceive(msg.sender, msg.value);\n}\n"
+  },
+  {
+   "sig": "sc(uint256,uint256,uint256,uint256,uint256)",
+   "sigs": [
+    "sc(uint256,uint256,uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function sc(uint256 amount, uint256 blockNum, uint256 card, uint256 value, uint256 result) external payable onlyOp {\n    cgc.sc(amount, blockNum, card, value, result);\n}\n"
+  },
+  {
+   "sig": "acceptOp()",
+   "sigs": [
+    "acceptOp()"
+   ],
+   "ok": true,
+   "solidity": "function acceptOp() external {\n    require(msg.sender == opAddr, \"only op\");\n    require(opAddr != address(0));\n\n    address temp = opAddr;\n    opAddr = newOpAddr;\n    delete newOpAddr;\n}\n"
+  },
+  {
+   "sig": "srb(uint256)",
+   "sigs": [
+    "srb(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function srb(uint256 items) external {\n    require(msg.sender == opAddr);\n    _items = items;\n}\n"
+  },
+  {
+   "sig": "payout(address)",
+   "sigs": [
+    "payout(address)"
+   ],
+   "ok": true,
+   "solidity": "function payout(address target) external onlyOp {\n    transferBalance(address(this).balance, target);\n}\n\nfunction transferBalance(uint256 amount, address target) private onlyOp onlyValidAddress(target) {\n    if (amount > address(this).balance) {\n        target.transfer(address(this).balance);\n    } else {\n        target.transfer(amount);\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()"
+ ],
+ "n_functions": 19,
+ "seconds": 137.6,
+ "n_calls": 20
+}

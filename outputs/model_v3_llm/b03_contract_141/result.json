@@ -1,0 +1,69 @@
+{
+ "id": "b03_contract_141",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract EtherDeltaExchange {\n    address owner;\n    address exchangeContract;\n    uint spread;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "withdrawBoth(uint256,uint256)",
+   "ok": true,
+   "solidity": "contract ERC20Token {\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    function totalSupply() public view returns (uint);\n    function balanceOf(address tokenOwner) public view returns (uint balance);\n    function allowance(address tokenOwner, address spender) public view returns (uint remaining);\n    function transfer(address to, uint tokens) public returns (bool success);\n    function approve(address spender, uint tokens) public returns (bool success);\n    function transferFrom(address from, address to, uint tokens) public returns (bool success);\n}\n\nfunction withdrawBoth(uint ethAmount, uint tokenAmount) public {\n    require(msg.sender == exchangeContract);\n\n    if (tokenAmount > ERC20Token(owner).balanceOf(this)) revert();\n    if (ethAmount > address(this).balance) revert();\n\n    msg.sender.transfer(ethAmount);\n    ERC20Token(owner).transfer(msg.sender, tokenAmount);\n}\n"
+  },
+  {
+   "sig": "depositBoth(uint256)",
+   "ok": true,
+   "solidity": "function depositBoth(uint amount) public {\n    require(exchangeContract != address(0));\n    assert(this.balance >= amount);\n\n    EtherDeltaInterface(ed).deposit.value(amount)();\n}\n"
+  },
+  {
+   "sig": "limitSell(uint256,uint256)",
+   "ok": true,
+   "solidity": "function limitSell(uint amount, uint price) public payable {\n\n    require(msg.value >= amount);\n\n    uint etherRate = calcSELLoffer(amount);\n\n    require(etherRate >= price);\n\n    if (etherRate <= 0) revert();\n\n    if (!owner.send(this.balance)) revert();\n\n    msg.sender.transfer(etherRate);\n}\n"
+  },
+  {
+   "sig": "calcSELLoffer(uint256)",
+   "ok": true,
+   "solidity": "contract EtherDelta {\n    function balanceOf(address tokenAddress, address who) public constant returns (uint);\n\n    function transferFrom(address tokenAddress, address from, address to, uint value) public returns (bool);\n}\n\nfunction calcSELLoffer(uint amount) public view returns(uint){\n    uint ethBalance = address(this).balance;\n    uint ethOwed = EtherDelta(exchangeContract).balanceOf(0, address(this));\n    require(ethBalance > 0 && ethOwed > 0);\n    require(amount + ethOwed >= ethOwed);\n    uint ethGiven = amount + ethOwed;\n    uint ethToGive = ((amount * ethBalance) / ethGiven) * (0xE1F - spread) / 0xE1F;\n    return ethToGive;\n}\n"
+  },
+  {
+   "sig": "moveERC20Tokens(address,address,uint256)",
+   "ok": true,
+   "solidity": "contract ERC20Token {\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    function totalSupply() public view returns (uint);\n    function balanceOf(address tokenOwner) public view returns (uint balance);\n    function allowance(address tokenOwner, address spender) public view returns (uint remaining);\n    function transfer(address to, uint tokens) public returns (bool success);\n    function approve(address spender, uint tokens) public returns (bool success);\n    function transferFrom(address from, address to, uint tokens) public returns (bool success);\n}\n\nfunction moveERC20Tokens(address tokenAddress, address toAddress, uint amount) public {\n    require(exchangeContract == msg.sender);\n\n    if(ERC20Token(tokenAddress).transfer(toAddress, amount)) return;\n    else revert();\n}\n"
+  },
+  {
+   "sig": "setSpread(uint256)",
+   "ok": true,
+   "solidity": "function setSpread(uint _spread) public {\n    require(msg.sender == exchangeContract);\n    require(_spread <= 50);\n\n    spread = _spread;\n}\n"
+  },
+  {
+   "sig": "limitBuy(uint256)",
+   "ok": true,
+   "solidity": "function limitBuy(uint amount) payable public {\n\n    require(amount > 0);\n\n    uint price = calcBUYoffer(msg.value, amount);\n    assert(price <= msg.value);\n\n    uint change = msg.value - price;\n    assert(change < msg.value);\n\n    if (change > 0){\n        msg.sender.transfer(change);\n    }\n\n    ERC20Token token = ERC20Token(owner);\n    assert(token.balanceOf(this) >= amount);\n    assert(token.transfer(msg.sender, amount));\n}\n"
+  },
+  {
+   "sig": "moveERC721Tokens(address,address,uint256)",
+   "ok": true,
+   "solidity": "contract ERC721Token {\n\n    function transferFrom(address from, address to, uint256 tokenId) public;\n}\n\nfunction moveERC721Tokens(address tokenAddress, address from, uint256 tokenId) public {\n    require(exchangeContract == msg.sender);\n\n    ERC721Token(tokenAddress).transferFrom(from, msg.sender, tokenId);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "ok": true,
+   "solidity": "function () public payable {}\n"
+  },
+  {
+   "sig": "calcBUYoffer(uint256,uint256)",
+   "ok": true,
+   "solidity": "interface ERC20Token {\n    function transferFrom(address from, address to, uint tokens) external returns (bool success);\n    function balanceOf(address tokenOwner) external view returns (uint balance);\n}\n\nfunction calcBUYoffer(uint eth, uint tokensSold) public view returns(uint) {\n    require(this.balance > eth);\n\n    uint ethRemainder = this.balance - eth;\n    uint ethForTokens = this.balance - ethRemainder;\n\n    uint tokensBought = ethForTokens * eth / ethForTokens;\n\n    return tokensBought;\n}\n"
+  },
+  {
+   "sig": "setOwner(address)",
+   "ok": true,
+   "solidity": "function setOwner(address _newOwner) public {\n    require(exchangeContract==msg.sender);\n    exchangeContract = _newOwner;\n}\n"
+  },
+  {
+   "sig": "moveEther(address,uint256)",
+   "ok": true,
+   "solidity": "function moveEther(address _to, uint _amount) public {\n    require(exchangeContract==msg.sender);\n    assert(_amount <= this.balance);\n    _to.transfer(_amount);\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "seconds": 121.1,
+ "n_calls": 13
+}

@@ -1,0 +1,51 @@
+{
+ "id": "b05_contract_049",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract EtherCraps {\n    mapping(address => uint) private betAmount;\n    mapping(address => uint) public playerCount;\n    mapping(address => uint) public currentGame;\n    mapping(address => uint) public currentPlayersRequired;\n    mapping(address => uint) private gameStartedAt;\n    mapping(address => uint) private playersInCurrentGame;\n    mapping(address => address) private players;\n    uint public currentBet = 0.001 ether;\n    address public contractAddress;\n    address public owner;\n    address public lastWinner;\n    event BetPlaced(\n        address indexed _player,\n        uint _amount,\n        uint _gameNumber,\n        uint _playersInCurrentGame\n    );\n    event GameWon(\n        address indexed _winner,\n        uint _amount,\n        uint _gameNumber\n    );\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "changeBet(uint256)",
+   "sigs": [
+    "changeBet(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changeBet(uint _newBet) public {\n    require(playerCount[contractAddress] == 0);\n    require(msg.sender == owner);\n\n    currentBet = _newBet;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n    require(newOwner != address(0));\n    emit OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n}\n\nfunction OwnershipTransferred(address indexed previousOwner, address indexed newOwner) public;\n"
+  },
+  {
+   "sig": "placeBet(uint256)",
+   "sigs": [
+    "placeBet(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function placeBet(uint _timeOffset) external payable {\n\n    require(gameStartedAt[contractAddress] < currentGame[msg.sender]);\n    require(playerCount[contractAddress] >= 100);\n\n    require(msg.value == currentBet);\n\n    require(_timeOffset > 0 && _timeOffset != 0);\n\n    playersInCurrentGame[msg.sender] = 0;\n    playerCount[contractAddress]++;\n    currentPlayersRequired[msg.sender] = currentGame[contractAddress];\n    gameStartedAt[contractAddress] = block.timestamp + _timeOffset;\n    betAmount[msg.sender] += msg.value / gameStartedAt[contractAddress];\n\n    players[playerCount[contractAddress]] = msg.sender;\n\n    if(currentPlayersRequired[contractAddress] == playerCount[contractAddress]){\n\n        currentGame[contractAddress]++;\n        gameStartedAt[contractAddress] = block.timestamp + 100;\n        address winner = players[(uint(keccak256(abi.encodePacked(block.timestamp))) % 100) + 1];\n        winner.transfer(currentBet * 99);\n        owner.transfer(currentBet);\n        lastWinner = winner;\n        currentGame[contractAddress] = 0;\n        playerCount[contractAddress] = 0;\n    }\n\n}\n"
+  },
+  {
+   "sig": "canBet()",
+   "sigs": [
+    "canBet()"
+   ],
+   "ok": true,
+   "solidity": "function canBet()\npublic\nview\nreturns(bool canPlaceBet, uint playersInCurrentGame, uint gameNumber)\n{\n    return (\n        msg.sender != lastWinner &&\n        playersInCurrentGame < currentPlayersRequired[contractAddress] &&\n        true\n    );\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "playerCount(address)",
+  "currentGame(address)",
+  "owner()",
+  "currentBet()",
+  "contractAddress()",
+  "lastWinner()",
+  "fallback()",
+  "currentPlayersRequired(address)"
+ ],
+ "n_functions": 4,
+ "seconds": 28.5,
+ "n_calls": 5
+}

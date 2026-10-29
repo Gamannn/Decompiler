@@ -1,0 +1,58 @@
+{
+ "id": "b04_contract_164",
+ "skeleton": "pragma solidity ^0.6.0;\n\nlibrary SafeMath {\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        require(c >= a, \"SafeMath: addition overflow\");\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        return sub(a, b, \"SafeMath: subtraction overflow\");\n    }\n\n    function sub(uint256 a, uint256 b, string memory errorMessage) internal pure returns (uint256) {\n        require(b <= a, errorMessage);\n        uint256 c = a - b;\n\n        return c;\n    }\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        if (a == 0) {\n            return 0;\n        }\n\n        uint256 c = a * b;\n        require(c / a == b, \"SafeMath: multiplication overflow\");\n\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n        return div(a, b, \"SafeMath: division by zero\");\n    }\n\n    function div(uint256 a, uint256 b, string memory errorMessage) internal pure returns (uint256) {\n\n        require(b > 0, errorMessage);\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function mod(uint256 a, uint256 b) internal pure returns (uint256) {\n        return mod(a, b, \"SafeMath: modulo by zero\");\n    }\n\n    function mod(uint256 a, uint256 b, string memory errorMessage) internal pure returns (uint256) {\n        require(b != 0, errorMessage);\n        return a % b;\n    }\n}\n\ncontract Randomness {\n    using SafeMath for uint256;\n    address payable public mne;\n    address payable public rng;\n    uint256 public percentWin = 80;\n    uint256 public mnefee = 10;\n    uint256 public ethfee = 10;\n    uint256 public totalSentToStakeHolders;\n    uint256 public totalPaidOut;\n    uint256 public ticketsSold;\n    uint256 public systemNumber;\n    address payable public owner;\n    uint256 public maxNumber;\n    uint256 public previousEndPeriod;\n    address[] public winner;\n    uint256[] public winnerTickets;\n    uint256[] public winnerETHAmount;\n    uint256[] public winnerTimestamp;\n    address[] public lost;\n    uint256[] public lostTickets;\n    uint256[] public lostTimestamp;\n    event TransferFundsOutEvent(\n      address indexed _to,\n      uint256 _amount\n    );\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "updateFees(uint256,uint256,uint256)+transferFundsOut()",
+   "sigs": [
+    "updateFees(uint256,uint256,uint256)",
+    "transferFundsOut()"
+   ],
+   "ok": true,
+   "solidity": "function updateFees(uint256 _percentWin, uint256 _mnefee, uint256 _ethfee) public onlyOwner{\n  percentWin = _percentWin;\n  mnefee = _mnefee;\n  ethfee = _ethfee;\n}\n"
+  },
+  {
+   "sig": "BuyTickets(address,uint256[])",
+   "sigs": [
+    "BuyTickets(address,uint256[])"
+   ],
+   "ok": true,
+   "solidity": "interface IRandomness {\n  function getWinner(uint256 _endPeriod) external view returns (uint256);\n  function getTickets(uint256 _winner) external view returns (uint256);\n  function getETHAmount(uint256 _winner) external view returns (uint256);\n  function getTimestamp(uint256 _winner) external view returns (uint256);\n}\n\nfunction BuyTickets(address payable _player, uint256[] memory _tickets) public payable returns (uint256){\n  require(_tickets.length > 0);\n  require(_tickets.length <= maxNumber);\n\n  IRandomness random = IRandomness(mne);\n\n  uint256 endPeriod = block.timestamp.add(1 days).add(1 hours).sub(1 seconds);\n\n  if(previousEndPeriod < endPeriod){\n\n    address payable newRNG = address(new RNG());\n    rng = newRNG;\n  }\n\n  uint256 amountOfEth = msg.value.mul(percentWin).div(100);\n\n  if(random.getTickets(winner[0]) > 0){\n\n    uint256 winningPrize = random.getETHAmount(winner[0]);\n    uint256 winningTickets = random.getTickets(winner[0]);\n\n    emit WinnerFoundEvent(winner[0], winningTickets, winningPrize, _player, \"You WON!\");\n    uint256 prizeForStakeholders = winningPrize.sub(amountOfEth);\n    _player.transfer(prizeForStakeholders);\n    totalPaidOut += winningPrize;\n    winnerTickets.push(winningTickets);\n    winnerETHAmount.push(winningPrize);\n    winnerTimestamp[winner.length] = block.timestamp;\n    totalSentToStakeHolders += prizeForStakeholders;\n  }else{\n\n    uint256 losingTickets = random.getTickets(lost[0]);\n    emit LoserFoundEvent(lost[0], losingTickets, _player, \"You LOSE!\");\n    totalPaidOut += amountOfEth;\n    lostTickets.push(losingTickets);\n    lostTimestamp[lost.length] = block.timestamp;\n  }\n\n  ticketsSold += _tickets.length;\n  totalPaidOut += msg.value.mul(mnefee).div(100);\n  totalSentToStakeHolders += msg.value.mul(ethfee).div(100);\n\n  return amountOfEth;\n}\n"
+  },
+  {
+   "sig": "updateMNEContract(address)+updateSystemNumber(uint256)+updateMaxNumber(uint256)+stakeHoldersfee()",
+   "sigs": [
+    "updateMNEContract(address)",
+    "updateSystemNumber(uint256)",
+    "updateMaxNumber(uint256)",
+    "stakeHoldersfee()"
+   ],
+   "ok": true,
+   "solidity": "function updateMNEContract(address _mne) public onlyOwner{\n  mne = address(uint160(_mne));\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "totalPaidOut()",
+  "winner(uint256)",
+  "percentWin()",
+  "maxNumber()",
+  "lostTickets(uint256)",
+  "mnefee()",
+  "lost(uint256)",
+  "owner()",
+  "ticketsSold()",
+  "winnerETHAmount(uint256)",
+  "systemNumber()",
+  "lostTimestamp(uint256)",
+  "winnerTimestamp(uint256)",
+  "mne()",
+  "totalSentToStakeHolders()",
+  "ethfee()",
+  "rng()",
+  "winnerTickets(uint256)",
+  "previousEndPeriod()"
+ ],
+ "n_functions": 7,
+ "seconds": 54.3,
+ "n_calls": 4
+}

@@ -1,0 +1,48 @@
+{
+ "id": "b02_contract_172",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC20 is ERC20Basic {\n    function allowance(address owner, address spender) public view returns (uint256);\n    function transferFrom(address from, address to, uint256 value) public returns (bool);\n    function approve(address spender, uint256 value) public returns (bool);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract ERC20Basic {\n    function totalSupply() public view returns (uint256);\n    function balanceOf(address who) public view returns (uint256);\n    function transfer(address to, uint256 value) public returns (bool);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract DekzTokenSale {\n    using SafeMath for uint256;\n    ERC20 public token;\n    uint256 public startTime;\n    uint256 public endTime;\n    address public wallet;\n    uint256 public rate;\n    uint256 public weiRaised;\n    address public owner;\n    string[] public leaveMessage;\n    event TokenPurchase(\n        address indexed purchaser,\n        address indexed beneficiary,\n        uint256 value,\n        uint256 amount\n    );\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "getMessageCount()+changeDekzAddress(address)+takeAllTheMoney(address)",
+   "sigs": [
+    "getMessageCount()",
+    "changeDekzAddress(address)",
+    "takeAllTheMoney(address)"
+   ],
+   "ok": true,
+   "solidity": "function getMessageCount() public constant returns (uint256){\n    return leaveMessage.length;\n}\n\nfunction changeDekzAddress(address newWallet) public onlyOwner returns(bool success){\n    wallet = newWallet;\n    return true;\n}\n\nfunction takeAllTheMoney(address _to) public onlyOwner returns(bool success){\n    require(hasEnded());\n    _to.transfer(this.balance);\n\n    uint256 finalTokens = weiRaised.mul(1000000000000000000);\n    token.transfer(_to, finalTokens);\n    emit TokenPurchase(msg.sender, _to, 0, finalTokens);\n    return true;\n}\n"
+  },
+  {
+   "sig": "getMessage(uint256)",
+   "sigs": [
+    "getMessage(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getMessage(uint256 index) public view returns (string){\n    require(index<=leaveMessage.length-1);\n    return leaveMessage[index];\n}\n"
+  },
+  {
+   "sig": "buyTokens(address)+hasEnded()+transferOwnership(address)+fallback()",
+   "sigs": [
+    "buyTokens(address)",
+    "hasEnded()",
+    "transferOwnership(address)",
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function buyTokens(address beneficiary) public payable {\n    require(beneficiary != address(0));\n    require(validPurchase());\n\n    uint256 weiAmount = msg.value;\n\n    uint256 tokens = weiAmount.mul(rate);\n\n    weiRaised = weiRaised.add(weiAmount);\n\n    token.transfer(beneficiary, tokens);\n    emit TokenPurchase(\n        msg.sender,\n        beneficiary,\n        weiAmount,\n        tokens\n    );\n\n    forwardFunds();\n}\n\nfunction validPurchase() internal view returns (bool) {\n    bool withinPeriod = now >= startTime && now <= endTime;\n    bool nonZeroPurchase = msg.value != 0;\n    return withinPeriod && nonZeroPurchase;\n}\n\nfunction forwardFunds() internal {\n    wallet.transfer(msg.value);\n}\n\nfunction hasEnded() public view returns (bool) {\n    return now > endTime;\n}\n\nfunction transferOwnership(address newOwner) public onlyOwner {\n  require(newOwner != address(0));\n  OwnershipTransferred(owner, newOwner);\n  owner = newOwner;\n}\n\nfunction () external payable {\n    buyTokens(msg.sender);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "endTime()",
+  "weiRaised()",
+  "leaveMessage(string)",
+  "wallet()",
+  "startTime()",
+  "owner()",
+  "token()",
+  "rate()"
+ ],
+ "n_functions": 8,
+ "seconds": 37.6,
+ "n_calls": 4
+}

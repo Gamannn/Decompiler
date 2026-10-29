@@ -1,0 +1,38 @@
+{
+ "id": "b04_contract_167",
+ "skeleton": "pragma solidity ^0.4.20;\n\ncontract EtherHellFaucetGame {\n    address private admin;\n    uint public currentBetLimit = 0.001 ether;\n    uint public currentDifficulty = 10**18;\n    address constant private _winningNumberHash =\n    0x0000000000000000000000000000000000000000000000000000000000000001;\n    address public winnersPot;\n    mapping (address => uint) pendingWithdrawals;\n    mapping (address => bool) public hasPlayerWagered;\n    bool openToPublic;\n    uint lastPlayedBlock;\n    event BetPlaced(\n        address indexed player,\n        uint difficulty,\n        uint betSize\n    );\n    event PlayerWon(\n        address indexed player,\n        uint winnings\n    );\n    modifier onlyAdmin()\n    {\n        require(msg.sender == admin);\n        _;\n    }\n    modifier isOpenToPublic()\n    {\n        require(openToPublic);\n        _;\n    }\n    modifier isUnderEthBalanceLimit()\n    {\n        require(msg.value >= currentBetLimit);\n        _;\n    }\n    modifier isUnderDifficultyLimit()\n    {\n        require(currentDifficulty > msg.data.length);\n        _;\n    }\n    modifier isNotAContract()\n    {\n        require(tx.origin == msg.sender);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "ethBalance()+wager()+play()+AdjustBetAmounts(uint256)+transferAnyERC20Token(address,address,uint256)",
+   "sigs": [
+    "ethBalance()",
+    "wager()",
+    "play()",
+    "AdjustBetAmounts(uint256)",
+    "transferAnyERC20Token(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction ethBalance()\npublic\nview\nreturns (uint)\n{\n    return this.balance;\n}\n\nfunction wager()\nisOpenToPublic\nisNotAContract\nisUnderEthBalanceLimit\npayable\npublic\n{\n\n    hasPlayerWagered[msg.sender] = block.number;\n    pendingWithdrawals[msg.sender] = msg.value;\n    BetPlaced(msg.sender, currentDifficulty, msg.value);\n}\n\nfunction play()\nisOpenToPublic\nisNotAContract\npayable\npublic\n{\n\n    require(hasPlayerWagered[msg.sender] != 0);\n\n    require(pendingWithdrawals[msg.sender] != 0);\n\n    require(block.number >= hasPlayerWagered[msg.sender]);\n\n    uint winningNumber = uint(keccak256(_winningNumberHash, block.blockhash(lastPlayedBlock)));\n\n    if(winningNumber % 2 == 0)\n    {\n        pendingWithdrawals[winnersPot] += pendingWithdrawals[msg.sender];\n        delete pendingWithdrawals[msg.sender];\n\n        PlayerWon(winnersPot, pendingWithdrawals[winnersPot]);\n    }\n    else\n    {\n        pendingWithdrawals[msg.sender] *= 2;\n        PlayerWon(msg.sender, pendingWithdrawals[msg.sender]);\n    }\n\n    delete hasPlayerWagered[msg.sender];\n    lastPlayedBlock = block.number;\n}\n\nfunction AdjustBetAmounts(uint newEtherAmount)\nonlyAdmin\npublic\n{\n    currentBetLimit = newEtherAmount;\n    emit BetAmountAdjusted(currentBetLimit);\n}\n\nfunction emit BetAmountAdjusted(uint newEtherAmount);\n"
+  },
+  {
+   "sig": "donate()+fallback()+AdjustDifficulty(uint256)+OpenToThePublic()",
+   "sigs": [
+    "donate()",
+    "fallback()",
+    "AdjustDifficulty(uint256)",
+    "OpenToThePublic()"
+   ],
+   "ok": true,
+   "solidity": "function donate()\nisOpenToPublic()\npayable\npublic\n{\n    deposit();\n}\n\nfunction deposit()\nprivate\nisNotAContract()\npayable\n{\n    admin.call.value(msg.value)();\n    pendingWithdrawals[admin] += msg.value;\n\n    emit Donated(msg.value, admin);\n}\n\nfunction () payable\nexternal\n{\n\n}\n\nfunction AdjustDifficulty(uint _newDifficulty)\nonlyAdmin()\npublic\n{\n    currentDifficulty = _newDifficulty;\n\n    emit DifficultyAdjusted(currentDifficulty);\n}\n\nfunction OpenToThePublic()\nonlyAdmin()\npublic\n{\n    openToPublic = true;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "currentDifficulty()",
+  "winnersPot()",
+  "currentBetLimit()",
+  "hasPlayerWagered(address)"
+ ],
+ "n_functions": 9,
+ "seconds": 37.2,
+ "n_calls": 3
+}

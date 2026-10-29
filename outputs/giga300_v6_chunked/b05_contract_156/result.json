@@ -1,0 +1,29 @@
+{
+ "id": "b05_contract_156",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract DepositContract {\n    mapping (address => uint256) public showDeposit;\n    mapping (address => uint256) public showLastChange;\n    uint256 percent = 1;\n    address ownerAddress = 0x0000000000000000000000000000000000000000;\n    address developerAddress = 0x0000000000000000000000000000000000000000;\n    address supportAddress = 0x0000000000000000000000000000000000000000;\n    event DepositEvent(address indexed sender, uint256 value);\n    event WithdrawalEvent(address indexed sender, uint256 value);\n    modifier isHuman() {\n        address _addr = msg.sender;\n        uint256 _codeLength;\n\n        assembly {_codeLength := extcodesize(_addr)}\n        require(_codeLength == 0, \"sorry humans only\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "showUnpayedPercent(address)",
+   "sigs": [
+    "showUnpayedPercent(address)"
+   ],
+   "ok": true,
+   "solidity": "function showUnpayedPercent(address _sender) public view returns(uint256){\n    uint256 blocksCount = block.number - showLastChange[_sender];\n    return ((showDeposit[_sender] * getPercent(_sender)) / 1 ether) * blocksCount / 1 weeks;\n}\n\nfunction getPercent(address _sender) internal view returns(uint256){\n    if(showDeposit[_sender] >= 1 ether && showDeposit[_sender] <= 5 ether) {\n        return 500;\n    } else if(showDeposit[_sender] > 5 ether && showDeposit[_sender] <= 10 ether) {\n        return 750;\n    } else if(showDeposit[_sender] > 10 ether && showDeposit[_sender] <= 20 ether) {\n        return 1000;\n    } else if(showDeposit[_sender] > 20 ether && showDeposit[_sender] <= 50 ether) {\n        return 1500;\n    } else if(showDeposit[_sender] > 50 ether) {\n        return 300;\n    }\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {\n    address _sender = msg.sender;\n    uint256 _value = msg.value;\n\n    require((_value >= percent && !_value.isZero()) , \"Min Amount for investing is 0.01 Ether.\");\n\n    uint256 _ownerAmount = _value / 10;\n    uint256 _developerAmount = _value / 100;\n    uint256 _supportAmount = _value / 100;\n\n    ownerAddress.transfer(_ownerAmount);\n    developerAddress.transfer(_developerAmount);\n    supportAddress.transfer(_supportAmount);\n\n    if(showDeposit[_sender] != 0){\n        uint256 _percent = showUnpayedPercent(_sender);\n        uint256 _unpaid = showDeposit[_sender] * _percent / 10000 * (block.number - showLastChange[_sender]) / 5900;\n        _sender.transfer(_unpaid);\n        emit WithdrawalEvent(_sender, _unpaid);\n    }\n\n    showLastChange[_sender] = block.number;\n    showDeposit[_sender] += _value;\n\n    if (_value > 0) {\n        emit DepositEvent(_sender, _value);\n    }\n}\n\nfunction isZero(uint256 _number) internal pure returns(bool) {\n    return _number == 0;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "showLastChange(address)",
+  "showDeposit(address)"
+ ],
+ "n_functions": 2,
+ "seconds": 33.9,
+ "n_calls": 3
+}

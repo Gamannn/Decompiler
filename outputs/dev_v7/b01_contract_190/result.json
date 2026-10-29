@@ -1,0 +1,61 @@
+{
+ "id": "b01_contract_190",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract OnUpToken {\n    using SafeMath for uint256;\n    string constant public name = \"OnUp TOKEN\";\n    string constant public symbol = \"OnUp\";\n    uint8 constant public decimals = 6;\n    uint256 public price = 1000000000000000000;\n    uint256 public totalSupply = 0;\n    mapping(address => mapping(address => uint256)) public allowance;\n    mapping(address => uint256) public balanceOf;\n    address constant internal _owner = 0x0000000000000000000000000000000000000000;\n    address constant internal _referrer = 0x0000000000000000000000000000000000000000;\n    address constant internal _prev = 0x0000000000000000000000000000000000000000;\n    address constant internal _sum = 0x0000000000000000000000000000000000000000;\n    address constant internal _price = 0x0000000000000000000000000000000000000000;\n    address constant internal _amount = 0x0000000000000000000000000000000000000000;\n    mapping(address => address) public referrerOf;\n    mapping(address => address) public prevOf;\n    mapping(address => uint256) public summOf;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(\n        address indexed owner,\n        address indexed spender,\n        uint256 value\n    );\n    modifier onlyOwner() {\n        require(msg.sender == _owner);\n        _;\n    }\n    modifier onlyReferrer() {\n        require(msg.sender == _referrer);\n        _;\n    }\n    modifier onlyPrev() {\n        require(msg.sender == _prev);\n        _;\n    }\n    modifier onlySumm() {\n        require(msg.sender == _sum);\n        _;\n    }\n    modifier onlyPrice() {\n        require(msg.sender == _price);\n        _;\n    }\n    modifier onlyAmount() {\n        require(msg.sender == _amount);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address spender, uint256 value) external {\n    allowance[msg.sender][spender] = value;\n    emit Approval(msg.sender, spender, value);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) external returns (bool success) {\n    require(_to != address(0));\n    require(balanceOf[_from] >= _value);\n    require(allowance[_from][msg.sender] >= _value);\n\n    if (_to != address(this)) {\n        require(referrerOf[_to] != address(0));\n\n        if (msg.sender == _owner) {\n            require(_value < 1000000);\n        } else {\n            require(balanceOf[_to] + _value >= balanceOf[_to]);\n        }\n\n        balanceOf[_from] -= _value;\n        balanceOf[_to] += _value;\n        allowance[_from][msg.sender] -= _value;\n        emit Transfer(_from, _to, _value);\n    } else {\n        require(_value < balanceOf[_from]);\n\n        uint256 amount = _value.mul(price);\n        require(amount <= address(this).balance);\n\n        if (totalSupply == _value) {\n            totalSupply = 0;\n            price = address(this).balance.div(totalSupply);\n            price = price.mul(101).div(100);\n            totalSupply = 0;\n            price = 0;\n        }\n\n        balanceOf[_from] -= _value;\n        totalSupply -= _value;\n        price = address(this).balance.div(totalSupply);\n        amount = price.mul(_value);\n        totalSupply = totalSupply.add(amount);\n        price = price.sub(amount.div(totalSupply));\n\n        emit Transfer(_from, _to, _value);\n        allowance[_from][msg.sender] -= _value;\n    }\n\n    if (totalSupply == _value) {\n        totalSupply = 0;\n        price = address(this).balance.div(totalSupply);\n        price = price.mul(101).div(100);\n        totalSupply = 0;\n        price = 0;\n    }\n\n    _to.transfer(amount);\n    _from.transfer(address(this).balance - amount);\n    return true;\n}\n"
+  },
+  {
+   "sig": "owner()",
+   "sigs": [
+    "owner()"
+   ],
+   "ok": true,
+   "solidity": "function owner() external view returns (address) {\n    return _owner;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) external returns (bool success) {\n    require(msg.data.length >= (2 * 32) + 4);\n\n    require(balanceOf[msg.sender] >= _value);\n\n    if (_to != address(this)) {\n        if (msg.sender == _referrer) {\n            require(_value < 100000000000000000);\n        } else {\n            require(referrerOf[_to] != address(0));\n        }\n\n        balanceOf[msg.sender] -= _value;\n        balanceOf[_to] += _value;\n\n        emit Transfer(msg.sender, _to, _value);\n    } else {\n        require(msg.sender == _referrer);\n\n        balanceOf[msg.sender] -= _value;\n\n        uint256 amount = _value.mul(price);\n        require(amount <= address(this).balance);\n\n        if (totalSupply > _value) {\n            uint256 newTotalSupply = totalSupply.sub(_value);\n            uint256 newPrice = price.mul(newTotalSupply).div(totalSupply);\n            totalSupply = newTotalSupply;\n            price = newPrice;\n        }\n\n        if (totalSupply == _value) {\n            price = address(this).balance.div(totalSupply);\n            price = price.mul(95).div(100);\n            totalSupply = 0;\n            price = 0;\n        }\n\n        emit Transfer(msg.sender, _to, _value);\n\n        msg.sender.transfer(amount);\n    }\n\n    if (totalSupply == 0) {\n        referrerOf[_to] = msg.sender;\n        prevOf[msg.sender] = _to;\n        summOf[msg.sender] += balanceOf[msg.sender];\n    }\n\n    msg.sender.transfer(amount);\n    return true;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    require(msg.value >= 0.001 ether);\n    require(msg.value <= 10 ether);\n\n    require(!isContract(msg.sender));\n\n    if (msg.sender != _referrer) {\n        _owner = _owner;\n        _referrer = _referrer;\n        _prev = _prev;\n        _sum = _sum;\n        _price = _price;\n        _amount = _amount;\n    } else {\n        if (msg.sender != _owner && msg.sender != _amount) {\n            reset();\n        }\n    }\n\n    if (msg.sender == _owner || msg.sender == _amount) {\n        createTokens(1000000000000000000);\n    } else {\n        createTokens(msg.value);\n    }\n}\n\nfunction isContract(address addr) internal view returns (bool) {\n    uint size;\n\n    assembly { size := extcodesize(addr) }\n    return size > 0;\n}\n\nfunction reset() internal {\n    _owner = _owner;\n    _referrer = _referrer;\n    _prev = _prev;\n    _sum = _sum;\n    _price = _price;\n    _amount = _amount;\n}\n\nfunction createTokens(uint256 _value) internal {\n    uint256 tokens = _value.mul(price).div(100);\n    totalSupply += tokens;\n    price = totalSupply.div(_value);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "balanceOf(address)",
+  "symbol()",
+  "price()",
+  "referrerOf(address)",
+  "summOf(address)",
+  "allowance(address,address)",
+  "prevOf(address)"
+ ],
+ "n_functions": 5,
+ "seconds": 76.6,
+ "n_calls": 6
+}

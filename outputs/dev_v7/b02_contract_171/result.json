@@ -1,0 +1,133 @@
+{
+ "id": "b02_contract_171",
+ "skeleton": "pragma solidity ^0.5.11;\n\nlibrary SafeMath {\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        require(c >= a);\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        require(b <= a);\n        c = a - b;\n    }\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        require(c / a == b);\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        require(b > 0);\n        c = a / b;\n    }\n\n}\n\ncontract PEG {\n    using SafeMath for uint256;\n    address public owner;\n    address public newOwner;\n    string public symbol;\n    string public  name;\n    uint8 public decimals;\n    uint _totalSupply;\n    uint256 public totalSupply;\n    uint256 public getPEG;\n    uint256 public getOraclePriceETH_USD;\n    uint256 public getNextPriceAdjustmentTime;\n    uint256[2] public getPoolBalances;\n    mapping(address => uint) balances;\n    mapping(address => mapping(address => uint)) allowed;\n    address private etherAddress = 0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;\n    event Transfer(address indexed from, address indexed to, uint tokens);\n    event Approval(address indexed tokenOwner, address indexed spender, uint tokens);\n    event OwnershipTransferred(address indexed _from, address indexed _to);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    getPeg();\n}\n\nfunction getPeg() private returns (uint256 pegValue) {\n    uint256 ethBalance = address(this).balance;\n    uint256 pegInEth = msg.value.mul(10**18).div(ethBalance);\n\n    balances[address(this)] = balances[address(this)].sub(pegInEth);\n    balances[msg.sender] = balances[msg.sender].add(pegInEth);\n\n    emit PegMinted(msg.sender, pegInEth);\n    emit Transfer(address(this), msg.sender, pegInEth);\n\n    if(now < getNextPriceAdjustmentTime.add(getPEG)){\n        updatePeg();\n    }\n    return pegInEth;\n}\n\nfunction updatePeg() private {\n    (uint price, uint timestamp,) = oracle.getLatestPrice();\n\n    uint256 pegChange = ((price.sub(getOraclePriceETH_USD)).mul(totalSupply)).div(10**18);\n    getPEG = price;\n    getNextPriceAdjustmentTime = timestamp;\n\n    balances[owner] = balances[owner].add(pegChange);\n    balances[address(this)] = balances[address(this)].sub(pegChange);\n\n    emit PegUpdated(price, pegChange);\n}\n\nfunction PegMinted(address indexed account, uint256 amount) public;\n\nfunction PegUpdated(uint256 price, uint256 change) public;\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address spender, uint tokens) public returns (bool success) {\n    allowed[msg.sender][spender] = tokens;\n    emit Approval(msg.sender, spender, tokens);\n    return true;\n}\n"
+  },
+  {
+   "sig": "dumpContractCode()",
+   "sigs": [
+    "dumpContractCode()"
+   ],
+   "ok": true,
+   "solidity": "function dumpContractCode() external view returns(bytes memory){\n    return assembly {\n      let size := extcodesize(address(this))\n\n      let ptr := mload(0x40)\n      extcodecopy(address(this), ptr, 0, size)\n\n      mstore(ptr, size)\n      mstore(add(ptr, 0x20), returndatasize())\n\n      let result := mload(add(ptr, 0x40))\n\n      switch iszero(result)\n      case 1 {\n          mstore(0x40, add(ptr, add(size, 0x40)))\n          mstore(ptr, size)\n          mstore(add(ptr, 0x20), mload(add(ptr, size)))\n      }\n      case 0 {\n          mstore(0x40, add(ptr, add(size, 0x40)))\n          mstore(ptr, size)\n          mstore(add(ptr, 0x20), mload(add(ptr, size)))\n      }\n      default { revert(0, 0) }\n      return(ptr, add(size, 0x40))\n    }\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address from, address to, uint tokens) public returns (bool success) {\n    require(to != address(0) && to != address(this));\n    balances[from] = balances[from].sub(tokens);\n    allowed[from][msg.sender] = allowed[from][msg.sender].sub(tokens);\n    balances[to] = balances[to].add(tokens);\n    emit Transfer(from, to, tokens);\n    return true;\n}\n"
+  },
+  {
+   "sig": "burn(uint256)",
+   "sigs": [
+    "burn(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burn(uint256 _value) public returns (bool success) {\n    _totalSupply = _totalSupply.sub(_value);\n    balances[msg.sender] = balances[msg.sender].sub(_value);\n    emit Burn(msg.sender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address tokenOwner) public view returns (uint balance) {\n    return balances[tokenOwner];\n}\n"
+  },
+  {
+   "sig": "acceptOwnership()",
+   "sigs": [
+    "acceptOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function acceptOwnership() public {\n    require(msg.sender == newOwner);\n    emit OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n    newOwner = address(0);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address to, uint tokens) public returns (bool success) {\n    require(to != address(0));\n    if (to == address(this)) {\n        mint(tokens);\n    } else {\n        balances[msg.sender] = balances[msg.sender].sub(tokens);\n        balances[to] = balances[to].add(tokens);\n        emit Transfer(msg.sender, to, tokens);\n    }\n    return true;\n}\n\nfunction mint(uint256 amount) private {\n    uint256 mintAmount = amount.mul(getPEG).mul(10**decimals).div(10000000000);\n    balances[this] = balances[this].add(mintAmount);\n    balances[msg.sender] = balances[msg.sender].sub(amount);\n\n    emit Mint(msg.sender, amount);\n    emit Transfer(msg.sender, this, amount);\n\n    msg.sender.transfer(mintAmount);\n\n    if (now < getNextPriceAdjustmentTime.add(getPEG)) {\n        adjustPrice();\n    }\n}\n\nfunction adjustPrice() private {\n    uint256 ethBalance = address(this).balance;\n    uint256 pegBalance = balances[this];\n    uint256 price = ethBalance.mul(10**decimals).div(pegBalance);\n\n    uint256 adjustment = price.sub(getPEG);\n    uint256 nextPrice = price;\n\n    if (price > getPEG) {\n        nextPrice = price.sub(price.div(20));\n    } else if (price < getPEG) {\n        nextPrice = price.add(price.div(20));\n    }\n\n    getNextPriceAdjustmentTime = now + 1 days;\n\n    getPEG = nextPrice;\n\n    emit PriceAdjusted(now, price, adjustment, nextPrice);\n}\n"
+  },
+  {
+   "sig": "inflateEtherPool()",
+   "sigs": [
+    "inflateEtherPool()"
+   ],
+   "ok": true,
+   "solidity": "function inflateEtherPool() public view returns(bool success) {\n    return true;\n}\n"
+  },
+  {
+   "sig": "approveAndCall(address,uint256,bytes)",
+   "sigs": [
+    "approveAndCall(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "contract ApproveAndCallFallBack {\n    function receiveApproval(address from, uint256 tokens, address token, bytes memory data) public;\n}\n\nfunction approveAndCall(address spender, uint tokens, bytes memory data) public returns (bool success) {\n    allowed[msg.sender][spender] = tokens;\n    emit Approval(msg.sender, spender, tokens);\n    ApproveAndCallFallBack(spender).receiveApproval(msg.sender, tokens, address(this), data);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferAnyERC20Token(address,uint256)",
+   "sigs": [
+    "transferAnyERC20Token(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferAnyERC20Token(address tokenAddress, uint tokens) public onlyOwner returns (bool success) {\n    require(tokenAddress != address(this));\n    return ERC20Interface(tokenAddress).transfer(owner, tokens);\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address tokenOwner, address spender) public view returns (uint remaining) {\n    return allowed[tokenOwner][spender];\n}\n"
+  },
+  {
+   "sig": "getEther(uint256)",
+   "sigs": [
+    "getEther(uint256)"
+   ],
+   "ok": true,
+   "solidity": "```solidity\nfunction getEther(uint256 _amount) public returns (bool success, uint256 amountReceived){\n    amountReceived = (_amount.mul(getPEG)).div(10**18);\n    uint256 weiAmount = address(this).balance.mul(amountReceived).div(10**18);\n    balances[msg.sender] = balances[msg.sender].add(_amount);\n    balances[address(this)] = balances[address(this)].sub(_amount);\n    emit Transfer(msg.sender, address(this), _amount);\n    emit Transfer(address(this), msg.sender, _amount);\n\n    msg.sender.transfer(weiAmount);\n    if(now < getNextPriceAdjustmentTime.add(1 hours)){\n        updatePrice();\n    }\n    return(true, amountReceived);\n}\n\nfunction updatePrice() private{\n    uint256 priceChange = getPriceChange();\n    uint256 newPEG = getPEG.add(priceChange);\n    uint256 newOraclePriceETH_USD = getOraclePriceETH_USD.sub(priceChange);\n    getPEG = newPEG;\n    getOraclePriceETH_USD = newOraclePriceETH_USD;\n    getNextPriceAdjustmentTime = getNextPriceAdjustmentTime.add(1 days);\n    emit PriceUpdate(newPEG, newOraclePriceETH_USD);\n}\n\nfunction getPriceChange() private view returns (uint256 priceChange){\n    uint256 currentPrice = getOraclePriceETH_USD;\n    uint256 pegPrice = getPEG;\n    uint256 priceDifference = currentPrice.sub(pegPrice);\n    uint256 priceChange_ = priceDifference.div(10);\n    if(currentPrice > pegPrice){\n        priceChange = priceChange_.mul(100).div(90);\n    }else{\n        priceChange = priceChange_.mul(100).div(110);\n    }\n    return(priceChange);\n}\n\nfunction getPriceChange() private view returns (uint256 priceChange){\n    uint256 currentPrice = getOraclePriceETH_USD;\n    uint256 pegPrice = getPEG;\n    uint256 priceDifference = currentPrice.sub(pegPrice);\n    uint256 priceChange_ = priceDifference.div(10);\n    if(currentPrice > pegPrice){\n        priceChange = priceChange_.mul(100).div(90);\n    }else{\n        priceChange = priceChange_.mul(100).div(110);\n    }\n    return(priceChange);\n}\n\nfunction getPriceChange() private view returns (uint256 priceChange){\n    uint256 currentPrice = getOraclePriceETH_USD;\n    uint256 pegPrice = getPEG;\n    uint256 priceDifference = currentPrice.sub(pegPrice);\n    uint256 priceChange_ = priceDifference.div(10);\n    if(currentPrice > pegPrice){\n        priceChange = priceChange_.mul(100).div(90);\n    }else{\n        priceChange = priceChange_.mul(100).div(110);\n    }\n    return(priceChange);\n}\n\nfunction getPriceChange() private view returns (uint256 priceChange){\n    uint256 currentPrice = getOraclePriceETH_USD;\n    uint256 pegPrice = getPEG;\n    uint256 priceDifference = currentPrice.sub(pegPrice);\n    uint256 priceChange_ = priceDifference.div(10);\n    if(currentPrice > pegPrice){\n        priceChange = priceChange_.mul(100).div(90);\n    }else{\n        priceChange = priceChange_.mul(100).div(110);\n    }\n    return(priceChange);\n}\n\nfunction getPriceChange() private view returns (uint256 priceChange){\n    uint256 currentPrice = getOraclePriceETH_USD;\n    uint256 pegPrice = getPEG;\n    uint256 priceDifference = currentPrice.sub(pegPrice);\n    uint256 priceChange_ = priceDifference.div(10);\n    if(currentPrice > pegPrice){\n        priceChange = priceChange_.mul(100).div(90);\n    }else{\n        priceChange = priceChange_.mul(100).div(110);\n    }\n    return(priceChange);\n}\n\nfunction getPriceChange() private view returns (uint256 priceChange){\n    uint256 currentPrice = getOraclePriceETH_USD;\n    uint256 pegPrice = getPEG;\n    uint256 priceDifference = currentPrice.sub(pegPrice);\n    uint256 priceChange_ = priceDifference.div(10);\n    if(currentPrice > pegPrice){\n        priceChange = priceChange_.mul(100).div(90);\n    }else{\n        priceChange = priceChange_.mul(10\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address _newOwner) public onlyOwner {\n    newOwner = _newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "getPEG()",
+  "totalSupply()",
+  "getOraclePriceETH_USD()",
+  "decimals()",
+  "getNextPriceAdjustmentTime()",
+  "getPoolBalances()",
+  "owner()",
+  "symbol()",
+  "newOwner()"
+ ],
+ "n_functions": 14,
+ "seconds": 112.3,
+ "n_calls": 15
+}

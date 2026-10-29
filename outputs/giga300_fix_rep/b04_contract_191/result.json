@@ -1,0 +1,124 @@
+{
+ "id": "b04_contract_191",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract CrowdSale {\n    address contrOwner;\n    address contrAddress;\n    address owner;\n    address contrToken;\n    uint fundingGoal;\n    uint fundingReceived;\n    uint startDate;\n    uint endDate;\n    mapping(address => uint) public balanceOf;\n    bool endOfRewards;\n    event GoalReached(address recipient, uint totalAmountRaised);\n    event FundTransfer(address backer, uint amount, bool isContribution);\n    modifier onlyOwner()\n    {\n        require(msg.sender == contrOwner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "viewMyContribution(bool)",
+   "sigs": [
+    "viewMyContribution(bool)"
+   ],
+   "ok": true,
+   "solidity": "function viewMyContribution(bool includeEndOfRewards)\npublic constant returns (uint)\n{\n    if(includeEndOfRewards && endOfRewards)\n    {\n        return balanceOf[msg.sender];\n    }\n}\n"
+  },
+  {
+   "sig": "checkGoalReached()",
+   "sigs": [
+    "checkGoalReached()"
+   ],
+   "ok": true,
+   "solidity": "function checkGoalReached ()\npublic\n{\n    if (now >= startDate && endOfRewards == true && fundingReceived < fundingGoal)\n    {\n        endOfRewards = false;\n        GoalReached(contrOwner, fundingReceived);\n        endOfRewards = true;\n    }\n\n    else if (fundingReceived >= fundingGoal)\n    {\n        endOfRewards = false;\n    }\n}\n"
+  },
+  {
+   "sig": "endOfRewards(bool)",
+   "sigs": [
+    "endOfRewards(bool)"
+   ],
+   "ok": true,
+   "solidity": "function endOfRewards(bool _endOfRewards) external\nonlyOwner\n{\n    endOfRewards = _endOfRewards;\n}\n"
+  },
+  {
+   "sig": "setFundingGoal(uint256,bool)",
+   "sigs": [
+    "setFundingGoal(uint256,bool)"
+   ],
+   "ok": true,
+   "solidity": "function setFundingGoal(uint fundingGoalInWeis, bool reset) public onlyOwner returns (bool success)\n{\n    if((endOfRewards && !reset) || (!endOfRewards && reset))\n    {\n        fundingGoal = fundingGoalInWeis * 1 ether;\n        endOfRewards = true;\n        return true;\n    }\n\n    return false;\n}\n"
+  },
+  {
+   "sig": "viewAllControls(bool)",
+   "sigs": [
+    "viewAllControls(bool)"
+   ],
+   "ok": true,
+   "solidity": "function viewAllControls(bool returnValues)\npublic\npayable\nreturns (bool endOfRewards_, bool endOfRewardsConfirmed_, bool fundingGoalReached_, bool fundingGoalReachedConfirmed_)\n{\n    require(msg.sender == contrAddress);\n\n    if(returnValues)\n    {\n        return(endOfRewards, endOfRewards, fundingGoal >= fundingReceived, fundingGoal <= fundingReceived);\n    }\n}\n"
+  },
+  {
+   "sig": "setContrAddr(address,address)",
+   "sigs": [
+    "setContrAddr(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function setContrAddr(address contrAdrs, address tokenAdrs) public onlyOwner returns (bool success)\n{\n    contrAddress = contrAdrs;\n    contrToken = tokenAdrs;\n    return true;\n}\n"
+  },
+  {
+   "sig": "unlockFundrBal(bool)",
+   "sigs": [
+    "unlockFundrBal(bool)"
+   ],
+   "ok": true,
+   "solidity": "function unlockFundrBal(bool unlock)\npublic\nreturns (bool success)\n{\n    require(msg.sender == contrAddress);\n\n    if(unlock && now >= endDate)\n    {\n        endOfRewards = true;\n        return true;\n    }\n\n    return false;\n}\n"
+  },
+  {
+   "sig": "withdrawFund(uint256,bool)",
+   "sigs": [
+    "withdrawFund(uint256,bool)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawFund(uint _amount, bool _isForOwner)\npublic\nreturns (bool success)\n{\n    require(msg.sender == contrAddress);\n\n    if(endOfRewards && (msg.sender == contrOwner || msg.sender == contrAddress))\n    {\n        if(_isForOwner)\n            _amount = sub(fundingReceived, fundingGoal);\n        else\n            _amount = sub(this.balance, _amount);\n\n        require(this.balance >= _amount);\n\n        fundingReceived = add(fundingReceived, _amount);\n        require(super.transferOr(contrOwner));\n        return true;\n    }\n\n    return false;\n}\n\nfunction sub(uint a, uint b) internal pure returns (uint)\n{\n    assert(b <= a);\n    return a - b;\n}\n\nfunction add(uint a, uint b) internal pure returns (uint)\n{\n    uint c = a + b;\n    assert(c>=a && c>=b);\n    return c;\n}\n"
+  },
+  {
+   "sig": "transferOr(address)",
+   "sigs": [
+    "transferOr(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOr(address newContrAddress) external\n{\n    require(msg.sender == contrAddress);\n    contrAddress = newContrAddress;\n}\n"
+  },
+  {
+   "sig": "startOrHoldCrowdSale(bool,bool,bool,uint256,bool)",
+   "sigs": [
+    "startOrHoldCrowdSale(bool,bool,bool,uint256,bool)"
+   ],
+   "ok": true,
+   "solidity": "function startOrHoldCrowdSale(bool holdSale, bool setStartDate, bool setEndDate, uint durationDays, bool resetFunding)\npublic\nonlyOwner\nreturns (bool success)\n{\n    if(setEndDate)\n    {\n        endDate = now + (durationDays * 1 minutes);\n    }\n\n    if(setStartDate)\n    {\n        endOfRewards = false;\n        fundingReceived = 0;\n        startDate = 0;\n    }\n\n    if(resetFunding)\n    {\n        fundingReceived = 0;\n        startDate = 0;\n        endDate = 0;\n    }\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "endOfRewardsConfirmed(bool)",
+   "sigs": [
+    "endOfRewardsConfirmed(bool)"
+   ],
+   "ok": true,
+   "solidity": "function endOfRewardsConfirmed(bool confirmed)\npublic\nonlyOwner\n{\n    if(endOfRewards && !confirmed)\n    {\n        selfdestruct(contrAddress);\n    }\n}\n"
+  },
+  {
+   "sig": "viewCrowdSaleLive(bool,bool)",
+   "sigs": [
+    "viewCrowdSaleLive(bool,bool)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction viewCrowdSaleLive(bool showDetails, bool showContributions)\npublic constant returns (bool goalReached, uint fundingRate, uint remainingTime, uint tokenPrice,\nuint fundingGoal, uint fundingReceived, uint startDate)\n{\nif(showDetails && !endOfRewards)\n{\n    fundingRate = SafeMath.div((now-startDate)*100,30);\n    if(fundingRate>100){fundingRate=100;}\n}\nelse if(showDetails && endOfRewards)\n{\n    fundingRate = 0;\n}\n\nif(!showDetails)\n{\n    return (false,0,0,0,fundingGoal,fundingReceived,startDate);\n}\nelse if(showContributions)\n{\n    return (false,fundingRate,remainingTime,tokenPrice,fundingGoal,fundingReceived,startDate);\n}\nelse\n{\n    return (false,fundingRate,remainingTime,0,0,0,0);\n}\n}\n"
+  },
+  {
+   "sig": "safeWithdrawal()",
+   "sigs": [
+    "safeWithdrawal()"
+   ],
+   "ok": true,
+   "solidity": "function safeWithdrawal() public\n{\n    if(now >= startDate && (!endOfRewards || (endOfRewards && contrAddress != msg.sender)))\n    {\n        uint amount = balanceOf[msg.sender];\n        balanceOf[msg.sender] = 0;\n        if(amount > 0)\n        {\n            require(this.balance >= amount);\n            msg.sender.transfer(amount);\n            FundTransfer(msg.sender, amount, false);\n            fundingReceived = safeAdd(fundingReceived, amount);\n        }\n    }\n}\n\nfunction safeAdd(uint a, uint b) internal pure returns (uint c)\n{\n    c = a + b;\n    assert(c >= a);\n    return c;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable external\n{\n    if ((msg.sender == contrAddress) && (endOfRewards == false || endOfRewards == true))\n    {\n        return;\n    }\n\n    contrToken.call.value(0)(abi.encodeWithSignature(\"buyTokens(address,uint)\", msg.sender, msg.value));\n    uint tokenBought = sub_(msg.value, contrToken.call.value(0)(abi.encodeWithSignature(\"getBonus(uint)\", msg.value)));\n\n    require(balanceOf[msg.sender] <= tokenBought);\n\n    balanceOf[msg.sender] = add_(balanceOf[msg.sender], tokenBought);\n    fundingReceived = add_(fundingReceived, tokenBought);\n\n    FundTransfer(msg.sender, tokenBought, true);\n}\n\nfunction sub_(uint a, uint b) internal pure returns (uint)\n{\n    assert(b <= a);\n    return a - b;\n}\n\nfunction add_(uint a, uint b) internal pure returns (uint)\n{\n    uint c = a + b;\n    assert(c >= a);\n    return c;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "balanceOf(address)"
+ ],
+ "n_functions": 14,
+ "seconds": 88.5,
+ "n_calls": 15
+}

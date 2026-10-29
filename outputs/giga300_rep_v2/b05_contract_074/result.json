@@ -1,0 +1,90 @@
+{
+ "id": "b05_contract_074",
+ "skeleton": "```solidity\npragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract BancorNetwork {\n    using SafeMath for uint256;\n    address private _owner;\n    mapping (address => bool) private _operators;\n    mapping (address => bool) private _trustedContracts;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    event OperatorshipTransferred(address indexed previousOperator, address indexed newOperator);\n    modifier onlyOwner() {\n        require(msg.sender == _owner);\n        _;\n    }\n    modifier onlyOperatorOrSelf() {\n        require(msg.sender == _owner || _operators[msg.sender]);\n        _;\n    }\n    modifier onlyTrustedContractOrSelf() {\n        require(msg.sender == _owner || _trustedContracts[msg.sender]);\n        _;\n    }\n    constructor () public {\n        _owner = msg.sender;\n        emit OwnershipTransferred(address(0), _owner);\n    }\n    function transferOwnership(address newOwner) external onlyOwner {\n        require(newOwner != address(0));\n        emit OwnershipTransferred(_owner, newOwner);\n        _owner = newOwner;\n    }\n    function setOperator(address operator, bool enabled) external onlyOwner {\n        _operators[operator] = enabled;\n        emit OperatorshipTransferred(operator, enabled ? msg.sender : address(0));\n    }\n    function isOperator(address operator) external view returns (bool) {\n        return _operators[operator];\n    }\n    function setTrustedContract(address trustedContract, bool enabled) external onlyOwner {\n        _trustedContracts[trustedContract] = enabled;\n    }\n    function isTrustedContract(address trustedContract) external view returns (bool) {\n        return _trustedContracts[trustedContract];\n    }\n}\n\ncontract BancorExchange {\n    using SafeMath for uint256;\n    address private _owner;\n    mapping (address => bool) private _operators;\n    mapping (address => bool) private _trustedContracts;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    event OperatorshipTransferred(address indexed previousOperator, address indexed newOperator);\n    modifier onlyOwner() {\n        require(msg.sender == _owner);\n        _;\n    }\n    modifier onlyOperatorOrSelf() {\n        require(msg.sender == _owner || _operators[msg.sender]);\n        _;\n    }\n    modifier onlyTrustedContractOrSelf() {\n        require(msg.sender == _owner || _trustedContracts[msg.sender]);\n        _;\n    }\n    constructor () public {\n        _owner = msg.sender;\n        emit OwnershipTransferred(address(0), _owner);\n    }\n    function transferOwnership(address newOwner) external onlyOwner {\n        require(newOwner != address(0));\n        emit OwnershipTransferred(_owner, newOwner);\n        _owner = newOwner;\n    }\n    function setOperator(address operator, bool enabled) external onlyOwner {\n        _operators[operator] = enabled;\n        emit OperatorshipTransferred(operator, enabled ? msg.sender : address(0));\n    }\n    function isOperator(address operator) external view returns (bool) {\n        return _operators[operator];\n    }\n    function setTrustedContract(address trustedContract, bool enabled) external onlyOwner {\n        _trustedContracts[trustedContract] = enabled;\n    }\n    function isTrustedContract(address trustedContract) external view returns (bool) {\n        return _trustedContracts[trustedContract];\n    }\n}\n\ncontract DAI {\n    string public constant name     = \"DAI\";\n    string public constant symbol   = \"DAI\";\n    uint8  public constant decimals = 18;\n    uint256 public totalSupply;\n    mapping (address => uint256) balances;\n    mapping (address => mapping (address => uint256)) allowed;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event Mint(address indexed account, uint256 amount);\n    event Burn(address indexed account, uint256 amount);\n    constructor() public {\n        totalSupply = 0;\n    }\n    function balanceOf(address who) public view returns (uint256) {\n        return balances[who];\n    }\n    function allowance(address owner, address spender) public view returns (uint256) {\n        return allowed[owner][spender];\n    }\n    function transfer(address to, uint256 value) public returns (bool) {\n        require(to != address(0));\n        require(value <= balances[msg.sender]);\n\n        balances[msg.sender] = balances[msg.sender].sub(value);\n        balances[to] = balances[to].add(value);\n\n        emit Transfer(msg.sender, to, value);\n        return true;\n    }\n    function approve(address spender, uint256 value) public returns (bool) {\n        require(spender != address(0));\n        allowed[msg.sender][spender] = value;\n        emit Approval(msg.sender, spender, value);\n        return true;\n    }\n    function transferFrom(address from, address to, uint256 value) public returns (bool) {\n        require(to != address(0));\n        require(value <= balances[from]);\n        require(value <= allowed[from][msg.sender]);\n\n        balances[from] = balances[from].sub(value);\n        balances[to] = balances[to].add(value);\n        allowed[from][msg.sender] = allowed[from][msg.sender].sub(value);\n        emit Transfer(from, to, value);\n        return true;\n    }\n    function mint(address account, uint256 amount) public returns (bool) {\n        require(account != address(0));\n        totalSupply = totalSupply.add(amount);\n        balances[account] = balances[account].add(amount);\n        emit Mint(account, amount);\n        return true;\n    }\n    function burn(uint256 amount) public returns (bool) {\n        require(amount <= balances[msg.sender]);\n        totalSupply = totalSupply.sub(amount);\n        balances[msg.sender] = balances[msg.sender].sub(amount);\n        emit Burn(msg.sender, amount);\n        return true;\n    }\n}\n\ncontract DAIToken is DAI {\n    constructor() public {\n        totalSupply = 100000000000000000000000000;\n        balances[msg.sender] = totalSupply;\n    }\n}\n\ncontract BancorEtherToken is BancorNetwork {\n   \n",
+ "functions": [
+  {
+   "sig": "daiBntTokenAddress()",
+   "sigs": [
+    "daiBntTokenAddress()"
+   ],
+   "ok": true,
+   "solidity": "function daiBntTokenAddress() public view returns (address) {\n    return daiBntToken;\n}\n"
+  },
+  {
+   "sig": "getRateFromBancor(address,address,uint256)",
+   "sigs": [
+    "getRateFromBancor(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract BancorNetworkForTest is BancorNetwork {\n    constructor () public {\n        _owner = msg.sender;\n        emit OwnershipTransferred(address(0), _owner);\n    }\n}\n\nfunction getRateFromBancor(address _network, address _token, uint256 _amount) public view returns (uint256, uint256) {\n    return BancorNetworkForTest(_network).getPurchaseCost(_token, _amount);\n}\n"
+  },
+  {
+   "sig": "getRateFromKyber(address,address,uint256)",
+   "sigs": [
+    "getRateFromKyber(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface KyberNetworkProxy {\n    function getExpectedRate(\n        address src,\n        address dest,\n        uint256 amount\n    ) public view returns (\n        uint256 expectedRate,\n        uint256 slippageRate\n    );\n}\n\nfunction getRateFromKyber(address _src, address _dest, uint256 _amount) public view returns (uint256, uint256) {\n    return KyberNetworkProxy(KYBER_ETHER_ADDRESS).getExpectedRate(_src, _dest, _amount);\n}\n"
+  },
+  {
+   "sig": "daiTokenAddress()",
+   "sigs": [
+    "daiTokenAddress()"
+   ],
+   "ok": true,
+   "solidity": "function daiTokenAddress() public view returns (address) {\n    return address(daiToken);\n}\n"
+  },
+  {
+   "sig": "BANCOR_ETHER_ADDRESS()",
+   "sigs": [
+    "BANCOR_ETHER_ADDRESS()"
+   ],
+   "ok": true,
+   "solidity": "function BANCOR_ETHER_ADDRESS() public pure returns (address) {\n    return 0xC0829421C1D260BD3CB3E0F06CFe2D52Db2Ce315;\n}\n"
+  },
+  {
+   "sig": "bancorConverter()",
+   "sigs": [
+    "bancorConverter()"
+   ],
+   "ok": true,
+   "solidity": "function bancorConverter() public view returns (BancorExchange) {\n    return BancorExchange(_operators[address(0)]);\n}\n"
+  },
+  {
+   "sig": "bntTokenAddress()",
+   "sigs": [
+    "bntTokenAddress()"
+   ],
+   "ok": true,
+   "solidity": "function bntTokenAddress() public view returns (address) {\n    return bntToken;\n}\n"
+  },
+  {
+   "sig": "kyberNetworkProxy()",
+   "sigs": [
+    "kyberNetworkProxy()"
+   ],
+   "ok": true,
+   "solidity": "function kyberNetworkProxy() public view returns (BancorNetwork) {\n    return BancorNetwork(_owner);\n}\n"
+  },
+  {
+   "sig": "KYBER_ETHER_ADDRESS()",
+   "sigs": [
+    "KYBER_ETHER_ADDRESS()"
+   ],
+   "ok": true,
+   "solidity": "function KYBER_ETHER_ADDRESS() public pure returns (address) {\n    return 0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "```solidity\ncontract BancorNetworkConnector {\n    function network() public view returns (BancorNetwork) {}\n    function connectorFor(address token) public view returns (address) {}\n    function connectorBalanceFor(address token) public view returns (uint256) {}\n    function connectorTokens() public view returns (address[]) {}\n    function targetBalanceFor(address token) public view returns (uint256) {}\n    function targetValueFor(address token) public view returns (uint256) {}\n    function quoteBuy(address token, uint256 amount) public view returns (uint256) {}\n    function quoteSell(address token, uint256 amount) public view returns (uint256) {}\n    function buy(address token, uint256 amount) public payable returns (uint256) {}\n    function sell(address token, uint256 amount) public returns (uint256) {}\n}\n\ncontract BancorExchangeConnector {\n    function exchange() public view returns (BancorExchange) {}\n    function buy(address token, uint256 amount) public payable returns (uint256) {}\n    function sell(address token, uint256 amount) public returns (uint256) {}\n}\n\ncontract KyberNetworkProxy {\n    function getExpectedRate(address src, address dest, uint256 amount) public view returns(uint256 expectedRate, uint256 slippageRate);\n    function trade(address src, uint256 amt, address dest, address user, bytes memory hint) public payable returns(bool success);\n}\n\ncontract ERC20 {\n    function totalSupply() public view returns (uint256);\n    function balanceOf(address owner) public view returns (uint256);\n    function allowance(address owner, address spender) public view returns (uint256);\n    function transfer(address to, uint256 value) public returns (bool);\n    function approve(address spender, uint256 value) public returns (bool);\n    function transferFrom(address from, address to, uint256 value) public returns (bool);\n}\n\ninterface BancorNetworkInterface {\n    function quotePath(address[] path, uint256 amount) external view returns(uint256);\n    function quote(address source, address target, uint256 amount) external view returns(uint256);\n    function quoteWithFees(address source, address target, uint256 amount) external view returns(uint256);\n    function quoteWithFeesAndGasPrice(address source, address target, uint256 amount, uint256 gasPrice) external view returns(uint256);\n    function swap(address[] path, uint256 amount, uint256 minReturn, address wallet) external payable returns(uint256);\n    function swapWithFees(address[] path, uint256 amount, uint256 minReturn, address wallet) external payable returns(uint256);\n    function swapWithFeesAndGasPrice(address[] path, uint256 amount, uint256 minReturn, address wallet, uint256 fees, uint256 gasPrice) external payable returns(uint256);\n}\n\ninterface BancorExchangeInterface {\n    function getPath(address source, address target) external view returns(address[]);\n    function quote(address source, address target, uint256 amount) external view returns(uint256);\n    function quoteWithFees(address source, address target, uint256 amount) external view returns(uint256);\n    function quoteWithFeesAndGasPrice(address source, address target, uint256 amount, uint256 gasPrice) external view returns(uint256);\n    function swap(address source, address target, uint256 amount, uint256 minReturn, address wallet) external payable returns(uint256);\n    function swapWithFees(address source, address target, uint256 amount, uint256 minReturn, address wallet) external payable returns(uint256);\n    function swapWithFeesAndGasPrice(address source, address target, uint256 amount, uint256 minReturn, address wallet, uint256 fees, uint256 gasPrice) external payable returns(uint256);\n}\n\ncontract DAIToBNTBridge {\n    using SafeMath for uint256;\n    BancorNetworkInterface private _network;\n    BancorExchangeInterface private _exchange;\n    KyberNetworkProxy private _kyber;\n    DAIToken private _dai;\n    DAIToken private _daiBnt;\n    address private _bnt;\n    address private _ether;\n    event Buy(\n        address indexed buyer,\n        uint256 ethPaid,\n        uint256 daiReceived,\n        uint256 bntReceived,\n        uint256 fee,\n        address kyber,\n        address bancorNetwork\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 10,
+ "seconds": 132.4,
+ "n_calls": 11
+}

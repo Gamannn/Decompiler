@@ -1,0 +1,147 @@
+{
+ "id": "b01_contract_090",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Token is owned, StandardToken {\n\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n\n    function Token(string _name, string _symbol, uint8 _decimals) public {\n        name = _name;\n        symbol = _symbol;\n        decimals = _decimals;\n    }\n\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n        require(_to != address(0));\n        require(_value > 0 && balances[_from] >= _value);\n\n        balances[_from] = balances[_from].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        Transfer(_from, _to, _value);\n        return true;\n    }\n\n    function transfer(address _to, uint256 _value) public returns (bool success) {\n        require(_to != address(0));\n        require(_value > 0 && balances[msg.sender] >= _value);\n\n        balances[msg.sender] = balances[msg.sender].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        Transfer(msg.sender, _to, _value);\n        return true;\n    }\n\n    function approve(address _spender, uint256 _value) public returns (bool success) {\n        allowed[msg.sender][_spender] = _value;\n        Approval(msg.sender, _spender, _value);\n        return true;\n    }\n\n    function allowance(address _owner, address _spender) public constant returns (uint256 remaining) {\n        return allowed[_owner][_spender];\n    }\n}\n\ncontract StandardToken is owned, BasicToken {\n\n    mapping (address => mapping (address => uint256)) allowed;\n\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n        require(_to != address(0));\n        require(_value > 0 && balances[_from] >= _value);\n\n        balances[_from] = balances[_from].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n        Transfer(_from, _to, _value);\n        return true;\n    }\n\n    function approve(address _spender, uint256 _value) public returns (bool success) {\n        allowed[msg.sender][_spender] = _value;\n        Approval(msg.sender, _spender, _value);\n        return true;\n    }\n\n    function allowance(address _owner, address _spender) public constant returns (uint256 remaining) {\n        return allowed[_owner][_spender];\n    }\n\n    function increaseApproval (address _spender, uint _addedValue)\n    public\n    returns (bool success) {\n        allowed[msg.sender][_spender] = allowed[msg.sender][_spender].add(_addedValue);\n        Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n        return true;\n    }\n\n    function decreaseApproval (address _spender, uint _subtractedValue)\n    public\n    returns (bool success) {\n        uint oldValue = allowed[msg.sender][_spender];\n        if (_subtractedValue > oldValue) {\n            allowed[msg.sender][_spender] = 0;\n        } else {\n            allowed[msg.sender][_spender] = oldValue.sub(_subtractedValue);\n        }\n        Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n        return true;\n    }\n\n}\n\ncontract owned {\n    address public owner;\n\n    function owned() public {\n        owner = msg.sender;\n    }\n\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n\n    function transferOwnership(address newOwner) onlyOwner public {\n        require(newOwner != address(0));\n        owner = newOwner;\n    }\n}\n\ncontract BasicToken is owned, ERC20Basic {\n\n    using SafeMath for uint256;\n\n    mapping(address => uint256) balances;\n\n    uint256 totalSupply_;\n\n    function totalSupply() public view returns (uint256) {\n        return totalSupply_;\n    }\n\n    function transfer(address _to, uint256 _value) public returns (bool) {\n        require(_to != address(0));\n        require(_value > 0 && balances[msg.sender] >= _value);\n\n        balances[msg.sender] = balances[msg.sender].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        Transfer(msg.sender, _to, _value);\n        return true;\n    }\n\n    function balanceOf(address _owner) public view returns (uint256 balance) {\n        return balances[_owner];\n    }\n\n}\n\ncontract ERC20Basic {\n    uint256 public totalSupply;\n    function balanceOf(address who) public view returns (uint256);\n    function transfer(address to, uint256 value) public returns (bool);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract Crowdsale {\n    using SafeMath for uint;\n    address public beneficiary;\n    uint public fundingGoal;\n    uint public fundingCap;\n    uint public minContribution;\n    bool public fundingGoalReached = false;\n    bool public fundingCapReached = false;\n    bool public saleClosed = false;\n    uint public startTime;\n    uint public endTime;\n    address public owner;\n    uint public amountRaised;\n    uint public refundAmount;\n    uint public rate;\n    Token public tokenReward;\n    mapping(address => uint256) public balanceOf;\n    mapping(address => uint256) public contributions;\n    event GoalReached(address recipient, uint totalAmountRaised);\n    event FundTransfer(address backer, uint amount, bool isContribution);\n    modifier afterStart() {\n        require(now >= startTime);\n        _;\n    }\n    modifier beforeEnd() {\n        require(now < endTime);\n        _;\n    }\n    modifier afterEnd() {\n        require(now >= endTime);\n        _;\n    }\n    modifier whenNotPaused() {\n      require(!paused);\n      _;\n    }\n    modifier whenPaused() {\n      require(paused);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable afterStart beforeEnd whenNotPaused public {\n    require(amountRaised < fundingCap);\n    require(balanceOf[msg.sender] < minContribution);\n\n    uint amount = msg.value;\n    require(amount >= minContribution);\n\n    balanceOf[msg.sender] = balanceOf[msg.sender].add(amount);\n    amountRaised = amountRaised.add(amount);\n    uint tokens = amount.mul(rate);\n    bool successful = tokenReward.transferFrom(owner, msg.sender, tokens);\n    if (successful) {\n        FundTransfer(msg.sender, amount, true);\n        contributions[msg.sender] = contributions[msg.sender].add(amount);\n        checkFundingGoal();\n        checkFundingCap();\n    } else {\n        revert();\n    }\n}\n\nfunction checkFundingGoal() internal {\n    if (!fundingGoalReached && amountRaised >= fundingGoal) {\n        fundingGoalReached = true;\n        GoalReached(beneficiary, amountRaised);\n    }\n}\n\nfunction checkFundingCap() internal {\n    if (!fundingCapReached && amountRaised >= fundingCap) {\n        fundingCapReached = true;\n        saleClosed = true;\n        GoalReached(beneficiary, amountRaised);\n    }\n}\n"
+  },
+  {
+   "sig": "terminate()",
+   "sigs": [
+    "terminate()"
+   ],
+   "ok": true,
+   "solidity": "function terminate() external onlyOwner {\n    fundingCapReached = true;\n    tokenReward.terminate();\n}\n"
+  },
+  {
+   "sig": "ownerUnlockFund()",
+   "sigs": [
+    "ownerUnlockFund()"
+   ],
+   "ok": true,
+   "solidity": "function ownerUnlockFund() public afterEnd onlyOwner {\n    fundingCapReached = false;\n}\n"
+  },
+  {
+   "sig": "ownerAllocateTokens(address,uint256,uint256)",
+   "sigs": [
+    "ownerAllocateTokens(address,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function ownerAllocateTokens(address _beneficiary, uint _amount, uint _rate) public onlyOwner {\n    require(!saleClosed);\n    saleClosed = true;\n    require(tokenReward.allocateTokens(_beneficiary, _amount, _rate));\n\n    balanceOf[_beneficiary] = balanceOf[_beneficiary].add(_amount);\n    amountRaised = amountRaised.add(_amount);\n    FundTransfer(_beneficiary, _amount, true);\n\n    checkFundingState();\n    checkFundingCapState();\n\n    saleClosed = false;\n}\n\nfunction checkFundingState() internal {\n    if (!fundingGoalReached) {\n        if (amountRaised >= fundingGoal) {\n            fundingGoalReached = true;\n            GoalReached(owner, amountRaised);\n        }\n    }\n}\n\nfunction checkFundingCapState() internal {\n    if (!fundingCapReached) {\n        if (amountRaised >= fundingCap) {\n            fundingCapReached = true;\n            saleClosed = true;\n            GoalReached(owner, amountRaised);\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "changeEndTime(uint256)",
+   "sigs": [
+    "changeEndTime(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changeEndTime(uint _endTime) public {\n    require(msg.sender == owner);\n    endTime = _endTime;\n}\n"
+  },
+  {
+   "sig": "setRate(uint256)",
+   "sigs": [
+    "setRate(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setRate(uint _rate) public onlyOwner {\n    require(_rate >= 1 && _rate <= 300000);\n    rate = _rate;\n}\n"
+  },
+  {
+   "sig": "unpause()",
+   "sigs": [
+    "unpause()"
+   ],
+   "ok": true,
+   "solidity": "function unpause() onlyOwner whenPaused public {\n    saleClosed = false;\n    super.unpause();\n}\n"
+  },
+  {
+   "sig": "paused()",
+   "sigs": [
+    "paused()"
+   ],
+   "ok": true,
+   "solidity": "function paused() public view returns (bool currentlyPaused) {\n    return paused;\n}\n"
+  },
+  {
+   "sig": "ownerSafeWithdrawal()",
+   "sigs": [
+    "ownerSafeWithdrawal()"
+   ],
+   "ok": true,
+   "solidity": "function ownerSafeWithdrawal() public onlyOwner whenFundingGoalNotReached whenFinalized {\n    uint amount = address(this).balance;\n    beneficiary.transfer(amount);\n    FundTransfer(beneficiary, amount, false);\n    finalized = false;\n}\n\nmodifier whenFundingGoalNotReached() {\n    require(!fundingGoalReached);\n    _;\n}\n"
+  },
+  {
+   "sig": "pause()",
+   "sigs": [
+    "pause()"
+   ],
+   "ok": true,
+   "solidity": "function pause() onlyOwner whenNotPaused public {\n    paused = true;\n    PausableBase.pause();\n}\n"
+  },
+  {
+   "sig": "changeStartTime(uint256)",
+   "sigs": [
+    "changeStartTime(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changeStartTime(uint _startTime) public {\n    require(msg.sender == owner);\n    startTime = _startTime;\n}\n"
+  },
+  {
+   "sig": "currentTime()",
+   "sigs": [
+    "currentTime()"
+   ],
+   "ok": true,
+   "solidity": "function currentTime() public view returns (uint _currentTime) {\n    return now;\n}\n"
+  },
+  {
+   "sig": "LOW_RANGE_RATE()",
+   "sigs": [
+    "LOW_RANGE_RATE()"
+   ],
+   "ok": true,
+   "solidity": "function LOW_RANGE_RATE() public pure returns (uint) {\n    return 1;\n}\n"
+  },
+  {
+   "sig": "HIGH_RANGE_RATE()",
+   "sigs": [
+    "HIGH_RANGE_RATE()"
+   ],
+   "ok": true,
+   "solidity": "function HIGH_RANGE_RATE() public pure returns (uint) {\n    return 3000000;\n}\n"
+  },
+  {
+   "sig": "safeWithdrawal()",
+   "sigs": [
+    "safeWithdrawal()"
+   ],
+   "ok": true,
+   "solidity": "function safeWithdrawal() public afterEnd {\n    require(!saleClosed);\n    saleClosed = true;\n\n    if (!fundingGoalReached) {\n        uint amount = balanceOf[msg.sender];\n        balanceOf[msg.sender] = 0;\n        if (amount > 0) {\n            if (!msg.sender.send(amount)) {\n                revert();\n            } else {\n                FundTransfer(msg.sender, amount, false);\n                refundAmount = refundAmount.add(amount);\n            }\n        }\n    }\n\n    saleClosed = false;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "rate()",
+  "endTime()",
+  "beneficiary()",
+  "contributions(address)",
+  "tokenReward()",
+  "balanceOf(address)",
+  "startTime()",
+  "fundingGoal()",
+  "amountRaised()",
+  "fundingCapReached()",
+  "owner()",
+  "minContribution()",
+  "refundAmount()",
+  "saleClosed()",
+  "fundingGoalReached()",
+  "fundingCap()"
+ ],
+ "n_functions": 15,
+ "seconds": 102.2,
+ "n_calls": 16
+}

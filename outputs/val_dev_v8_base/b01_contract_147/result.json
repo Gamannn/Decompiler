@@ -1,0 +1,52 @@
+{
+ "id": "b01_contract_147",
+ "skeleton": "pragma solidity ^0.4.11;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal constant returns (uint256) {\n        uint256 c = a * b;\n        assert(a == 0 || c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal constant returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal constant returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal constant returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ETHSPIN {\n    using SafeMath for uint256;\n    uint256 public totalSupply;\n    mapping(address => uint256) balances;\n    mapping (address => mapping (address => uint256)) allowed;\n    string public constant name = \"ETHERSPIN\";\n    string public constant symbol = \"SPIN\";\n    uint256 public constant decimals = 18;\n    uint256 public constant tokenCreationCap = 100000000000000000000000000;\n    address public ethFundDeposit;\n    address public SPINFundDeposit;\n    bool public isFinalized = false;\n    uint256 public fundingStartBlock;\n    uint256 public fundingEndBlock;\n    uint256 public constant tokenRate = 1000000000000000000;\n    uint256 public constant SPINFund = 10000000000000000000000000;\n    string public constant version = '1';\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n    modifier onlyPayloadSize(uint numwords) {\n       assert(msg.data.length == numwords * 32 + 4);\n       _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "makeTokens()+approve(address,uint256)",
+   "sigs": [
+    "makeTokens()",
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function makeTokens() payable external{\nrequire(!isFinalized);\n\n      require(block.number >= fundingStartBlock);\n      require(block.number <= fundingEndBlock);\n      require(msg.value != 0);\n\n      uint256 tokensToIssue = msg.value.mul(tokenRate).div(1 ether);\n\n      uint256 newTotalSupply = totalSupply.add(tokensToIssue);\n\nrequire(newTotalSupply < tokenCreationCap);\n\ntotalSupply = newTotalSupply;\n\nbalances[msg.sender] += tokensToIssue;\n\nTransfer(msg.sender, tokensToIssue);\n  }\n\nfunction approve(address _spender, uint256 _amount) returns (bool success) {\n    allowed[msg.sender][_spender] = _amount;\n    Approval(msg.sender, _spender, _amount);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)+finalize()+balanceOf(address)",
+   "sigs": [
+    "transferFrom(address,address,uint256)",
+    "finalize()",
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(\n    address _from,\n    address _to,\n    uint256 _amount\n) onlyPayloadSize(3) returns (bool success) {\n\n    if (balances[_from] >= _amount && allowed[_from][msg.sender] >= _amount && _amount > 0) {\n        balances[_to] += _amount;\n        balances[_from] -= _amount;\n        allowed[_from][msg.sender] -= _amount;\n        Transfer(_from, _to, _amount);\n        return true;\n    } else {\n        return false;\n    }\n}\n\nfunction finalize() external {\nrequire(isFinalized == false);\n      require(msg.sender == ethFundDeposit);\n\nif ((block.number <= fundingEndBlock) && (totalSupply != tokenCreationCap)) { revert(); }\n\nisFinalized = true;\n\nethFundDeposit.transfer(this.balance);\n  }\n\nfunction balanceOf(address _owner) constant returns (uint256 balance) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)+allowance(address,address)",
+   "sigs": [
+    "transfer(address,uint256)",
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _amount) onlyPayloadSize(2) returns (bool success) {\n\n    if (balances[msg.sender] >= _amount && _amount > 0) {\n        balances[msg.sender] -= _amount;\n        balances[_to] += _amount;\n        Transfer(msg.sender, _to, _amount);\n        return true;\n    } else { return false; }\n}\n\nfunction allowance(address _owner, address _spender) constant returns (uint256 remaining) {\n  return allowed[_owner][_spender];\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "tokenRate()",
+  "SPINFund()",
+  "version()",
+  "tokenCreationCap()",
+  "isFinalized()",
+  "fundingEndBlock()",
+  "symbol()",
+  "SPINFundDeposit()",
+  "ethFundDeposit()",
+  "fundingStartBlock()"
+ ],
+ "n_functions": 7,
+ "seconds": 42.0,
+ "n_calls": 4
+}

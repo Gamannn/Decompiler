@@ -1,0 +1,149 @@
+{
+ "id": "b01_contract_046",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract Exch {\n    address public admin;\n    address public feeAccount;\n    address public accountLevelsAddr;\n    uint public feeMake;\n    uint public feeTake;\n    uint public feeRebate;\n    mapping (address => mapping (address => uint)) public tokens;\n    mapping (address => bool) public whitelistedTokens;\n    mapping (address => bool) public whitelistedUsers;\n    mapping (address => mapping (bytes32 => bool)) public orders;\n    mapping (address => mapping (bytes32 => uint)) public orderFills;\n    event Order(address tokenGet, uint amountGet, address tokenGive, uint amountGive, uint expires, uint nonce, address user);\n    event Cancel(address tokenGet, uint amountGet, address tokenGive, uint amountGive, uint expires, uint nonce, address user, uint8 v, bytes32 r, bytes32 s);\n    event Trade(address tokenGet, uint amountGet, address tokenGive, uint amountGive, address get, address give);\n    event Deposit(address token, address user, uint amount, uint balance);\n    event Withdraw(address token, address user, uint amount, uint balance);\n}\n",
+ "functions": [
+  {
+   "sig": "trade(address,uint256,address,uint256,uint256,uint256,address,uint8,bytes32,bytes32,uint256)",
+   "sigs": [
+    "trade(address,uint256,address,uint256,uint256,uint256,address,uint8,bytes32,bytes32,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function trade(address tokenGet, uint amountGet, address tokenGive, uint amountGive, uint expires, uint nonce, address user, uint8 v, bytes32 r, bytes32 s, uint amount, address sender) {\n\n  if (!whitelistedUsers[sender]) throw;\n  if (!whitelistedTokens[tokenGet] || !whitelistedTokens[tokenGive]) throw;\n  if (safeBlockNumber() > expires) throw;\n  bytes32 hash = sha256(this, tokenGet, amountGet, tokenGive, amountGive, expires, nonce);\n  if (!(\n    (orders[user][hash] || ecrecover(sha3(\"\\x19Ethereum Signed Message:\\n32\", hash),v,r,s) == user) &&\n    safeAdd(orderFills[user][hash], amount) <= amountGet\n  )) throw;\n  orderFills[user][hash] = safeAdd(orderFills[user][hash], amount);\n\n  var feeMakeXfer = safeMul(amount, feeMake);\n  var feeRebateXfer = safeMul(amount, feeRebate);\n  var feeTakeXfer = safeMul(amount, feeTake);\n\n  if (feeAccount != 0x0) {\n    if (AccountLevels(accountLevelsAddr).level(user) == 1) feeTakeXfer = safeMul(amount, feeRebate);\n    else if (AccountLevels(accountLevelsAddr).level(user) == 2) ;\n    else feeTakeXfer = safeMul(amount, feeRebate);\n  }\n\n  tokens[tokenGet][sender] = safeSub(tokens[tokenGet][sender], safeAdd(amount, feeMakeXfer));\n  tokens[tokenGet][user] = safeAdd(tokens[tokenGet][user], safeSub(amount, feeRebateXfer));\n  tokens[tokenGive][user] = safeAdd(tokens[tokenGive][user], safeDiv(safeMul(amount, feeTakeXfer), 1 ether));\n  tokens[tokenGive][this] = safeAdd(tokens[tokenGive][this], safeSub(amount, feeTakeXfer));\n\n  Trade(tokenGet, amount, tokenGive, safeSub(amount, feeRebateXfer), sender, user, safeDiv(safeMul(amount, feeTakeXfer), 1 ether));\n}\n\nfunction safeBlockNumber() internal returns (uint) {\n  return block.number;\n}\n\nfunction safeAdd(uint a, uint b) internal returns (uint) {\n  uint c = a + b;\n  assert(c>=a && c>=b);\n  return c;\n}\n\nfunction safeMul(uint a, uint b) internal returns (uint) {\n  uint c = a * b;\n  assert(a == 0 || c / a == b);\n  return c;\n}\n\nfunction safeDiv(uint a, uint b) internal returns (uint) {\n  assert(b > 0);\n  uint c = a / b;\n  assert(a == b * c + a % b);\n  return c;\n}\n\nfunction safeSub(uint a, uint b) internal returns (uint) {\n  assert(b <= a);\n  return a - b;\n}\n\nfunction assert(bool assertion) internal {\n  if (!assertion) throw;\n}\n"
+  },
+  {
+   "sig": "order(address,uint256,address,uint256,uint256,uint256)",
+   "sigs": [
+    "order(address,uint256,address,uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function order(address tokenGet, uint amountGet, address tokenGive, uint amountGive, uint expires, uint nonce) {\n  if (!whitelistedUsers[msg.sender]) throw;\n  if (!whitelistedTokens[tokenGet] || !whitelistedTokens[tokenGive]) throw;\n  bytes32 hash = sha256(this, tokenGet, amountGet, tokenGive, amountGive, expires, nonce);\n  orders[msg.sender][hash] = true;\n  Order(tokenGet, amountGet, tokenGive, amountGive, expires, nonce, msg.sender);\n}\n"
+  },
+  {
+   "sig": "cancelOrder(address,uint256,address,uint256,uint256,uint256,uint8,bytes32,bytes32)",
+   "sigs": [
+    "cancelOrder(address,uint256,address,uint256,uint256,uint256,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function cancelOrder(address tokenGet, uint amountGet, address tokenGive, uint amountGive, uint expires, uint nonce, uint8 v, bytes32 r, bytes32 s) {\n  bytes32 hash = sha256(this, tokenGet, amountGet, tokenGive, amountGive, expires, nonce);\n  if (!(orders[msg.sender][hash] || ecrecover(sha3(\"\\x19Ethereum Signed Message:\\n32\", hash),v,r,s) == msg.sender)) throw;\n  orderFills[msg.sender][hash] = amountGet;\n  Cancel(tokenGet, amountGet, tokenGive, amountGive, expires, nonce, msg.sender, v, r, s);\n}\n"
+  },
+  {
+   "sig": "addWhitelistedUserAddr(address)",
+   "sigs": [
+    "addWhitelistedUserAddr(address)"
+   ],
+   "ok": true,
+   "solidity": "function addWhitelistedUserAddr(address userAddr) {\n  if (msg.sender != admin) throw;\n  if (userAddr == 0 || whitelistedUsers[userAddr]) throw;\n  whitelistedUsers[userAddr] = true;\n}\n"
+  },
+  {
+   "sig": "amountFilled(address,uint256,address,uint256,uint256,uint256,address)",
+   "sigs": [
+    "amountFilled(address,uint256,address,uint256,uint256,uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function amountFilled(address tokenGet, uint amountGet, address tokenGive, uint amountGive, uint expires, uint nonce, address user) constant returns(uint) {\n  if (!whitelistedUsers[user]) throw;\n  if (!whitelistedTokens[tokenGet] || !whitelistedTokens[tokenGive]) throw;\n  return orderFills[user][sha3(tokenGet, amountGet, tokenGive, amountGive, expires, nonce)];\n}\n"
+  },
+  {
+   "sig": "withdraw(uint256)",
+   "sigs": [
+    "withdraw(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(uint amount) {\n  if (tokens[0][msg.sender] < amount) throw;\n  tokens[0][msg.sender] = safeSub(tokens[0][msg.sender], amount);\n  if (!msg.sender.call.value(amount)()) throw;\n  Withdraw(0, msg.sender, amount, tokens[0][msg.sender]);\n}\n\nfunction safeSub(uint a, uint b) internal returns (uint) {\n  assert(b <= a);\n  return a - b;\n}\n"
+  },
+  {
+   "sig": "depositToken(address,uint256)",
+   "sigs": [
+    "depositToken(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract Token {\n\n  function totalSupply() constant returns (uint256 supply) {}\n\n  function balanceOf(address _owner) constant returns (uint256 balance) {}\n\n  function transfer(address _to, uint256 _value) returns (bool success) {}\n\n  function transferFrom(address _from, address _to, uint256 _value) returns (bool success) {}\n\n  function approve(address _spender, uint256 _value) returns (bool success) {}\n\n  function allowance(address _owner, address _spender) constant returns (uint256 remaining) {}\n\n  event Transfer(address indexed _from, address indexed _to, uint256 _value);\n  event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n\n  uint public decimals;\n  string public name;\n}\n\nfunction depositToken(address token, uint amount) {\n\n  if (token==0) throw;\n  if (!whitelistedTokens[token]) throw;\n  if (!whitelistedUsers[msg.sender]) throw;\n  tokens[token][msg.sender] = safeAdd(tokens[token][msg.sender], amount);\n  if (!Token(token).transferFrom(msg.sender, this, amount)) throw;\n  Deposit(token, msg.sender, amount, tokens[token][msg.sender]);\n}\n\nfunction safeAdd(uint a, uint b) internal returns (uint) {\n  uint c = a + b;\n  assert(c>=a && c>=b);\n  return c;\n}\n"
+  },
+  {
+   "sig": "changeFeeMake(uint256)+changeFeeRebate(uint256)+removeWhitelistedTokenAddr(address)",
+   "sigs": [
+    "changeFeeMake(uint256)",
+    "changeFeeRebate(uint256)",
+    "removeWhitelistedTokenAddr(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeFeeMake(uint feeMake_) {\n  if (msg.sender != admin) throw;\n  feeMake = feeMake_;\n}\n\nfunction changeFeeRebate(uint feeRebate_) {\n  if (msg.sender != admin) throw;\n  if (feeRebate_ > feeTake) throw;\n  feeRebate = feeRebate_;\n}\n\nfunction removeWhitelistedTokenAddr(address token) {\n  if (msg.sender != admin) throw;\n  if (token != 0 && !whitelistedTokens[token]) throw;\n  whitelistedTokens[token] = false;\n}\n"
+  },
+  {
+   "sig": "testTrade(address,uint256,address,uint256,uint256,uint256,address,uint8,bytes32,bytes32,uint256,address)",
+   "sigs": [
+    "testTrade(address,uint256,address,uint256,uint256,uint256,address,uint8,bytes32,bytes32,uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function testTrade(address tokenGet, uint amountGet, address tokenGive, uint amountGive, uint expires, uint nonce, address user, uint8 v, bytes32 r, bytes32 s, uint amount, address sender) constant returns(bool) {\n\n  if (!whitelistedTokens[tokenGet] || !whitelistedTokens[tokenGive]) throw;\n  if (!whitelistedUsers[user] || (!whitelistedUsers[tokenGet] && !whitelistedUsers[tokenGive])) throw;\n  if (tokens[tokenGet][sender] < amount) throw;\n  if (!isTradeValid(tokenGet, amountGet, tokenGive, amountGive, expires, nonce, user, v, r, s, amount)) return false;\n  return true;\n}\n\nfunction isTradeValid(address tokenGet, uint amountGet, address tokenGive, uint amountGive, uint expires, uint nonce, address user, uint8 v, bytes32 r, bytes32 s, uint amount) constant returns(bool) {\n  if (!(\n    tokens[tokenGet][user] >= amount &&\n    availableVolume(tokenGet, amountGet, tokenGive, amountGive, expires, nonce, user, v, r, s, amount) >= amount\n  )) return false;\n  return true;\n}\n"
+  },
+  {
+   "sig": "changeFeeAccount(address)+changeFeeTake(uint256)+changeAdmin(address)",
+   "sigs": [
+    "changeFeeAccount(address)",
+    "changeFeeTake(uint256)",
+    "changeAdmin(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeFeeAccount(address feeAccount_) {\n  if (msg.sender != admin) throw;\n  if (feeAccount_ == 0) throw;\n  feeAccount = feeAccount_;\n}\n\nfunction changeFeeTake(uint feeTake_) {\n  if (msg.sender != admin) throw;\n  if (feeTake_ < feeRebate) throw;\n  feeTake = feeTake_;\n}\n\nfunction changeAdmin(address admin_) {\n  if (msg.sender != admin) throw;\n  if (admin_ == 0 || admin_ == admin) throw;\n  admin = admin_;\n}\n"
+  },
+  {
+   "sig": "addWhitelistedTokenAddr(address)",
+   "sigs": [
+    "addWhitelistedTokenAddr(address)"
+   ],
+   "ok": true,
+   "solidity": "function addWhitelistedTokenAddr(address token) {\n  if (msg.sender != admin) throw;\n  if (token == 0 || whitelistedTokens[token]) throw;\n  whitelistedTokens[token] = true;\n}\n"
+  },
+  {
+   "sig": "withdrawToken(address,uint256)",
+   "sigs": [
+    "withdrawToken(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract Token {\n\n  function totalSupply() constant returns (uint256 supply) {}\n\n  function balanceOf(address _owner) constant returns (uint256 balance) {}\n\n  function transfer(address _to, uint256 _value) returns (bool success) {}\n\n  function transferFrom(address _from, address _to, uint256 _value) returns (bool success) {}\n\n  function approve(address _spender, uint256 _value) returns (bool success) {}\n\n  function allowance(address _owner, address _spender) constant returns (uint256 remaining) {}\n\n  event Transfer(address indexed _from, address indexed _to, uint256 _value);\n  event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n\n  uint public decimals;\n  string public name;\n}\n\nfunction withdrawToken(address token, uint amount) {\n  if (token==0) throw;\n  if (tokens[token][msg.sender] < amount) throw;\n  tokens[token][msg.sender] = safeSub(tokens[token][msg.sender], amount);\n  if (!Token(token).transfer(msg.sender, amount)) throw;\n  Withdraw(token, msg.sender, amount, tokens[token][msg.sender]);\n}\n\nfunction safeSub(uint a, uint b) internal returns (uint) {\n  assert(b <= a);\n  return a - b;\n}\n"
+  },
+  {
+   "sig": "removeWhitelistedUserAddr(address)+deposit()",
+   "sigs": [
+    "removeWhitelistedUserAddr(address)",
+    "deposit()"
+   ],
+   "ok": true,
+   "solidity": "function removeWhitelistedUserAddr(address user) {\n  if (msg.sender != admin) throw;\n  if (user == 0x0 || whitelistedUsers[user]) throw;\n  whitelistedUsers[user] = false;\n}\n\nfunction deposit() payable {\n  if (!whitelistedUsers[msg.sender]) throw;\n  tokens[0][msg.sender] = safeAdd(tokens[0][msg.sender], msg.value);\n  Deposit(0, msg.sender, msg.value, tokens[0][msg.sender]);\n}\n\nfunction safeAdd(uint a, uint b) internal returns (uint) {\n  uint c = a + b;\n  assert(c>=a && c>=b);\n  return c;\n}\n\nfunction assert(bool assertion) internal {\n  if (!assertion) throw;\n}\n"
+  },
+  {
+   "sig": "changeAccountLevelsAddr(address)+balanceOf(address,address)",
+   "sigs": [
+    "changeAccountLevelsAddr(address)",
+    "balanceOf(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function changeAccountLevelsAddr(address accountLevelsAddr_) {\n  if (msg.sender != admin) throw;\n  accountLevelsAddr = accountLevelsAddr_;\n}\n\nfunction balanceOf(address token, address user) constant returns (uint) {\n  return tokens[token][user];\n}\n"
+  },
+  {
+   "sig": "availableVolume(address,uint256,address,uint256,uint256,uint256,address,uint8,bytes32,bytes32)",
+   "sigs": [
+    "availableVolume(address,uint256,address,uint256,uint256,uint256,address,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function availableVolume(address tokenGet, uint amountGet, address tokenGive, uint amountGive, uint expires, uint nonce, address user, uint8 v, bytes32 r, bytes32 s) constant returns(uint) {\n  if (!whitelistedUsers[user]) throw;\n  if (!(whitelistedTokens[tokenGet] && whitelistedTokens[tokenGive])) throw;\n  bytes32 hash = sha256(this, tokenGet, amountGet, tokenGive, amountGive, expires, nonce);\n  if (!(\n    (orders[user][hash] || ecrecover(sha3(\"\\x19Ethereum Signed Message:\\n32\", hash),v,r,s) == user) &&\n    block.number <= expires\n  )) return 0;\n  uint available1 = safeSub(amountGet, orderFills[user][hash]);\n  uint available2 = safeMul(tokens[tokenGive][user], amountGet) / amountGive;\n  if (available1<available2) return available1;\n  return available2;\n}\n\nfunction safeSub(uint a, uint b) internal returns (uint) {\n  assert(b <= a);\n  return a - b;\n}\n\nfunction safeMul(uint a, uint b) internal returns (uint) {\n  uint c = a * b;\n  assert(a == 0 || c / a == b);\n  return c;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "orderFills(address,bytes32)",
+  "tokens(address,address)",
+  "feeMake()",
+  "feeAccount()",
+  "feeRebate()",
+  "orders(address,bytes32)",
+  "feeTake()",
+  "whitelistedTokens(address)",
+  "accountLevelsAddr()",
+  "whitelistedUsers(address)",
+  "admin()"
+ ],
+ "n_functions": 21,
+ "seconds": 137.8,
+ "n_calls": 16
+}

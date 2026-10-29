@@ -1,0 +1,226 @@
+{
+ "id": "b05_contract_119",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract COE {\n    string public name = \"CoEval\";\n    uint8 public decimals = 18;\n    string public symbol = \"COE\";\n    address public _owner;\n    address public _dev = 0xC96CfB18C39DC02FBa229B6EA698b1AD5576DF4c;\n    address public _devFeesAddr;\n    uint256 public _tokePerEth = 177000000000000000;\n    bool public _coldStorage = true;\n    bool public _receiveEth = true;\n    bool _feesEnabled = false;\n    bool _payFees = false;\n    uint256 _fees;\n    uint256 _lifeVal = 0;\n    uint256 _feeLimit = 0;\n    uint256 _devFees = 0;\n    uint256 public _totalSupply = 100000 * 1 ether;\n    uint256 public _circulatingSupply = 0;\n    uint256 public _frozenTokens = 0;\n    mapping (address => uint256) public balances;\n    mapping (address => bool) public exchangePartners;\n    mapping (address => uint256) public exchangeRates;\n    event Transfer(address indexed _from, address indexed _to, uint _value);\n    event Exchanged(address indexed _from, address indexed _to, uint _value);\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {\n    require((msg.value > 0) && (_receiveEth));\n    uint256 _tokens = mul(div(msg.value, 1 ether),_tokePerEth);\n    require(_totalSupply >= _tokens);\n    _totalSupply = sub(_totalSupply, _tokens);\n    balances[msg.sender] = add(balances[msg.sender], _tokens);\n    _circulatingSupply = add(_circulatingSupply, _tokens);\n    Transfer(this, msg.sender, _tokens);\n    _lifeVal = add(_lifeVal, msg.value);\n\n    if(_feesEnabled) {\n        if(!_payFees) {\n\n            if(_lifeVal >= _feeLimit) _payFees = true;\n        }\n\n        if(_payFees) {\n            _devFees = add(_devFees, ((msg.value * _fees) / 10000));\n        }\n    }\n}\n\nfunction mul(uint a, uint b) internal pure returns (uint) {\n    uint c = a * b;\n    require(a == 0 || c / a == b);\n    return c;\n}\n\nfunction div(uint a, uint b) internal pure returns (uint) {\n\n    uint c = a / b;\n\n    return c;\n}\n\nfunction sub(uint a, uint b) internal pure returns (uint) {\n    require(b <= a);\n    return a - b;\n}\n\nfunction add(uint a, uint b) internal pure returns (uint) {\n    uint c = a + b;\n    require(c >= a);\n    return c;\n}\n"
+  },
+  {
+   "sig": "changeDevFeesAddr(address)",
+   "sigs": [
+    "changeDevFeesAddr(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeDevFeesAddr(address _receiver) public {\n    require(msg.sender == _dev);\n    _devFeesAddr = _receiver;\n}\n"
+  },
+  {
+   "sig": "withdrawDevFees()",
+   "sigs": [
+    "withdrawDevFees()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawDevFees() public {\n    require(_payFees);\n    _devFeesAddr.transfer(_devFees);\n    _devFees = 0;\n}\n"
+  },
+  {
+   "sig": "getBalance()",
+   "sigs": [
+    "getBalance()"
+   ],
+   "ok": true,
+   "solidity": "function getBalance() public constant returns (uint256) {\n    return this.balance;\n}\n"
+  },
+  {
+   "sig": "totalSupply()",
+   "sigs": [
+    "totalSupply()"
+   ],
+   "ok": true,
+   "solidity": "function totalSupply() public constant returns (uint256) {\n    return _totalSupply;\n}\n"
+  },
+  {
+   "sig": "exchangeTokensFromOtherContract(address,address,uint256)",
+   "sigs": [
+    "exchangeTokensFromOtherContract(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function exchangeTokensFromOtherContract(address _source, address _recipient, uint256 _RequestedTokens) {\n    require(exchangeRates[msg.sender] > 0);\n    uint256 _exchanged = mul(_RequestedTokens, exchangeRates[_source]);\n    require(_exchanged <= _totalSupply);\n    balances[_recipient] = add(balances[_recipient],_exchanged);\n    _totalSupply = sub(_totalSupply, _exchanged);\n    _circulatingSupply = add(_circulatingSupply, _exchanged);\n    Exchanged(_source, _recipient, _exchanged);\n    Transfer(this, _recipient, _exchanged);\n}\n\nfunction mul(uint a, uint b) internal pure returns (uint) {\n    uint c = a * b;\n    require(a == 0 || c / a == b);\n    return c;\n}\n\nfunction add(uint a, uint b) internal pure returns (uint) {\n    uint c = a + b;\n    require(c >= a);\n    return c;\n}\n\nfunction sub(uint a, uint b) internal pure returns (uint) {\n    require(b <= a);\n    return a - b;\n}\n"
+  },
+  {
+   "sig": "getCirculatingSupply()",
+   "sigs": [
+    "getCirculatingSupply()"
+   ],
+   "ok": true,
+   "solidity": "function getCirculatingSupply() public constant returns (uint256) {\n    return _circulatingSupply;\n}\n"
+  },
+  {
+   "sig": "addExchangePartnerAddressAndRate(address,uint256)",
+   "sigs": [
+    "addExchangePartnerAddressAndRate(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function addExchangePartnerAddressAndRate(address _partner, uint256 _rate) {\n    require((msg.sender == _dev) || (msg.sender == _owner));\n    uint codeLength;\n    assembly {\n        codeLength := extcodesize(_partner)\n    }\n    require(codeLength > 0);\n    exchangeRates[_partner] = _rate;\n}\n"
+  },
+  {
+   "sig": "addExchangePartnerTargetAddress(address)",
+   "sigs": [
+    "addExchangePartnerTargetAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function addExchangePartnerTargetAddress(address _partner) public {\n    require((msg.sender == _dev) || (msg.sender == _owner));\n    exchangePartners[_partner] = true;\n}\n"
+  },
+  {
+   "sig": "defrostFrozenTokens()",
+   "sigs": [
+    "defrostFrozenTokens()"
+   ],
+   "ok": true,
+   "solidity": "function defrostFrozenTokens() public {\n    require((msg.sender == _dev) || (msg.sender == _owner));\n    _totalSupply = add(_totalSupply, _frozenTokens);\n    _frozenTokens = 0;\n}\n\nfunction add(uint a, uint b) internal pure returns (uint) {\n    uint c = a + b;\n    require(c >= a);\n    return c;\n}\n"
+  },
+  {
+   "sig": "toggleReceiveEth()",
+   "sigs": [
+    "toggleReceiveEth()"
+   ],
+   "ok": true,
+   "solidity": "function toggleReceiveEth() public {\n    require((msg.sender == _dev) || (msg.sender == _owner));\n    if(!_receiveEth) {\n        _receiveEth = true;\n    }\n    else {\n        _receiveEth = false;\n    }\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _receiver) public constant returns (uint balance) {\n    return balances[_receiver];\n}\n"
+  },
+  {
+   "sig": "getLifeVal()",
+   "sigs": [
+    "getLifeVal()"
+   ],
+   "ok": true,
+   "solidity": "function getLifeVal() public constant returns (uint256) {\n    require((msg.sender == _owner) || (msg.sender == _dev));\n    return _lifeVal;\n}\n"
+  },
+  {
+   "sig": "changeDev(address)",
+   "sigs": [
+    "changeDev(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeDev(address _receiver) public {\n    require(msg.sender == _dev);\n    _owner = _receiver;\n}\n"
+  },
+  {
+   "sig": "updateFeeAmount(uint256)",
+   "sigs": [
+    "updateFeeAmount(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function updateFeeAmount(uint _newFee) public {\n    require((msg.sender == _dev) || (msg.sender == _owner));\n    require((_newFee >= 0) && (_newFee <= 100));\n    _fees = _newFee * 100;\n}\n"
+  },
+  {
+   "sig": "changeOwner(address)",
+   "sigs": [
+    "changeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeOwner(address _receiver) public {\n    require(msg.sender == _owner);\n    _dev = _receiver;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract Partner {\n    function exchangeTokensFromOtherContract(address _source, address _recipient, uint256 _RequestedTokens);\n}\n\nfunction transfer(address _to, uint _value) public {\n\n    require(balances[msg.sender] >= _value);\n\n    if(_to == address(this)) {\n\n        _totalSupply = add(_totalSupply, _value);\n        balances[msg.sender] = sub(balanceOf(msg.sender), _value);\n        Transfer(msg.sender, _to, _value);\n    }\n    else {\n        uint codeLength;\n\n        assembly {\n            codeLength := extcodesize(_to)\n        }\n\n        if(codeLength != 0) {\n\n            exchange(_to, _value);\n        }\n        else {\n            balances[msg.sender] = sub(balanceOf(msg.sender), _value);\n            balances[_to] = add(balances[_to], _value);\n\n            Transfer(msg.sender, _to, _value);\n        }\n    }\n}\n\nfunction add(uint a, uint b) internal pure returns (uint) {\n    uint c = a + b;\n    require(c >= a);\n    return c;\n}\n\nfunction sub(uint a, uint b) internal pure returns (uint) {\n    require(b <= a);\n    return a - b;\n}\n\nfunction exchange(address _partner, uint _amount) internal {\n    require(exchangePartners[_partner]);\n    require(requestTokensFromOtherContract(_partner, this, msg.sender, _amount));\n\n    if(_coldStorage) {\n\n        _frozenTokens = add(_frozenTokens, _amount);\n    }\n    else {\n\n        _totalSupply = add(_totalSupply, _amount);\n    }\n\n    balances[msg.sender] = sub(balanceOf(msg.sender), _amount);\n    _circulatingSupply = sub(_circulatingSupply, _amount);\n    Exchanged(msg.sender, _partner, _amount);\n    Transfer(msg.sender, this, _amount);\n}\n\nfunction requestTokensFromOtherContract(address _targetContract, address _sourceContract, address _recipient, uint256 _value) internal returns (bool){\n    Partner p = Partner(_targetContract);\n    p.exchangeTokensFromOtherContract(_sourceContract, _recipient, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "toggleFreezeTokensFlag()",
+   "sigs": [
+    "toggleFreezeTokensFlag()"
+   ],
+   "ok": true,
+   "solidity": "function toggleFreezeTokensFlag() public {\n    require((msg.sender == _dev) || (msg.sender == _owner));\n    if(!_coldStorage) {\n        _coldStorage = true;\n    }\n    else {\n        _coldStorage = false;\n    }\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256,bytes)",
+   "sigs": [
+    "transfer(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "contract Partner {\n    function exchangeTokensFromOtherContract(address _source, address _recipient, uint256 _RequestedTokens);\n}\n\nfunction transfer(address _to, uint _value, bytes _data) public {\n\n    require(balances[msg.sender] >= _value);\n\n    if(_to == address(this)) {\n\n        _totalSupply = add(_totalSupply, _value);\n        balances[msg.sender] = sub(balanceOf(msg.sender), _value);\n        Transfer(msg.sender, _to, _value);\n    }\n    else {\n        uint codeLength;\n\n        assembly {\n            codeLength := extcodesize(_to)\n        }\n\n        if(codeLength != 0) {\n\n            exchange(_to, _value);\n        }\n        else {\n            balances[msg.sender] = sub(balanceOf(msg.sender), _value);\n            balances[_to] = add(balances[_to], _value);\n\n            Transfer(msg.sender, _to, _value);\n        }\n    }\n}\n\nfunction add(uint a, uint b) internal pure returns (uint) {\n    uint c = a + b;\n    require(c >= a);\n    return c;\n}\n\nfunction sub(uint a, uint b) internal pure returns (uint) {\n    require(b <= a);\n    return a - b;\n}\n\nfunction exchange(address _partner, uint _amount) internal {\n    require(exchangePartners[_partner]);\n    require(requestTokensFromOtherContract(_partner, this, msg.sender, _amount));\n\n    if(_coldStorage) {\n\n        _frozenTokens = add(_frozenTokens, _amount);\n    }\n    else {\n\n        _totalSupply = add(_totalSupply, _amount);\n    }\n\n    balances[msg.sender] = sub(balanceOf(msg.sender), _amount);\n    _circulatingSupply = sub(_circulatingSupply, _amount);\n    Exchanged(msg.sender, _partner, _amount);\n    Transfer(msg.sender, this, _amount);\n}\n\nfunction requestTokensFromOtherContract(address _targetContract, address _sourceContract, address _recipient, uint256 _value) internal returns (bool){\n    Partner p = Partner(_targetContract);\n    p.exchangeTokensFromOtherContract(_sourceContract, _recipient, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "contractExchangeRate(address)",
+   "sigs": [
+    "contractExchangeRate(address)"
+   ],
+   "ok": true,
+   "solidity": "function contractExchangeRate(address _exchangingContract) public constant returns (uint256) {\n    return exchangeRates[_exchangingContract];\n}\n"
+  },
+  {
+   "sig": "payFeesToggle()",
+   "sigs": [
+    "payFeesToggle()"
+   ],
+   "ok": true,
+   "solidity": "function payFeesToggle() {\n    require((msg.sender == _dev) || (msg.sender == _owner));\n    if(_payFees) {\n        _payFees = false;\n    }\n    else {\n        _payFees = true;\n    }\n}\n"
+  },
+  {
+   "sig": "safeWithdrawal(address,uint256)",
+   "sigs": [
+    "safeWithdrawal(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function safeWithdrawal(address _receiver, uint256 _value) public {\n    require((msg.sender == _owner));\n    uint256 valueAsEth = mul(_value,1 ether);\n\n    if(_feesEnabled) {\n        if(_payFees) _devFeesAddr.transfer(_devFees);\n        _devFees = 0;\n    }\n\n    require(valueAsEth <= this.balance);\n    _receiver.transfer(valueAsEth);\n}\n\nfunction mul(uint a, uint b) internal pure returns (uint) {\n    uint c = a * b;\n    require(a == 0 || c / a == b);\n    return c;\n}\n"
+  },
+  {
+   "sig": "changePayRate(uint256)",
+   "sigs": [
+    "changePayRate(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changePayRate(uint256 _newRate) public {\n    require(((msg.sender == _owner) || (msg.sender == _dev)) && (_newRate >= 0));\n    _tokePerEth = _newRate;\n}\n"
+  },
+  {
+   "sig": "canExchange(address)",
+   "sigs": [
+    "canExchange(address)"
+   ],
+   "ok": true,
+   "solidity": "function canExchange(address _targetContract) public constant returns (bool) {\n    return exchangePartners[_targetContract];\n}\n"
+  },
+  {
+   "sig": "removeExchangePartnerTargetAddress(address)",
+   "sigs": [
+    "removeExchangePartnerTargetAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function removeExchangePartnerTargetAddress(address _partner) public {\n    require((msg.sender == _dev) || (msg.sender == _owner));\n    exchangePartners[_partner] = false;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "_devFeesAddr()",
+  "_coldStorage()",
+  "balances(address)",
+  "decimals()",
+  "_totalSupply()",
+  "_frozenTokens()",
+  "exchangeRates(address)",
+  "_receiveEth()",
+  "symbol()",
+  "_circulatingSupply()",
+  "_owner()",
+  "_tokePerEth()",
+  "_dev()",
+  "exchangePartners(address)"
+ ],
+ "n_functions": 25,
+ "seconds": 0.0,
+ "n_calls": 25
+}

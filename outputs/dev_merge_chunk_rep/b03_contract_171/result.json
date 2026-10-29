@@ -1,0 +1,76 @@
+{
+ "id": "b03_contract_171",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract Token {\n    address public owner;\n    uint256 public initialIssuance;\n    uint256 public totalSupply;\n    uint256 constant MAX_UINT = 2**256 - 1;\n    uint128 public currentEthPrice;\n    uint128 public currentTokenPrice;\n    string public symbol;\n    string public name;\n    uint8 public decimals;\n    bool locked;\n    mapping (address => mapping (address => uint256)) allowed;\n    mapping (address => uint256) public balances;\n    mapping (bytes32 => uint256) public productLimits;\n    mapping (bytes32 => uint256) public productPrices;\n    mapping (bytes32 => uint256) public inventoryProduct;\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)+seeEthPrice()+transferFrom(address,address,uint256)",
+   "sigs": [
+    "approve(address,uint256)",
+    "seeEthPrice()",
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _amount) returns (bool success) {\n    allowed[msg.sender][_spender] = _amount;\n    return true;\n}\n\nfunction seeEthPrice() constant returns (uint128 ethPrice) {\n    return currentEthPrice;\n}\n\nfunction transferFrom(address _from, address _to, uint256 _value) returns (bool success) {\n\n    var _allowance = allowed[_from][msg.sender];\n\n    require(_allowance >= _value);\n    require(_value > 0 && balances[_to] + _value > balances[_to]);\n\n    balances[_to] += _value;\n    balances[_from] = safeSub(balances[_from], _value);\n    allowed[_from][msg.sender] = safeSub(_allowance, _value);\n    balances[_to] = safeAdd(balances[_to], _value);\n\n    return true;\n}\n\nfunction safeSub(uint256 x, uint256 y) internal pure returns (uint256 z) {\n    assert(x >= y);\n    return x - y;\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal pure returns (uint256 z) {\n    assert((z = x + y) >= x);\n    return z;\n}\n"
+  },
+  {
+   "sig": "checkProduct(bytes32)+transferTo(address,uint256)+modifyProductLimit(bytes32,uint256)+__getEthPrice(uint256)",
+   "sigs": [
+    "checkProduct(bytes32)",
+    "transferTo(address,uint256)",
+    "modifyProductLimit(bytes32,uint256)",
+    "__getEthPrice(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function checkProduct(bytes32 _productID) view external returns (uint256){\n    return allowed[msg.sender][_productID];\n}\n\nfunction transferTo(address _to, uint256 _amount) external returns (bool success) {\n    require(_to != address(0) && _amount > 0);\n    require(balances[msg.sender] >= _amount);\n\n    assert(balances[_to] + _amount > balances[_to]);\n    balances[msg.sender] = safeSub(balances[msg.sender], _amount);\n    balances[_to] = safeAdd(balances[_to], _amount);\n    return true;\n}\n\nfunction safeSub(uint256 x, uint256 y) pure internal returns (uint256 z) {\n    assert(x >= y);\n    return x - y;\n}\n\nfunction safeAdd(uint256 x, uint256 y) pure internal returns (uint256 z) {\n    assert(x <= MAX_UINT - y);\n    return x + y;\n}\n\nfunction modifyProductLimit(bytes32 _productID, uint256 _newLimit) external onlyOwner{\n    productLimits[_productID] = _newLimit;\n}\n\nfunction __getEthPrice(uint256 _ethPrice) external onlyOwner{\n    currentEthPrice = uint128(_ethPrice);\n}\n"
+  },
+  {
+   "sig": "createProduct(bytes32,uint128,uint256)+modifyProductPrice(bytes32,uint256,uint256)+setTokenPrice(uint128)+balanceOf(address)+modifyProductPrice(bytes32,uint256)",
+   "sigs": [
+    "createProduct(bytes32,uint128,uint256)",
+    "modifyProductPrice(bytes32,uint256,uint256)",
+    "setTokenPrice(uint128)",
+    "balanceOf(address)",
+    "modifyProductPrice(bytes32,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function createProduct(bytes32 _productID, uint256 _limit, uint128 _price) public returns(bool success){\n    if (!(msg.sender == owner && _limit > 0)){\n        throw;\n    } else {\n        productLimits[_productID] = _limit;\n        productPrices[_productID] = _price;\n        return true;\n    }\n}\n\nfunction modifyProductPrice(bytes32 _productID, uint256 _newLimit, uint128 _newPrice) public{\n    if (!(msg.sender == owner)){\n        throw;\n    } else {\n        productLimits[_productID] = _newLimit;\n        productPrices[_productID] = _newPrice;\n    }\n}\n\nfunction setTokenPrice(uint128 _tokenPrice) public onlyOwner {\n    currentTokenPrice = _tokenPrice;\n}\n\nfunction balanceOf(address _owner) constant public returns (uint256 balance) {\n    return balances[_owner];\n}\n\nfunction modifyProductPrice(bytes32 _productID, uint256 _newPrice) public onlyOwner {\n    productPrices[_productID] = _newPrice;\n}\n"
+  },
+  {
+   "sig": "purchaseProduct(bytes32,uint256)+purchaseToken()",
+   "sigs": [
+    "purchaseProduct(bytes32,uint256)",
+    "purchaseToken()"
+   ],
+   "ok": true,
+   "solidity": "function purchaseProduct(bytes32 _productID, uint256 _amount) external {\n\n    if(productLimits[_productID] > 0 && safeSub(productLimits[_productID], _amount) >= 0 &&\n       balances[msg.sender] < safeMul(_amount, productPrices[_productID])) throw;\n\n    uint256 tokenCost = safeMul(_amount, productPrices[_productID]);\n    assert(tokenCost <= balances[msg.sender]);\n\n    balances[msg.sender] = safeSub(balances[msg.sender], tokenCost);\n\n    totalSupply += _amount;\n\n    balances[_productID] = safeSub(balances[_productID], _amount);\n\n    inventoryProduct[_productID] = safeAdd(inventoryProduct[_productID], _amount);\n}\n\nfunction safeSub(uint256 x, uint256 y) internal pure returns (uint256 z) {\n    assert((z = x - y) <= x);\n}\n\nfunction safeMul(uint256 x, uint256 y) internal pure returns (uint256 z) {\n    assert(x == 0 || (z = x * y) / x == y);\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal pure returns (uint256 z) {\n    assert((z = x + y) >= x);\n}\n\nfunction purchaseToken() payable external returns (uint256 amount){\n\n    amount = msg.value / ((1 ether)/(currentEthPrice*10**18));\n\n    totalSupply = safeAdd(totalSupply, amount);\n\n    balances[msg.sender] = safeAdd(balances[msg.sender], amount);\n}\n"
+  },
+  {
+   "sig": "setEthPrice(uint128)+__redeem()+allowance(address,address)+__DEBUG_BAL()+nullifyProduct(bytes32)",
+   "sigs": [
+    "setEthPrice(uint128)",
+    "__redeem()",
+    "allowance(address,address)",
+    "__DEBUG_BAL()",
+    "nullifyProduct(bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function setEthPrice(uint128 newEthPrice) public onlyOwner{\n    currentEthPrice = newEthPrice;\n}\n\nfunction __redeem() public onlyOwner returns(bool success){\n    msg.sender.transfer(this.balance);\n    return true;\n}\n\nfunction allowance(address _owner, address _spender) constant returns (uint256 remaining) {\n  return allowed[_owner][_spender];\n}\n\nfunction __DEBUG_BAL() constant returns(uint256 bal){\n    return this.balance;\n}\n\nfunction nullifyProduct(bytes32 productId) public onlyOwner{\n    productLimits[productId] = 0;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "currentEthPrice()",
+  "balances(address)",
+  "inventoryProduct(bytes32)",
+  "productPrices(bytes32)",
+  "currentTokenPrice()",
+  "owner()",
+  "symbol()",
+  "productLimits(bytes32)",
+  "initialIssuance()"
+ ],
+ "n_functions": 19,
+ "seconds": 58.7,
+ "n_calls": 6
+}

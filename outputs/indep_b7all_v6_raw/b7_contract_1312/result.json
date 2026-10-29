@@ -1,0 +1,381 @@
+{
+ "id": "b7_contract_1312",
+ "skeleton": "```solidity\npragma solidity ^0.4.11;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal constant returns (uint256) {\n        uint256 c = a * b;\n        assert(a == 0 || c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal constant returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal constant returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal constant returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Token {\n\n    string public standard = 'Token 0.1';\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    uint256 public totalSupply;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Burn(address indexed from, uint256 value);\n\n    function Token(\n        uint256 _initialSupply,\n        string _name,\n        string _symbol,\n        uint8 _decimals\n    ) {\n        totalSupply = _initialSupply;\n        balanceOf[msg.sender] = _initialSupply;\n        name = _name;\n        symbol = _symbol;\n        decimals = _decimals;\n    }\n\n    function transfer(address _to, uint256 _value) returns (bool success) {\n        if (_value > 0 && msg.sender != _to && balanceOf[msg.sender] >= _value && balanceOf[_to] + _value > balanceOf[_to]) {\n            balanceOf[msg.sender] -= _value;\n            balanceOf[_to] += _value;\n            Transfer(msg.sender, _to, _value);\n            return true;\n        } else { return false; }\n    }\n\n    function approveAndCall(address _spender, uint256 _value, bytes _extraData) returns (bool success) {\n        tokenRecipient spender = tokenRecipient(_spender);\n        if (approve(_spender, _value)) {\n            spender.receiveApproval(msg.sender, _value, this, _extraData);\n            return true;\n        }\n    }\n\n    function approve(address _spender, uint256 _value) returns (bool success) {\n        require((_value == 0) || (allowance[msg.sender][_spender] == 0));\n        allowance[msg.sender][_spender] = _value;\n        return true;\n    }\n\n    function transferFrom(address _from, address _to, uint256 _value) returns (bool success) {\n        if (_value > 0 &&\n            _from != _to &&\n            balanceOf[_from] >= _value &&\n            balanceOf[_to] + _value > balanceOf[_to] &&\n            allowance[_from][msg.sender] >= _value) {\n            balanceOf[_from] -= _value;\n            balanceOf[_to] += _value;\n            allowance[_from][msg.sender] -= _value;\n            Transfer(_from, _to, _value);\n            return true;\n        } else { return false; }\n    }\n\n    function burn(uint256 _value) returns (bool success) {\n        require(balanceOf[msg.sender] >= _value);\n        balanceOf[msg.sender] -= _value;\n        totalSupply -= _value;\n        Burn(msg.sender, _value);\n        return true;\n    }\n\n    function burnFrom(address _from, uint256 _value) returns (bool success) {\n        require(balanceOf[_from] >= _value);\n        require(allowance[_from][msg.sender] >= _value);\n        balanceOf[_from] -= _value;\n        totalSupply -= _value;\n        Burn(_from, _value);\n        return true;\n    }\n\n    function tokenRecipient(address _from, uint256 _value, bytes _extraData) {\n    }\n}\n\ncontract PricingStrategy {\n    function isPricingSane() constant returns(bool);\n    function getPriceInWei(uint256 tokensWanted, address customer) constant returns(uint256);\n    function isPurchaseAllowed(uint256 tokensWanted, address customer) constant returns(bool);\n    function crowdsale() constant returns(Crowdsale);\n}\n\ncontract FinalizableAgent {\n\n    bool public finalized = false;\n\n    function doFinalization() onlyIfNotFinalized canBeFinalized {\n        finalize();\n        finalized = true;\n    }\n\n    function isFinalizerSane() constant returns(bool) {\n        return true;\n    }\n\n    modifier onlyIfNotFinalized {\n        require(!finalized);\n        _;\n    }\n\n    modifier canBeFinalized {\n        require(isFinalizerSane());\n        _;\n    }\n\n    function finalize() internal {\n    }\n}\n\ncontract RefundVault is Ownable {\n    using SafeMath for uint256;\n\n    enum State { Active, Refunding, Closed }\n\n    mapping (address => uint256) public deposited;\n    address public wallet;\n    State public state;\n\n    event Closed();\n    event RefundsEnabled();\n    event Refunded(address indexed beneficiary, uint256 weiAmount);\n\n    function RefundVault(address _wallet) {\n        require(_wallet != 0x0);\n        wallet = _wallet;\n        state = State.Active;\n    }\n\n    function deposit(address investor) onlyOwner payable {\n        require(state == State.Active);\n        deposited[investor] = deposited[investor].add(msg.value);\n    }\n\n    function close() onlyOwner {\n        require(state == State.Active);\n        state = State.Closed;\n        Closed();\n        wallet.transfer(this.balance);\n    }\n\n    function enableRefunds() onlyOwner {\n        require(state == State.Active);\n        state = State.Refunding;\n        RefundsEnabled();\n    }\n\n    function refund(address investor) {\n        require(state == State.Refunding);\n        uint256 depositedValue = deposited[investor];\n        deposited[investor] = 0;\n        investor.transfer(depositedValue);\n        Refunded(investor, depositedValue);\n    }\n}\n\ncontract Crowdsale {\n    using SafeMath for uint256;\n    address public owner;\n    bool public halted;\n    uint256 public constant MAX_INVESTMENTS_BEFORE_MULTISIG_CHANGE = 10;\n    uint256 public MAX_INVESTMENTS = 1000000000000000000000000000;\n    uint256 public MIN_INVESTMENT = 1 finney;\n    uint256 public MIN_TOKENS_PER_INVESMENT = 1;\n    uint256 public MAX_TOKENS_PER_INVESMENT = 1000000000000000\n",
+ "functions": [
+  {
+   "sig": "ownerTestValue()",
+   "sigs": [
+    "ownerTestValue()"
+   ],
+   "ok": true,
+   "solidity": "function ownerTestValue() constant returns(uint256) {\n    return ownerTestValue_;\n}\n"
+  },
+  {
+   "sig": "setSignerAddress(address)",
+   "sigs": [
+    "setSignerAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function setSignerAddress(address _signerAddress) external {\n    require(msg.sender == owner);\n    signerAddress = _signerAddress;\n    SignerAddressChanged(signerAddress);\n}\n"
+  },
+  {
+   "sig": "isPricingSane()",
+   "sigs": [
+    "isPricingSane()"
+   ],
+   "ok": true,
+   "solidity": "function isPricingSane() constant returns(bool) {\n    return PricingStrategy(pricingStrategy).isPricingSane();\n}\n"
+  },
+  {
+   "sig": "endsAt()",
+   "sigs": [
+    "endsAt()"
+   ],
+   "ok": true,
+   "solidity": "function endsAt() constant returns (uint256) {\n    return endTime;\n}\n"
+  },
+  {
+   "sig": "minimumFundingGoal()",
+   "sigs": [
+    "minimumFundingGoal()"
+   ],
+   "ok": true,
+   "solidity": "function minimumFundingGoal() constant returns(uint256) {\n    return minTokensToRaise;\n}\n"
+  },
+  {
+   "sig": "getState()",
+   "sigs": [
+    "getState()"
+   ],
+   "ok": true,
+   "solidity": "enum State { Unknown, Active, Finalizing, Closed, Refunding, Expired }\n\nfunction getState() constant returns(State) {\n    if (isFinalized()) {\n        return State.Unknown;\n    } else if (isClosed()) {\n        return State.Closed;\n    } else if (isFinalizing()) {\n        return State.Finalizing;\n    } else if (isRefunding()) {\n        return State.Refunding;\n    } else if (isExpired()) {\n        return State.Expired;\n    } else {\n        return State.Active;\n    }\n}\n\nfunction isFinalized() internal constant returns(bool) {\n    return finalized;\n}\n\nfunction isClosed() internal constant returns(bool) {\n    return state == State.Closed;\n}\n\nfunction isFinalizing() internal constant returns(bool) {\n    return state == State.Finalizing;\n}\n\nfunction isRefunding() internal constant returns(bool) {\n    return state == State.Refunding;\n}\n\nfunction isExpired() internal constant returns(bool) {\n    return now > endsAt() && !isMinimumGoalReached();\n}\n\nfunction isMinimumGoalReached() internal constant returns (bool) {\n    return weiRaised() >= minimumFundingGoal();\n}\n"
+  },
+  {
+   "sig": "setFinalizeAgent(address)",
+   "sigs": [
+    "setFinalizeAgent(address)"
+   ],
+   "ok": true,
+   "solidity": "function setFinalizeAgent(FinalizableAgent agent) external {\n    require(msg.sender == owner);\n    FinalizableAgent(agent).doFinalization();\n}\n"
+  },
+  {
+   "sig": "investedAmountOf(address)",
+   "sigs": [
+    "investedAmountOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function investedAmountOf(address _investor) constant returns(uint256) {\n    return invested[_investor];\n}\n"
+  },
+  {
+   "sig": "finalizeAgent()",
+   "sigs": [
+    "finalizeAgent()"
+   ],
+   "ok": true,
+   "solidity": "function finalizeAgent() constant returns(address) {\n    return finalizationAgent;\n}\n"
+  },
+  {
+   "sig": "beneficiary()",
+   "sigs": [
+    "beneficiary()"
+   ],
+   "ok": true,
+   "solidity": "function beneficiary() constant returns (address) {\n    return wallet;\n}\n"
+  },
+  {
+   "sig": "weiRaised()",
+   "sigs": [
+    "weiRaised()"
+   ],
+   "ok": true,
+   "solidity": "function weiRaised() constant returns (uint256) {\n    return weiRaised_;\n}\n"
+  },
+  {
+   "sig": "isCrowdsale()",
+   "sigs": [
+    "isCrowdsale()"
+   ],
+   "ok": true,
+   "solidity": "function isCrowdsale() constant returns(bool) {\n    return true;\n}\n"
+  },
+  {
+   "sig": "finalize()",
+   "sigs": [
+    "finalize()"
+   ],
+   "ok": true,
+   "solidity": "function finalize() onlyOwner canBeFinalized external {\n    super.doFinalization();\n}\n"
+  },
+  {
+   "sig": "setPricingStrategy(address)",
+   "sigs": [
+    "setPricingStrategy(address)"
+   ],
+   "ok": true,
+   "solidity": "function setPricingStrategy(PricingStrategy _pricingStrategy) external {\n    require(msg.sender == owner);\n    PricingStrategy oldPricingStrategy = pricingStrategy;\n    pricingStrategy = _pricingStrategy;\n    if (!oldPricingStrategy.isPricingSane()) throw;\n}\n"
+  },
+  {
+   "sig": "tokensSold()",
+   "sigs": [
+    "tokensSold()"
+   ],
+   "ok": true,
+   "solidity": "function tokensSold() constant returns(uint256) {\n    return tokensSold_;\n}\n"
+  },
+  {
+   "sig": "refund()",
+   "sigs": [
+    "refund()"
+   ],
+   "ok": true,
+   "solidity": "function refund() {\n    require(getState() == State.Refunding);\n    uint256 depositedValue = deposited[msg.sender];\n    require(depositedValue != 0);\n    deposited[msg.sender] = 0;\n    vault.refund(msg.sender);\n    Refunded(msg.sender, depositedValue);\n    msg.sender.transfer(depositedValue);\n}\n"
+  },
+  {
+   "sig": "signerAddress()",
+   "sigs": [
+    "signerAddress()"
+   ],
+   "ok": true,
+   "solidity": "function signerAddress() constant returns(address) {\n    return signer;\n}\n"
+  },
+  {
+   "sig": "weiRefunded()",
+   "sigs": [
+    "weiRefunded()"
+   ],
+   "ok": true,
+   "solidity": "function weiRefunded() constant returns (uint256) {\n    return weiRefunded_;\n}\n"
+  },
+  {
+   "sig": "halt()",
+   "sigs": [
+    "halt()"
+   ],
+   "ok": true,
+   "solidity": "function halt() external {\n    require(msg.sender == owner);\n    halted = true;\n}\n"
+  },
+  {
+   "sig": "MAX_INVESTMENTS_BEFORE_MULTISIG_CHANGE()",
+   "sigs": [
+    "MAX_INVESTMENTS_BEFORE_MULTISIG_CHANGE()"
+   ],
+   "ok": true,
+   "solidity": "function MAX_INVESTMENTS_BEFORE_MULTISIG_CHANGE() constant returns(uint256) {\n    return MAX_INVESTMENTS_BEFORE_MULTISIG_CHANGE;\n}\n"
+  },
+  {
+   "sig": "setEndsAt(uint256)",
+   "sigs": [
+    "setEndsAt(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setEndsAt(uint256 _endsAt) external {\n    require(msg.sender == owner);\n    require(now < _endsAt);\n    require(presaleWeiRaised() <= _endsAt);\n\n    endsAt = _endsAt;\n    EndsAtUpdated(_endsAt);\n}\n"
+  },
+  {
+   "sig": "getKYCPayload(bytes)",
+   "sigs": [
+    "getKYCPayload(bytes)"
+   ],
+   "ok": true,
+   "solidity": "contract KYCContractInterface {\n    function isKycCompletedForUser(address user) constant returns (bool);\n}\n\nfunction getKYCPayload(bytes kycData) constant returns (\n    uint8 v,\n    bytes32 r,\n    bytes32 s,\n    address signerAddress,\n    address userAddress,\n    uint256 timestamp,\n    uint256 amount\n) {\n    KYCContractInterface kycContract = KYCContractInterface(signerAddress);\n    require(kycContract.isKycCompletedForUser(userAddress));\n\n    return super.getKYCPayload(kycData);\n}\n"
+  },
+  {
+   "sig": "pricingStrategy()",
+   "sigs": [
+    "pricingStrategy()"
+   ],
+   "ok": true,
+   "solidity": "function pricingStrategy() constant returns(PricingStrategy) {\n    return PricingStrategy(pricingStrategyContract);\n}\n"
+  },
+  {
+   "sig": "loadedRefund()",
+   "sigs": [
+    "loadedRefund()"
+   ],
+   "ok": true,
+   "solidity": "function loadedRefund() constant returns(uint256) {\n    return weiRaised();\n}\n"
+  },
+  {
+   "sig": "isMinimumGoalReached()",
+   "sigs": [
+    "isMinimumGoalReached()"
+   ],
+   "ok": true,
+   "solidity": "function isMinimumGoalReached() constant returns (bool) {\n    return weiRaised() >= MIN_TOKENS_PER_INVESMENT;\n}\n"
+  },
+  {
+   "sig": "loadRefund()",
+   "sigs": [
+    "loadRefund()"
+   ],
+   "ok": true,
+   "solidity": "function loadRefund() payable external {\n    require(getState() == State.Purchasing);\n    require(msg.value > 0);\n\n    uint256 weiAmount = msg.value;\n\n    vault.deposit.value(weiAmount)(msg.sender);\n    weiRaised = weiRaised.add(weiAmount);\n}\n"
+  },
+  {
+   "sig": "setOwnerTestValue(uint256)",
+   "sigs": [
+    "setOwnerTestValue(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setOwnerTestValue(uint256 _testValue) external {\n    require(msg.sender == owner);\n    ownerTestValue = _testValue;\n}\n"
+  },
+  {
+   "sig": "owner()",
+   "sigs": [
+    "owner()"
+   ],
+   "ok": true,
+   "solidity": "function owner() constant returns (address) {\n    return owner;\n}\n"
+  },
+  {
+   "sig": "calculateTokens(uint256,uint256)",
+   "sigs": [
+    "calculateTokens(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function calculateTokens(uint256 _weiAmount, uint256 _tokensBeforeBonus) constant returns (uint256) {\n    PricingStrategy strategy = PricingStrategy(pricingStrategy);\n    var price = strategy.getPriceInWei(_tokensBeforeBonus, msg.sender);\n    return _weiAmount.mul(1 ether).div(price);\n}\n"
+  },
+  {
+   "sig": "multisigWallet()",
+   "sigs": [
+    "multisigWallet()"
+   ],
+   "ok": true,
+   "solidity": "function multisigWallet() constant returns(address) {\n    return multisigWallet_;\n}\n"
+  },
+  {
+   "sig": "tokenAmountOf(address)",
+   "sigs": [
+    "tokenAmountOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function tokenAmountOf(address _owner) constant returns (uint256 amount) {\n    return tokenBalanceLedger_[_owner];\n}\n"
+  },
+  {
+   "sig": "isBreakingCap(uint256,uint256,uint256,uint256)",
+   "sigs": [
+    "isBreakingCap(uint256,uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function isBreakingCap(uint256 _tokensToSell, uint256 _currentInvestors, uint256 _newInvestors, uint256 _weiRaised) constant returns(bool) {\n    return weiRaised().add(_weiRaised) > getMaxInvestment();\n}\n\nfunction getMaxInvestment() constant returns(uint256) {\n    return MAX_INVESTMENTS;\n}\n"
+  },
+  {
+   "sig": "isFinalizerSane()",
+   "sigs": [
+    "isFinalizerSane()"
+   ],
+   "ok": true,
+   "solidity": "function isFinalizerSane() constant returns(bool) {\n    return PricingStrategy(finalizeAgent).isFinalizerSane();\n}\n"
+  },
+  {
+   "sig": "startsAt()",
+   "sigs": [
+    "startsAt()"
+   ],
+   "ok": true,
+   "solidity": "function startsAt() constant returns (uint256) {\n    return startsAt_;\n}\n"
+  },
+  {
+   "sig": "halted()",
+   "sigs": [
+    "halted()"
+   ],
+   "ok": true,
+   "solidity": "function halted() public constant returns(bool) {\n    return halted;\n}\n"
+  },
+  {
+   "sig": "earlyParticipantWhitelist(address)",
+   "sigs": [
+    "earlyParticipantWhitelist(address)"
+   ],
+   "ok": true,
+   "solidity": "function earlyParticipantWhitelist(address _participant) constant returns (bool) {\n    return earlyParticipants[_participant];\n}\n"
+  },
+  {
+   "sig": "unhalt()",
+   "sigs": [
+    "unhalt()"
+   ],
+   "ok": true,
+   "solidity": "function unhalt() external {\n    require(msg.sender == owner);\n    require(halted);\n    halted = false;\n}\n"
+  },
+  {
+   "sig": "isCrowdsaleFull()",
+   "sigs": [
+    "isCrowdsaleFull()"
+   ],
+   "ok": true,
+   "solidity": "function isCrowdsaleFull() constant returns(bool) {\n    return weiRaised() >= MAX_INVESTMENTS;\n}\n"
+  },
+  {
+   "sig": "buyWithKYCData(bytes,uint8,bytes32,bytes32)",
+   "sigs": [
+    "buyWithKYCData(bytes,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "contract KYCInterface {\n    function isKycCompletedFor(address _investor) constant returns(bool);\n}\n\nfunction buyWithKYCData(bytes _data, uint8 v, bytes32 r, bytes32 s) payable returns (uint256) {\n    require(getState() == State.InProgress);\n    require(halted == false);\n\n    var kycPayload = getKYCPayload(_data);\n    var kycContract = KYCInterface(kycPayload.kycContract);\n    var amount = msg.value;\n\n    require(amount >= MIN_INVESTMENT);\n    require(kycContract.isKycCompletedFor(msg.sender));\n\n    var tokensBought = purchaseTokens(amount, msg.sender, kycPayload.tokensPerEth);\n\n    if (tokensBought == 0) revert();\n\n    return tokensBought;\n}\n\nfunction getKYCPayload(bytes _data) internal returns(KYCData memory payload) {\n    assembly {\n      let dataStart := add(_data, 0x20)\n      payload := mload(dataStart)\n\n      payload.investor := mload(add(dataStart, 0x20))\n      payload.tokensPerEth := mload(add(dataStart, 0x40))\n\n      let kycContractStart := add(dataStart, 0x60)\n      payload.kycContract := mload(kycContractStart)\n    }\n}\n"
+  },
+  {
+   "sig": "investorCount()",
+   "sigs": [
+    "investorCount()"
+   ],
+   "ok": true,
+   "solidity": "function investorCount() constant returns(uint256) {\n    return investors.length;\n}\n"
+  },
+  {
+   "sig": "getTokensLeft()",
+   "sigs": [
+    "getTokensLeft()"
+   ],
+   "ok": true,
+   "solidity": "function getTokensLeft() constant returns(uint256) {\n    return MAX_INVESTMENTS.sub(tokenAmountOf(owner));\n}\n"
+  },
+  {
+   "sig": "setEarlyParicipantWhitelist(address,bool)",
+   "sigs": [
+    "setEarlyParicipantWhitelist(address,bool)"
+   ],
+   "ok": true,
+   "solidity": "function setEarlyParicipantWhitelist(address _participant, bool _flag) external {\n    require(msg.sender == owner);\n    earlyParticipantWhitelist[_participant] = _flag;\n    EarlyParticipantWhitelistChanged(_participant, _flag);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) onlyOwner {\n    require(newOwner != address(0));\n    OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "setMultisig(address)",
+   "sigs": [
+    "setMultisig(address)"
+   ],
+   "ok": true,
+   "solidity": "function setMultisig(address _newMultiSig) external {\n    require(msg.sender == owner);\n    require(multisigWalletInvestments < MAX_INVESTMENTS_BEFORE_MULTISIG_CHANGE);\n    multisigWallet = _newMultiSig;\n}\n"
+  },
+  {
+   "sig": "presaleWeiRaised()",
+   "sigs": [
+    "presaleWeiRaised()"
+   ],
+   "ok": true,
+   "solidity": "function presaleWeiRaised() constant returns (uint256) {\n    return presaleEthBalance;\n}\n"
+  },
+  {
+   "sig": "token()",
+   "sigs": [
+    "token()"
+   ],
+   "ok": true,
+   "solidity": "function token() constant returns(Token) {\n    return Token(tokenAddress);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "finalized()"
+ ],
+ "n_functions": 46,
+ "seconds": 174.6,
+ "n_calls": 47
+}

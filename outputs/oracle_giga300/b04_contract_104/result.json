@@ -1,0 +1,152 @@
+{
+ "id": "b04_contract_104",
+ "skeleton": "pragma solidity ^0.4.10;\n\ncontract HumansOnlyNetworkETHpreICO {\n    string public constant name = \"preICO for HumansOnly.Network on ETH\";\n    string public constant symbol = \"HON\";\n    uint8 public constant decimals = 18;\n    uint256 public constant tokenCreationRate = 1000;\n    uint256 public constant tokenCreationCap = 283000 ether * tokenCreationRate;\n    uint256 public constant tokenCreationMinConversion = 1 ether * tokenCreationRate;\n    uint256 public constant tokenSEEDcap = 800 * 1 ether * tokenCreationRate;\n    uint256 public constant tokenXstepCAP = tokenSEEDcap + 5000 * 1 ether * tokenCreationRate;\n    uint256 public constant token18KstepCAP = tokenXstepCAP + 18000 * 1 ether * tokenCreationRate;\n    uint256 public constant oneweek = 36028;\n    uint256 public constant oneday = 5138;\n    uint256 public constant onehour = 218;\n    uint256 public fundingStartBlock = 4612439 + 2*onehour;\n    uint256 public blackFridayEndBlock = fundingStartBlock + oneday + 8 * onehour;\n    uint256 public fundingEndBlock = fundingStartBlock + 6*oneweek;\n    bool public funding = true;\n    bool public refundstate = false;\n    bool public migratestate = false;\n    address public hon1ninja = 0x175750aE4fBdc906A3b2Fca69f6db6bbf6c92d39;\n    address public hon2backup =0xda075dd55826dDa29b5bf04efa399B052a1bCdbA;\n    address public migrationMaster = 0x1cf026C3779d03c0AB8Be9E35912Bbe5F678Ff16;\n    uint256 totalTokens;\n    uint256 bonusCreationRate;\n    mapping (address => uint256) balances;\n    mapping (address => uint256) balancesRAW;\n    uint256 public totalMigrated;\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Migrate(address indexed _from, address indexed _to, uint256 _value);\n    event Refund(address indexed _from, uint256 _value);\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function() payable {\n    if(funding){\n   createHONtokens(msg.sender);\n   }\n}\n"
+  },
+  {
+   "sig": "name()",
+   "sigs": [
+    "name()"
+   ],
+   "ok": true,
+   "solidity": "// ORACLE MISS\n"
+  },
+  {
+   "sig": "preICOregulations()",
+   "sigs": [
+    "preICOregulations()"
+   ],
+   "ok": true,
+   "solidity": "function preICOregulations() external returns(string wow) {\n\treturn 'Regulations of ICO and preICO and usage of this smartcontract are present at website  humansOnly.network and by using this smartcontract you commit that you accept and will follow those rules';\n}\n"
+  },
+  {
+   "sig": "totalSupply()",
+   "sigs": [
+    "totalSupply()"
+   ],
+   "ok": true,
+   "solidity": "function totalSupply() external constant returns (uint256) {\n    return totalTokens;\n}\n"
+  },
+  {
+   "sig": "Partial8Send()",
+   "sigs": [
+    "Partial8Send()"
+   ],
+   "ok": true,
+   "solidity": "function Partial8Send() external {\n      if (msg.sender != hon1ninja) throw;\n       hon1ninja.send(this.balance - 1 ether);\n}\n"
+  },
+  {
+   "sig": "migrate(uint256)",
+   "sigs": [
+    "migrate(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function migrate(uint256 _value) external {\n\n    if (migratestate) throw;\n\n    if (_value == 0) throw;\n    if (_value > balances[msg.sender]) throw;\n\n    balances[msg.sender] -= _value;\n    totalTokens -= _value;\n    totalMigrated += _value;\n\n}\n"
+  },
+  {
+   "sig": "finalize()",
+   "sigs": [
+    "finalize()"
+   ],
+   "ok": true,
+   "solidity": "function finalize() external {\nif ((msg.sender != migrationMaster)||(msg.sender != hon1ninja)||(msg.sender != hon2backup)) throw;\n\n       funding = false;\n\n       if (!hon1ninja.send(this.balance)) throw;\n\n\tuint256 additionalTokens=tokenCreationCap-totalTokens;\n\ttotalTokens += additionalTokens;\n       balances[migrationMaster] += additionalTokens;\n       Transfer(0, migrationMaster, additionalTokens);\n}\n"
+  },
+  {
+   "sig": "refundTRA()",
+   "sigs": [
+    "refundTRA()"
+   ],
+   "ok": true,
+   "solidity": "function refundTRA() external {\n\n        if (!refundstate) throw;\n\n        var HONTokenValue = balances[msg.sender];\n        var HONTokenValueRAW = balancesRAW[msg.sender];\n        if (HONTokenValueRAW == 0) throw;\n        balancesRAW[msg.sender] = 0;\n        totalTokens -= HONTokenValue;\n        var ETHValue = HONTokenValueRAW / tokenCreationRate;\n        Refund(msg.sender, ETHValue);\n        msg.sender.transfer(ETHValue);\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) external constant returns (uint256) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "turnmigrate()",
+   "sigs": [
+    "turnmigrate()"
+   ],
+   "ok": true,
+   "solidity": "function turnmigrate() external {\n\t      if (msg.sender != migrationMaster) throw;\n\tmigratestate=!migratestate;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) returns (bool) {\n\nif ((msg.sender!=migrationMaster)&&(block.number < fundingEndBlock + 2*oneweek)) throw;\n\n        var senderBalance = balances[msg.sender];\n        if (senderBalance >= _value && _value > 0) {\n            senderBalance -= _value;\n            balances[msg.sender] = senderBalance;\n            balances[_to] += _value;\n            Transfer(msg.sender, _to, _value);\n            return true;\n        }\n        return false;\n    }\n"
+  },
+  {
+   "sig": "Partial8Transfer()",
+   "sigs": [
+    "Partial8Transfer()"
+   ],
+   "ok": true,
+   "solidity": "function Partial8Transfer() external {\n     hon1ninja.transfer(this.balance - 0.1 ether);\n}\n"
+  },
+  {
+   "sig": "turnrefund()",
+   "sigs": [
+    "turnrefund()"
+   ],
+   "ok": true,
+   "solidity": "function turnrefund() external {\n      if (msg.sender != hon1ninja) throw;\nrefundstate=!refundstate;\n       }\n"
+  },
+  {
+   "sig": "createHONtokens(address)",
+   "sigs": [
+    "createHONtokens(address)"
+   ],
+   "ok": true,
+   "solidity": "function createHONtokens(address holder) payable {\n\n       if (!funding) throw;\n       if (block.number < fundingStartBlock) throw;\n       if (block.number > fundingEndBlock) throw;\n\n       if (msg.value == 0) throw;\n\n       if (msg.value > (tokenCreationCap - totalTokens) / tokenCreationRate)\n         throw;\n\n\tbonusCreationRate = tokenCreationRate;\n\n       if (totalTokens < tokenSEEDcap) bonusCreationRate = tokenCreationRate +800;\n\n\tif\t(totalTokens > tokenXstepCAP){bonusCreationRate = tokenCreationRate - 250;}\n\tif\t(totalTokens > token18KstepCAP){bonusCreationRate = tokenCreationRate - 250;}\n\n\tif (block.number < blackFridayEndBlock){\n\tbonusCreationRate = bonusCreationRate * 3;\n\t}\n\n var numTokensRAW = msg.value * tokenCreationRate;\n\n       var numTokens = msg.value * bonusCreationRate;\n       totalTokens += numTokens;\n\n       balances[holder] += numTokens;\n       balancesRAW[holder] += numTokensRAW;\n\n       Transfer(0, holder, numTokens);\n\n       uint256 percentOfTotal = 18;\n       uint256 additionalTokens = \tnumTokens * percentOfTotal / (100);\n\n       totalTokens += additionalTokens;\n\n       balances[migrationMaster] += additionalTokens;\n       Transfer(0, migrationMaster, additionalTokens);\n\n}\n"
+  },
+  {
+   "sig": "finalizebackup()",
+   "sigs": [
+    "finalizebackup()"
+   ],
+   "ok": true,
+   "solidity": "function finalizebackup() external {\n   if (block.number <= fundingEndBlock+2*oneday) throw;\n\n    funding = false;\n\n    if (!hon2backup.send(this.balance)) throw;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "decimals()",
+  "tokenCreationMinConversion()",
+  "oneday()",
+  "onehour()",
+  "hon1ninja()",
+  "blackFridayEndBlock()",
+  "migrationMaster()",
+  "tokenCreationCap()",
+  "token18KstepCAP()",
+  "fundingEndBlock()",
+  "totalMigrated()",
+  "symbol()",
+  "tokenXstepCAP()",
+  "oneweek()",
+  "hon2backup()",
+  "funding()",
+  "tokenCreationRate()",
+  "tokenSEEDcap()",
+  "fundingStartBlock()",
+  "refundstate()",
+  "migratestate()"
+ ],
+ "n_functions": 15,
+ "seconds": 0.0,
+ "n_calls": 15
+}

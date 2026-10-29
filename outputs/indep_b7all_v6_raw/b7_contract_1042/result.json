@@ -1,0 +1,76 @@
+{
+ "id": "b7_contract_1042",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Token is owned{\n\n    using SafeMath for uint256;\n\n    string public standard = 'Token 0.1';\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    uint256 public totalSupply;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n\n    function transfer(address _to, uint256 _value) public returns (bool success) {\n        require(_to != address(0));\n        require(balanceOf[msg.sender] >= _value);\n        require(balanceOf[_to].add(_value) > balanceOf[_to]);\n\n        balanceOf[msg.sender] = balanceOf[msg.sender].sub(_value);\n        balanceOf[_to] = balanceOf[_to].add(_value);\n        emit Transfer(msg.sender, _to, _value);\n        return true;\n    }\n\n    function approve(address _spender, uint256 _value) public returns (bool success) {\n        require(_spender != address(0));\n\n        allowance[msg.sender][_spender] = _value;\n        return true;\n    }\n\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n        require(_to != address(0));\n        require(balanceOf[_from] >= _value);\n        require(balanceOf[_to].add(_value) > balanceOf[_to]);\n        require(_value <= allowance[_from][msg.sender]);\n\n        balanceOf[_from] = balanceOf[_from].sub(_value);\n        balanceOf[_to] = balanceOf[_to].add(_value);\n        allowance[_from][msg.sender] = allowance[_from][msg.sender].sub(_value);\n        emit Transfer(_from, _to, _value);\n        return true;\n    }\n\n}\n\ncontract owned {\n    address public owner;\n    constructor () public {\n        owner = msg.sender;\n    }\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n\ncontract Crowdsale {\n    using SafeMath for uint256;\n    Token public tokenReward;\n    uint256 public price;\n    address public creator;\n    address public owner;\n    uint256 public startDate;\n    uint256 public endDate;\n    mapping(address => bool) public tokenAddress;\n    mapping(address => uint256) public balanceOfEther;\n    mapping(address => uint256) public balanceOf;\n    event GoalReached(address recipient, uint totalAmountRaised);\n    event FundTransfer(address backer, uint amount, bool isContribution);\n}\n",
+ "functions": [
+  {
+   "sig": "setOwner(address)",
+   "sigs": [
+    "setOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function setOwner(address _owner) public {\n    require(msg.sender == creator);\n    owner = _owner;\n}\n"
+  },
+  {
+   "sig": "setToken(address)",
+   "sigs": [
+    "setToken(address)"
+   ],
+   "ok": true,
+   "solidity": "function setToken(address _token) public {\n    require(msg.sender == creator);\n    tokenReward = Token(_token);\n}\n"
+  },
+  {
+   "sig": "sendToken(address,uint256)",
+   "sigs": [
+    "sendToken(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function sendToken(address target, uint256 mintedAmount) public onlyOwner {\n    tokenReward.transfer(target, mintedAmount);\n}\n"
+  },
+  {
+   "sig": "setEndtDate(uint256)",
+   "sigs": [
+    "setEndtDate(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setEndtDate(uint256 _endDate) public {\n    require(msg.sender == creator);\n    endDate = _endDate;\n}\n"
+  },
+  {
+   "sig": "setStartDate(uint256)",
+   "sigs": [
+    "setStartDate(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setStartDate(uint256 _startDate) public {\n    require(msg.sender == creator);\n    startDate = _startDate;\n}\n"
+  },
+  {
+   "sig": "setPrice(uint256)",
+   "sigs": [
+    "setPrice(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setPrice(uint256 _price) public {\n    require(msg.sender == creator);\n    price = _price;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {\n    require(now > startDate);\n    require(now < endDate);\n\n    uint256 amount = msg.value.div(1 ether).mul(price);\n    balanceOfEther[msg.sender] += amount;\n\n    tokenReward.transfer(msg.sender, price);\n    emit FundTransfer(msg.sender, price, true);\n\n    owner.transfer(msg.value);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "creator()",
+  "startDate()",
+  "balanceOfEther(address)",
+  "tokenReward()",
+  "balanceOf(address)",
+  "owner()",
+  "tokenAddress(address)",
+  "price()",
+  "endDate()"
+ ],
+ "n_functions": 7,
+ "seconds": 37.8,
+ "n_calls": 8
+}

@@ -1,0 +1,83 @@
+{
+ "id": "b04_contract_200",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract EMPROFANAToken {\n    using SafeMath for uint256;\n    address public Owner;\n    string public constant name = \"empowr orange\";\n    string public constant symbol = \"EMPRO\";\n    uint256 public constant decimals = 18;\n    bool public IsTradeable = false;\n    uint256 public totalSupply = 0;\n    mapping(address => uint256) public balanceOf;\n    mapping(address => mapping(address => uint256)) public allowance;\n    mapping(address => bool) private lockedAccounts;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event LogFoundationTransfer(address indexed _to, uint256 _value, uint256 _fee);\n    modifier onlyOwner()\n    {\n        require(msg.sender == Owner);\n        _;\n    }\n    modifier isNotLocked()\n    {\n        require(!lockedAccounts[msg.sender]);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()+MintToken(uint256)+FoundationTransfer(address,uint256,uint256)",
+   "sigs": [
+    "fallback()",
+    "MintToken(uint256)",
+    "FoundationTransfer(address,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function () payable public\n{\n    emit LogFoundationTransfer(msg.sender, msg.value, 0);\n}\n\nfunction MintToken(uint256 _value) public onlyOwner\n{\n    require(balanceOf[this] + _value >= balanceOf[this]);\n    totalSupply += _value;\n    balanceOf[this] += _value;\n    emit Transfer(address(0), this, _value);\n}\n\nfunction FoundationTransfer(address _to, uint256 _fees, uint256 _tokens) public onlyOwner\n{\n    require(this.balance >= _fees && balanceOf[this] >= _tokens);\n\n    if (_fees > 0)\n    {\n        _to.transfer(_fees);\n        emit LogFoundationTransfer(_to, _fees, 0);\n    }\n\n    if (_tokens > 0)\n    {\n        require(balanceOf[_to] + _tokens > balanceOf[_to]);\n\n        balanceOf[this] -= _tokens;\n        balanceOf[_to] += _tokens;\n        emit Transfer(this, _to, _tokens);\n    }\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address spender, uint256 value) public returns (bool success)\n{\n    allowance[msg.sender][spender] = value;\n    emit Approval(msg.sender, spender, value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)+LockAccount(address)",
+   "sigs": [
+    "transferFrom(address,address,uint256)",
+    "LockAccount(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public isNotLocked\n{\n    require( !lockedAccounts[_from] && !lockedAccounts[_to] );\n    require(IsTradeable);\n    if (balanceOf[_from] >= _value && allowance[_from][msg.sender] >= _value && balanceOf[_to] + _value > balanceOf[_to])\n    {\n        emit Transfer(_from, _to, _value);\n        balanceOf[_from] -= _value;\n        allowance[_from][msg.sender] -= _value;\n        balanceOf[_to] += _value;\n        return true;\n    }\n    else\n    {\n        return false;\n    }\n}\n\nfunction LockAccount(address toLock) public onlyOwner\n{\n    lockedAccounts[toLock] = true;\n}\n"
+  },
+  {
+   "sig": "BuyToken(address,uint256,string)+DestroyToken(uint256)",
+   "sigs": [
+    "BuyToken(address,uint256,string)",
+    "DestroyToken(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function BuyToken(address _to, uint256 _value, string note) public onlyOwner\n{\n    require(balanceOf[this] >= _value && balanceOf[_to] + _value > balanceOf[_to]);\n\n    emit LogFoundationTransfer(_to, _value, 96);\n\n    balanceOf[this] -= _value;\n    balanceOf[_to] += _value;\n    emit Transfer(this, _to, _value);\n}\n\nfunction DestroyToken(uint256 _value) public onlyOwner\n{\n    require(balanceOf[this] >= _value);\n    totalSupply -= _value;\n    balanceOf[this] -= _value;\n    emit Transfer(this, address(0), _value);\n}\n"
+  },
+  {
+   "sig": "decreaseApproval(address,uint256)+TransferOwner(address)+SetTradeable(bool)+Terminate()",
+   "sigs": [
+    "decreaseApproval(address,uint256)",
+    "TransferOwner(address)",
+    "SetTradeable(bool)",
+    "Terminate()"
+   ],
+   "ok": true,
+   "solidity": "function decreaseApproval(address _spender, uint _subtractedValue) public returns (bool success) {\n    uint oldValue = allowance[msg.sender][_spender];\n    if (_subtractedValue > oldValue) {\n        allowance[msg.sender][_spender] = 0;\n    } else {\n        allowance[msg.sender][_spender] = oldValue.sub(_subtractedValue);\n    }\n    emit Approval(msg.sender, _spender, allowance[msg.sender][_spender]);\n    return true;\n}\n\nfunction TransferOwner(address newOwner) public\nonlyOwner\n{\n    Owner = newOwner;\n}\n\nfunction SetTradeable(bool tradeable) public\nonlyOwner\n{\n    IsTradeable = tradeable;\n}\n\nfunction Terminate() public\nonlyOwner\n{\n    selfdestruct(Owner);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)+UnlockAccount(address)+increaseApproval(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)",
+    "UnlockAccount(address)",
+    "increaseApproval(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public isNotLocked\n{\n\trequire(IsTradeable);\n\tif (balanceOf[msg.sender] >= _value && balanceOf[_to] + _value > balanceOf[_to])\n\t{\n\t\temit Transfer(msg.sender, _to, _value);\n\t\tbalanceOf[msg.sender] -= _value;\n\t\tbalanceOf[_to] += _value;\n\t\treturn true;\n\t}\n\telse\n\t{\n\t\treturn false;\n\t}\n}\n\nfunction UnlockAccount(address _account) public onlyOwner\n{\n\tdelete lockedAccounts[_account];\n}\n\nfunction increaseApproval(address _spender, uint _addedValue) public returns (bool success)\n{\n\tallowance[msg.sender][_spender] = allowance[msg.sender][_spender].add(_addedValue);\n\temit Approval(msg.sender, _spender, allowance[msg.sender][_spender]);\n\treturn true;\n}\n"
+  },
+  {
+   "sig": "IsOwner(address)",
+   "sigs": [
+    "IsOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function IsOwner(address addr) view public returns (bool)\n{\n    return Owner == addr;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "balanceOf(address)",
+  "IsTradeable()",
+  "symbol()",
+  "allowance(address,address)"
+ ],
+ "n_functions": 16,
+ "seconds": 61.9,
+ "n_calls": 8
+}

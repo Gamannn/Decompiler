@@ -1,0 +1,66 @@
+{
+ "id": "pa_b6x_1014",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract DepositPool {\n    using SafeMath for uint256;\n    mapping (address => uint256) public participation;\n    Deposit[] private getDeposit;\n    uint256 public constant MIN_DEPOSIT = 1 ether / 100;\n    uint256 public constant MAX_DEPOSIT = 1 ether * 1000;\n    uint256 public constant START_MULTIPLIER = 125;\n    uint256 public constant TECH_PERCENT = 2;\n    uint256 public constant PROMO_PERCENT = 6;\n    uint256 public currentReceiverIndex = 0;\n    struct Deposit {\n        address depositer;\n        uint256 amount;\n        uint256 time;\n    }\n    event DepositEvent(\n        address indexed depositer,\n        uint256 amount,\n        uint256 time\n    );\n    event WithdrawalEvent(\n        address indexed withdrawer,\n        uint256 amount,\n        uint256 time\n    );\n    modifier isHuman() {\n        address _addr = msg.sender;\n        require (_addr != tx.origin);\n        uint256 _codeLength;\n\n        assembly {_codeLength := extcodesize(_addr)}\n        require(_codeLength == 0, \"sorry humans only\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "percentRate(address)",
+   "sigs": [
+    "percentRate(address)"
+   ],
+   "ok": true,
+   "solidity": "function percentRate(address _depositer) public view returns (uint256) {\n    uint256 rate = START_MULTIPLIER;\n    if (participation[_depositer] > 0) {\n        rate += participation[_depositer] * 5;\n    }\n    if (rate > 150) {\n        rate = 150;\n    }\n    return rate;\n}\n"
+  },
+  {
+   "sig": "getDeposits(address)",
+   "sigs": [
+    "getDeposits(address)"
+   ],
+   "ok": true,
+   "solidity": "function getDeposits(address _depositAddress) external view returns (\n    uint256[] memory depositAmounts,\n    address[] memory depositers,\n    uint256[] memory depositTimes\n) {\n    uint256 depositsCount = getDepositsCount(_depositAddress);\n\n    depositAmounts = new uint256[](depositsCount);\n    depositers = new address[](depositsCount);\n    depositTimes = new uint256[](depositsCount);\n\n    for (uint i = 0; i < depositsCount; i++) {\n        Deposit storage depo = getDeposit[i];\n        if (depo.depositer == _depositAddress) {\n            depositAmounts[i] = depo.amount;\n            depositers[i] = depo.depositer;\n            depositTimes[i] = depo.time;\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "getDeposit(uint256)",
+   "sigs": [
+    "getDeposit(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getDeposit(uint index) public view returns (address, uint256, uint256) {\n    return (getDeposit[index].depositer, getDeposit[index].amount, getDeposit[index].time);\n}\n"
+  },
+  {
+   "sig": "getQueueLength()",
+   "sigs": [
+    "getQueueLength()"
+   ],
+   "ok": true,
+   "solidity": "function getQueueLength() external view returns (uint256) {\n    return getDeposit.length - currentReceiverIndex;\n}\n"
+  },
+  {
+   "sig": "getDepositsCount(address)",
+   "sigs": [
+    "getDepositsCount(address)"
+   ],
+   "ok": true,
+   "solidity": "function getDepositsCount(address _depositer) external view returns (uint256 count) {\n    for (uint i = currentReceiverIndex; i < getDeposit.length; i++) {\n        if (getDeposit[i].depositer == _depositer) {\n            count++;\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable isHuman {\n    require(msg.value >= MIN_DEPOSIT && msg.value <= MAX_DEPOSIT);\n\n    uint256 rate = percentRate(msg.sender);\n    uint256 techPercent = msg.value.mul(TECH_PERCENT).div(100);\n    uint256 promoPercent = msg.value.mul(PROMO_PERCENT).div(100);\n\n    getDeposit.push(Deposit({\n        depositer: msg.sender,\n        amount: msg.value,\n        time: now\n    }));\n\n    participation[msg.sender] += 1;\n\n    address(0xA4DB4F62314Db6539B60f0E1CBe2377b918953BD).transfer(promoPercent);\n    address(0x93D552BDe4D55D2e32DEDA3A04D3B2CeA2B5595).transfer(techPercent);\n\n    distribute();\n}\n\nfunction distribute() private {\n    uint256 balance = address(this).balance;\n    uint256 totalAmount = 0;\n    uint256 i = currentReceiverIndex;\n    while (i < getDeposit.length) {\n        uint256 amount = getDeposit[i].amount;\n        uint256 time = getDeposit[i].time;\n        if (time + 1 days > block.timestamp) {\n            break;\n        } else {\n            getDeposit[i].depositer.transfer(amount);\n            totalAmount += amount;\n            getDeposit[i].amount = 0;\n        }\n        i++;\n    }\n    currentReceiverIndex = i;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "currentReceiverIndex()",
+  "participation(address)",
+  "TECH_PERCENT()",
+  "PROMO_PERCENT()",
+  "START_MULTIPLIER()",
+  "MAX_DEPOSIT()",
+  "MIN_DEPOSIT()"
+ ],
+ "n_functions": 6,
+ "seconds": 46.8,
+ "n_calls": 7
+}

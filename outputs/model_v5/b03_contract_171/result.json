@@ -1,0 +1,174 @@
+{
+ "id": "b03_contract_171",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 _a, uint256 _b) internal pure returns (uint256 c) {\n        if (_a == 0) {\n            return 0;\n        }\n\n        c = _a * _b;\n        assert(c / _a == _b);\n        return c;\n    }\n\n    function div(uint256 _a, uint256 _b) internal pure returns (uint256) {\n        return _a / _b;\n    }\n\n    function sub(uint256 _a, uint256 _b) internal pure returns (uint256) {\n        assert(_b <= _a);\n        return _a - _b;\n    }\n\n    function add(uint256 _a, uint256 _b) internal pure returns (uint256 c) {\n        c = _a + _b;\n        assert(c >= _a);\n        return c;\n    }\n}\n\ncontract EtherCrate {\n    using SafeMath for uint256;\n    address public owner;\n    uint256 public totalSupply;\n    uint256 public initialIssuance;\n    uint256 public currentEthPrice;\n    uint256 public currentTokenPrice;\n    uint256 constant private MAX_UINT256 = 2**256 - 1;\n    mapping (address => mapping (address => uint256)) allowed;\n    mapping (address => uint256) public balances;\n    mapping (bytes32 => uint256) public productLimits;\n    mapping (bytes32 => uint256) public productPrices;\n    string public symbol;\n    string public name;\n    uint256 public seeEthPrice;\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool success) {\n    allowed[msg.sender][_spender] = _value;\n    emit Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    require(allowed[_from][msg.sender] >= _value);\n    require(_value > 0 && balances[_to] + _value > balances[_to]);\n\n    balances[_from] = balances[_from].sub(_value);\n    allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n\n    emit Transfer(_from, _to, _value);\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "checkProduct(bytes32)",
+   "sigs": [
+    "checkProduct(bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function checkProduct(bytes32 _product) public view returns(uint256) {\n    return productLimits[_product];\n}\n"
+  },
+  {
+   "sig": "transferTo(address,uint256)",
+   "sigs": [
+    "transferTo(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferTo(address _to, uint256 _amount) public returns (bool success) {\n    require( _to != address(0) && _amount > 0 );\n    require(balances[msg.sender] >= _amount);\n\n    balances[msg.sender] = balances[msg.sender].sub(_amount);\n    balances[_to] = balances[_to].add(_amount);\n    return true;\n}\n"
+  },
+  {
+   "sig": "inventoryProduct(bytes32)",
+   "sigs": [
+    "inventoryProduct(bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function inventoryProduct(bytes32 _id) public view returns (uint256) {\n    return productLimits[_id];\n}\n"
+  },
+  {
+   "sig": "modifyProductLimit(bytes32,uint256)",
+   "sigs": [
+    "modifyProductLimit(bytes32,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function modifyProductLimit(bytes32 _productID, uint256 _newLimit) public onlyOwner{\n    productLimits[_productID] = _newLimit;\n}\n"
+  },
+  {
+   "sig": "__getEthPrice(uint256)",
+   "sigs": [
+    "__getEthPrice(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function __getEthPrice(uint256 _price) public onlyOwner{\n    currentEthPrice = _price;\n}\n"
+  },
+  {
+   "sig": "createProduct(bytes32,uint128,uint256)",
+   "sigs": [
+    "createProduct(bytes32,uint128,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function createProduct(bytes32 _productID, uint128 _newLimit, uint256 _newPrice) public onlyOwner returns (bool success) {\n    productLimits[_productID] = _newLimit;\n    productPrices[_productID] = _newPrice;\n    return true;\n}\n"
+  },
+  {
+   "sig": "modifyProductPrice(bytes32,uint256,uint256)",
+   "sigs": [
+    "modifyProductPrice(bytes32,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function modifyProductPrice(bytes32 _product, uint256 _newPrice, uint256 _limit) onlyOwner public {\n\tproductPrices[_product] = _newPrice;\n\tproductLimits[_product] = _limit;\n}\n"
+  },
+  {
+   "sig": "setTokenPrice(uint128)",
+   "sigs": [
+    "setTokenPrice(uint128)"
+   ],
+   "ok": true,
+   "solidity": "function setTokenPrice(uint128 _tokenPrice) onlyOwner public {\n    currentTokenPrice = _tokenPrice;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) view public returns (uint256 balance) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "modifyProductPrice(bytes32,uint256)",
+   "sigs": [
+    "modifyProductPrice(bytes32,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function modifyProductPrice(bytes32 _product, uint256 _newPrice) public onlyOwner{\n    productPrices[_product] = _newPrice;\n}\n"
+  },
+  {
+   "sig": "purchaseProduct(bytes32,uint256)",
+   "sigs": [
+    "purchaseProduct(bytes32,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function purchaseProduct(bytes32 _productID, uint256 _amount) public {\n    require(productLimits[_productID] > 0 && productPrices[_productID].mul(_amount).sub(1) >= 0);\n\n    require(balances[msg.sender] >= productPrices[_productID].mul(_amount));\n\n    uint256 newBalance = balances[msg.sender].sub(productPrices[_productID].mul(_amount));\n    balances[msg.sender] = newBalance;\n\n    currentSupply += productPrices[_productID].mul(_amount);\n    productLimits[_productID] -= _amount;\n    inventoryProduct[_productID][msg.sender] += _amount;\n}\n"
+  },
+  {
+   "sig": "purchaseToken()",
+   "sigs": [
+    "purchaseToken()"
+   ],
+   "ok": true,
+   "solidity": "function purchaseToken() payable public returns (uint256){\n    uint256 tokenBought = msg.value.div((10**18).div(currentEthPrice)).div(10**18);\n    currentEthPrice = currentEthPrice.sub(tokenBought.mul(10**18).div(10**18));\n    balances[msg.sender] = balances[msg.sender].add(tokenBought);\n    return tokenBought;\n}\n"
+  },
+  {
+   "sig": "setEthPrice(uint128)",
+   "sigs": [
+    "setEthPrice(uint128)"
+   ],
+   "ok": true,
+   "solidity": "function setEthPrice(uint128 _ethPrice) public onlyOwner{\n    currentEthPrice = _ethPrice;\n}\n"
+  },
+  {
+   "sig": "__redeem()",
+   "sigs": [
+    "__redeem()"
+   ],
+   "ok": true,
+   "solidity": "function __redeem() public onlyOwner returns(bool success) {\n    msg.sender.transfer(address(this).balance);\n    return true;\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) public view returns (uint256 remaining) {\n    return allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "__DEBUG_BAL()",
+   "sigs": [
+    "__DEBUG_BAL()"
+   ],
+   "ok": true,
+   "solidity": "function __DEBUG_BAL() public view returns(uint256){\n    return address(this).balance;\n}\n"
+  },
+  {
+   "sig": "nullifyProduct(bytes32)",
+   "sigs": [
+    "nullifyProduct(bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function nullifyProduct(bytes32 _product) public onlyOwner{\n\tproductLimits[_product] = 0;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "seeEthPrice()",
+  "totalSupply()",
+  "currentEthPrice()",
+  "balances(address)",
+  "productPrices(bytes32)",
+  "currentTokenPrice()",
+  "owner()",
+  "symbol()",
+  "productLimits(bytes32)",
+  "initialIssuance()"
+ ],
+ "n_functions": 19,
+ "seconds": 61.3,
+ "n_calls": 20
+}

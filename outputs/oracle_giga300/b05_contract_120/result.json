@@ -1,0 +1,168 @@
+{
+ "id": "b05_contract_120",
+ "skeleton": "pragma solidity ^0.5.10;\n\nlibrary SafeMath {\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        require(c >= a);\n    }\n    function sub(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        require(b <= a);\n        c = a - b;\n    }\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a * b;\n        require(a == 0 || c / a == b);\n    }\n    function div(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        require(b > 0);\n        c = a / b;\n    }\n}\n\ninterface MedianiserInterface {\n    function peek() external view returns (bytes32, bool);\n}\n\ncontract PEG {\n    using SafeMath for uint;\n    address public owner;\n    address public newOwner;\n    string public symbol;\n    string public  name;\n    uint8 public decimals;\n    uint256 _totalSupply;\n    uint256 lastPriceAdjustment;\n    uint256 timeBetweenPriceAdjustments;\n    mapping(address => uint) balances;\n    mapping(address => mapping(address => uint)) allowed;\n    MedianiserInterface medianiser;\n    event Transfer(address indexed from, address indexed to, uint256 tokens);\n    event Approval(address indexed tokenOwner, address indexed spender, uint256 tokens);\n    event OwnershipTransferred(address indexed _from, address indexed _to);\n    event Burn(address indexed tokenOwner, uint256 tokens);\n    event gotPEG(address indexed caller, uint256 amountGivenEther, uint256 amountReceivedPEG);\n    event gotEther(address indexed caller, uint256 amountGivenPEG, uint256 amountReceivedEther);\n    event Inflate(uint256 previousPoolSize, uint256 amountMinted);\n    event Deflate(uint256 previousPoolSize, uint256 amountBurned);\n    event NoAdjustment();\n    event FailedAdjustment();\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier canTriggerPriceAdjustment {\n        _;\n        if (now >= lastPriceAdjustment + timeBetweenPriceAdjustments) priceFeedAdjustment();\n    }\n    function priceFeedAdjustment() private returns (uint256 newRatePEG) {\n        uint256 feedPrice;\n        bool priceIsValid;\n        (feedPrice, priceIsValid) = getPriceETH_USD();\n\n        if (!priceIsValid) {\n            newRatePEG = balances[address(this)];\n            lastPriceAdjustment = now;\n            emit FailedAdjustment();\n            return (newRatePEG);\n        }\n\n        feedPrice = feedPrice.mul(address(this).balance).div(10**uint(decimals));\n        if (feedPrice > balances[address(this)]) {\n            uint256 posDelta = feedPrice.sub(balances[address(this)]).div(10);\n            newRatePEG = balances[address(this)].add(posDelta);\n            emit Inflate(balances[address(this)], posDelta);\n            emit Transfer(address(0), address(this), posDelta);\n            balances[address(this)] = newRatePEG;\n            _totalSupply = _totalSupply.add(posDelta);\n        } else if (feedPrice < balances[address(this)]) {\n            uint256 negDelta = balances[address(this)].sub(feedPrice).div(10);\n            newRatePEG = balances[address(this)].sub(negDelta);\n            emit Deflate(balances[address(this)], negDelta);\n            emit Transfer(address(this), address(0), negDelta);\n            balances[address(this)] = newRatePEG;\n            _totalSupply = _totalSupply.sub(negDelta);\n        } else {\n            newRatePEG = balances[address(this)];\n            emit NoAdjustment();\n        }\n        lastPriceAdjustment = now;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    getPEG();\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address spender, uint256 tokens) public returns (bool success) {\n    allowed[msg.sender][spender] = tokens;\n    emit Approval(msg.sender, spender, tokens);\n    return true;\n}\n"
+  },
+  {
+   "sig": "getPEG()",
+   "sigs": [
+    "getPEG()"
+   ],
+   "ok": true,
+   "solidity": "function getPEG() public payable canTriggerPriceAdjustment returns (bool success, uint256 amountReceivedPEG) {\n    amountReceivedPEG = balances[address(this)].mul(msg.value.mul(10**5).div(address(this).balance)).div(10**5);\n    balances[address(this)] = balances[address(this)].sub(amountReceivedPEG);\n    balances[msg.sender] = balances[msg.sender].add(amountReceivedPEG);\n    emit gotPEG(msg.sender, msg.value, amountReceivedPEG);\n    emit Transfer(address(this), msg.sender, amountReceivedPEG);\n    return (true, amountReceivedPEG);\n}\n"
+  },
+  {
+   "sig": "dumpContractCode()",
+   "sigs": [
+    "dumpContractCode()"
+   ],
+   "ok": true,
+   "solidity": "function dumpContractCode() public view returns (bytes memory o_code) {\n    address _addr = address(this);\n    assembly {\n        let size := extcodesize(_addr)\n        o_code := mload(0x40)\n        mstore(0x40, add(o_code, and(add(add(size, 0x20), 0x1f), not(0x1f))))\n        mstore(o_code, size)\n        extcodecopy(_addr, add(o_code, 0x20), 0, size)\n    }\n}\n"
+  },
+  {
+   "sig": "totalSupply()",
+   "sigs": [
+    "totalSupply()"
+   ],
+   "ok": true,
+   "solidity": "function totalSupply() public view returns (uint) {\n    return _totalSupply;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address from, address to, uint256 tokens) public returns (bool success) {\n    balances[from] = balances[from].sub(tokens);\n    allowed[from][msg.sender] = allowed[from][msg.sender].sub(tokens);\n    balances[to] = balances[to].add(tokens);\n    emit Transfer(from, to, tokens);\n    return true;\n}\n"
+  },
+  {
+   "sig": "getNextPriceAdjustmentTime()",
+   "sigs": [
+    "getNextPriceAdjustmentTime()"
+   ],
+   "ok": true,
+   "solidity": "function getNextPriceAdjustmentTime() public view returns (uint256 nextPriceAdjustmentTime) {\n    if (now >= lastPriceAdjustment + timeBetweenPriceAdjustments) return 0;\n    else return lastPriceAdjustment + timeBetweenPriceAdjustments - now;\n}\n"
+  },
+  {
+   "sig": "burn(uint256)",
+   "sigs": [
+    "burn(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burn(uint256 tokens) public returns (bool success) {\n    _totalSupply = _totalSupply.sub(tokens);\n    balances[msg.sender] -= balances[msg.sender].sub(tokens);\n    emit Burn(msg.sender, tokens);\n    return true;\n}\n"
+  },
+  {
+   "sig": "getPoolBalances()",
+   "sigs": [
+    "getPoolBalances()"
+   ],
+   "ok": true,
+   "solidity": "function getPoolBalances() public view returns (uint256 balanceETH, uint256 balancePEG) {\n    return (address(this).balance, balanceOf(address(this)));\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address tokenOwner) public view returns (uint256 balance) {\n    return balances[tokenOwner];\n}\n"
+  },
+  {
+   "sig": "acceptOwnership()",
+   "sigs": [
+    "acceptOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function acceptOwnership() public {\n    require(msg.sender == newOwner);\n    emit OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n    newOwner = address(0);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address to, uint256 tokens) public returns (bool success) {\n    require(to != address(0));\n    if (to == address(this)) getEther(tokens);\n    else {\n        balances[msg.sender] = balances[msg.sender].sub(tokens);\n        balances[to] = balances[to].add(tokens);\n        emit Transfer(msg.sender, to, tokens);\n    }\n    return true;\n}\n"
+  },
+  {
+   "sig": "inflateEtherPool()",
+   "sigs": [
+    "inflateEtherPool()"
+   ],
+   "ok": true,
+   "solidity": "function inflateEtherPool() public payable returns (bool success) {\n    return true;\n}\n"
+  },
+  {
+   "sig": "approveAndCall(address,uint256,bytes)",
+   "sigs": [
+    "approveAndCall(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "interface ApproveAndCallFallBack {\n    function receiveApproval(address from, uint256 tokens, address token, bytes calldata data) external;\n}\n\nfunction approveAndCall(address spender, uint256 tokens, bytes memory data) public returns (bool success) {\n    allowed[msg.sender][spender] = tokens;\n    emit Approval(msg.sender, spender, tokens);\n    ApproveAndCallFallBack(spender).receiveApproval(msg.sender, tokens, address(this), data);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferAnyERC20Token(address,uint256)",
+   "sigs": [
+    "transferAnyERC20Token(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferAnyERC20Token(address tokenAddress, uint256 tokens) public onlyOwner returns (bool success) {\n    return ERC20Interface(tokenAddress).transfer(owner, tokens);\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address tokenOwner, address spender) public view returns (uint256 allowancePEG) {\n    return allowed[tokenOwner][spender];\n}\n"
+  },
+  {
+   "sig": "getPriceETH_USD()",
+   "sigs": [
+    "getPriceETH_USD()"
+   ],
+   "ok": true,
+   "solidity": "function getPriceETH_USD() public view returns (uint256 priceETH_USD, bool priceIsValid) {\n    bytes32 price;\n    (price, priceIsValid) = medianiser.peek();\n    return (uint(price), priceIsValid);\n}\n"
+  },
+  {
+   "sig": "getEther(uint256)",
+   "sigs": [
+    "getEther(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getEther(uint256 amountGivenPEG) public canTriggerPriceAdjustment returns (bool success, uint256 amountReceivedEther) {\n    amountReceivedEther = address(this).balance.mul(amountGivenPEG.mul(10**5).div(balanceOf(address(this)).add(amountGivenPEG))).div(10**5);\n    balances[address(this)] = balances[address(this)].add(amountGivenPEG);\n    balances[msg.sender] = balances[msg.sender].sub(amountGivenPEG);\n    emit gotEther(msg.sender, amountGivenPEG, amountReceivedEther);\n    emit Transfer(msg.sender, address(this), amountGivenPEG);\n    msg.sender.transfer(amountReceivedEther);\n    return (true, amountReceivedEther);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address _newOwner) public onlyOwner {\n    newOwner = _newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "decimals()",
+  "owner()",
+  "symbol()",
+  "newOwner()"
+ ],
+ "n_functions": 19,
+ "seconds": 0.0,
+ "n_calls": 19
+}

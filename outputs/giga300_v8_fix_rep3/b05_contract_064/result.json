@@ -1,0 +1,68 @@
+{
+ "id": "b05_contract_064",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract SofinToken {\n    using SafeMath for uint256;\n    string public constant name = \"SOFIN\";\n    string public constant symbol = \"SOFIN\";\n    uint256 public constant decimals = 18;\n    uint256 public constant token_creation_cap = 1000000000 * 10**decimals;\n    uint256 public totalSupply = 0;\n    mapping(address => uint256) public balanceOf;\n    mapping(address => mapping(address => uint256)) public allowance;\n    address public multiSigWallet;\n    address public owner;\n    bool public active = false;\n    uint256 public oneTokenInWei = 1 finney;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier onlyActive() {\n        require(active);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()+approve(address,uint256)",
+   "sigs": [
+    "fallback()",
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {\n    buyTokens();\n}\n\nfunction buyTokens() internal onlyActive payable {\n    require(msg.value > 0);\n\n    uint256 amount = msg.value.mul(10 ** decimals).div(oneTokenInWei);\n    require(totalSupply.add(amount) < token_creation_cap);\n\n    balanceOf[msg.sender] += amount;\n    totalSupply = totalSupply.add(amount);\n\n    Transfer(this, msg.sender, amount);\n    Transfer(0x0, msg.sender, amount);\n    Transfer(msg.sender, this, msg.value);\n}\n\nfunction approve(address _spender, uint256 _value) public returns (bool success) {\n    allowance[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)+withdraw()",
+   "sigs": [
+    "transferFrom(address,address,uint256)",
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    require(_to != address(0));\n    var _allowance = allowance[_from][msg.sender];\n\n    balanceOf[_from] = balanceOf[_from].sub(_value);\n    balanceOf[_to] = balanceOf[_to].add(_value);\n    allowance[_from][msg.sender] = _allowance.sub(_value);\n    Transfer(_from, _to, _value);\n    return true;\n}\n\nfunction withdraw() external onlyOwner {\n    multiSigWallet.transfer(this.balance);\n}\n"
+  },
+  {
+   "sig": "burn(uint256)+finalize()+decreaseApproval(address,uint256)",
+   "sigs": [
+    "burn(uint256)",
+    "finalize()",
+    "decreaseApproval(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burn(uint256 _amount) public {\n    require(_amount > 0);\n\n    address sender = msg.sender;\n    balanceOf[sender] = balanceOf[sender].sub(_amount);\n    totalSupply = totalSupply.sub(_amount);\n    Transfer(sender, 0, _amount);\n}\n\nfunction finalize() external onlyOwner {\n    active = false;\n    Finalized();\n}\n\nfunction decreaseApproval(address _spender, uint _subtractedValue) public returns (bool success) {\n    uint oldValue = allowance[msg.sender][_spender];\n    if (_subtractedValue > oldValue) {\n        allowance[msg.sender][_spender] = 0;\n    } else {\n        allowance[msg.sender][_spender] = oldValue.sub(_subtractedValue);\n    }\n    Approval(msg.sender, _spender, allowance[msg.sender][_spender]);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)+setTokenPriceInWei(uint256)",
+   "sigs": [
+    "transfer(address,uint256)",
+    "setTokenPriceInWei(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool success) {\n    require(_to != address(0));\n    balanceOf[msg.sender] = balanceOf[msg.sender].sub(_value);\n    balanceOf[_to] = balanceOf[_to].add(_value);\n    Transfer(msg.sender, _to, _value);\n    return true;\n}\n\nfunction setTokenPriceInWei(uint256 _oneTokenInWei) external onlyOwner {\n    oneTokenInWei = _oneTokenInWei;\n}\n"
+  },
+  {
+   "sig": "increaseApproval(address,uint256)+mintTokens(address,uint256)",
+   "sigs": [
+    "increaseApproval(address,uint256)",
+    "mintTokens(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function increaseApproval(address _spender, uint _addedValue) public returns (bool success) {\n    allowance[msg.sender][_spender] = allowance[msg.sender][_spender].add(_addedValue);\n    Approval(msg.sender, _spender, allowance[msg.sender][_spender]);\n    return true;\n}\n\nfunction mintTokens(address _to, uint256 _amount) external onlyOwner {\n    uint256 amount = _amount.mul(10 ** decimals);\n\n    uint256 newTotalSupply = totalSupply.add(amount);\n    require(newTotalSupply < token_creation_cap);\n\n    balanceOf[_to] += amount;\n    totalSupply = newTotalSupply;\n\n    Mint(_to, amount);\n    Transfer(address(0), _to, amount);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "active()",
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "multiSigWallet()",
+  "balanceOf(address)",
+  "oneTokenInWei()",
+  "owner()",
+  "token_creation_cap()",
+  "symbol()",
+  "allowance(address,address)"
+ ],
+ "n_functions": 11,
+ "seconds": 51.8,
+ "n_calls": 6
+}

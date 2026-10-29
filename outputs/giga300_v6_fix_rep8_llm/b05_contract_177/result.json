@@ -1,0 +1,114 @@
+{
+ "id": "b05_contract_177",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract BetContract {\n    using SafeMath for uint256;\n    address public owner;\n    address public pendingOwner;\n    mapping(uint256 => address) public winners;\n    mapping(uint256 => uint256) public balances;\n    uint256 public getCurrentRound;\n    uint256 public roundTime;\n    uint256 public startTime;\n    address public wallet;\n    address public jackpot;\n    event OwnershipTransferred(\n      address indexed previousOwner,\n      address indexed newOwner\n    );\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n    modifier onlyPendingOwner() {\n      require(msg.sender == pendingOwner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable{\n    bet(msg.sender);\n}\n\nfunction bet(address _winner) internal{\n\n    require(msg.value >= getCurrentRound);\n\n    uint256 currentRound = now.sub(startTime).div(roundTime);\n\n    uint256 gain = msg.value.mul(20).div(100);\n    uint256 fee = msg.value.mul(15).div(100);\n    uint256 winFee = msg.value.mul(15).div(100);\n    uint256 jackFee = msg.value.mul(15).div(100);\n\n    balances[currentRound] = balances[currentRound].add(msg.value);\n\n    balances[currentRound] = balances[currentRound].sub(gain.add(fee));\n\n    balances[getCurrentRound] = balances[getCurrentRound].add(gain);\n\n    balances[getCurrentRound] = balances[getCurrentRound].add(winFee);\n\n    balances[getCurrentRound] = balances[getCurrentRound].add(jackFee);\n\n    winners[currentRound] = _winner;\n\n    wallet.transfer(winFee);\n\n    jackpot.transfer(jackFee);\n}\n"
+  },
+  {
+   "sig": "getGain(uint256)",
+   "sigs": [
+    "getGain(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getGain(uint256 _round) public {\n    require(_round < getCurrentRound.sub(1).div(roundTime).sub(startTime.div(1 hours)));\n    require(winners[_round] == msg.sender);\n\n    uint256 amount = balances[_round];\n    balances[_round] = 0;\n    msg.sender.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "getRoundBalance(uint256)",
+   "sigs": [
+    "getRoundBalance(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getRoundBalance(uint256 _round) public view returns (uint256){\n    return balances[_round];\n}\n"
+  },
+  {
+   "sig": "getWinner(uint256)",
+   "sigs": [
+    "getWinner(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getWinner(uint256 _round) public view returns (address){\n    if(winners[_round] != address(0)){\n        return winners[_round];\n    }else{\n        return owner;\n    }\n}\n"
+  },
+  {
+   "sig": "claimOwnership()",
+   "sigs": [
+    "claimOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function claimOwnership() onlyPendingOwner public {\n  emit OwnershipTransferred(owner, pendingOwner);\n  owner = pendingOwner;\n  pendingOwner = address(0);\n}\n"
+  },
+  {
+   "sig": "changeRoundTime(uint256)",
+   "sigs": [
+    "changeRoundTime(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changeRoundTime(uint256 _time) onlyOwner public {\n    roundTime = _time;\n}\n"
+  },
+  {
+   "sig": "getRoundByTime(uint256)",
+   "sigs": [
+    "getRoundByTime(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getRoundByTime(uint256 _time) view public returns (uint256){\n    return (_time.sub(startTime)).div(roundTime);\n}\n"
+  },
+  {
+   "sig": "changeStartTime(uint256)",
+   "sigs": [
+    "changeStartTime(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changeStartTime(uint256 _time) onlyOwner public {\n    startTime = _time;\n}\n"
+  },
+  {
+   "sig": "changeWallet(address)",
+   "sigs": [
+    "changeWallet(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeWallet(address _wallet) onlyOwner public {\n    wallet = _wallet;\n}\n"
+  },
+  {
+   "sig": "setBet(address)",
+   "sigs": [
+    "setBet(address)"
+   ],
+   "ok": true,
+   "solidity": "function setBet(address _winner) payable public {\n    require(msg.value >= getCurrentRound);\n    uint256 currentRound = now.sub(startTime).div(roundTime);\n    uint256 gain = msg.value.mul(20).div(100);\n    uint256 fee = msg.value.mul(15).div(100);\n    uint256 jackpotFee = msg.value.mul(15).div(100);\n    uint256 walletFee = msg.value.mul(15).div(100);\n\n    winners[currentRound] = _winner;\n    balances[currentRound] = balances[currentRound].add(msg.value).sub(gain).sub(fee).sub(jackpotFee).sub(walletFee);\n    balances[getCurrentRound().add(1)] = balances[getCurrentRound().add(1)].add(gain);\n    balances[jackpot] = balances[jackpot].add(fee);\n    balances[wallet] = balances[wallet].add(jackpotFee);\n    wallet.transfer(walletFee);\n    jackpot.transfer(jackpotFee);\n}\n"
+  },
+  {
+   "sig": "changeJackpot(address)",
+   "sigs": [
+    "changeJackpot(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeJackpot(address _jackpot) onlyOwner public {\n    jackpot = _jackpot;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) onlyOwner public {\n  pendingOwner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "balances(uint256)",
+  "wallet()",
+  "jackpot()",
+  "owner()",
+  "winners(uint256)",
+  "getCurrentRound()",
+  "pendingOwner()"
+ ],
+ "n_functions": 12,
+ "seconds": 57.2,
+ "n_calls": 13
+}

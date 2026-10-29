@@ -1,0 +1,45 @@
+{
+ "id": "b03_contract_159",
+ "skeleton": "pragma solidity ^0.5.13;\n\ncontract Wallet {\n    mapping(address => uint16) public percentages;\n    mapping(address => uint256) public withdraws;\n    uint256 constant private MAX_PERCENTAGE = 10000;\n    address payable owner;\n    event Withdraw(address indexed _address, uint256 amount);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    owner.transfer(msg.value);\n}\n"
+  },
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() external {\n    require(percentages[msg.sender] != 0, \"You are not a member\");\n    uint256 amount = msg.sender.balance * MAX_PERCENTAGE / percentages[msg.sender];\n    if(amount > 0 && amount > withdraws[msg.sender]) revert(\"No funds to withdraw\");\n\n    uint256 newAmount = amount - withdraws[msg.sender];\n\n    withdraws[msg.sender] += newAmount;\n    msg.sender.transfer(newAmount);\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _address) external view returns(uint256){\n    if(percentages[_address] == 0){\n        return 0;\n    }\n\n    uint256 totalBalance = address(this).balance - withdraws[_address];\n    uint256 balance = (totalBalance * percentages[_address]) / MAX_PERCENTAGE;\n    return balance;\n}\n"
+  },
+  {
+   "sig": "changeWallet(address)",
+   "sigs": [
+    "changeWallet(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeWallet(address newAddress) external {\n    require(percentages[msg.sender] > 0, \"You are not a member\");\n    require(newAddress != address(0), \"Zero address\");\n\n    percentages[newAddress] = percentages[msg.sender];\n    withdraws[newAddress] = withdraws[msg.sender];\n\n    delete percentages[msg.sender];\n    delete withdraws[msg.sender];\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "percentages(address)",
+  "withdraws(address)"
+ ],
+ "n_functions": 4,
+ "seconds": 16.0,
+ "n_calls": 5
+}

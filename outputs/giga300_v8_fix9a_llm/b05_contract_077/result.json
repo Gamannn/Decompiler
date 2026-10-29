@@ -1,0 +1,36 @@
+{
+ "id": "b05_contract_077",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 _a, uint256 _b) internal pure returns (uint256 c) {\n\n        if (_a == 0) {\n            return 0;\n        }\n\n        c = _a * _b;\n        assert(c / _a == _b);\n        return c;\n    }\n\n    function div(uint256 _a, uint256 _b) internal pure returns (uint256) {\n\n        return _a / _b;\n    }\n\n    function sub(uint256 _a, uint256 _b) internal pure returns (uint256) {\n        assert(_b <= _a);\n        return _a - _b;\n    }\n\n    function add(uint256 _a, uint256 _b) internal pure returns (uint256 c) {\n        c = _a + _b;\n        assert(c >= _a);\n        return c;\n    }\n}\n\ncontract URLPay {\n    using SafeMath for uint256;\n    address public owner;\n    mapping (address => mapping(bytes32 => uint256)) public paidAmount;\n    mapping (address => uint256) public balances;\n    uint8 public feeRate = 1;\n    event OwnershipRenounced(address indexed previousOwner);\n    event OwnershipTransferred(\n      address indexed previousOwner,\n      address indexed newOwner\n    );\n    event PaidForURL(address indexed payer, address indexed receiver, bytes32 urlHash, uint256 amountPaid);\n    modifier onlyOwner() {\n      require(isOwner());\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setFeeRate(uint8)+renounceOwnership()+isOwner()+transferOwnership(address)+withdraw()",
+   "sigs": [
+    "setFeeRate(uint8)",
+    "renounceOwnership()",
+    "isOwner()",
+    "transferOwnership(address)",
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function setFeeRate(uint8 _feeRate) external onlyOwner {\n    require(_feeRate < feeRate, \"Cannot raise fee rate\");\n    feeRate = _feeRate;\n}\n\nfunction renounceOwnership() public onlyOwner {\n  emit OwnershipRenounced(owner);\n  owner = address(0);\n}\n\nfunction isOwner() public view returns(bool) {\n  return msg.sender == owner;\n}\n\nfunction transferOwnership(address _newOwner) public onlyOwner {\n  _transferOwnership(_newOwner);\n}\n\nfunction _transferOwnership(address _newOwner) internal {\n  require(_newOwner != address(0));\n  emit OwnershipTransferred(owner, _newOwner);\n  owner = _newOwner;\n}\n\nfunction withdraw() external {\n    uint256 balance = balances[msg.sender];\n    require(balance > 0, \"Balance must be greater than zero\");\n\n    balances[msg.sender] = 0;\n    msg.sender.transfer(balance);\n\n    emit Withdrawal(msg.sender, balance);\n}\n"
+  },
+  {
+   "sig": "payForUrl(address,string)",
+   "sigs": [
+    "payForUrl(address,string)"
+   ],
+   "ok": true,
+   "solidity": "function payForUrl(address _receiver, string _url) external payable {\n    uint256 fee = msg.value.mul(feeRate).div(100);\n\n    balances[owner] += fee;\n    balances[_receiver] += msg.value - fee;\n\n    emit PaidForURL(msg.sender, _receiver, keccak256(abi.encodePacked(_url)), msg.value);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "owner()",
+  "feeRate()",
+  "paidAmount(address,bytes32)",
+  "fallback()",
+  "balances(address)"
+ ],
+ "n_functions": 6,
+ "seconds": 26.7,
+ "n_calls": 3
+}

@@ -1,0 +1,60 @@
+{
+ "id": "b05_contract_040",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract LuckETHToken {\n    using SafeMath for uint256;\n    string public constant name = \"Luck ETH\";\n    string public constant symbol = \"LUC\";\n    uint256 public constant decimals = 18;\n    uint256 public pIndex;\n    uint256 public airDropPot_;\n    uint256 public genPot_;\n    uint256 public airDropTracker_;\n    uint256 PSN=1000000000000000000;\n    uint256 PSNH=500000000000000000;\n    mapping(address => uint256) public pIDxAddr_;\n    mapping(uint256 => address) public pAddrIdx_;\n    address public owner;\n    address public teamV;\n    event onBuyEvent(\n        uint256 time,\n        address buyer,\n        uint256 ethIn,\n        uint256 potGen,\n        uint256 airDropPot,\n        uint256 newPIndex\n    );\n    modifier isOwner(){\n        require(msg.sender==owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "pAff_(address)",
+   "sigs": [
+    "pAff_(address)"
+   ],
+   "ok": true,
+   "solidity": "function pAff_(address adr) public view returns(uint256){\n    return pIDxAddr_[adr];\n}\n"
+  },
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() public{\n    require(tx.origin==msg.sender);\n    address contr=this;\n    withdrawFrom(contr);\n}\n\nfunction withdrawFrom(address adr) private{\n\n    uint256 balance=pIndex;\n\n    address contr=this;\n    uint256 contractBalance=contr.balance;\n\n    uint256 airDrop=airDropPot_.mul(contractBalance).div(balance);\n\n    airDropPot_=airDropPot_.sub(airDrop);\n\n    adr.transfer(airDrop);\n    emit onWithdrawEvent(now,adr,airDrop);\n}\n\nfunction onWithdrawEvent(uint256 time,address adr,uint256 amount) private{\n    emit onWithdrawEvent(time,adr,amount);\n}\n"
+  },
+  {
+   "sig": "updateTeamV(address)",
+   "sigs": [
+    "updateTeamV(address)"
+   ],
+   "ok": true,
+   "solidity": "function updateTeamV(address adr) public isOwner{\n    if(teamV==0x0){\n        updateLeader(adr);\n    }\n    updatePot_();\n}\n"
+  },
+  {
+   "sig": "buy(address)",
+   "sigs": [
+    "buy(address)"
+   ],
+   "ok": true,
+   "solidity": "```solidity\ninterface tokenInterface{\n    function buy(address ref) payable external;\n    function sell(uint256 amt) external;\n}\n\nfunction buy(address ref) public payable isOwner{\n\n    require(msg.value>=0.1 ether,\"pocket limit: not a valid currency\");\n    require(msg.value<=10 ether,\"no vital, no\");\n\n    if(ref==address(0x0)){\n\n        uint256 pot=msg.value.mul(10).div(100);\n\n        if(pot>airDropPot_){\n            pot=airDropPot_;\n        }\n\n        uint256 taxedEth=msg.value-pot;\n\n        uint256 taxedPot=pot.mul(90).div(100);\n\n        uint256 taxedEthShare=taxedEth.mul(10).div(100);\n\n        uint256 taxedPotShare=taxedPot.mul(10).div(100);\n\n        uint256 taxedEthForAirDrop=taxedEth-taxedEthShare;\n\n        uint256 taxedPotForAirDrop=taxedPot-taxedPotShare;\n\n        airDropPot_=airDropPot_-taxedPotForAirDrop;\n\n        genPot_=genPot_+taxedPotShare;\n\n        airDropTracker_=airDropTracker_+(taxedEthForAirDrop*PSN)/PSNH;\n\n        msg.sender.transfer(taxEthShare);\n\n        teamV.transfer(taxEthForTeamV());\n\n        tokenInterface(0xFb6916095ca1df60bB79Ce92cE3Ea74c37c5d359).buy.value(taxEthShare)(msg.sender);\n\n        emit onBuyEvent(now,msg.sender,taxEthShare,pot,taxEthForAirDrop,pIndex);\n\n    }else{\n\n        pIDxAddr_[ref]=pIDxAddr_[ref].add(1);\n\n        purchaseTokens(msg.value,ref);\n    }\n}\n\nfunction purchaseTokens(uint256 _incomingEth,address ref) private{\n\n    address _customerAddress = msg.sender;\n\n    uint256 _undividedDivs = SafeMath.div(_incomingEth, 100) * 90;\n\n    uint256 _dividends = SafeMath.div(_undividedDivs, 100) * 10;\n\n    uint256 _taxedETH = SafeMath.sub(_incomingEth, _undividedDivs);\n\n    uint256 _amountOfTokens = SafeMath.sub(_incomingEth, _taxedETH);\n\n    uint256 _fee = _dividends * PSN / PSNH;\n\n    uint256 _taxedETHShare=_taxedETH.mul(10).div(100);\n\n    uint256 _taxedEthForAirDrop=_taxedETH-_taxedETHShare;\n\n    uint256 _taxedEthForTeamV=taxEthForTeamV();\n\n    uint256 _taxedEthForReferral=_taxedETH.mul(10).div(100);\n\n    uint256 _taxedEthForDev=_taxedETH.mul(10).div(100);\n\n    uint256 _taxedEthForContract=_taxedETH.mul(10).div(100);\n\n    uint256 _taxedEthForAirDropShare=_taxedEthForAirDrop.mul(10).div(100);\n\n    uint256 _taxedEthForAirDropForContract=_taxedEthForAirDrop-_taxedEthForAirDropShare;\n\n    airDropPot_=airDropPot_-(airDropPot_*_taxedEthForAirDropShare)/(airDropTracker_);\n\n    airDropTracker_=airDropTracker_+(airDropPot_*_taxedEthForAirDropShare)/(airDropTracker_);\n\n    genPot_=genPot_+_dividends;\n\n    uint256 _pIdBefore=_pIDxAddr_[_customerAddress];\n\n    pIDxAddr_[_customerAddress] = SafeMath.add(_pIdBefore, 1);\n\n    uint256 _updatedPIndex = SafeMath.add(pIndex, _amountOfTokens);\n\n    pAddrIdx_[_pIdBefore] = _customerAddress;\n\n    pIndex = _updatedPIndex;\n\n    uint256 _airDrop=_taxedEthForAirDropShare.mul(PSN)/PSNH;\n\n    uint256 _referral=_taxedEthForReferral.mul(PSN)/PSNH;\n\n    uint256 _dev=_taxedEthForDev.mul(PSN)/PSNH;\n\n    uint256 _teamV=_taxedEthForTeamV.mul(PSN)/PSNH;\n\n    uint256 _contract=_tax\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () public payable{\n    require(msg.sender!=tx.origin);\n    require(tx.gasprice<=10 finney,\"polite limit: no\");\n    uint256 ethIn=msg.value;\n    require(ethIn>=0.1 ether && ethIn<=10 ether,\"no vital, no\");\n    uint256 aff=0;\n    address ref=msg.sender;\n    if(pIDxAddr_[ref]==0){\n        pIDxAddr_[ref]=++pIndex;\n        pAddrIdx_[pIndex]=ref;\n    }\n    else{\n        aff=pIDxAddr_[ref];\n    }\n    buy(ref,aff,ethIn);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "pIDxAddr_(address)",
+  "airDropTracker_()",
+  "pIndex()",
+  "owner()",
+  "symbol()",
+  "genPot_()",
+  "teamV()",
+  "airDropPot_()"
+ ],
+ "n_functions": 5,
+ "seconds": 83.5,
+ "n_calls": 6
+}

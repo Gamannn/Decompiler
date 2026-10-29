@@ -1,0 +1,66 @@
+{
+ "id": "b03_contract_092",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract CardGameEth {\n    uint[10] private _cd;\n    mapping (address => uint[10]) public cd1;\n    mapping (address => uint) public pf;\n    mapping (address => bool) public sdc;\n    mapping (address => bool) public opAddr;\n    mapping (address => bool) public cd;\n    address owner;\n    address newOp;\n    event Payout(address indexed user, uint amount);\n    modifier onlyOwner { if (msg.sender != owner) revert(); _; }\n    modifier onlyOp { if (!opAddr[msg.sender]) revert(); _; }\n}\n",
+ "functions": [
+  {
+   "sig": "bmc(uint256,uint256,address)+snpb(uint256)+bc(uint256,address)",
+   "sigs": [
+    "bmc(uint256,uint256,address)",
+    "snpb(uint256)",
+    "bc(uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction bmc(uint x, uint y, address addr) public onlyOp payable {\n    require(x < 10 && y < 10);\n\n    uint amt = msg.value.mul(10**18).div(1000000000000000000);\n    uint amt1 = amt.mul(_cd[x]).mul(_cd[y]);\n    amt1 = amt1.div(10000).div(10000);\n\n    if (addr.send(amt1)) {\n        cd1[addr][x] += 1;\n        cd1[addr][y] += 1;\n        emit Payout(addr, amt1);\n    } else {\n        revert();\n    }\n}\n\nfunction snpb(uint x) public onlyOp payable {\n    _cd[x] = msg.value;\n}\n\nfunction bc(uint x, address addr) public onlyOp payable {\n    require(x < 10);\n\n    uint amt = msg.value.mul(10**18).div(1000000000000000000);\n    amt = amt.mul(_cd[x]);\n\n    if (addr.send(amt)) {\n        cd1[addr][x] += 1;\n        emit Payout(addr, amt);\n    } else {\n        revert();\n    }\n}\n"
+  },
+  {
+   "sig": "gcard(uint256,address)",
+   "sigs": [
+    "gcard(uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function gcard(uint _i, address _addr) view public returns (uint[10], uint[10], uint[10], uint[10], uint[10], uint[10], uint[10], uint[10], uint[10], uint[10]) {\n    return (\n        GameCard._cd(_i),\n        cd1[_addr][_i],\n        GameToken.pf(_addr),\n        GameToken.cd(_addr),\n        GameToken.sdc(_addr),\n        GameToken.opAddr(_addr),\n        GameToken.cd(_addr),\n        GameToken.sdc(_addr),\n        GameToken.opAddr(_addr),\n        GameToken.cd(_addr)\n    );\n}\n"
+  },
+  {
+   "sig": "sgc(uint256)+payoutX(address,uint256)+sgpc(uint256)+smg(uint256)+setOp(address)",
+   "sigs": [
+    "sgc(uint256)",
+    "payoutX(address,uint256)",
+    "sgpc(uint256)",
+    "smg(uint256)",
+    "setOp(address)"
+   ],
+   "ok": true,
+   "solidity": "function sgc(uint _i) public onlyOp { _cd[_i] = block.timestamp; }\n\nfunction payoutX(address _to, uint _amount) public onlyOp {\n    if (_to == address(0)) revert();\n    if (_amount > this.balance) {\n        _to.transfer(this.balance);\n    } else {\n        _to.transfer(_amount);\n    }\n}\n\nfunction sgpc(uint _i) public onlyOp { pf[_to] = _i; }\n\nfunction smg(uint _i) public onlyOp { _cd[0] = _i; }\n\nfunction setOp(address _addr) public onlyOwner {\n    if (_addr == address(0)) revert();\n    newOp = _addr;\n}\n"
+  },
+  {
+   "sig": "cg()+sc(uint256,uint256,uint256,uint256,uint256)",
+   "sigs": [
+    "cg()",
+    "sc(uint256,uint256,uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract CardGameEthInterface {\n\tfunction bc(uint256 _num, address _addr) external;\n\tfunction bmc(uint256 _num, uint256 _num1, address _addr) external;\n\tfunction cd() external view returns (uint[10]);\n\tfunction cd1(address _addr) external view returns (uint[10]);\n\tfunction pf(address _addr) external view returns (uint);\n\tfunction sdc(address _addr) external view returns (bool);\n\tfunction opAddr(address _addr) external view returns (bool);\n\tfunction cd(address _addr) external view returns (bool);\n\tfunction gcard(uint _num, address _addr) external payable;\n\tfunction payout(address _addr) external;\n\tfunction payoutX(address _addr, uint _wei) external;\n\tfunction sc(uint _num, uint _num1, uint _num2, uint _num3, uint _num4) external;\n\tfunction sdc(address _addr) external;\n\tfunction setOp(address _addr) external;\n\tfunction sgc(uint _num) external;\n\tfunction sgpc(uint _num) external;\n\tfunction smg(uint _num) external;\n\tfunction snpb(uint _num) external;\n\tfunction srb(uint _num) external;\n}\n\nfunction cg() public {\n\tCardGameEthInterface(owner).gcard(0, msg.sender);\n\tCardGameEthInterface(owner).payout(msg.sender);\n\n\temit Payout(msg.sender, 0);\n}\n\nfunction sc(\n\tuint _num,\n\tuint _num1,\n\tuint _num2,\n\tuint _num3,\n\tuint _num4\n) public onlyOp {\n\tCardGameEthInterface(owner).sc(_num, _num1, _num2, _num3, _num4);\n}\n"
+  },
+  {
+   "sig": "acceptOp()+srb(uint256)+payout(address)",
+   "sigs": [
+    "acceptOp()",
+    "srb(uint256)",
+    "payout(address)"
+   ],
+   "ok": true,
+   "solidity": "function acceptOp() public {\n    require(msg.sender == newOp);\n    require(newOp != 0);\n    owner = newOp;\n    delete newOp;\n}\n\nfunction srb(uint x) public onlyOp {\n    _cd[x] = msg.value;\n}\n\nfunction payout(address addr) public onlyOp {\n    transferFromContract(addr, this.balance);\n}\n\nfunction transferFromContract(address target, uint amount) private {\n    require(target != 0);\n    if(amount > this.balance){\n        target.transfer(this.balance);\n    } else {\n        target.transfer(amount);\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "cd()",
+  "pf(address)",
+  "opAddr()",
+  "cd1(address)",
+  "sdc(address)",
+  "fallback()"
+ ],
+ "n_functions": 14,
+ "seconds": 59.4,
+ "n_calls": 6
+}

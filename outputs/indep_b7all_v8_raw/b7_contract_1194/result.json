@@ -1,0 +1,112 @@
+{
+ "id": "b7_contract_1194",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract Token {\n    string public name;\n    string public symbol;\n    uint256 public decimals;\n    uint256 public totalSupply;\n    uint256 private constant MAX_UINT256 = 2**256 - 1;\n    mapping (address => uint256) balances;\n    mapping (address => mapping (address => uint256)) allowed;\n    mapping (address => uint256) freezeUntil;\n    address[] public getOwners;\n    mapping (address => uint256) freezeTime;\n    bool isMinting = true;\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n    modifier onlyPayloadSize(uint numwords) {\n       assert(msg.data.length == numwords * 32 + 4);\n       _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)+setRemainingSupply(uint256)",
+   "sigs": [
+    "approve(address,uint256)",
+    "setRemainingSupply(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool success) {\n\n    require(_value >= 0);\n    require(msg.sender != 0x0);\n    require(_spender != 0x0);\n\n    allowed[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n    return true;\n}\n\nfunction setRemainingSupply(uint256 _supply) public returns(bool){\nrequire(freezeTime[msg.sender]==99);\nrequire(block.timestamp>=freezeTime[msg.sender]);\nreturn super.setRemainingSupply(_supply);\n}\n"
+  },
+  {
+   "sig": "mint(address,uint256,uint256)",
+   "sigs": [
+    "mint(address,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function mint(address target, uint256 mintedAmount, uint256 freezeDuration) {\n\n     require(freezeUntil[msg.sender] == 99);\n\nrequire(now >= freezeUntil[msg.sender]);\n\n     require(isMinting == true);\n\n     require(getRemainingSupply() < getTotalSupply());\n\n     doMint(target, mintedAmount);\n\n     setFreeze(target, freezeDuration);\n }\n\nfunction doMint(address receiver, uint256 amount) private {\n     require(freezeUntil[msg.sender] == 99);\n     require(now >= freezeUntil[msg.sender]);\n     uint256 remaining = getRemainingSupply();\n     require(remaining >= amount);\n     balances[receiver] = safeAdd(balances[receiver], amount);\n     totalSupply = safeSub(totalSupply, amount);\n     Transfer(0, receiver, amount);\n     Mint(receiver, amount);\n }\n\nfunction safeAdd(uint256 x, uint256 y) internal returns(uint256) {\n     uint256 z = x + y;\n     assert((z >= x) && (z >= y));\n     return z;\n}\n\nfunction safeSub(uint256 x, uint256 y) internal returns(uint256) {\n     assert(x >= y);\n     uint256 z = x - y;\n     return z;\n}\n\nfunction getTotalSupply() private constant returns (uint256) {\n     return totalSupply;\n}\n\nfunction Mint(address receiver, uint amount) internal {}\n\nfunction assert(bool assertion) internal {\n     if (!assertion) {\n         throw;\n     }\n}\n"
+  },
+  {
+   "sig": "removeOwner(address)",
+   "sigs": [
+    "removeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function removeOwner(address owner) {\nrequire(freezeTime[msg.sender] == 99);\n\n      require(block.timestamp >= freezeTime[msg.sender]);\nrequire(owner != 0x0);\nrequire(getOwners.length > 1);\nfreezeUntil[owner] = 0;\nfor (uint i=0; i<getOwners.length; i++) {\nif (getOwners[i] == owner) {\ndelete getOwners[i];\n}\n}\n  }\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(\n    address _from,\n    address _to,\n    uint256 _value\n) public returns (bool success) {\n\nrequire(now >= freezeTime[msg.sender]);\nrequire(_value > 0);\nrequire(msg.sender != 0x0);\nrequire(_from != 0x0);\nrequire(_to != 0x0);\n\nif(getFreezeTimestamp(_from) != 0){\nreturn false;\n}\n\nrequire(allowed[_from][msg.sender] >= _value);\nrequire(balanceOf(_from) >= _value);\nrequire(balanceOf(_to).add(_value) >= balanceOf(_to));\n\nbalanceOf(_to) = safeAdd(balanceOf(_to), _value);\nbalanceOf(_from) = safeSub(balanceOf(_from), _value);\n\nTransfer(_from, _to, _value);\n\nreturn true;\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal pure returns(uint256) {\n\tuint256 z = x + y;\n\tassert(z >= x);\n\treturn z;\n}\n\nfunction safeSub(uint256 x, uint256 y) internal pure returns(uint256) {\n\tassert(x >= y);\n\treturn x - y;\n}\n"
+  },
+  {
+   "sig": "mintOpen()+setFreeze(address,uint256)",
+   "sigs": [
+    "mintOpen()",
+    "setFreeze(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function mintOpen() returns(bool success){\nrequire(freezeUntil[msg.sender] == 99);\nrequire(block.timestamp >= freezeTime[msg.sender]);\nrequire(isMinting);\nisMinting = true;\nreturn true;\n}\n\nfunction setFreeze(address _addr, uint256 _time) returns(bool success){\nrequire(freezeUntil[msg.sender] == 99);\nrequire(block.timestamp >= freezeTime[msg.sender]);\nrequire(_addr != 0x0);\nfreezeTime[_addr] = _time;\nreturn false;\n}\n"
+  },
+  {
+   "sig": "addOwner(address)+balanceOf(address)+getFreezeTimestamp(address)",
+   "sigs": [
+    "addOwner(address)",
+    "balanceOf(address)",
+    "getFreezeTimestamp(address)"
+   ],
+   "ok": true,
+   "solidity": "function addOwner(address owner) {\nrequire(freezeUntil[msg.sender] == 99);\n\nrequire(block.timestamp >= freezeTime[msg.sender]);\nrequire(owner != address(0));\nfreezeUntil[owner] = 99;\ngetOwners.push(owner);\n}\n\nfunction balanceOf(address _owner) constant returns (uint256 balance) {\nreturn balances[_owner];\n}\n\nfunction getFreezeTimestamp(address _owner) constant returns (uint256 remaining){\nrequire(freezeUntil[msg.sender] == 99);\nrequire(block.timestamp >= freezeTime[msg.sender]);\nreturn freezeTime[_owner];\n}\n"
+  },
+  {
+   "sig": "mintClose()+setTokenName(string)",
+   "sigs": [
+    "mintClose()",
+    "setTokenName(string)"
+   ],
+   "ok": true,
+   "solidity": "function mintClose() returns(bool success){\nrequire(freezeTime[msg.sender] == 99);\nrequire(block.timestamp >= freezeTime[msg.sender]);\nrequire(isMinting==true);\nisMinting=false;\nreturn true;\n}\n\nfunction setTokenName(string tokenName) returns (bool success){\nrequire(freezeTime[msg.sender]==99);\nrequire(block.timestamp>=freezeTime[msg.sender]);\nname=tokenName;\nreturn true;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool success) {\n\n\trequire(freezeTime[msg.sender] < now);\n\n\trequire(_value > 0);\n\n\trequire(msg.sender != 0x0);\n\n\trequire(_to != 0x0);\n\n\trequire(balanceOf(msg.sender) >= _value);\n\n\trequire(allowance(msg.sender, _to) >= safeAdd(_value, balanceOf(_to)));\n\n\t_transfer(msg.sender, _to, _value);\n\n\treturn true;\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal pure returns(uint256) {\n\tuint256 z = x + y;\n\tassert(z >= x);\n\treturn z;\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n\n\trequire(freezeTime[msg.sender] < now);\n\n\tvar senderBalance = balanceOf(_from);\n\tvar receiverBalance = balanceOf(_to);\n\n\tvar newSenderBalance = safeSub(senderBalance, _value);\n\tvar newReceiverBalance = safeAdd(receiverBalance, _value);\n\n\tassert(newSenderBalance <= senderBalance);\n\tassert(newReceiverBalance <= receiverBalance);\n\n\tbalances[_from] = newSenderBalance;\n\tbalances[_to] = newReceiverBalance;\n\n\tTransfer(_from, _to, _value);\n}\n\nfunction safeSub(uint256 x, uint256 y) internal pure returns(uint256) {\n\tassert(x >= y);\n\treturn x - y;\n}\n"
+  },
+  {
+   "sig": "setTokenSymbol(string)+allowance(address,address)+getRemainingSupply()",
+   "sigs": [
+    "setTokenSymbol(string)",
+    "allowance(address,address)",
+    "getRemainingSupply()"
+   ],
+   "ok": true,
+   "solidity": "function setTokenSymbol(string _symbol) returns(bool success){\nrequire(freezeTime[msg.sender] == 99);\n      require(now >= freezeTime[msg.sender]);\nreturn AbstractToken.setTokenSymbol(_symbol);\n  }\n\nfunction allowance(address _owner, address _spender) constant returns (uint256 remaining) {\n  return allowed[_owner][_spender];\n}\n\nfunction getRemainingSupply() constant returns (uint256 remaining) {\nrequire(freezeTime[msg.sender] == 99);\n      require(now >= freezeTime[msg.sender]);\nreturn TokenLogic.getRemainingSupply();\n  }\n"
+  },
+  {
+   "sig": "setTotalSupply(uint256)",
+   "sigs": [
+    "setTotalSupply(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setTotalSupply(uint256 _totalSupply) returns (bool success){\nrequire(freezeTime[msg.sender] == 99);\n      require(block.timestamp >= freezeTime[msg.sender]);\nreturn setTotalSupplyInternal(_totalSupply);\n  }\n\nfunction setTotalSupplyInternal(uint256 _totalSupply) internal returns (bool success){\n      totalSupply = _totalSupply;\n      return true;\n  }\n"
+  },
+  {
+   "sig": "superMint(address,uint256)",
+   "sigs": [
+    "superMint(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function superMint(address _to, uint256 _amount) {\n\n     require(freezeTime[msg.sender] == 99);\n\nrequire(now >= freezeTime[msg.sender]);\n\n     uint256 remaining = getRemainingSupply();\n     require(remaining >= _amount);\n\n     var newTotal = safeAdd(balanceOf(_to), _amount);\n     var newAmount = safeSub(newTotal, balanceOf(_to));\n\n     balances[_to] = newAmount;\n\n     Transfer(0, _to, _amount);\n     TotalSupply(_amount);\n\n }\n\nfunction safeAdd(uint256 x, uint256 y) constant internal returns (uint256 z) {\n    if (x > MAX_UINT256 - y) throw;\n    return x + y;\n}\n\nfunction safeSub(uint256 x, uint256 y) constant internal returns (uint256 z) {\n    if (x < y) throw;\n    return x - y;\n}\n\nfunction TotalSupply(uint256 _supply) private returns (bool success) {\n     require(freezeTime[msg.sender] == 99);\nrequire(now >= freezeTime[msg.sender]);\n     totalSupply = _supply;\n     return true;\n }\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "symbol()",
+  "getOwners()"
+ ],
+ "n_functions": 18,
+ "seconds": 83.7,
+ "n_calls": 12
+}

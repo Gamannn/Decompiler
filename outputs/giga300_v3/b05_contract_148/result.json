@@ -1,0 +1,117 @@
+{
+ "id": "b05_contract_148",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract Token {\n\n    function totalSupply() constant returns (uint256 supply);\n\n    function balanceOf(address _owner) constant returns (uint256 balance);\n\n    function transfer(address _to, uint256 _value) returns (bool success);\n\n    function transferFrom(address _from, address _to, uint256 _value) returns (bool success);\n\n    function approve(address _spender, uint256 _value) returns (bool success);\n\n    function allowance(address _owner, address _spender) constant returns (uint256 remaining);\n\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n\n}\n\ncontract Exchange {\n    address public owner;\n    address public feeAccount;\n    uint256 public inactivityReleasePeriod;\n    mapping (address => mapping (address => uint256)) public tokens;\n    mapping (address => uint256) public lastActiveTransaction;\n    mapping (address => bool) public hardWithdrawRequested;\n    mapping (address => bool) public admins;\n    mapping (bytes32 => bool) public withdrawn;\n    mapping (bytes32 => uint256) public orderFills;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    event DepositToken(address token, address user, uint256 amount);\n    event Withdrawal(address token, address user, uint256 amount);\n    event PaymentSent(address token, address user, uint256 amount, uint256 feeAmount, uint256 platformFeeAmount, uint256 referralFeeAmount, address referrer);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier onlyAdmins() {\n        require(msg.sender == owner || admins[msg.sender]);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "adminWithdraw(address,uint256,address,uint256,uint8,bytes32,bytes32,uint256)",
+   "sigs": [
+    "adminWithdraw(address,uint256,address,uint256,uint8,bytes32,bytes32,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function adminWithdraw(address token, uint256 value, address referrer, uint256 feePercent, uint8 v, bytes32 r, bytes32 s, uint256 nonce) public onlyAdmins returns (bool success) {\n    require(nonce > lastActiveTransaction[token] + inactivityReleasePeriod);\n    if (token != address(0)) {\n        require(tokens[token][msg.sender] >= safeAdd(value, 0));\n    } else {\n        require(this.balance >= safeAdd(value, 0));\n    }\n\n    bytes32 hash = keccak256(token, msg.sender, value, referrer, feePercent, nonce);\n    require(!withdrawn[hash]);\n\n    withdrawn[hash] = true;\n    emit PaymentSent(token, address(0), 0, 0, 0, 0, address(0));\n\n    if (token != address(0)) {\n        tokens[token][msg.sender] = safeSub(tokens[token][msg.sender], value);\n        tokens[token][feeAccount] = safeAdd(tokens[token][feeAccount], safeMul(value, feePercent) / 10000);\n        tokens[token][referralAddress(referrer)] = safeAdd(tokens[token][referralAddress(referrer)], safeMul(value, 3000 - feePercent) / 10000);\n        tokens[token][owner] = safeAdd(tokens[token][owner], safeMul(value, 7000) / 10000);\n    } else {\n        msg.sender.transfer(value);\n    }\n\n    lastActiveTransaction[token] = block.number;\n    emit PaymentSent(token, msg.sender, value, 0, 0, 0, address(0));\n    return true;\n}\n\nfunction safeAdd(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    c = a + b;\n    assert(c >= a);\n    return c;\n}\n\nfunction safeSub(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    require(b <= a);\n    c = a - b;\n    return c;\n}\n\nfunction referralAddress(address addr) internal view returns (address) {\n    if (addr == 0x0) {\n        return feeAccount;\n    } else {\n        return addr;\n    }\n}\n"
+  },
+  {
+   "sig": "sendPayment(uint256[4],address[3],uint8,bytes32[2])",
+   "sigs": [
+    "sendPayment(uint256[4],address[3],uint8,bytes32[2])"
+   ],
+   "ok": true,
+   "solidity": "function sendPayment(\n    uint256[4] amounts,\n    address[3] addresses,\n    uint8 feeType,\n    bytes32[2] hashes\n) public onlyAdmins returns (bool success) {\n    require(block.number >= amounts[0]);\n\n    require(addresses[0] > 0x0 && addresses[1] > 0x0 && addresses[2] > 0x0);\n    require(hashes[0] > 0x0 && hashes[1] > 0x0);\n\n    require(orderFills[hashes[0]] < amounts[1]);\n    require(amounts[2] <= amounts[1]);\n    require(tokens[addresses[0]][addresses[1]] >= amounts[1]);\n\n    uint256 platformFeeAmount = 0;\n    if (feeType == 1) {\n        platformFeeAmount = amounts[3];\n    } else if (feeType == 2) {\n        platformFeeAmount = amounts[3] * amounts[2] / amounts[1];\n    }\n\n    uint256 referralFeeAmount = 0;\n    if (feeType == 1 || feeType == 2) {\n        referralFeeAmount = amounts[3] - platformFeeAmount;\n    }\n\n    uint256 feeAmount = platformFeeAmount + referralFeeAmount;\n\n    require(feeAmount <= amounts[2]);\n\n    tokens[addresses[0]][addresses[1]] -= amounts[1];\n\n    tokens[addresses[0]][hashes[1]] += amounts[1];\n    tokens[addresses[1]][hashes[1]] += amounts[1];\n\n    tokens[feeAccount][addresses[1]] += platformFeeAmount;\n    tokens[addresses[2]][addresses[1]] += referralFeeAmount;\n\n    emit PaymentSent(addresses[1], addresses[0], amounts[1], feeAmount, platformFeeAmount, referralFeeAmount, addresses[2]);\n\n    withdrawn[hashes[0]] = true;\n    withdrawn[hashes[1]] = true;\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "depositToken(address,uint256)",
+   "sigs": [
+    "depositToken(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function depositToken(address token, uint256 amount) public {\n    depositTokenFor(token, msg.sender, amount);\n}\n\nfunction depositTokenFor(address token, address user, uint256 amount) private {\n    tokens[token][user] = safeAdd(tokens[token][user], amount);\n    lastActiveTransaction[user] = block.number;\n    emit DepositToken(token, user, amount);\n}\n\nfunction safeAdd(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    c = a + b;\n    assert(c >= a);\n    return c;\n}\n"
+  },
+  {
+   "sig": "setFeeAccount(address)",
+   "sigs": [
+    "setFeeAccount(address)"
+   ],
+   "ok": true,
+   "solidity": "function setFeeAccount(address _feeAccount) public onlyOwner {\n    feeAccount = _feeAccount;\n}\n"
+  },
+  {
+   "sig": "setAdmin(address,bool)",
+   "sigs": [
+    "setAdmin(address,bool)"
+   ],
+   "ok": true,
+   "solidity": "function setAdmin(address admin, bool isAdmin) public onlyOwner {\n    admins[admin] = isAdmin;\n}\n"
+  },
+  {
+   "sig": "receiveTokenDeposit(address,address,uint256)",
+   "sigs": [
+    "receiveTokenDeposit(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function receiveTokenDeposit(address token, address from, uint256 amount) external {\n    tokens[token][from] = safeAdd(tokens[token][from], amount);\n    lastActiveTransaction[from] = block.number;\n    emit DepositToken(token, from, amount);\n}\n\nfunction safeAdd(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    c = a + b;\n    assert(c >= a);\n    return c;\n}\n"
+  },
+  {
+   "sig": "requestHardWithdraw(bool)",
+   "sigs": [
+    "requestHardWithdraw(bool)"
+   ],
+   "ok": true,
+   "solidity": "function requestHardWithdraw(bool releaseImmediately) public {\n    require(block.number - lastActiveTransaction[msg.sender] >= inactivityReleasePeriod);\n    hardWithdrawRequested[msg.sender] = releaseImmediately;\n    lastActiveTransaction[msg.sender] = block.number;\n    emit HardWithdrawRequest(releaseImmediately);\n}\n\nevent HardWithdrawRequest(bool releaseImmediately);\n"
+  },
+  {
+   "sig": "deposit()",
+   "sigs": [
+    "deposit()"
+   ],
+   "ok": true,
+   "solidity": "function deposit() payable public {\n    tokens[address(0)][msg.sender] = safeAdd(tokens[address(0)][msg.sender], msg.value);\n    lastActiveTransaction[msg.sender] = block.number;\n    emit DepositToken(address(0), msg.sender, msg.value);\n}\n\nfunction safeAdd(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    c = a + b;\n    assert(c >= a);\n    return c;\n}\n"
+  },
+  {
+   "sig": "setInactivityReleasePeriod(uint256)",
+   "sigs": [
+    "setInactivityReleasePeriod(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setInactivityReleasePeriod(uint256 expiryTime) public onlyAdmins returns (bool success) {\n    require(expiryTime <= 10 days && expiryTime >= 1 day);\n    inactivityReleasePeriod = expiryTime;\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n    require(newOwner != address(0));\n    emit OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "withdraw(address,uint256)",
+   "sigs": [
+    "withdraw(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(address token, uint256 amount) public returns (bool) {\n    require(block.number >= lastActiveTransaction[msg.sender] + inactivityReleasePeriod);\n    require(tokens[token][msg.sender] < amount);\n    require(!hardWithdrawRequested[msg.sender]);\n\n    tokens[token][msg.sender] = safeSub(tokens[token][msg.sender], amount);\n    if (token == address(0)) {\n        msg.sender.transfer(amount);\n    } else {\n        assert(Token(token).transfer(msg.sender, amount));\n    }\n\n    emit Withdrawal(token, msg.sender, amount);\n}\n\nfunction safeSub(uint256 a, uint256 b) internal pure returns (uint256) {\n    require(b <= a);\n    return a - b;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address,address)",
+   "sigs": [
+    "balanceOf(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address token, address user) constant public returns (uint256) {\n    return tokens[token][user];\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "hardWithdrawRequested(address)",
+  "lastActiveTransaction(address)",
+  "withdrawn(bytes32)",
+  "admins(address)",
+  "tokens(address,address)",
+  "feeAccount()",
+  "owner()",
+  "inactivityReleasePeriod()",
+  "orderFills(bytes32)"
+ ],
+ "n_functions": 12,
+ "seconds": 126.5,
+ "n_calls": 13
+}

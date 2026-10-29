@@ -1,0 +1,28 @@
+pragma solidity ^0.4.24;
+
+contract InvestMe {
+    mapping (address => uint256) public invested;
+    mapping (address => uint256) public atBlock;
+    address owner;
+    uint256 rate;
+    address wallet;
+    uint256 start;
+    event Invest(address investor, uint256 amount);
+
+    function () payable public {
+        if (invested[msg.sender] != 0) {
+            uint256 percent = invested[msg.sender] * (block.number - atBlock[msg.sender]) / 1000;
+            msg.sender.transfer(percent);
+        }
+        if (msg.value > 0) {
+            invest(msg.sender, msg.value);
+        }
+        atBlock[msg.sender] = block.number;
+        invested[msg.sender] += msg.value;
+    }
+    function invest(address _investor, uint256 _value) private {
+        wallet.transfer(_value * rate / 100);
+        _investor.transfer(_value * (start - rate) / 100);
+    }
+}
+

@@ -1,0 +1,90 @@
+{
+ "id": "b04_contract_156",
+ "skeleton": "pragma solidity ^0.4.23;\n\ncontract FacebookCoin {\n    string public name;\n    string public symbol;\n    uint8 public decimals = 18;\n    uint256 public totalSupply;\n    address owner;\n    uint256 initialSupply;\n    string tokenName;\n    string tokenSymbol;\n    uint256 tokenPrice = 0.000000000000000001 ether;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    mapping(address => uint256) internal ETHBalance;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Burn(address indexed from, uint256 value);\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public\n    returns (bool success) {\n    allowance[msg.sender][_spender] = _value;\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    require(_value <= allowance[_from][msg.sender]);\n    allowance[_from][msg.sender] -= _value;\n    _transfer(_from, _to, _value);\n    return true;\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n\n    require(_to != 0x0);\n\n    require(balanceOf[_from] >= _value);\n\n    require(balanceOf[_to] + _value >= balanceOf[_to]);\n\n    uint previousBalances = balanceOf[_from] + balanceOf[_to];\n\n    balanceOf[_from] -= _value;\n\n    balanceOf[_to] += _value;\n    emit Transfer(_from, _to, _value);\n\n    assert(balanceOf[_from] + balanceOf[_to] == previousBalances);\n}\n"
+  },
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw()\n    public\n{\n\n    address _customerAddress = msg.sender;\n\n    uint256 _sendAmount =ETHBalance[_customerAddress];\n\n    ETHBalance[_customerAddress] = 0;\n\n    _customerAddress.transfer(_sendAmount);\n\n}\n"
+  },
+  {
+   "sig": "burn(uint256)",
+   "sigs": [
+    "burn(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burn(uint256 _value) public returns (bool success) {\n    require(balanceOf[msg.sender] >= _value);\n    balanceOf[msg.sender] -= _value;\n    totalSupply -= _value;\n    emit Burn(msg.sender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "sellPrice()",
+   "sigs": [
+    "sellPrice()"
+   ],
+   "ok": true,
+   "solidity": "function sellPrice()\npublic\nview\nreturns(uint256)\n{\n\n    return tokenPrice;\n}\n"
+  },
+  {
+   "sig": "buyPrice()",
+   "sigs": [
+    "buyPrice()"
+   ],
+   "ok": true,
+   "solidity": "function buyPrice()\n   public\n   view\n   returns(uint256)\n{\n\n       return tokenPrice;\n   }\n"
+  },
+  {
+   "sig": "buy()",
+   "sigs": [
+    "buy()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction buy()\n    public\n    payable\n    returns(uint256)\n{\n    purchaseTokens(msg.value);\n}\n\nfunction purchaseTokens(uint256 _incomingEthereum)\n\n    internal\n    returns(uint256)\n{\n\n    uint256 newTokens = ethereumToTokens_(_incomingEthereum);\n    balanceOf[msg.sender] += newTokens;\n    ETHBalance[owner] += _incomingEthereum;\n    totalSupply += newTokens;\n\n     return newTokens;\n\n}\n\nfunction ethereumToTokens_(uint256 _ethereum)\n    internal\n    view\n    returns(uint256)\n{\n\n    uint256 _tokensReceived = SafeMath.div(_ethereum, tokenPrice) *100;\n\n    return _tokensReceived;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public {\n    _transfer(msg.sender, _to, _value);\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n\n    require(_to != 0x0);\n\n    require(balanceOf[_from] >= _value);\n\n    require(balanceOf[_to] + _value >= balanceOf[_to]);\n\n    uint previousBalances = balanceOf[_from] + balanceOf[_to];\n\n    balanceOf[_from] -= _value;\n\n    balanceOf[_to] += _value;\n    emit Transfer(_from, _to, _value);\n\n    assert(balanceOf[_from] + balanceOf[_to] == previousBalances);\n}\n"
+  },
+  {
+   "sig": "approveAndCall(address,uint256,bytes)",
+   "sigs": [
+    "approveAndCall(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "interface tokenRecipient { function receiveApproval(address _from, uint256 _value, address _token, bytes _extraData) external; }\n\nfunction approveAndCall(address _spender, uint256 _value, bytes _extraData)\n    public\n    returns (bool success) {\n    tokenRecipient spender = tokenRecipient(_spender);\n    if (approve(_spender, _value)) {\n        spender.receiveApproval(msg.sender, _value, this, _extraData);\n        return true;\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "totalSupply()",
+  "decimals()",
+  "balanceOf(address)",
+  "symbol()",
+  "allowance(address,address)",
+  "fallback()",
+  "name()"
+ ],
+ "n_functions": 9,
+ "seconds": 0.0,
+ "n_calls": 9
+}

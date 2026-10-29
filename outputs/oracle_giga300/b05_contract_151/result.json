@@ -1,0 +1,26 @@
+{
+ "id": "b05_contract_151",
+ "skeleton": "pragma solidity >=0.4.22 <0.6.0;\n\nlibrary ToAddress {\n  function toAddr(bytes memory source) internal pure returns(address payable addr) {\n    assembly { addr := mload(add(source,0x14)) }\n    return addr;\n  }\n}\n\ncontract FiveForty {\n    using ToAddress for *;\n    mapping (address => uint256) invested;\n    mapping (address => uint256) lastPaymentBlock;\n    mapping (address => uint256) dailyPayment;\n    mapping (address => uint256) totalPaid;\n    address payable constant fundAddress = 0x27FE767C1da8a69731c64F15d6Ee98eE8af62E72;\n}\n",
+ "functions": [
+  {
+   "sig": "investorInfo(address)",
+   "sigs": [
+    "investorInfo(address)"
+   ],
+   "ok": true,
+   "solidity": "function investorInfo(address addr) public view returns(uint totalInvested, uint pendingProfit,\nuint dailyProfit, uint minutesBeforeNextPayment, uint totalPayouts) {\n  totalInvested = invested[addr];\n  pendingProfit = invested[addr] * 2 - totalPaid[addr];\n  dailyProfit = dailyPayment[addr];\n  uint time = 1440 - (block.number - lastPaymentBlock[addr]) / 4;\n  if (time >= 0) { minutesBeforeNextPayment = time; } else { minutesBeforeNextPayment = 0; }\n  totalPayouts = totalPaid[addr];\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    if (msg.value >= 1000) {\n\n        fundAddress.transfer(msg.value / 10);\n        if (invested[msg.sender] == 0) {lastPaymentBlock[msg.sender] = block.number;}\n        invested[msg.sender] += msg.value;\n\n        address refAddress = msg.data.toAddr();\n        if (invested[refAddress] != 0 && refAddress != msg.sender) { invested[refAddress] += msg.value/20; }\n        invested[msg.sender] += msg.value/20;\n\n        dailyPayment[msg.sender] = (invested[msg.sender] * 2 - totalPaid[msg.sender]) / 40;\n\n    } else {\n\n        if (invested[msg.sender] * 2 > totalPaid[msg.sender] &&\n            block.number - lastPaymentBlock[msg.sender] > 5900) {\n                totalPaid[msg.sender] += dailyPayment[msg.sender];\n                address payable sender = msg.sender; sender.transfer(dailyPayment[msg.sender]);\n            }\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 2,
+ "seconds": 0.0,
+ "n_calls": 2
+}

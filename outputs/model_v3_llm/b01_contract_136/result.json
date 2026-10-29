@@ -1,0 +1,112 @@
+{
+ "id": "b01_contract_136",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract ERC777TokenReceiver {\n    function tokensReceived(\n        address operator,\n        address from,\n        address to,\n        uint256 value,\n        bytes userData,\n        bytes operatorData\n    );\n}\n\ncontract ERC777 {\n    function totalSupply();\n    function balanceOf(address owner);\n    function send(address to, uint256 amount);\n    function authorizeOperator(address operator);\n    function revokeOperatorAuthorization(address operator);\n    function isOperatorFor(address operator, address tokenHolder);\n    function defaultOperators();\n    event AuthorizedOperator(address indexed operator, address indexed tokenHolder);\n    event RevokedOperator(address indexed operator, address indexed tokenHolder);\n}\n\ncontract ERC777Proxy {\n    function target();\n    function forward(bytes data);\n}\n\ncontract ERC777ProxyImplementation is ERC777Proxy {\n\n    ERC777 private _target;\n    address private _owner;\n\n    constructor(ERC777 target, address owner) public {\n        require(owner != address(0));\n        _target = target;\n        _owner = owner;\n    }\n\n    function target() public view returns (ERC777) {\n        return _target;\n    }\n\n    function forward(bytes data) internal {\n        uint256 size;\n        assembly {\n            size := mload(data)\n        }\n        assert(size == data.length);\n\n        (bool success,) = _target.call.value(0)(data);\n        require(success);\n    }\n\n    function () external payable {\n        if (msg.sender != address(_target)) {\n            forward(msg.data);\n        } else {\n            revert();\n        }\n    }\n\n    function owner() public view returns (address) {\n        return _owner;\n    }\n\n    function transferOwnership(address newOwner) public {\n        require(msg.sender == _owner);\n        require(newOwner != address(0));\n\n        _owner = newOwner;\n    }\n}\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC777Token is ERC777, Ownable {\n    using SafeMath for uint256;\n    mapping (address => uint256) balances;\n    mapping (address => mapping (address => bool)) approved;\n    mapping (address => mapping (address => uint256)) allowed;\n    mapping (address => uint256) deposits;\n    mapping (address => bool) isERC777;\n    address public latestSpender;\n    address constant public ETH = address(0);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    modifier onlySpender {\n        require(isSpender(msg.sender), \"not a spender\");\n        _;\n    }\n    modifier onlyERC777 {\n        require(isERC777[msg.sender], \"not ERC777\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "tokensReceived(address,address,address,uint256,bytes,bytes)",
+   "ok": true,
+   "solidity": "function tokensReceived(\n    address operator,\n    address from,\n    address to,\n    uint256 value,\n    bytes userData,\n    bytes operatorData\n) public {\n    if (!approved[from][operator]) {\n        approved[from][operator] = true;\n    }\n    _transfer(from, to, value);\n}\n\nfunction _transfer(address from, address to, uint256 value) internal {\n    balances[from] = balances[from].add(value);\n    balances[to] = balances[to].sub(value);\n    emit Transfer(from, to, value);\n}\n"
+  },
+  {
+   "sig": "setERC777(address)",
+   "ok": true,
+   "solidity": "function setERC777(address erc777) public onlyOwner {\n    isERC777[erc777] = true;\n}\n"
+  },
+  {
+   "sig": "isOwner(address)",
+   "ok": true,
+   "solidity": "function isOwner(address account) public view returns (bool) {\n    return msg.sender == owner();\n}\n"
+  },
+  {
+   "sig": "withdrawOverflow(address)",
+   "ok": true,
+   "solidity": "function withdrawOverflow(address token) public {\n    require(isSpender(msg.sender), \"only spenders can withdraw overflow\");\n\n    uint256 balance = getBalance(token, msg.sender);\n    uint256 owed = balance.sub(deposits[token]);\n\n    _withdraw(token, msg.sender, owed);\n}\n\nfunction getBalance(address token, address holder) internal view returns (uint256) {\n    if (token == ETH) {\n        return holder.balance;\n    } else {\n        return ERC777(token).balanceOf(holder);\n    }\n}\n\nfunction _withdraw(address token, address from, uint256 amount) internal {\n    if (token == ETH) {\n        from.transfer(amount);\n    } else {\n        ERC777(token).send(from, amount, \"\");\n    }\n}\n"
+  },
+  {
+   "sig": "deposit(address,uint256)",
+   "ok": true,
+   "solidity": "function deposit(address token, uint256 amount) public payable {\n    if (token != ETH && msg.value != 0) revert();\n\n    if (token == ETH) {\n        depositTo(msg.sender, amount, msg.sender);\n    } else {\n        depositTo(token, amount, msg.sender);\n    }\n}\n\nfunction depositTo(address token, uint256 amount, address holder) internal {\n    if (!isERC777[token]) {\n        balances[holder] = balances[holder].add(amount);\n        deposits[token] = deposits[token].add(amount);\n        emit Transfer(ETH, holder, amount);\n    } else {\n        ERC777Proxy proxy = ERC777Proxy(proxyFor(token));\n        proxy.forward(abi.encodeWithSignature(\"send(address,uint256)\", holder, amount));\n    }\n}\n"
+  },
+  {
+   "sig": "latestSpender()",
+   "ok": true,
+   "solidity": "function latestSpender() public view returns (address) {\n    return latestSpender;\n}\n"
+  },
+  {
+   "sig": "removeSpender(address)",
+   "ok": true,
+   "solidity": "function removeSpender(address spender) public onlyOwner {\n    delete approved[spender];\n    emit Approval(spender, address(0), 0);\n}\n"
+  },
+  {
+   "sig": "owner()",
+   "ok": true,
+   "solidity": "function owner() public view returns (address) {\n    return super.owner();\n}\n"
+  },
+  {
+   "sig": "unsetERC777(address)",
+   "ok": true,
+   "solidity": "function unsetERC777(address _token) public onlyOwner {\n    delete isERC777[_token];\n}\n"
+  },
+  {
+   "sig": "isSpender(address)",
+   "ok": true,
+   "solidity": "function isSpender(address spender) public view returns(bool) {\n    return approved[spender][msg.sender];\n}\n"
+  },
+  {
+   "sig": "isApproved(address,address)",
+   "ok": true,
+   "solidity": "function isApproved(address owner, address spender) public view returns(bool) {\n    return approved[owner][spender];\n}\n"
+  },
+  {
+   "sig": "isERC777(address)",
+   "ok": true,
+   "solidity": "function isERC777(address addr) public view returns(bool) {\n    return isERC777[addr];\n}\n"
+  },
+  {
+   "sig": "tokenFallback(address,uint256,bytes)",
+   "ok": true,
+   "solidity": "function tokenFallback(address from, uint256 value, bytes) public {\n    approve(from, msg.sender, value);\n}\n"
+  },
+  {
+   "sig": "approve(address)",
+   "ok": true,
+   "solidity": "function approve(address spender) public {\n    require(!isERC777[spender]);\n    approved[msg.sender][spender] = true;\n    emit Approval(msg.sender, spender, 0);\n}\n"
+  },
+  {
+   "sig": "addSpender(address)",
+   "ok": true,
+   "solidity": "function addSpender(address spender) public onlyOwner {\n    require(spender != address(0));\n    approved[ETH][spender] = true;\n    latestSpender = spender;\n    emit Approval(ETH, spender, uint256(-1));\n}\n"
+  },
+  {
+   "sig": "transfer(address,address,address,uint256)",
+   "ok": true,
+   "solidity": "function transfer(\n    address erc777,\n    address from,\n    address to,\n    uint256 value\n)\n    public\n    onlySpender\n{\n    require(approved[from][msg.sender], \"not approved\");\n\n    require(value > 0, \"value must be greater than zero\");\n\n    balances[from][erc777] = balances[from][erc777].sub(value);\n    balances[to][erc777] = balances[to][erc777].add(value);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public {\n    super.transferOwnership(newOwner);\n}\n"
+  },
+  {
+   "sig": "withdraw(address,uint256)",
+   "ok": true,
+   "solidity": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\n"
+  },
+  {
+   "sig": "balanceOf(address,address)",
+   "ok": true,
+   "solidity": "function balanceOf(address token, address account) public view returns (uint256) {\n    return balances[token][account];\n}\n"
+  },
+  {
+   "sig": "unapprove(address)",
+   "ok": true,
+   "solidity": "function unapprove(address spender) public {\n    approved[msg.sender][spender] = false;\n    emit Approval(msg.sender, spender, 0);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "ETH()"
+ ],
+ "seconds": 316.6,
+ "n_calls": 21
+}

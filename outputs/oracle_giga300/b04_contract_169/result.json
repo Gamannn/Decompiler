@@ -1,0 +1,80 @@
+{
+ "id": "b04_contract_169",
+ "skeleton": "pragma solidity ^0.4.16;\n\ncontract RajTest is owned {\n\n    string public name = \"RajTest\";\n    string public symbol = \"RT\";\n    uint8 public decimals = 18;\n    uint256 public totalSupply = 0;\n\n    uint256 public buyPrice = 1045;\n\n    bool public released = false;\n\n    address public crowdsaleAgent;\n\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    mapping (address => bool) public frozenAccount;\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n\n    event FrozenFunds(address target, bool frozen);\n\n    function RajTest() public {\n    }\n    modifier canTransfer() {\n        require(released);\n       _;\n     }\n\n    modifier onlyCrowdsaleAgent() {\n        require(msg.sender == crowdsaleAgent);\n        _;\n    }\n\n    function releaseTokenTransfer() public onlyCrowdsaleAgent {\n        released = true;\n    }\n\n    function _transfer(address _from, address _to, uint _value) canTransfer internal {\n\n        require(_to != 0x0);\n\n        require(balanceOf[_from] >= _value);\n\n        require(balanceOf[_to] + _value > balanceOf[_to]);\n\n        require(!frozenAccount[_from]);\n\n        require(!frozenAccount[_to]);\n\n        uint previousBalances = balanceOf[_from] + balanceOf[_to];\n\n        balanceOf[_from] -= _value;\n\n        balanceOf[_to] += _value;\n        Transfer(_from, _to, _value);\n\n        assert(balanceOf[_from] + balanceOf[_to] == previousBalances);\n    }\n\n    function transfer(address _to, uint256 _value) public {\n        _transfer(msg.sender, _to, _value);\n    }\n\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n        require(_value <= allowance[_from][msg.sender]);\n        allowance[_from][msg.sender] -= _value;\n        _transfer(_from, _to, _value);\n        return true;\n    }\n\n    function approve(address _spender, uint256 _value) public\n        returns (bool success) {\n        allowance[msg.sender][_spender] = _value;\n        return true;\n    }\n\n    function approveAndCall(address _spender, uint256 _value, bytes _extraData)\n        public\n        returns (bool success) {\n        tokenRecipient spender = tokenRecipient(_spender);\n        if (approve(_spender, _value)) {\n            spender.receiveApproval(msg.sender, _value, this, _extraData);\n            return true;\n        }\n    }\n\n    function mintToken(address target, uint256 mintedAmount) onlyCrowdsaleAgent public {\n        balanceOf[target] += mintedAmount;\n        totalSupply += mintedAmount;\n        Transfer(0, this, mintedAmount);\n        Transfer(this, target, mintedAmount);\n    }\n\n    function freezeAccount(address target, bool freeze) onlyOwner public {\n        frozenAccount[target] = freeze;\n        FrozenFunds(target, freeze);\n    }\n\n    function setPrices(uint256 newBuyPrice) onlyOwner public {\n        buyPrice = newBuyPrice;\n    }\n\n    function buy() payable public {\n        uint amount = msg.value * buyPrice;\n        _transfer(this, msg.sender, amount);\n    }\n\n    function setCrowdsaleAgent(address _crowdsaleAgent) onlyOwner public {\n        crowdsaleAgent = _crowdsaleAgent;\n    }\n}\n\ninterface tokenRecipient { function receiveApproval(address _from, uint256 _value, address _token, bytes _extraData) public; }\n\ncontract RajTestICO {\n    address public owner;\n    RajTest public token;\n    string public state = \"Pre ICO\";\n    uint public startsAt = 1521648000;\n    uint public endsAt = 1521666000;\n    uint256 public TokenPerETH = 1045;\n    uint public MAX_GOAL_EBC = 30 * 10 ** 18;\n    bool public finalized = false;\n    uint public tokensSold = 0;\n    uint public weiRaised = 0;\n    uint public investorCount = 0;\n    mapping (address => uint256) public investedAmountOf;\n    mapping (address => uint256) public tokenAmountOf;\n    event Invested(address investor, uint weiAmount, uint tokenAmount);\n    event EndsAtChanged(uint endsAt);\n    event RateChanged(uint oldValue, uint newValue);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function() payable {\n    buy();\n}\n"
+  },
+  {
+   "sig": "setRate(uint256)",
+   "sigs": [
+    "setRate(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setRate(uint value) onlyOwner {\n    require(!finalized);\n    require(value > 0);\n    RateChanged(TokenPerETH, value);\n    TokenPerETH = value;\n}\n"
+  },
+  {
+   "sig": "kill()",
+   "sigs": [
+    "kill()"
+   ],
+   "ok": true,
+   "solidity": "function kill() onlyOwner {\n    selfdestruct(owner);\n}\n"
+  },
+  {
+   "sig": "finalize(address)",
+   "sigs": [
+    "finalize(address)"
+   ],
+   "ok": true,
+   "solidity": "function finalize(address receiver) public onlyOwner {\n    require(endsAt < now);\n\n    finalized = true;\n\n    token.releaseTokenTransfer();\n\n    receiver.transfer(this.balance);\n}\n"
+  },
+  {
+   "sig": "setEndsAt(uint256)",
+   "sigs": [
+    "setEndsAt(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setEndsAt(uint time) onlyOwner {\n    require(!finalized);\n    require(time >= now);\n    endsAt = time;\n    EndsAtChanged(endsAt);\n}\n"
+  },
+  {
+   "sig": "buy()",
+   "sigs": [
+    "buy()"
+   ],
+   "ok": true,
+   "solidity": "function buy() public payable {\n    investInternal(msg.sender);\n}\n\nfunction investInternal(address receiver) private {\n    require(!finalized);\n    require(startsAt <= now && endsAt > now);\n    require(tokensSold <= MAX_GOAL_EBC);\n\n    if(investedAmountOf[receiver] == 0) {\n\n        investorCount++;\n    }\n\n    uint tokensAmount = msg.value * TokenPerETH;\n    investedAmountOf[receiver] += msg.value;\n    tokenAmountOf[receiver] += tokensAmount;\n\n    tokensSold += tokensAmount;\n    weiRaised += msg.value;\n\n    Invested(receiver, msg.value, tokensAmount);\n\n    token.mintToken(receiver, tokensAmount);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) onlyOwner public {\n    owner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "endsAt()",
+  "investedAmountOf(address)",
+  "TokenPerETH()",
+  "weiRaised()",
+  "MAX_GOAL_EBC()",
+  "tokensSold()",
+  "owner()",
+  "tokenAmountOf(address)",
+  "startsAt()",
+  "finalized()",
+  "state()",
+  "investorCount()",
+  "token()"
+ ],
+ "n_functions": 7,
+ "seconds": 0.0,
+ "n_calls": 7
+}

@@ -1,0 +1,62 @@
+{
+ "id": "b05_contract_062",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC20 is Ownable {\n    using SafeMath for uint256;\n    mapping(address => bool) allowedIssuers;\n    mapping(address => uint256) balances;\n    mapping (address => mapping (address => uint256)) allowed;\n    uint256 totalSupply_;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    modifier onlyAllowedIssuers() {\n        require(allowedIssuers[msg.sender]);\n        _;\n    }\n    function totalSupply() public view returns (uint256) {\n        return totalSupply_;\n    }\n    function balanceOf(address _owner) public view returns (uint256 balance) {\n        return balances[_owner];\n    }\n    function transfer(address _to, uint256 _value) public returns (bool) {\n        balances[msg.sender] = balances[msg.sender].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        Transfer(msg.sender, _to, _value);\n        return true;\n    }\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n        var _allowance = allowed[_from][msg.sender];\n\n        balances[_to] = balances[_to].add(_value);\n        balances[_from] = balances[_from].sub(_value);\n        allowed[_from][msg.sender] = _allowance.sub(_value);\n        Transfer(_from, _to, _value);\n        return true;\n    }\n    function approve(address _spender, uint256 _value) public returns (bool) {\n        allowed[msg.sender][_spender] = _value;\n        Approval(msg.sender, _spender, _value);\n        return true;\n    }\n    function allowance(address _owner, address _spender) public view returns (uint256 remaining) {\n        return allowed[_owner][_spender];\n    }\n    function issueTokens(address _to, uint256 _amount) external onlyOwner returns(bool){\n        balances[_to] = balances[_to].add(_amount);\n        totalSupply_ = totalSupply_.add(_amount);\n        return true;\n    }\n    function destroyTokens(address _who, uint256 _value) external onlyOwner returns(bool){\n        balances[_who] = balances[_who].sub(_value);\n        totalSupply_ = totalSupply_.sub(_value);\n        return true;\n    }\n}\n\ncontract Crowdsale {\n    using SafeMath for uint256;\n    State public state = State.PreSale;\n    uint256 public startTime;\n    uint256 public totalRaised;\n    uint256 public currentBalance;\n    uint256 public preSaledeadline;\n    uint256 public ICOdeadline;\n    uint256 public completedAt;\n    ERC20 public tokenReward;\n    address public creator;\n    string public campaignUrl;\n    uint256[4] public prices = [\n        0.000000000000000000,\n        0.000000000000000000,\n        0.000000000000000000,\n        0.000000000000000000\n    ];\n    enum State {PreSale, ICO, Finished}\n    event LogContribution(address indexed addr, uint256 amount, uint256 tokens);\n    event LogStateChange(State oldState, State newState);\n    modifier atStage(State stage) {\n        require(state == stage);\n        _;\n    }\n    modifier afterDeadline() {\n        require(now > ICOdeadline || now > preSaledeadline);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "version()",
+   "sigs": [
+    "version()"
+   ],
+   "ok": true,
+   "solidity": "function version() public constant returns (uint256) {\n    return 1;\n}\n"
+  },
+  {
+   "sig": "checkIfFundingCompleteOrExpired()",
+   "sigs": [
+    "checkIfFundingCompleteOrExpired()"
+   ],
+   "ok": true,
+   "solidity": "function checkIfFundingCompleteOrExpired() public {\n    if (now > preSaledeadline && now < ICOdeadline) {\n        state = State.Finished;\n    } else if (now > ICOdeadline) {\n        finish();\n    }\n}\n\nfunction finish() internal {\n    state = State.Finished;\n    completedAt = now;\n    emit LogStateChange(state, State.Finished);\n\n    uint256 remanent = currentBalance;\n    currentBalance = 0;\n    tokenReward.issueTokens(address(tokenReward), remanent);\n    creator.transfer(address(this).balance);\n    emit LogTransferToCreator(address(tokenReward), remanent);\n    emit LogTransferToCrowdsale(address(this).balance);\n}\n\nfunction emitLogTransferToCreator(address _addr, uint256 _tokens) internal {\n    emit LogTransferToCreator(_addr, _tokens);\n}\n\nfunction emitLogTransferToCrowdsale(uint256 _amount) internal {\n    emit LogTransferToCrowdsale(_amount);\n}\n"
+  },
+  {
+   "sig": "finished()",
+   "sigs": [
+    "finished()"
+   ],
+   "ok": true,
+   "solidity": "function finished() public atStage(State.Finished) {\n    uint256 tokens = tokenReward.balanceOf(this);\n\n    tokenReward.transfer(creator, tokens);\n\n    creator.transfer(this.balance);\n\n    LogTransfer(tokenReward, tokens);\n    LogFinished(tokens);\n}\n\nfunction LogTransfer(ERC20 token, uint256 amount) internal{\n    Transfer(token, this, amount);\n}\n\nfunction LogFinished(uint256 tokens) internal{\n    LogStateChange(state, state);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {\n    revert();\n}\n"
+  },
+  {
+   "sig": "contribute()",
+   "sigs": [
+    "contribute()"
+   ],
+   "ok": true,
+   "solidity": "function contribute() public payable atStage(State.Finished) {\n    uint256 tokens = totalRaised.add(msg.value.mul(prices[0]));\n    require(tokens <= tokenReward.totalSupply());\n    tokenReward.issueTokens(msg.sender, tokens);\n    LogContribution(msg.sender, msg.value, tokens);\n    LogStateChange(state, state);\n}\n\nfunction contribute() public payable atStage(State.PreSale) {\n    uint256 tokens = totalRaised.add(msg.value.mul(prices[1]));\n    require(tokens <= tokenReward.totalSupply());\n    tokenReward.issueTokens(msg.sender, tokens);\n    LogContribution(msg.sender, msg.value, tokens);\n    LogStateChange(state, state);\n}\n\nfunction contribute() public payable atStage(State.ICO) {\n    uint256 tokens = totalRaised.add(msg.value.mul(prices[2]));\n    require(tokens <= tokenReward.totalSupply());\n    tokenReward.issueTokens(msg.sender, tokens);\n    LogContribution(msg.sender, msg.value, tokens);\n    LogStateChange(state, state);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "preSaledeadline()",
+  "completedAt()",
+  "tokenReward()",
+  "startTime()",
+  "ICOdeadline()",
+  "prices(uint256)",
+  "state()",
+  "totalRaised()",
+  "currentBalance()",
+  "campaignUrl()",
+  "creator()"
+ ],
+ "n_functions": 5,
+ "seconds": 73.1,
+ "n_calls": 6
+}

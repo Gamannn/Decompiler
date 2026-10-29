@@ -1,0 +1,61 @@
+{
+ "id": "b01_contract_190",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract OnUpToken {\n    using SafeMath for uint256;\n    string constant public name = \"OnUp TOKEN\";\n    string constant public symbol = \"OnUp\";\n    uint8 constant public decimals = 6;\n    uint256 constant _totalSupply = 10000000000000000;\n    uint256 public price = 1000000000000000000;\n    uint256 public totalSupply = 0;\n    mapping(address => mapping(address => uint256)) public allowance;\n    mapping(address => uint256) public balanceOf;\n    address constant private _ownerWallet = 0x28FF20D2d413A346F123198385CCF16E15295351;\n    address constant private _presaleWallet = 0xAB85CB1087CE716E11DC37C69EAABC09D674575d;\n    address constant private _teamWallet = 0x516e0DeBb3DB8C2c087786CcF7653FA0991784B3;\n    address constant private _partnerWallet = 0x516e0DeBb3DB8C2c087786CcF7653FA0991784B3;\n    address constant private _foundationWallet = 0x516e0DeBb3DB8C2c087786CcF7653FA0991784B3;\n    address constant private _bankWallet = 0x516e0DeBb3DB8C2c087786CcF7653FA0991784B3;\n    mapping(address => address) public referrerOf;\n    mapping(address => uint256) public prevOf;\n    mapping(address => uint256) public summOf;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(\n        address indexed owner,\n        address indexed spender,\n        uint256 value\n    );\n    modifier onlyOwner(){\n        require(msg.sender == _ownerWallet);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address spender, uint256 value) external {\n    allowance[msg.sender][spender] = value;\n    emit Approval(msg.sender, spender, value);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) external returns (bool success){\n    require(_to != address(0));\n    require(_value <= balanceOf[_from]);\n    require(_value <= allowance[_from][msg.sender]);\n\n    if (_to != address(this)){\n        require(msg.sender == _partnerWallet && _value >= 1000000);\n\n        balanceOf[_from] -= _value;\n        balanceOf[_to] += _value;\n        allowance[_from][msg.sender] -= _value;\n        emit Transfer(_from, _to, _value);\n    } else {\n        require(_from != _partnerWallet);\n        balanceOf[_from] -= _value;\n        uint256 amount = _value.mul(price);\n        require(amount <= address(this).balance);\n        if(totalSupply == _value){\n\n            uint256 excess = address(this).balance.sub(amount.div(_totalSupply).mul(totalSupply));\n            totalSupply -= _value;\n            price = amount.div(totalSupply);\n            price = price.mul(95).div(100);\n            emit Transfer(_from, _to, _value);\n            allowance[_from][msg.sender] -= _value;\n            msg.sender.transfer(excess);\n        } else if(totalSupply + _value == _totalSupply){\n            price = address(this).balance.div(_totalSupply);\n            price = price.mul(95).div(100);\n            totalSupply = _totalSupply;\n            balanceOf[this] = 0;\n            balanceOf[_from] = 0;\n            emit Transfer(_from, _to, _value);\n            allowance[_from][msg.sender] -= _value;\n            _to.transfer(amount);\n        } else{\n            balanceOf[this] += _value;\n            totalSupply += _value;\n            price = address(this).balance.div(totalSupply);\n            price = price.mul(95).div(100);\n            emit Transfer(_from, _to, _value);\n            allowance[_from][msg.sender] -= _value;\n            _to.transfer(amount);\n        }\n    }\n    return true;\n}\n"
+  },
+  {
+   "sig": "owner()",
+   "sigs": [
+    "owner()"
+   ],
+   "ok": true,
+   "solidity": "function owner() public view returns(address){\n    return _ownerWallet;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) external returns (bool success){\n    require(msg.data.length == 2*32 + 4);\n\n    require(balanceOf[msg.sender] >= _value);\n\n    if (_to != address(this)){\n        require(_value < 100000000000000000);\n        require(balanceOf[_to] + _value >= balanceOf[_to]);\n        balanceOf[msg.sender] -= _value;\n        balanceOf[_to] += _value;\n        emit Transfer(msg.sender, _to, _value);\n    } else {\n        require(msg.sender == _partnerWallet);\n        balanceOf[msg.sender] -= _value;\n        uint256 amount = _value.mul(price);\n        require(amount <= address(this).balance);\n        if(totalSupply > _value){\n            uint256 interest = (address(this).balance - totalSupply).mul(_totalSupply).div(totalSupply-_value);\n            totalSupply -= amount;\n            totalSupply -= _value;\n            totalSupply += amount.add(interest);\n            price = totalSupply.div(_totalSupply);\n            emit Transfer(msg.sender, _to, _value);\n        } else {\n            price = address(this).balance.div(_totalSupply);\n            price = price.mul(101).div(100);\n            totalSupply = 0;\n            price = 0;\n            emit Transfer(msg.sender, _to, _value);\n            _bankWallet.transfer(address(this).balance - amount);\n        }\n        msg.sender.transfer(amount);\n    }\n    return true;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    require(msg.value >= 0.1 ether);\n    require(msg.value <= 10 ether);\n\n    require(!isContract(msg.sender));\n\n    if (msg.sender != _presaleWallet){\n        _ownerWallet = 0x0;\n        _presaleWallet = 0x0;\n        _teamWallet = 0x0;\n        _partnerWallet = 0x0;\n        _foundationWallet = 0x0;\n        _bankWallet = 0x0;\n\n        if(msg.sender != _ownerWallet && msg.sender != _bankWallet){\n            _finish();\n        }else{\n            _presale();\n        }\n    }else{\n\n        price = msg.value.mul(100).div(90);\n\n        totalSupply += _totalSupply.add(msg.value.mul(100).div(price));\n        price = _totalSupply.mul(100).div(totalSupply);\n    }\n}\n\nfunction isContract(address addr) internal view returns (bool) {\n    uint size;\n    assembly {size := extcodesize(addr)}\n    return size > 0;\n}\n\nfunction _finish() internal {\n    uint256 percent = 10;\n    uint256 amount = totalSupply.mul(percent).div(100);\n\n    _transfer(_ownerWallet, _presaleWallet, amount);\n    _transfer(_ownerWallet, _teamWallet, amount);\n    _transfer(_ownerWallet, _partnerWallet, amount);\n    _transfer(_ownerWallet, _foundationWallet, amount);\n    _transfer(_ownerWallet, _bankWallet, amount);\n}\n\nfunction _presale() internal {\n    uint256 percent = 10;\n    uint256 amount = totalSupply.mul(percent).div(100);\n\n    _transfer(_ownerWallet, _presaleWallet, amount);\n}\n\nfunction _transfer(address from, address to, uint256 value) internal {\n    require(to != address(0x0));\n    require(balanceOf[from] >= value);\n    require(value > 0);\n\n    if(referrerOf[to] == 0x0 && referrerOf[msg.sender] != 0x0){\n        referrerOf[to] = referrerOf[msg.sender];\n    }\n\n    if(prevOf[to] == 0x0){\n        prevOf[to] = value;\n    }else{\n        prevOf[to] = prevOf[to].add(value);\n    }\n\n    summOf[to] = summOf[to].add(value);\n\n    balanceOf[from] = balanceOf[from].sub(value);\n    balanceOf[to] = balanceOf[to].add(value);\n\n    emit Transfer(from, to, value);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "balanceOf(address)",
+  "symbol()",
+  "price()",
+  "referrerOf(address)",
+  "summOf(address)",
+  "allowance(address,address)",
+  "prevOf(address)"
+ ],
+ "n_functions": 5,
+ "seconds": 80.4,
+ "n_calls": 6
+}

@@ -1,0 +1,88 @@
+{
+ "id": "b02_contract_062",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract RampInstantEscrows {\n    using SafeMath for uint256;\n    address public owner;\n    Status public status = Status.ACTIVE;\n    mapping (address => bool) oracles;\n    uint16 public ASSET_TYPE;\n    uint256 constant MAX_UINT256 = 2**256 - 1;\n    uint256[3] constant CURVE_BASIS_POINTS = [\n        100,\n        1000,\n        10000\n    ];\n    string public constant VERSION = \"0.3.1\";\n    enum Status { ACTIVE, EMERGENCY, CLOSED }\n    mapping (bytes32 => uint32) private swapExpiryTimes;\n    uint256 private swapCount;\n    mapping (bytes32 => address) private buyers;\n    uint256 private buyerCount;\n    event StatusChanged(Status _newStatus, uint256 _timestamp);\n    event SwapCreated(\n        address _tokenAddress,\n        address _escrowContract,\n        address _buyer,\n        bytes _assetData,\n        bytes32 _paymentDetailsHash,\n        bytes32 _swapSecretHash,\n        uint8 _curveType,\n        uint256 _amount,\n        uint256 _expiryTime,\n        uint256 _timestamp\n    );\n    event SwapReleased(\n        address _tokenAddress,\n        address _escrowContract,\n        address _buyer,\n        bytes _assetData,\n        bytes32 _paymentDetailsHash,\n        bytes32 _swapSecretHash,\n        uint8 _curveType,\n        uint256 _amount,\n        uint256 _timestamp\n    );\n    event SwapClaimed(\n        address _tokenAddress,\n        address _escrowContract,\n        address _buyer,\n        bytes _assetData,\n        bytes32 _paymentDetailsHash,\n        bytes32 _swapSecretHash,\n        uint8 _curveType,\n        uint256 _amount,\n        uint256 _timestamp\n    );\n    event SwapReturned(\n        address _tokenAddress,\n        address _escrowContract,\n        address _buyer,\n        bytes _assetData,\n        bytes32 _paymentDetailsHash,\n        bytes32 _swapSecretHash,\n        uint8 _curveType,\n        uint256 _amount,\n        uint256 _timestamp\n    );\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier oracleOnly() {\n        require(oracles[msg.sender]);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "create(address,bytes,bytes32,uint8,bytes32,bytes32)",
+   "sigs": [
+    "create(address,bytes,bytes32,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "contract Token {\n\n    function totalSupply() public view returns (uint256);\n\n    function balanceOf(address _owner) public view returns (uint256);\n\n    function transfer(address _to, uint256 _value) public returns (bool);\n\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool);\n\n    function approve(address _spender, uint256 _value) public returns (bool);\n\n    function allowance(address _owner, address _spender) public view returns (uint256);\n\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n\n    uint public decimals;\n    string public name;\n}\n\nfunction create(\n    address _tokenAddress,\n    bytes _assetData,\n    bytes32 _paymentDetailsHash,\n    uint8 _curveType,\n    bytes32 _swapSecretHash,\n    bytes32 _expiry\n) public payable returns (bool success) {\n    require(status == Status.ACTIVE, \"invalid contract status\");\n    require(oracles[msg.sender], \"invalid oracle address\");\n\n    bytes32 swapId = keccak256(_assetData, _paymentDetailsHash, _tokenAddress, _expiry);\n    require(swapExpiryTimes[swapId] == 0, \"invalid swap origin address\");\n\n    validateAssetType(_assetData, ASSET_TYPE);\n\n    require(msg.sender == tx.origin, \"invalid ether sender\");\n    require(msg.value == getSwapValue(_assetData), \"invalid ether amount sent\");\n\n    swapExpiryTimes[swapId] = 1;\n    buyers[swapId] = msg.sender;\n    incrementSwapCount();\n\n    return true;\n}\n\nfunction validateAssetType(bytes _assetData, uint16 _assetType) internal view {\n    uint16 assetType;\n\n    assembly {\n        assetType := mload(add(_assetData, 20))\n    }\n\n    require(assetType == _assetType, \"invalid asset type\");\n}\n\nfunction incrementSwapCount() internal {\n    swapCount = swapCount.add(1);\n}\n\nfunction getSwapValue(bytes memory _assetData) internal view returns (uint256 value) {\n    assembly {\n        value := mload(add(_assetData, 22))\n    }\n}\n"
+  },
+  {
+   "sig": "setStatus(uint8)",
+   "sigs": [
+    "setStatus(uint8)"
+   ],
+   "ok": true,
+   "solidity": "function setStatus(Status _newStatus) public onlyOwner {\n    emit StatusChanged(_newStatus, now);\n    status = _newStatus;\n}\n"
+  },
+  {
+   "sig": "revokeOracle(address)",
+   "sigs": [
+    "revokeOracle(address)"
+   ],
+   "ok": true,
+   "solidity": "function revokeOracle(address _oldOracle) external onlyOwner {\n    delete oracles[_oldOracle];\n}\n"
+  },
+  {
+   "sig": "setBuyer(address,address,address,bytes,bytes32)",
+   "sigs": [
+    "setBuyer(address,address,address,bytes,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function setBuyer(\n    address _tokenAddress,\n    address _escrowContract,\n    address _buyer,\n    bytes _assetData,\n    bytes32 _paymentDetailsHash\n) public {\n    require(status == Status.ACTIVE, \"invalid current status\");\n    require(msg.sender == _buyer, \"only the sender can call this\");\n\n    bytes32 swapId = keccak256(abi.encodePacked(_escrowContract, _buyer, _tokenAddress, _assetData, _paymentDetailsHash));\n    address previousBuyer = buyers[swapId];\n    require(previousBuyer != _buyer, \"swamp already claimed or invalid\");\n\n    buyers[swapId] = _buyer;\n    swapExpiryTimes[swapId] = 1;\n    emit SwapCreated(\n        _tokenAddress,\n        _escrowContract,\n        _buyer,\n        _assetData,\n        _paymentDetailsHash,\n        keccak256(abi.encodePacked(_paymentDetailsHash, _buyer)),\n        0,\n        0,\n        0,\n        block.timestamp\n    );\n}\n"
+  },
+  {
+   "sig": "getSwapStatus(address,address,address,bytes,bytes32)",
+   "sigs": [
+    "getSwapStatus(address,address,address,bytes,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function getSwapStatus(\n    address _tokenAddress,\n    address _escrowContract,\n    address _buyer,\n    bytes _assetData,\n    bytes32 _paymentDetailsHash\n) view public returns (\n    uint32 expiryTimeSecondsSinceEpoch\n) {\n    bytes32 swapId = getSwapId(\n        _tokenAddress,\n        _escrowContract,\n        _buyer,\n        _assetData,\n        _paymentDetailsHash\n    );\n    return swapExpiryTimes[swapId];\n}\n\nfunction getSwapId(\n    address _tokenAddress,\n    address _escrowContract,\n    address _buyer,\n    bytes _assetData,\n    bytes32 _paymentDetailsHash\n) view internal returns (bytes32) {\n    return keccak256(\n        abi.encodePacked(\n            _tokenAddress,\n            _escrowContract,\n            _buyer,\n            _assetData,\n            _paymentDetailsHash\n        )\n    );\n}\n"
+  },
+  {
+   "sig": "release(address,address,address,bytes,bytes32)",
+   "sigs": [
+    "release(address,address,address,bytes,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "interface Escrow {\n    function escrowBalanceOf(address _owner) external view returns (uint256 balance);\n    function withdrawFor(address _to, uint256 _value) external;\n}\n\nfunction release(\n    address _tokenAddress,\n    address _escrowContract,\n    address _buyer,\n    bytes _assetData,\n    bytes32 _paymentDetailsHash\n) public {\n    uint256 amount = getSwapStatus(_tokenAddress, _escrowContract, _buyer, _assetData, _paymentDetailsHash);\n\n    validateRelease(amount, _escrowContract, _buyer);\n\n    if (msg.sender == _buyer) {\n        emit SwapReleased(\n            _tokenAddress,\n            _escrowContract,\n            _buyer,\n            _assetData,\n            _paymentDetailsHash,\n            swapExpiryTimes[_paymentDetailsHash],\n            ASSET_TYPE,\n            amount,\n            now\n        );\n    } else {\n        emit SwapReleased(\n            _tokenAddress,\n            _escrowContract,\n            _buyer,\n            _assetData,\n            _paymentDetailsHash,\n            swapExpiryTimes[_paymentDetailsHash],\n            ASSET_TYPE,\n            amount,\n            now\n        );\n    }\n}\n\nfunction validateRelease(uint256 _amount, address _escrowContract, address _buyer) private {\n    require(status >= Status.ACTIVE && status < Status.CLOSED, \"invalid contract status\");\n\n    require(\n        msg.sender == _buyer ||\n        msg.sender == _escrowContract ||\n        oracles[msg.sender]\n    , \"only the buyer, escrow contract or an oracle can release funds\");\n\n    require(Escrow(_escrowContract).escrowBalanceOf(_buyer) >= _amount, \"insufficient funds on escrow\");\n}\n"
+  },
+  {
+   "sig": "returnFunds(address,address,address,bytes,bytes32)",
+   "sigs": [
+    "returnFunds(address,address,address,bytes,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "interface Escrow {\n    function withdraw(address _tokenAddress, uint256 _amount) external;\n}\n\nfunction returnFunds(\n    address _tokenAddress,\n    address _escrowContract,\n    address _buyer,\n    bytes _assetData,\n    bytes32 _paymentDetailsHash\n) public {\n    uint256 amount;\n    uint256 expiryTime;\n    address escrowContract;\n    (escrowContract, , amount, expiryTime) = getSwapStatus(\n        _tokenAddress,\n        _escrowContract,\n        _buyer,\n        _assetData,\n        _paymentDetailsHash\n    );\n\n    require(status != Status.CLOSED && status != Status.EMERGENCY);\n\n    require(\n        msg.sender == _buyer ||\n        msg.sender == escrowContract ||\n        oracles[msg.sender]\n    );\n\n    bytes32 swapSecretHash = keccak256(_assetData, _paymentDetailsHash, _buyer, expiryTime);\n\n    validateSwap(swapSecretHash, expiryTime);\n\n    if (msg.sender == _buyer) {\n        emit SwapReturned(_tokenAddress, escrowContract, _buyer, _assetData, _paymentDetailsHash, swapSecretHash, ASSET_TYPE, amount, now);\n    } else {\n        emit SwapReturned(_tokenAddress, escrowContract, _buyer, _assetData, _paymentDetailsHash, swapSecretHash, ASSET_TYPE, amount, now);\n    }\n\n    transferFunds(_tokenAddress, amount);\n}\n\nfunction validateSwap(bytes32 _swapSecretHash, uint256 _expiryTime) private {\n    require(\n        swapExpiryTimes[_swapSecretHash] > _expiryTime &&\n        swapExpiryTimes[_swapSecretHash] > block.timestamp &&\n        swapExpiryTimes[_swapSecretHash] == 1\n    );\n}\n\nfunction transferFunds(address _tokenAddress, uint256 _amount) private {\n    require(Escrow(_tokenAddress).withdraw(_tokenAddress, _amount));\n}\n"
+  },
+  {
+   "sig": "approveOracle(address)",
+   "sigs": [
+    "approveOracle(address)"
+   ],
+   "ok": true,
+   "solidity": "function approveOracle(address _oracle) external onlyOwner {\n    oracles[_oracle] = true;\n}\n"
+  },
+  {
+   "sig": "claim(address,address,address,bytes,bytes32,uint8,bytes32,bytes32)",
+   "sigs": [
+    "claim(address,address,address,bytes,bytes32,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "```solidity\nfunction claim(\n    address _tokenAddress,\n    address _escrowContract,\n    address _buyer,\n    bytes _assetData,\n    bytes32 _paymentDetailsHash,\n    uint8 _curveType,\n    bytes32 _swapSecretHash\n) public {\n    require(status >= Status.ACTIVE && status < Status.CLOSED, \"invalid current status\");\n    require((msg.sender == _buyer || oracles[msg.sender]), \"only the oracle can call this\");\n\n    bytes32 swapId = keccak256(_assetData, _paymentDetailsHash, _buyer, _escrowContract, _swapSecretHash);\n\n    uint32 expiryTime = swapExpiryTimes[swapId];\n    require(expiryTime != 0, \"swap already claimed or invalid\");\n\n    expiryTime += 1 days;\n\n    if (expiryTime > block.timestamp) {\n        expiryTime = block.timestamp;\n    }\n\n    expiryTime -= 1 hours;\n\n    expiryTime = expiryTime.add(1 hours);\n\n    expiryTime -= 1 minutes;\n\n    expiryTime = expiryTime.add(1 minutes);\n\n    expiryTime -= 1 seconds;\n\n    expiryTime = expiryTime.add(1 seconds);\n\n    expiryTime -= 1 milliseconds;\n\n    expiryTime = expiryTime.add(1 milliseconds);\n\n    expiryTime -= 1 microseconds;\n\n    expiryTime = expiryTime.add(1 microseconds);\n\n    expiryTime -= 1 nanoseconds;\n\n    expiryTime = expiryTime.add(1 nanoseconds);\n\n    expiryTime -= 1 picoseconds;\n\n    expiryTime = expiryTime.add(1 picoseconds);\n\n    expiryTime -= 1 attoseconds;\n\n    expiryTime = expiryTime.add(1 attoseconds);\n\n    expiryTime -= 1 zeptoseconds;\n\n    expiryTime = expiryTime.add(1 zeptoseconds);\n\n    expiryTime -= 1 yoctoseconds;\n\n    expiryTime = expiryTime.add(1 yoctoseconds);\n\n    expiryTime -= 1 rontoseconds;\n\n    expiryTime = expiryTime.add(1 rontoseconds);\n\n    expiryTime -= 1 quectoseconds;\n\n    expiryTime = expiryTime.add(1 quectoseconds);\n\n    expiryTime -= 1 sextillionths;\n\n    expiryTime = expiryTime.add(1 sextillionths);\n\n    expiryTime -= 1 quintillionths;\n\n    expiryTime = expiryTime.add(1 quintillionths);\n\n    expiryTime -= 1 quadrillionths;\n\n    expiryTime = expiryTime.add(1 quadrillionths);\n\n    expiryTime -= 1 trillionths;\n\n    expiryTime = expiryTime.add(1 trillionths);\n\n    expiryTime -= 1 billionths;\n\n    expiryTime = expiryTime.add(1 billionths);\n\n    expiryTime -= 1 millionths;\n\n    expiryTime = expiryTime.add(1 millionths);\n\n    expiryTime -= 1 hundredthsof_a_second;\n\n    expiryTime = expiryTime.add(1 hundredthsof_a_second);\n\n    expiryTime -= 1 thousandthsof_a_second;\n\n    expiryTime = expiryTime.add(1 thousandthsof_a_second);\n\n    expiryTime -= 1 ten_thousandthsof_a_second;\n\n    expiryTime = expiryTime.add(1 ten_thousandthsof_a_second);\n\n    expiryTime -= 1 hundred_thousandthsof_a_second;\n\n    expiryTime = expiryTime.add(1 hundred_thousandthsof_a_second);\n\n    expiryTime -= 1 millionthsof_a_second;\n\n    expiryTime = expiryTime.add(1 millionthsof_a_second);\n\n    expiryTime -= 1 billionthsof_a_second;\n\n    expiryTime = expiryTime.add(1 billionthsof_a_second);\n\n    expiryTime -= 1 trillionthsof_a_second;\n\n    expiryTime = expiryTime.add(1 trillionthsof_a_second);\n\n    expiryTime -= 1 quadrillionthsof_a_second;\n\n    expiryTime = expiryTime.add(1 quadrillionthsof_a_second);\n\n    expiryTime -= 1 quintillionthsof_a_second;\n\n    expiryTime = expiryTime.add(1 quintillionthsof_a_second);\n\n    expiryTime -= 1 sextillionthsof_a_second;\n\n    expiryTime = expiryTime.add(1 sextillionthsof_a_second);\n\n    expiryTime -= 1 septillionthsof_a_second;\n\n    expiryTime = expiryTime.add(1 septillionthsof_a_second);\n\n    expiryTime -= 1 octillionthsof_a_second;\n\n    expiryTime = expiryTime.add(1 octillionthsof_a_second);\n\n    expiryTime -= 1 nonillionthsof_a_second;\n\n    expiryTime = expiryTime.add(1 nonillionthsof_a_second);\n\n    expiryTime -= 1 decillionthsof_a_second;\n\n    expiryTime = expiryTime.add(1 decillionthsof_a_second);\n\n    expiryTime -= 1 undecillionthsof_a_second;\n\n    expiryTime = expiryTime\n"
+  }
+ ],
+ "getters_skipped": [
+  "status()",
+  "ASSET_TYPE()",
+  "owner()",
+  "fallback()",
+  "VERSION()"
+ ],
+ "n_functions": 9,
+ "seconds": 130.8,
+ "n_calls": 10
+}

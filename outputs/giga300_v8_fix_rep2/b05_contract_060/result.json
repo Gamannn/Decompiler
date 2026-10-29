@@ -1,0 +1,45 @@
+{
+ "id": "b05_contract_060",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract EtherLotto {\n    address public owner;\n    string constant public _onlyAdmin_GetGameInformation = \"Only Admin can Get Game Information\";\n    string constant public _onlyAdmin_SetMinEntriesRequiredPerGame = \"Only Admin can Set Min Entries Required Per Game\";\n    string constant public _onlyAdmin_destroyContract = \"Only Admin can Destroy Contract\";\n    string constant public _onlyAdmin_ToggleGame = \"Only Admin can Toggle Game\";\n    string constant public _onlyAdmin_setMinBetAmountInWei = \"Only Admin can set Minimum Bet Amount In Wei\";\n    uint256 private totalPot;\n    uint256 private currentPot;\n    address[] public getNumberOfBets;\n    mapping(address => uint256) bettorIndex;\n    uint256 private numberOfWinners;\n    uint256 private winningNumber;\n    bool private isRunning;\n    uint256 private gameRunCounter;\n    uint256 private minEntriesRequiredPerGame;\n    uint256 public potSize;\n    uint256 public minEntryInWei;\n    bool private isGameActive;\n    bool private isGamePaused;\n    bool private isGameStopped;\n    event WinnerFound(\n        address winner,\n        uint256 amountWon\n    );\n    modifier onlyOwner()\n    {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier onlyAdmin()\n    {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier onlyWhenGameIsRunning()\n    {\n        require(isRunning);\n        _;\n    }\n    modifier onlyWhenGameIsActive()\n    {\n        require(isGameActive);\n        _;\n    }\n    modifier onlyWhenGameIsNotPaused()\n    {\n        require(!isGamePaused);\n        _;\n    }\n    modifier onlyWhenGameIsNotStopped()\n    {\n        require(!isGameStopped);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "minEntriesRequiredPerGame()+_onlyAdmin_Destroy()+_onlyAdmin_SetMinEntriesRequiredPerGame(uint256)+_onlyAdmin_ToggleGame()+gameRunCounter()+_onlyAdmin_setMinBetAmountInWei(uint256)",
+   "sigs": [
+    "minEntriesRequiredPerGame()",
+    "_onlyAdmin_Destroy()",
+    "_onlyAdmin_SetMinEntriesRequiredPerGame(uint256)",
+    "_onlyAdmin_ToggleGame()",
+    "gameRunCounter()",
+    "_onlyAdmin_setMinBetAmountInWei(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function minEntriesRequiredPerGame()\npublic\nview\nreturns(uint256)\n{\n    return minEntriesRequiredPerGame;\n}\n\nfunction _onlyAdmin_Destroy()\nexternal\nonlyOwner\n{\n    uint256 balance = address(this).balance;\n    owner.transfer(balance);\n    selfdestruct(owner);\n}\n\nfunction _onlyAdmin_SetMinEntriesRequiredPerGame(uint256 newMinimumEntriesRequiredPerGame)\npublic\nonlyAdmin\nreturns(bool success)\n{\n    minEntriesRequiredPerGame = newMinimumEntriesRequiredPerGame;\n    return true;\n}\n\nfunction _onlyAdmin_ToggleGame()\npublic\nonlyAdmin\nreturns(bool success)\n{\n    if (isGamePaused == false)\n    {\n        isGamePaused = true;\n    }\n    else\n    {\n        isGamePaused = false;\n    }\n\n    return isGamePaused;\n}\n\nfunction gameRunCounter()\npublic\nview\nreturns(uint256)\n{\n    return gameRunCounter;\n}\n\nfunction _onlyAdmin_setMinBetAmountInWei(uint256 newMinBetAmountInWei)\npublic\nonlyAdmin\nreturns(bool success)\n{\n    minEntryInWei = newMinBetAmountInWei;\n    return true;\n}\n"
+  },
+  {
+   "sig": "placeBet()",
+   "sigs": [
+    "placeBet()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction placeBet()\npublic payable\nonlyWhenGameIsActive()\nreturns(bool success)\n{\n    emit BetPlaced(msg.sender, msg.value, block.number);\n\n    require(msg.value >= minEntryInWei);\n\n    currentPot = uint256(keccak256(block.blockhash(totalPot), block.number));\n\n    emit CurrentPotAddress(currentPot);\n\n    emit BetPlaced(msg.sender, msg.value, block.number);\n\n    totalPot = block.number;\n\n    getNumberOfBets.push(msg.sender);\n\n    emit BetPlaced(msg.sender, msg.value, block.number);\n\n    totalPot += msg.value;\n\n    if (isGameActive == true)\n    {\n        if(getNumberOfBets.length >= minEntriesRequiredPerGame)\n        {\n            checkWinner();\n            winningNumber += totalPot;\n        }\n        else\n        {\n            emit NotEnoughParticipantsYet(false);\n        }\n    }\n    else\n    {\n        emit NotEnoughParticipantsYet(false);\n    }\n    return true;\n}\n\nfunction checkWinner()\ninternal\n{\n    uint256 randomNum = uint256(keccak256(abi.encodePacked(now, tx.origin))) % getNumberOfBets.length;\n    address winner = getNumberOfBets[randomNum];\n    uint256 winnings = SafeMath.div(SafeMath.mul(potSize, 90), 100);\n    uint256 houseCut = SafeMath.sub(potSize, winnings);\n    emit WinnerFound(winner, winnings);\n    winner.transfer(winnings);\n    owner.transfer(houseCut);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction () payable\npublic\nonlyWhenGameIsActive()\n{\n    uint256 etherValue = msg.value;\n    emit BetPlaced(msg.sender, etherValue, block.number);\n\n    assert(etherValue >= minEntryInWei);\n\n    currentPot = keccak256(blockhash(totalPot), currentPot);\n    getNumberOfBets.push(msg.sender);\n    emit BetPlaced(msg.sender, etherValue, block.number);\n\n    totalPot = totalPot.add(etherValue);\n\n    if (getNumberOfBets.length >= minEntriesRequiredPerGame)\n    {\n        checkWinner();\n    }\n}\n\nfunction checkWinner()\ninternal\n{\n    uint256 randomNum = uint256(keccak256(abi.encodePacked(now, block.difficulty))) % getNumberOfBets.length;\n    address winnerAddress = getNumberOfBets[randomNum];\n    uint256 winnings = SafeMath.div(SafeMath.mul(currentPot, 100), 98);\n    emit WinnerFound(winnerAddress, winnings);\n    winnerAddress.transfer(winnings);\n    resetGame();\n}\n\nfunction resetGame()\ninternal\n{\n    delete getNumberOfBets;\n    totalPot = SafeMath.add(potSize, totalPot);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "minEntryInWei()",
+  "potSize()",
+  "owner()",
+  "_onlyAdmin_GetGameInformation()",
+  "getNumberOfBets()"
+ ],
+ "n_functions": 8,
+ "seconds": 64.3,
+ "n_calls": 4
+}

@@ -1,0 +1,116 @@
+{
+ "id": "b01_contract_043",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract FEEToken {\n    using SafeMath for uint256;\n    uint256 public totalSupply;\n    address constant internal _zeroAddress = 0x0000000000000000000000000000000000000000;\n    string public name;\n    uint256 public submitted;\n    uint256[] internal _times;\n    uint256[] internal _caps;\n    uint256 public tier;\n    uint256 public totalSupply;\n    string public symbol;\n    uint8 public decimals;\n    bool public swap;\n    bool public wait;\n    bool public extended;\n    uint256 public endTime;\n    uint256 public submitted;\n    uint256 public payRate;\n    uint256 public balanceMinusFeesOutstanding;\n    uint256 public balanceOfContract;\n    uint256 public unclaimedFees;\n    uint256 public feesPaid;\n    uint256 public feesEarned;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    address public foundation = 0xC0DeBAbE1234567890C0DeBAbE1234567890C0De;\n    address public owner = 0xC0DeBAbE1234567890C0DeBAbE1234567890C0De;\n    address public dev = 0xC0DeBAbE1234567890C0DeBAbE1234567890C0De;\n    event Transfer(address indexed from, address indexed to, uint tokens);\n    event Approval(address indexed tokenOwner, address indexed spender, uint tokens);\n    modifier onlyTokenContract {\n        require(msg.sender != address(this));\n        _;\n    }\n    modifier onlyPayloadSize(uint size) {\n        assert(msg.data.length >= size + 4);\n        _;\n    }\n    modifier validAddress(address _address){\n        require(_address != 0x0);\n        require(_address != address(this));\n        _;\n    }\n    modifier isOwner(){\n        require(msg.sender == owner);\n        _;\n    }\n    modifier isDeveloper(){\n        require(msg.sender == dev);\n        _;\n    }\n    modifier isContributor(){\n        require(balanceOf[msg.sender] > 0 || allowance[owner][msg.sender] > 0);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "```solidity\nfunction () external payable isOwner {\n    if (!swap && !wait) {\n        revert();\n    }\n    mint(msg.sender,msg.value);\n}\n\nfunction mint(address _to, uint256 _value) internal returns (uint256) {\n    uint256 tokens;\n    uint256 cap;\n    uint256 remainingCap;\n    uint256 excess;\n    uint256 amountToMint;\n    uint256 fees;\n    uint256 finalAmount;\n    if(tier == 10){\n      fees = 0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address destination, uint amount) public returns (bool success) {\n    allowance[msg.sender][destination] = amount;\n    emit Approval(msg.sender, destination, amount);\n    return true;\n}\n"
+  },
+  {
+   "sig": "restart()",
+   "sigs": [
+    "restart()"
+   ],
+   "ok": true,
+   "solidity": "function restart() public {\n\trequire(swap && now >= endTime);\n\n\tbalanceOfContract = address(this).balance * 2000 / 10000;\n\n\tdistribute();\n\n\temit Restart(endTime, submitted, payRate);\n\t_init();\n}\n\nfunction distribute() internal {\n\tuint256 amountToDistribute = balanceMinusFeesOutstanding - feesPaid;\n\n\tuint256 fees = amountToDistribute * 1530 / 10000;\n\tunclaimedFees += fees;\n\tfeesPaid = 0;\n\n\tif(amountToDistribute > 0){\n\n\t\tfoundation.transfer(amountToDistribute / 3);\n\t\towner.transfer(amountToDistribute / 3);\n\t\tdev.transfer(amountToDistribute / 3);\n\t}\n}\n\nfunction _init() internal{\n\tsubmitted = 0;\n\ttier = 0;\n\tendTime = now + 3 weeks;\n\tsubmitted = endTime + 3 weeks;\n\tpayRate = submitted + 3 weeks;\n\tbalanceOfContract = submitted + 3 weeks*2;\n\tendTime = now + 13 weeks;\n\tswap = false;\n\twait = false;\n\textended = false;\n\tunclaimedFees = 0;\n\tfeesPaid = 0;\n\tfeesEarned = 0;\n\tbalanceMinusFeesOutstanding = 0;\n\ttotalSupply = 0;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address from, address to, uint tokens) public\nonlyPayloadSize(3 * 32)\nreturns (bool success) {\n    uint allowanceCheck = allowance[from][msg.sender];\n    require(balanceOf[from] >= tokens && allowanceCheck >= tokens);\n\n    balanceOf[to] += tokens;\n    balanceOf[from] -= tokens;\n    if (allowanceCheck < 2**256 - 1){\n        allowance[from][msg.sender] -= tokens;\n    }\n    emit Transfer(from, to, tokens);\n    return true;\n}\n"
+  },
+  {
+   "sig": "payFees()",
+   "sigs": [
+    "payFees()"
+   ],
+   "ok": true,
+   "solidity": "function payFees() public {\n    _updateState();\n\n    uint256 fees = balanceMinusFeesOutstanding.sub(balanceOfContract).mul(1530).div(10000);\n\n    unclaimedFees = fees;\n    feesPaid = 0;\n    balanceMinusFeesOutstanding = 0;\n\n    if(fees > 0){\n\n        foundation.transfer(fees.div(3));\n        owner.transfer(fees.div(3));\n        dev.transfer(fees.div(3));\n    }\n}\n\nfunction _updateState() internal {\n    if(now >= endTime){\n\n        if(submitted < totalSupply && !extended){\n\n            if(!wait){\n                endTime += 172800;\n                wait = true;\n            } else if(wait){\n\n                endTime += 86400;\n                wait = false;\n            }\n\n            submitted = totalSupply;\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "changeFoundation(address)",
+   "sigs": [
+    "changeFoundation(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeFoundation(address _receiver) public isOwner{\n    foundation = _receiver;\n}\n"
+  },
+  {
+   "sig": "changeDev(address)",
+   "sigs": [
+    "changeDev(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeDev(address _newDev) public isDeveloper{\n    dev = _newDev;\n}\n"
+  },
+  {
+   "sig": "changeOwner(address)",
+   "sigs": [
+    "changeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeOwner(address _newOwner) public isOwner{\n    owner = _newOwner;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address to, uint tokens) public returns (bool success) {\n    require(balanceOf[msg.sender] >= tokens);\n\n    _payFees();\n\n    if(to == address(this)){\n\n        if(!wait){\n\n            if(extended){\n\n                wait = true;\n                tier = 10;\n                emit LogExtend(tier);\n            } else if (tier == 10){\n\n                wait = true;\n                tier = 11;\n                emit LogExtend(tier);\n            } else {\n\n                wait = false;\n                tier = submitted;\n                emit LogWait(tier,submitted,payRate);\n            }\n        }\n    } else {\n\n        balanceOf[msg.sender] -= tokens;\n        balanceOf[to] += tokens;\n        emit Transfer(msg.sender, to, tokens);\n    }\n\n    return true;\n}\n\nfunction _payFees() internal {\n\n    if(now < endTime){\n\n        if(wait){\n\n            if(extended){\n\n                wait = false;\n                tier = 10;\n                emit LogPay(payRate,tier,false,true);\n            } else if (tier == 10){\n\n                wait = false;\n                tier = 11;\n                emit LogPay(payRate,tier,false,true);\n            } else {\n\n                wait = false;\n                tier = submitted;\n                emit LogPay(payRate,tier,false,false);\n            }\n        } else {\n\n            if(tier == 10){\n\n                wait = true;\n                tier = 11;\n                emit LogPay(payRate,tier,true,true);\n            } else {\n\n                wait = true;\n                tier = submitted;\n                emit LogPay(payRate,tier,true,false);\n            }\n        }\n    } else {\n\n        if(wait){\n\n            if(extended){\n\n                wait = false;\n                tier = 10;\n                emit LogPay(payRate,tier,false,true);\n            } else if (tier == 10){\n\n                wait = false;\n                tier = 11;\n                emit LogPay(payRate,tier,false,true);\n            } else {\n\n                wait = false;\n                tier = submitted;\n                emit LogPay(payRate,tier,false,false);\n            }\n        } else {\n\n            wait = false;\n            tier = submitted;\n            emit LogPay(payRate,tier,false,false);\n        }\n    }\n}\n\nfunction emitLogPay(uint256 _payRate,uint256 _tier,bool _swap,bool _wait) internal{\n    emit LogPay(_payRate,_tier,_swap,_wait);\n}\n"
+  },
+  {
+   "sig": "currentTier()",
+   "sigs": [
+    "currentTier()"
+   ],
+   "ok": true,
+   "solidity": "function currentTier() public view returns (uint256) {\n    if(tier == 10){\n        return 10;\n    }else{\n        return tier+1;\n    }\n}\n"
+  },
+  {
+   "sig": "leftInTier()",
+   "sigs": [
+    "leftInTier()"
+   ],
+   "ok": true,
+   "solidity": "function leftInTier() public view returns (uint256) {\n    if(tier == 10){\n        return 0;\n    }else{\n        return _caps[tier] - submitted;\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "tier()",
+  "totalSupply()",
+  "balanceMinusFeesOutstanding()",
+  "decimals()",
+  "endTime()",
+  "foundation()",
+  "wait()",
+  "extended()",
+  "submitted()",
+  "balanceOf(address)",
+  "swap()",
+  "owner()",
+  "dev()",
+  "symbol()",
+  "allowance(address,address)",
+  "payRate()"
+ ],
+ "n_functions": 11,
+ "seconds": 111.7,
+ "n_calls": 12
+}

@@ -1,0 +1,32 @@
+{
+ "id": "b05_contract_139",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ITO {\n    using SafeMath for uint256;\n    mapping (address => uint256) public invest;\n    mapping (address => uint256) public percentage;\n    mapping (address => uint256) public time_stamp;\n    address owner;\n    uint256 rate = 1000;\n    uint256 totalInvest;\n    uint256 totalProfit;\n    uint256 profitRate = 10;\n    uint256 payment_delay = 1 days;\n    uint256 public elapsedTime;\n    uint256 public count_investors;\n    event Invest(address investor, uint256 amount);\n    modifier onlyOwner(){\n        require(msg.sender==owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "payment_delay()",
+   "sigs": [
+    "payment_delay()"
+   ],
+   "ok": true,
+   "solidity": "function payment_delay() public view returns(uint256){\n    return payment_delay;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public{\n    if(msg.value>0){\n        invest();\n    }else{\n        withdraw();\n    }\n}\n\nfunction invest() private{\n\n    if(invest[msg.sender]>0 && elapsedTime()>0){\n        pay();\n    }\n    if(msg.data.length > 0){\n        address referrer = address(bytes20(msg.data));\n        uint256 referrerPercent = rate.mul(profitRate).div(100);\n        uint256 projectPercent = rate.mul(profitRate).div(100);\n\n        if(referrer != msg.sender){\n\n            referrer.transfer(msg.value.mul(referrerPercent).div(100));\n\n            owner.transfer(msg.value.mul(projectPercent).div(100));\n        }else{\n\n            owner.transfer(msg.value.mul(referrerPercent).div(100));\n        }\n    }else{\n\n        owner.transfer(msg.value.mul(rate.mul(profitRate).div(100)).div(100));\n    }\n    if(invest[msg.sender]==0){\n        count_investors++;\n    }\n    invest[msg.sender]+=msg.value;\n    time_stamp[msg.sender]=now;\n}\n\nfunction pay() private{\n\n    uint256 percent = rate.mul(profitRate).div(100);\n    uint256 value = invest[msg.sender].mul(percent).div(100);\n    elapsedTime+=payment_delay;\n    invest[msg.sender]+=value;\n    time_stamp[msg.sender]=now;\n    msg.sender.transfer(value);\n}\n\nfunction elapsedTime() private view returns(uint256){\n\n    uint256 secondsPassed=min(payment_delay, now.sub(time_stamp[msg.sender]));\n    return secondsPassed;\n}\n\nfunction min(uint256 a, uint256 b) private pure returns (uint256) {\n    return a < b ? a : b;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "time_stamp(address)",
+  "count_investors()",
+  "percentage(address)",
+  "invest(address)",
+  "elapsedTime()"
+ ],
+ "n_functions": 2,
+ "seconds": 35.6,
+ "n_calls": 3
+}

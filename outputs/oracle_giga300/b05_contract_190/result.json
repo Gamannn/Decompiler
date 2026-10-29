@@ -1,0 +1,190 @@
+{
+ "id": "b05_contract_190",
+ "skeleton": "pragma solidity ^0.4.18;\n\ninterface ITradeableAsset {\n    function totalSupply() external view returns (uint256);\n    function approve(address spender, uint tokens) external returns (bool success);\n    function transferFrom(address from, address to, uint tokens) external returns (bool success);\n    function decimals() external view returns (uint256);\n    function transfer(address _to, uint256 _value) external;\n    function balanceOf(address _address) external view returns (uint256);\n}\n\ninterface IYeekFormula {\n    function calculatePurchaseReturn(uint256 _supply, uint256 _connectorBalance, uint32 _connectorWeight, uint256 _depositAmount) external view returns (uint256);\n    function calculateSaleReturn(uint256 _supply, uint256 _connectorBalance, uint32 _connectorWeight, uint256 _sellAmount) external view returns (uint256);\n}\n\ncontract ExchangerV2 {\n    address public creator;\n    mapping (address => bool) public admins;\n    bool public enabled = false;\n    ITradeableAsset public tokenContract;\n    IYeekFormula public formulaContract;\n    uint32 public weight;\n    uint32 public fee=5000;\n    uint32 public issuedSupplyRatio=1;\n    uint256 public collectedFees=0;\n    uint256 public virtualReserveBalance=0;\n    event Buy(address indexed purchaser, uint256 amountInWei, uint256 amountInToken);\n    event Sell(address indexed seller, uint256 amountInToken, uint256 amountInWei);\n    modifier onlyOwner {\n        require(creator == msg.sender);\n        _;\n    }\n    modifier onlyAdmin {\n        require(admins[msg.sender] || creator == msg.sender);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "disable()",
+   "sigs": [
+    "disable()"
+   ],
+   "ok": true,
+   "solidity": "function disable() onlyAdmin public {\n    enabled = false;\n}\n"
+  },
+  {
+   "sig": "withdrawTokens(uint256)",
+   "sigs": [
+    "withdrawTokens(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawTokens(uint amount) onlyOwner public {\n    tokenContract.transfer(msg.sender, amount);\n}\n"
+  },
+  {
+   "sig": "grantAdmin(address)",
+   "sigs": [
+    "grantAdmin(address)"
+   ],
+   "ok": true,
+   "solidity": "function grantAdmin(address newAdmin) onlyOwner  public {\n    _grantAdmin(newAdmin);\n}\n\nfunction _grantAdmin(address newAdmin) internal\n{\n    admins[newAdmin] = true;\n}\n"
+  },
+  {
+   "sig": "withdrawEther(uint256)",
+   "sigs": [
+    "withdrawEther(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawEther(uint amountInWei) onlyOwner public {\n    msg.sender.transfer(amountInWei);\n}\n"
+  },
+  {
+   "sig": "sellOneStep(uint256,uint256,address)",
+   "sigs": [
+    "sellOneStep(uint256,uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function sellOneStep(uint quantity, uint minSaleReturn, address seller) public {\n    uint amountInWei = formulaContract.calculateSaleReturn(\n        (tokenContract.totalSupply() / issuedSupplyRatio) - tokenContract.balanceOf(this),\n         address(this).balance + virtualReserveBalance,\n         weight,\n         quantity\n    );\n    amountInWei = (amountInWei - ((amountInWei * fee) / 1000000));\n\n    require (enabled);\n    require (amountInWei >= minSaleReturn);\n    require (amountInWei <= address(this).balance);\n    require (tokenContract.transferFrom(seller, this, quantity));\n\n    collectedFees += (amountInWei * fee) / 1000000;\n\n    emit Sell(seller, quantity, amountInWei);\n    seller.transfer(amountInWei);\n}\n"
+  },
+  {
+   "sig": "setFee(uint256)",
+   "sigs": [
+    "setFee(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setFee(uint ppm) onlyAdmin public {\n    require (ppm >= 0 && ppm <= 1000000);\n    fee = uint32(ppm);\n}\n"
+  },
+  {
+   "sig": "getReserveBalances()",
+   "sigs": [
+    "getReserveBalances()"
+   ],
+   "ok": true,
+   "solidity": "function getReserveBalances() public view returns (uint256, uint256) {\n    return (tokenContract.balanceOf(this), address(this).balance+virtualReserveBalance);\n}\n"
+  },
+  {
+   "sig": "receiveApproval(address,uint256,address,bytes)",
+   "sigs": [
+    "receiveApproval(address,uint256,address,bytes)"
+   ],
+   "ok": true,
+   "solidity": "function receiveApproval(address _from, uint256 _value, address _token, bytes _extraData) external {\n\n    sellOneStep(_value, 0, _from);\n}\n"
+  },
+  {
+   "sig": "depositEther()",
+   "sigs": [
+    "depositEther()"
+   ],
+   "ok": true,
+   "solidity": "function depositEther() onlyOwner public payable {\n\n}\n"
+  },
+  {
+   "sig": "enable()",
+   "sigs": [
+    "enable()"
+   ],
+   "ok": true,
+   "solidity": "function enable() onlyAdmin public {\n    enabled = true;\n}\n"
+  },
+  {
+   "sig": "changeOwner(address)",
+   "sigs": [
+    "changeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeOwner(address newOwner) onlyOwner public {\n    creator = newOwner;\n}\n"
+  },
+  {
+   "sig": "extractFees(uint256)",
+   "sigs": [
+    "extractFees(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function extractFees(uint amountInWei) onlyAdmin public {\n    require (amountInWei <= collectedFees);\n    msg.sender.transfer(amountInWei);\n}\n"
+  },
+  {
+   "sig": "setVirtualReserveBalance(uint256)",
+   "sigs": [
+    "setVirtualReserveBalance(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setVirtualReserveBalance(uint256 amountInWei) onlyAdmin public {\n    virtualReserveBalance = amountInWei;\n}\n"
+  },
+  {
+   "sig": "getPurchasePrice(uint256)",
+   "sigs": [
+    "getPurchasePrice(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getPurchasePrice(uint256 amountInWei) public view returns(uint) {\n    uint256 purchaseReturn = formulaContract.calculatePurchaseReturn(\n        (tokenContract.totalSupply() / issuedSupplyRatio) - tokenContract.balanceOf(this),\n        address(this).balance + virtualReserveBalance,\n        weight,\n        amountInWei\n    );\n\n    purchaseReturn = (purchaseReturn - ((purchaseReturn * fee) / 1000000));\n\n    if (purchaseReturn > tokenContract.balanceOf(this)){\n        return tokenContract.balanceOf(this);\n    }\n    return purchaseReturn;\n}\n"
+  },
+  {
+   "sig": "setissuedSupplyRatio(uint256)",
+   "sigs": [
+    "setissuedSupplyRatio(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setissuedSupplyRatio(uint newValue) onlyAdmin public {\n    require (newValue > 0);\n    issuedSupplyRatio = uint32(newValue);\n}\n"
+  },
+  {
+   "sig": "sell(uint256,uint256)",
+   "sigs": [
+    "sell(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function sell(uint quantity, uint minSaleReturn) public {\n    uint amountInWei = formulaContract.calculateSaleReturn(\n        (tokenContract.totalSupply() / issuedSupplyRatio) - tokenContract.balanceOf(this),\n         address(this).balance + virtualReserveBalance,\n         weight,\n         quantity\n    );\n    amountInWei = (amountInWei - ((amountInWei * fee) / 1000000));\n\n    require (enabled);\n    require (amountInWei >= minSaleReturn);\n    require (amountInWei <= address(this).balance);\n    require (tokenContract.transferFrom(msg.sender, this, quantity));\n\n    collectedFees += (amountInWei * fee) / 1000000;\n\n    emit Sell(msg.sender, quantity, amountInWei);\n    msg.sender.transfer(amountInWei);\n}\n"
+  },
+  {
+   "sig": "buy(uint256)",
+   "sigs": [
+    "buy(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function buy(uint minPurchaseReturn) public payable {\n    uint amount = formulaContract.calculatePurchaseReturn(\n        (tokenContract.totalSupply() / issuedSupplyRatio) - tokenContract.balanceOf(this),\n        (address(this).balance + virtualReserveBalance) - msg.value,\n        weight,\n        msg.value);\n    amount = (amount - ((amount * fee) / 1000000));\n\n    require (enabled);\n    require (amount >= minPurchaseReturn);\n    require (tokenContract.balanceOf(this) >= amount);\n\n    collectedFees += (msg.value * fee) / 1000000;\n\n    emit Buy(msg.sender, msg.value, amount);\n    tokenContract.transfer(msg.sender, amount);\n}\n"
+  },
+  {
+   "sig": "depositTokens(uint256)",
+   "sigs": [
+    "depositTokens(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function depositTokens(uint amount) onlyOwner public {\n    tokenContract.transferFrom(msg.sender, this, amount);\n}\n"
+  },
+  {
+   "sig": "setReserveWeight(uint256)",
+   "sigs": [
+    "setReserveWeight(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setReserveWeight(uint ppm) onlyAdmin public {\n    require (ppm>0 && ppm<=1000000);\n    weight = uint32(ppm);\n}\n"
+  },
+  {
+   "sig": "getSalePrice(uint256)",
+   "sigs": [
+    "getSalePrice(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getSalePrice(uint256 tokensToSell) public view returns(uint) {\n    uint256 saleReturn = formulaContract.calculateSaleReturn(\n        (tokenContract.totalSupply() / issuedSupplyRatio) - tokenContract.balanceOf(this),\n        address(this).balance + virtualReserveBalance,\n        weight,\n        tokensToSell\n    );\n    saleReturn = (saleReturn - ((saleReturn * fee) / 1000000));\n    if (saleReturn > address(this).balance) {\n        return address(this).balance;\n    }\n    return saleReturn;\n}\n"
+  },
+  {
+   "sig": "revokeAdminStatus(address)",
+   "sigs": [
+    "revokeAdminStatus(address)"
+   ],
+   "ok": true,
+   "solidity": "function revokeAdminStatus(address user) onlyOwner public {\n    admins[user] = false;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "creator()",
+  "enabled()",
+  "admins(address)",
+  "tokenContract()",
+  "formulaContract()",
+  "virtualReserveBalance()",
+  "collectedFees()",
+  "weight()",
+  "issuedSupplyRatio()",
+  "fee()"
+ ],
+ "n_functions": 21,
+ "seconds": 0.0,
+ "n_calls": 21
+}

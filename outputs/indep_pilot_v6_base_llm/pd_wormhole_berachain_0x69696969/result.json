@@ -1,0 +1,67 @@
+{
+ "id": "pd_wormhole_berachain_0x69696969",
+ "skeleton": "pragma solidity ^0.8.0;\n\nlibrary SafeMath {\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        return a + b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        return a - b;\n    }\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        return a * b;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n        return a / b;\n    }\n\n}\n\ncontract WBA {\n    using SafeMath for uint256;\n    string public constant name = \"Warped Bear\";\n    string public constant symbol = \"WBEAR\";\n    uint8 public constant decimals = 18;\n    bytes32 public constant PERMIT_TYPEHASH =\n    keccak256(\"Permit(address holder,address spender,uint256 nonce,uint256 expiry,bool allowed)\");\n    bytes32 public immutable DOMAIN_SEPARATOR;\n    uint256 public totalSupply;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    mapping (address => uint256) public nonces;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    modifier onlyTokenHolders() {\n        require(balanceOf[msg.sender] > 0, \"only token holders can perform this action\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address spender, uint256 amount) external returns (bool) {\n    allowance[msg.sender][spender] = amount;\n    emit Approval(msg.sender, spender, amount);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address from, address to, uint256 value) external returns (bool) {\n    uint256 allowanceAmount = allowance[from][msg.sender];\n    if (allowanceAmount == 0) {\n        allowanceAmount = balanceOf[from];\n        require(value <= allowanceAmount, \"insufficient allowance\");\n        allowanceAmount -= value;\n        allowance[from][msg.sender] = allowanceAmount;\n    } else {\n        require(value <= allowanceAmount, \"insufficient allowance\");\n        allowanceAmount -= value;\n        allowance[from][msg.sender] = allowanceAmount;\n    }\n    balanceOf[to] += value;\n    emit Transfer(from, to, value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "withdraw(uint256)",
+   "sigs": [
+    "withdraw(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(uint256 amount) external {\n    _burn(msg.sender, amount);\n    payable(msg.sender).transfer(amount);\n}\n\nfunction _burn(address account, uint256 value) internal {\n    balanceOf[account] = balanceOf[account].sub(value);\n    totalSupply = totalSupply.sub(value);\n    emit Transfer(account, address(0), value);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address to, uint256 value) external returns (bool) {\n    require(value <= balanceOf[msg.sender], \"insufficient funds\");\n\n    balanceOf[msg.sender] -= value;\n    balanceOf[to] += value;\n\n    emit Transfer(msg.sender, to, value);\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "deposit()",
+   "sigs": [
+    "deposit()"
+   ],
+   "ok": true,
+   "solidity": "function deposit() external payable {\n    _mint(msg.sender, msg.value);\n}\n\nfunction _mint(address account, uint256 amount) internal {\n    totalSupply = totalSupply.add(amount);\n    balanceOf[account] += amount;\n    emit Transfer(address(0), account, amount);\n}\n"
+  },
+  {
+   "sig": "permit(address,address,uint256,uint256,uint8,bytes32,bytes32)",
+   "sigs": [
+    "permit(address,address,uint256,uint256,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function permit(\n    address holder,\n    address spender,\n    uint256 nonce,\n    uint256 expiry,\n    bool allowed\n) external {\n    bytes32 digest = keccak256(\n        abi.encodePacked(\n            \"\\x19\\x01\",\n            DOMAIN_SEPARATOR,\n            keccak256(abi.encode(PERMIT_TYPEHASH, holder, spender, nonce, expiry, allowed)),\n            nonce,\n            expiry,\n            allowed\n        )\n    );\n    require(holder == ecrecover(digest, v, r, s));\n    allowance[holder][spender] += amount;\n    emit Approval(holder, spender, allowance[holder][spender]);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "totalSupply()",
+  "decimals()",
+  "DOMAIN_SEPARATOR()",
+  "balanceOf(address)",
+  "nonces(address)",
+  "symbol()",
+  "allowance(address,address)",
+  "name()"
+ ],
+ "n_functions": 6,
+ "seconds": 34.1,
+ "n_calls": 7
+}

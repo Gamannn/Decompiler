@@ -1,0 +1,46 @@
+{
+ "id": "b03_contract_086",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract EasyInvest {\n    using SafeMath for uint256;\n    mapping (address => uint256) public holding;\n    mapping (address => uint256) public percentage;\n    mapping (address => uint256) public time_stamp;\n    address public marketing_wallet;\n    uint256 public marketing_percent = 10;\n    uint256 public max_contribution = 1 ether;\n    uint256 public max_percentage = 100;\n    uint256 public hourly_percentage = 1;\n    uint256 public referral_percent = 1;\n    uint256 public payment_delay = 1 hours;\n    uint256 public count_investors = 0;\n    event Invest(address investor, uint256 amount);\n    event Withdrawal(address investor, uint256 amount);\n    modifier isIsset(address _investor){\n        require(percentage[_investor] != 0);\n        _;\n    }\n    modifier isUnderMaxContribution(uint256 _amount){\n        require(_amount.add(holding[msg.sender]) <= max_contribution);\n        _;\n    }\n    modifier isUnderMaxPercentage(){\n        require(percentage[msg.sender].add(hourly_percentage) <= max_percentage);\n        _;\n    }\n    modifier isUnderBalance(){\n        require(msg.value >= 0.01 ether);\n        _;\n    }\n    modifier isUnderTimeLimit(){\n        require(now.sub(time_stamp[msg.sender]) > payment_delay);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "getBonus(uint256)",
+   "sigs": [
+    "getBonus(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getBonus(uint256 _value) public view returns(uint256){\n\n    if (_value < 0.05 ether){\n        return _value.mul(marketing_percent).div(1000);\n    }else if (_value < 0.1 ether){\n        return _value.mul(referral_percent).div(10000);\n    }else if (_value == 0.1 ether){\n        return _value.mul(1).div(100);\n    }\n}\n"
+  },
+  {
+   "sig": "elapsedTime()",
+   "sigs": [
+    "elapsedTime()"
+   ],
+   "ok": true,
+   "solidity": "function elapsedTime() view public returns(uint256){\n    return now.sub(time_stamp[msg.sender]).div(payment_delay);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public{\n    if(msg.value > 0){\n\n        if(msg.value == 0.01 ether){\n            invest();\n        }else{\n\n            if(holding[msg.sender]>0 && getBonus(0)>0){\n                withdraw();\n            }\n\n            if(msg.data.length==20 && msg.sender!=msg.data[19]){\n                address referrer = address(msg.data[19]);\n                referrer.transfer(msg.value.mul(referral_percent).div(100));\n            }\n\n            if(holding[msg.sender]==0){\n                count_investors += 1;\n            }\n\n            marketing_wallet.transfer(msg.value.mul(marketing_percent).div(100));\n\n            holding[msg.sender]+=msg.value.sub(msg.value.mul(marketing_percent).div(100)).sub(msg.value.mul(getBonus(0)).div(100));\n            time_stamp[msg.sender]=now;\n        }\n    }else{\n\n        if(holding[msg.sender]>0){\n            withdraw();\n        }\n    }\n}\n\nfunction invest() internal isUnderMaxContribution(msg.value) isUnderMaxPercentage{\n    uint256 bonus = getBonus(0);\n\n    if(bonus>0){\n        marketing_wallet.transfer(bonus.mul(marketing_percent).div(100));\n    }\n\n    holding[msg.sender]+=msg.value.sub(msg.value.mul(marketing_percent).div(100)).add(bonus);\n    time_stamp[msg.sender]=now;\n    emit Invest(msg.sender,msg.value);\n}\n\nfunction withdraw() internal isIsset(msg.sender) isUnderTimeLimit(){\n\n    uint256 bonus = getBonus(0);\n\n    if(bonus>holding[msg.sender].mul(max_percentage).div(hourly_percentage).mul(100).div(100)){\n        holding[msg.sender]=0;\n        percentage[msg.sender]=0;\n        time_stamp[msg.sender]=0;\n        bonus=bonus.sub(holding[msg.sender].mul(max_percentage).div(hourly_percentage).mul(100).div(100));\n        msg.sender.transfer(bonus);\n    }else{\n        percentage[msg.sender]+=bonus;\n        time_stamp[msg.sender]=now;\n        msg.sender.transfer(bonus);\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "max_contribution()",
+  "holding(address)",
+  "marketing_wallet()",
+  "time_stamp(address)",
+  "count_investors()",
+  "max_percentage()",
+  "percentage(address)",
+  "hourly_percentage()",
+  "marketing_percent()",
+  "referral_percent()",
+  "payment_delay()"
+ ],
+ "n_functions": 3,
+ "seconds": 43.8,
+ "n_calls": 4
+}

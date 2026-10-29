@@ -1,0 +1,49 @@
+{
+ "id": "b05_contract_074",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract BancorNetworkInterface {\n    function getReturnForSale(\n        address _fromToken,\n        address _toToken,\n        uint256 _amount\n    )\n        public\n        view\n        returns (\n            uint256\n        );\n}\n\ncontract BancorConverterInterface {\n    function quickConvert(\n        address[] _path,\n        uint256 _amount,\n        uint256 _minReturn\n    ) external payable returns (uint256);\n}\n\ncontract KyberNetworkProxyInterface {\n    function getExpectedRate(\n        address src,\n        address dest,\n        uint srcQty\n    )\n        public\n        view\n        returns (uint expectedRate);\n\n    function tradeWithEstimate(\n        address src,\n        uint srcAmount,\n        address dest,\n        address walletId,\n        uint maxDestAmount,\n        uint minConversionRate\n    )\n        public\n        payable\n        returns (uint);\n}\n\ncontract DAI {\n    function balanceOf(address addr) public constant returns (uint256);\n    function transfer(address to, uint256 amount) public returns (bool);\n}\n\ncontract ERC20 {\n    function totalSupply() public constant returns (uint256 supply);\n    function balanceOf(address _owner) public constant returns (uint256 balance);\n    function transfer(address _to, uint256 _value) public returns (bool success);\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool success);\n    function approve(address _spender, uint256 _value) public returns (bool success);\n    function allowance(address _owner, address _spender) public constant returns (uint256 remaining);\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n}\n\ncontract DAIToBNTBridge {\n    using SafeMath for uint256;\n    address public constant KYBER_ETHER_ADDRESS = 0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee;\n    address public constant BANCOR_ETHER_ADDRESS = 0xC0829421C1d260BD3CB3E0F06CFe2D52dB2Ce315;\n    BancorNetworkInterface private bancorNetwork;\n    BancorConverterInterface private bancorConverter;\n    ERC20 public daiToken;\n    ERC20 public daiBntToken;\n    ERC20 public bntToken;\n    event RateUpdated(\n        address fromToken,\n        address toToken,\n        uint256 rate\n    );\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "daiBntTokenAddress()+getRateFromBancor(address,address,uint256)",
+   "sigs": [
+    "daiBntTokenAddress()",
+    "getRateFromBancor(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function daiBntTokenAddress()\n    public\n    view\n    returns (address)\n{\n    return address(daiBntToken);\n}\n"
+  },
+  {
+   "sig": "getRateFromKyber(address,address,uint256)+daiTokenAddress()+bancorConverter()",
+   "sigs": [
+    "getRateFromKyber(address,address,uint256)",
+    "daiTokenAddress()",
+    "bancorConverter()"
+   ],
+   "ok": true,
+   "solidity": "function getRateFromKyber(\n    address _srcToken,\n    address _destToken,\n    uint256 _amount\n)\n    public\n    view\n    returns (uint256, uint256)\n{\n    return bancorNetwork.getReturnForSale(_srcToken, _destToken, _amount);\n}\n"
+  },
+  {
+   "sig": "bntTokenAddress()+kyberNetworkProxy()",
+   "sigs": [
+    "bntTokenAddress()",
+    "kyberNetworkProxy()"
+   ],
+   "ok": true,
+   "solidity": "function kyberNetworkProxy() public view returns (KyberNetworkProxyInterface) {\n    return bancorNetwork;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    require(msg.value >= 1 finney, \"Min trading amount not received.\");\n    uint256 bancorRate = getRateFromBancor(KYBER_ETHER_ADDRESS, BANCOR_ETHER_ADDRESS, msg.value);\n    uint256 kyberRate = getRateFromKyber(KYBER_ETHER_ADDRESS, BANCOR_ETHER_ADDRESS, msg.value);\n    uint256 bancorValue = bancorRate.mul(msg.value);\n    uint256 kyberValue = kyberRate.mul(msg.value);\n    if (bancorValue > kyberValue.add(kyberValue)) {\n        emit RateUpdated(KYBER_ETHER_ADDRESS, BANCOR_ETHER_ADDRESS, bancorValue.sub(kyberValue));\n        emit RateUpdated(BANCOR_ETHER_ADDRESS, KYBER_ETHER_ADDRESS, kyberValue);\n    } else {\n        emit RateUpdated(KYBER_ETHER_ADDRESS, BANCOR_ETHER_ADDRESS, kyberValue);\n        emit RateUpdated(BANCOR_ETHER_ADDRESS, KYBER_ETHER_ADDRESS, bancorValue.sub(kyberValue));\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "BANCOR_ETHER_ADDRESS()",
+  "KYBER_ETHER_ADDRESS()"
+ ],
+ "n_functions": 8,
+ "seconds": 48.3,
+ "n_calls": 5
+}

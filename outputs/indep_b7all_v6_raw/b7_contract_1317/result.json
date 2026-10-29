@@ -1,0 +1,196 @@
+{
+ "id": "b7_contract_1317",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Custodian {\n    using SafeMath for uint256;\n    RoleManager private roleManager;\n    address public roleManagerAddress;\n    address public operator;\n    uint256 public lastOperationTime;\n    uint256 public operationCoolDown;\n    address constant WETH_ADDRESS = 0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2;\n    address constant ETH_ADDRESS = 0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;\n    string public contractCode;\n    Oracle oracle;\n    address constant ORACLE_INTERFACE_ID = 0x0000000000000000000000000000000000000000;\n    address constant ROLE_MANAGER_INTERFACE_ID = 0x0000000000000000000000000000000000000000;\n    address[] public users;\n    mapping(address => uint256) public existingUsers;\n    mapping(address => mapping(address => uint256)) public allowance;\n    mapping(address => uint256) public balanceOf;\n    bool redeem = false;\n    uint256 redeemAmount = 0;\n    uint256 redeemTokenId = 0;\n    uint256 redeemAll = 0;\n    uint256 startReset = 0;\n    uint256 totalUsers = 0;\n    uint256 totalSupplyA = 0;\n    uint256 totalSupplyB = 0;\n    uint256 priceA = 0;\n    uint256 priceB = 0;\n    uint256 feeBalanceInWei = 0;\n    uint256 feePerToken = 0;\n    uint256 feePerRedemption = 0;\n    uint256 feePerCreation = 0;\n    uint256 feePerTransfer = 0;\n    uint256 feePerApproval = 0;\n    uint256 feePerAllowance = 0;\n    uint256 feePerRedemptionAll = 0;\n    uint256 feePerStartReset = 0;\n    uint256 feePerStartPreReset = 0;\n    uint256 feePerUpdateOperator = 0;\n    uint256 feePerUpdateRoleManager = 0;\n    uint256 feePerUpdateOracle = 0;\n    uint256 feePerCreate = 0;\n    uint256 feePerCreateWithWETH = 0;\n    uint256 feePerCollectFee = 0;\n    event Transfer(\n        address indexed from,\n        address indexed to,\n        uint256 value\n    );\n    event Approval(\n        address indexed owner,\n        address indexed spender,\n        uint256 value\n    );\n    modifier onlyRole(bytes32 _role) {\n        require(roleManager.hasRole(msg.sender, _role));\n        _;\n    }\n    modifier onlyOperator() {\n        require(msg.sender == operator);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {}\n"
+  },
+  {
+   "sig": "updateFeeCollector()",
+   "sigs": [
+    "updateFeeCollector()"
+   ],
+   "ok": true,
+   "solidity": "function updateFeeCollector()\npublic\nreturns(bool)\n{\n    require(now.sub(lastOperationTime) >= operationCoolDown);\n\n    address newOracle = msg.sender;\n    oracle = Oracle(newOracle);\n    emit UpdateFeeCollector(msg.sender, newOracle);\n    lastOperationTime = now;\n    return true;\n}\n"
+  },
+  {
+   "sig": "updateRoleManager(address)",
+   "sigs": [
+    "updateRoleManager(address)"
+   ],
+   "ok": true,
+   "solidity": "function updateRoleManager(address _newRoleManager) public onlyOperator returns(bool success) {\n    require(now.sub(lastOperationTime) >= operationCoolDown);\n\n    require(roleManager.updateRoleManager(_newRoleManager));\n\n    roleManagerAddress = _newRoleManager;\n    roleManager = RoleManager(roleManagerAddress);\n\n    require(roleManager.roleManagerInterfaceId() != ORACLE_INTERFACE_ID);\n\n    emit UpdateRoleManager(_newRoleManager);\n\n    lastOperationTime = now;\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "fetchPrice()",
+   "sigs": [
+    "fetchPrice()"
+   ],
+   "ok": true,
+   "solidity": "interface Oracle {\n    function getPrice() external view returns (uint256, uint256);\n}\n\nfunction fetchPrice()\npublic\nreturns(bool)\n{\n    require(redeem != true);\n\n    uint256 currentTimestamp = now;\n    (uint256 priceA_, uint256 priceB_) = oracle.getPrice();\n    require(priceA_ > priceA_.add(priceB_));\n    require(priceA_ < priceA_.add(priceB_));\n    require(priceA_ > 0);\n\n    priceA = priceA_;\n    priceB = priceB_;\n\n    (priceA, priceB) = calculatePrices(priceA, priceB, priceA_, priceB_);\n\n    if (priceA_ > priceA) {\n        priceA = priceA.sub(10000);\n    } else {\n        priceA = priceA.add(10000);\n    }\n\n    if ((priceA_ < priceA && priceA_ > priceB) || (priceA_ > priceB && priceA_ < priceA)) {\n        if (feePerRedemption > 0) {\n            feePerRedemption = feePerRedemption.mul(2);\n        }\n    }\n\n    emit PriceUpdated(priceA, priceB);\n    emit PricesChanged(priceA_, priceB_);\n    return true;\n}\n\nfunction calculatePrices(uint256 _oldPriceA, uint256 _oldPriceB, uint256 _newPriceA, uint256 _newPriceB)\ninternal\npure\nreturns(uint256, uint256)\n{\n\n    uint256 numerator = (_oldPriceA.mul(_newPriceB)).div(_oldPriceB);\n    uint256 denominator = _newPriceA.div(_oldPriceB).mul(10000);\n    uint256 newPriceA = numerator.add(denominator);\n    uint256 newPriceB = numerator.sub(denominator);\n\n    if (newPriceA > numerator) {\n        newPriceA = numerator;\n    }\n\n    return (newPriceA, newPriceB);\n}\n"
+  },
+  {
+   "sig": "startPreReset()",
+   "sigs": [
+    "startPreReset()"
+   ],
+   "ok": true,
+   "solidity": "function startPreReset()\npublic\nreturns(bool)\n{\n    require(redeem != true);\n\n    if(block.number.sub(startReset) < operationCoolDown && totalSupplyA >= redeemAll){\n        redeem = true;\n        redeemAmount = 0;\n        redeemTokenId = 0;\n        redeemAll = 0;\n        startReset = block.number;\n        totalSupplyA = totalSupplyA.add(totalSupplyB.mul(priceA).div(1 ether));\n        totalSupplyB = 0;\n        feeBalanceInWei = feeBalanceInWei.add(feePerRedemptionAll);\n        feePerRedemptionAll = 0;\n        emit Transfer(operator, msg.sender, totalSupplyA.mul(priceA).div(1 ether));\n        emit Transfer(users.length, msg.sender, totalSupplyA.mul(priceA).div(1 ether));\n    }else if(totalSupplyA > redeemAll){\n        redeem = true;\n        redeemAmount = 0;\n        redeemTokenId = 0;\n        redeemAll = 0;\n        startReset = block.number;\n        totalSupplyA = totalSupplyA.add(totalSupplyB.mul(priceA).div(1 ether));\n        totalSupplyB = 0;\n        feeBalanceInWei = feeBalanceInWei.add(feePerRedemptionAll);\n        feePerRedemptionAll = 0;\n        emit Transfer(operator, msg.sender, totalSupplyA.mul(priceA).div(1 ether));\n        emit Transfer(users.length, msg.sender, totalSupplyA.mul(priceA).div(1 ether));\n    }else{\n        redeem = true;\n        redeemAmount = 0;\n        redeemTokenId = 0;\n        redeemAll = 0;\n        startReset = block.number;\n        totalSupplyA = totalSupplyA.add(totalSupplyB.mul(priceA).div(1 ether));\n        totalSupplyB = 0;\n        feeBalanceInWei = feeBalanceInWei.add(feePerRedemptionAll);\n        feePerRedemptionAll = 0;\n        emit Transfer(operator, msg.sender, totalSupplyA.mul(priceA).div(1 ether));\n        emit Transfer(users.length, msg.sender, totalSupplyA.mul(priceA).div(1 ether));\n    }\n    return true;\n}\n"
+  },
+  {
+   "sig": "totalSupplyB()",
+   "sigs": [
+    "totalSupplyB()"
+   ],
+   "ok": true,
+   "solidity": "function totalSupplyB() external view returns (uint256) {\n    return totalSupplyB;\n}\n"
+  },
+  {
+   "sig": "updateOracle(address)",
+   "sigs": [
+    "updateOracle(address)"
+   ],
+   "ok": true,
+   "solidity": "function updateOracle(Oracle _oracle) public onlyRole(ORACLE_INTERFACE_ID) returns(bool success) {\n    require(lastOperationTime.sub(operationCoolDown) < now);\n    require(_oracle.isOracle());\n    oracle = _oracle;\n    oracle.updateContractAddress(address(this));\n    (uint256 priceA_, uint256 priceB_) = oracle.fetchPrice();\n    require(priceA_ > 0 && priceB_ > 0);\n    emit PriceUpdated(priceA_, priceB_);\n    lastOperationTime = now;\n    return true;\n}\n"
+  },
+  {
+   "sig": "redeemAll()",
+   "sigs": [
+    "redeemAll()"
+   ],
+   "ok": true,
+   "solidity": "interface IERC20 {\n    function transfer(address to, uint256 value) external returns (bool);\n\n    function approve(address spender, uint256 value) external returns (bool);\n\n    function transferFrom(address from, address to, uint256 value) external returns (bool);\n\n    function totalSupply() external view returns (uint256);\n\n    function balanceOf(address who) external view returns (uint256);\n\n    function allowance(address owner, address spender) external view returns (uint256);\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\nfunction redeemAll()\npublic\nreturns(bool success)\n{\n    require(redeem == true);\n    address user = msg.sender;\n    uint256 tokenCount = balanceOf[user];\n    uint256 weiValue = balanceOf[ETH_ADDRESS];\n\n    require(tokenCount > 0 || weiValue > 0);\n    uint256 amountToPay = tokenCount.mul(priceA).add(weiValue).div(priceA.add(priceB));\n\n    return _transfer(user, ETH_ADDRESS, amountToPay, tokenCount);\n}\n\nfunction _transfer(address _from, address _to, uint256 _value, uint256 _tokenCount)\ninternal\nreturns(bool success)\n{\n\n    require(_to != address(0));\n    require(_tokenCount <= balanceOf[_from]);\n    require(_value <= balanceOf[_to]);\n\n    balanceOf[_from] = balanceOf[_from].sub(_tokenCount);\n    balanceOf[_to] = balanceOf[_to].add(_value);\n\n    emit Transfer(_from, _to, _value);\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "startReset()",
+   "sigs": [
+    "startReset()"
+   ],
+   "ok": true,
+   "solidity": "interface IERC20 {\n    function transfer(address to, uint256 value) external returns (bool);\n\n    function approve(address spender, uint256 value) external returns (bool);\n\n    function transferFrom(address from, address to, uint256 value) external returns (bool);\n\n    function totalSupply() external view returns (uint256);\n\n    function balanceOf(address who) external view returns (uint256);\n\n    function allowance(address owner, address spender) external view returns (uint256);\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\nfunction startReset()\npublic\nonlyRole(0x0000000000000000000000000000000000000001)\nreturns(bool success)\n{\n    require(redeem == false);\n    require(startReset == 0);\n    require(totalSupplyA > 0 && totalSupplyB > 0);\n    require(block.timestamp.sub(lastOperationTime) >= operationCoolDown);\n    startReset = block.timestamp;\n    return true;\n}\n"
+  },
+  {
+   "sig": "totalSupplyA()",
+   "sigs": [
+    "totalSupplyA()"
+   ],
+   "ok": true,
+   "solidity": "function totalSupplyA() external view returns (uint256) {\n    return totalSupplyA;\n}\n"
+  },
+  {
+   "sig": "setValue(uint256,uint256)",
+   "sigs": [
+    "setValue(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setValue(uint256 _tokenId, uint256 _value) public onlyOperator returns(bool success) {\n    require(redeem != true);\n\n    uint256 nowTime = getTime();\n    require(nowTime >= lastOperationTime.add(operationCoolDown));\n\n    uint256 oldValue = balanceOf[_tokenId];\n    if (_tokenId == 0) {\n        require(_value <= 10000);\n        priceA = _value;\n    } else if (_tokenId == 1) {\n        require(_value <= 10000);\n        priceB = _value;\n    } else if (_tokenId == 2) {\n        feePerRedemption = _value;\n    } else if (_tokenId == 3) {\n        feePerCreation = _value;\n    } else if (_tokenId == 4) {\n        feePerTransfer = _value;\n    } else if (_tokenId == 5) {\n        feePerApproval = _value;\n    } else if (_tokenId == 6) {\n        feePerAllowance = _value;\n    } else if (_tokenId == 7) {\n        feePerRedemptionAll = _value;\n    } else if (_tokenId == 8) {\n        feePerStartReset = _value;\n    } else if (_tokenId == 9) {\n        feePerStartPreReset = _value;\n    } else if (_tokenId == 10) {\n        feePerUpdateOperator = _value;\n    } else if (_tokenId == 11) {\n        feePerUpdateRoleManager = _value;\n    } else if (_tokenId == 12) {\n        feePerUpdateOracle = _value;\n    } else if (_tokenId == 13) {\n        feePerCreate = _value;\n    } else if (_tokenId == 14) {\n        feePerCreateWithWETH = _value;\n    } else if (_tokenId == 15) {\n        feePerCollectFee = _value;\n    } else {\n        revert();\n    }\n\n    emit SetValueEvent(_tokenId, oldValue, _value);\n    lastOperationTime = nowTime;\n    return true;\n}\n\nfunction getTime() internal view returns(uint256) {\n    return block.timestamp;\n}\n"
+  },
+  {
+   "sig": "redeem(uint256,uint256)",
+   "sigs": [
+    "redeem(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "```solidity\nfunction redeem(uint256 _amount, uint256 _tokenId) external returns(bool success) {\n    require(redeem == true);\n\n    uint256 amountToRedeem = _amount.mul(priceA).div(10000);\n    if(amountToRedeem < _amount){\n        amountToRedeem = _amount;\n    }\n\n    amountToRedeem = amountToRedeem.div(priceA).mul(10000);\n\n    address msgSender = msg.sender;\n\n    require(balanceOf[msgSender] >= amountToRedeem && allowance[msgSender][msgSender] >= amountToRedeem);\n\n    uint256 weiToSend = amountToRedeem.add(feePerRedemption).add(_amount.mul(feePerRedemption).div(10000));\n\n    _transfer(msgSender, address(this), _amount, _tokenId);\n\n    msgSender.transfer(weiToSend);\n\n    return true;\n}\n\nfunction _transfer(address _from, address _to, uint256 _value, uint256 _tokenId) internal {\n    require(_to != address(0));\n    require(existingUsers[_from] > 0);\n    require(existingUsers[_to] > 0);\n\n    balanceOf[_from] = balanceOf[_from].sub(_value);\n    balanceOf[_to] = balanceOf[_to].add(_value);\n\n    emit Transfer(_from, _to, _value);\n\n    if (_from != address(this)) {\n        allowance[_from][_to] = allowance[_from][_to].sub(_value);\n    }\n\n    if (_from != address(this)) {\n        allowance[_to][_from] = allowance[_to][_from].add(_value);\n    }\n\n    if (_from != address(this)) {\n        allowance[_from][msg.sender] = allowance[_from][msg.sender].sub(_value);\n    }\n\n    if (_from != address(this)) {\n        allowance[msg.sender][_from] = allowance[msg.sender][_from].add(_value);\n    }\n\n    if (_from != address(this)) {\n        allowance[_to][msg.sender] = allowance[_to][msg.sender].sub(_value);\n    }\n\n    if (_from != address(this)) {\n        allowance[msg.sender][_to] = allowance[msg.sender][_to].add(_value);\n    }\n\n    if (_from != address(this)) {\n        allowance[_from][operator] = allowance[_from][operator].sub(_value);\n    }\n\n    if (_from != address(this)) {\n        allowance[operator][_from] = allowance[operator][_from].add(_value);\n    }\n\n    if (_from != address(this)) {\n        allowance[_to][operator] = allowance[_to][operator].sub(_value);\n    }\n\n    if (_from != address(this)) {\n        allowance[operator][_to] = allowance[operator][_to].add(_value);\n    }\n\n    if (_from != address(this)) {\n        allowance[msg.sender][operator] = allowance[msg.sender][operator].sub(_value);\n    }\n\n    if (_from != address(this)) {\n        allowance[operator][msg.sender] = allowance[operator][msg.sender].add(_value);\n    }\n\n    if (_from != address(this)) {\n        allowance[_from][roleManagerAddress] = allowance[_from][roleManagerAddress].sub(_value);\n    }\n\n    if (_from != address(this)) {\n        allowance[roleManagerAddress][_from] = allowance[roleManagerAddress][_from].add(_value);\n    }\n\n    if (_from != address(this)) {\n        allowance[_to][roleManagerAddress] = allowance[_to][roleManagerAddress].sub(_value);\n    }\n\n    if (_from != address(this)) {\n        allowance[roleManagerAddress][_to] = allowance[roleManagerAddress][_to].add(_value);\n    }\n\n    if (_from != address(this)) {\n        allowance[msg.sender][roleManagerAddress] = allowance[msg.sender][roleManagerAddress].sub(_value);\n    }\n\n    if (_from != address(this)) {\n        allowance[roleManagerAddress][msg.sender] = allowance[roleManagerAddress][msg.sender].add(_value);\n    }\n\n    if (_from != address(this)) {\n        allowance[_from][oracle] = allowance[_from][oracle].sub(_value);\n    }\n\n    if (_from != address(this)) {\n        allowance[oracle][_from] = allowance[oracle][_from].add(_value);\n    }\n\n    if (_from != address(this)) {\n        allowance[_to][oracle] = allowance[_to][oracle].sub(_value);\n    }\n\n    if (_from != address(this)) {\n        allowance[oracle][_to] = allowance[oracle][_to].add(_value);\n    }\n\n    if (_from != address(this)) {\n        allowance[msg.sender][oracle] = allowance[msgSender][oracle].sub(_value);\n    }\n\n    if (_from != address(this)) {\n        allowance[oracle][msg\n"
+  },
+  {
+   "sig": "feeBalanceInWei()",
+   "sigs": [
+    "feeBalanceInWei()"
+   ],
+   "ok": true,
+   "solidity": "function feeBalanceInWei() public view returns (uint256) {\n    return address(this).balance.sub(feeBalanceInWei);\n}\n"
+  },
+  {
+   "sig": "createWithWETH(uint256,address)",
+   "sigs": [
+    "createWithWETH(uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "interface IERC20 {\n    function totalSupply() external view returns (uint256);\n\n    function balanceOf(address account) external view returns (uint256);\n\n    function transfer(address recipient, uint256 amount) external returns (bool);\n\n    function allowance(address owner, address spender) external view returns (uint256);\n\n    function approve(address spender, uint256 amount) external returns (bool);\n\n    function transferFrom(address sender, address recipient, uint256 amount) external returns (bool);\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\nfunction createWithWETH(uint256 _amount, address _wethAddress) public payable returns(bool success){\n    require(redeem != true);\n    require(_amount > 0 && _wethAddress != address(0));\n\n    IERC20 wethContract = IERC20(_wethAddress);\n    uint256 tokenAmount = wethContract.balanceOf(this);\n    require(tokenAmount >= _amount);\n\n    wethContract.transfer(operator, _amount);\n\n    require(wethContract.balanceOf(this).sub(tokenAmount) < tokenAmount);\n\n    uint256 ethValue = address(this).balance.sub(tokenAmount);\n    uint256 tokensReceived = _createTokens(ethValue, msg.sender, _amount);\n\n    return tokensReceived > 0;\n}\n\nfunction _createTokens(uint256 _value, address _to, uint256 _tokenCount) internal returns(uint256){\n\n    require(_tokenCount > 0);\n\n    uint256 newTotalSupplyA = totalSupplyA.add(_tokenCount.mul(priceA));\n    uint256 newTotalSupplyB = totalSupplyB.add(_tokenCount.mul(priceB));\n\n    require(newTotalSupplyA >= totalSupplyA && newTotalSupplyB >= totalSupplyB);\n\n    uint256 fees = _value.mul(feePerCreate).div(10000);\n    uint256 tokensToMint = _value.sub(fees);\n\n    feeBalanceInWei = feeBalanceInWei.add(fees);\n\n    totalSupplyA = newTotalSupplyA;\n    totalSupplyB = newTotalSupplyB;\n\n    balanceOf[_to] = balanceOf[_to].add(_tokenCount);\n    users.push(_to);\n    existingUsers[_to] = existingUsers[_to].add(1);\n\n    emit Transfer(address(0), _to, _tokenCount);\n\n    return _tokenCount;\n}\n"
+  },
+  {
+   "sig": "getAddresses()",
+   "sigs": [
+    "getAddresses()"
+   ],
+   "ok": true,
+   "solidity": "function getAddresses()\n    external\n    view\n    returns (\n        address _roleManagerAddress,\n        address _operator,\n        address _oracle,\n        address _wethAddress,\n        address _ethAddress,\n        address _custodianAddress\n    )\n{\n    _roleManagerAddress = roleManagerAddress;\n    _operator = operator;\n    _oracle = address(oracle);\n    _wethAddress = WETH_ADDRESS;\n    _ethAddress = ETH_ADDRESS;\n    _custodianAddress = address(this);\n}\n"
+  },
+  {
+   "sig": "startCustodian(address,address,address)",
+   "sigs": [
+    "startCustodian(address,address,address)"
+   ],
+   "ok": true,
+   "solidity": "function startCustodian(address _custodian, address _oracle, address _weth) external onlyRole(0x04) onlyOperator returns(bool success) {\n    Custodian custodian = Custodian(_custodian);\n    (uint256 _totalSupplyA, uint256 _totalSupplyB) = custodian.getStates();\n    require(_totalSupplyA > 0 && _totalSupplyB > 0);\n\n    totalSupplyA = _totalSupplyA;\n    totalSupplyB = _totalSupplyB;\n\n    priceA = custodian.getPrice();\n    priceB = custodian.getPrice();\n\n    roleManager = RoleManager(_custodian);\n    operator = _custodian;\n\n    emit CustodianStarted(priceA, priceB);\n    emit TotalSupplyChanged(totalSupplyA, totalSupplyB);\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "collectFee(uint256)",
+   "sigs": [
+    "collectFee(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function collectFee(uint256 _amount) public onlyOperator returns(bool success){\n    require(redeem != true);\n    uint256 amount = _amount.sub(balance());\n    oracle.collectFee.value(amount)(ORACLE_INTERFACE_ID);\n    emit CollectFee(oracle, amount);\n    return true;\n}\n\nfunction balance() internal view returns(uint256){\n    return address(this).balance.sub(feeBalanceInWei);\n}\n"
+  },
+  {
+   "sig": "totalUsers()",
+   "sigs": [
+    "totalUsers()"
+   ],
+   "ok": true,
+   "solidity": "function totalUsers() external view returns (uint256) {\n    return users.length;\n}\n"
+  },
+  {
+   "sig": "updateOperator()",
+   "sigs": [
+    "updateOperator()"
+   ],
+   "ok": true,
+   "solidity": "function updateOperator()\npublic\nreturns(bool success)\n{\n    require(now.sub(lastOperationTime) >= operationCoolDown);\n\n    address newOperator = msg.sender;\n    operator = newOperator;\n    emit OperatorUpdated(newOperator, operator);\n    lastOperationTime = now;\n    return true;\n}\n\nfunction timestamp() internal view returns (uint) {\n    return block.timestamp;\n}\n"
+  },
+  {
+   "sig": "getStates()",
+   "sigs": [
+    "getStates()"
+   ],
+   "ok": true,
+   "solidity": "```solidity\nfunction getStates()\n    external\n    view\n    returns (\n        uint256,\n        uint256,\n        bool,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint256,\n        uint\n"
+  },
+  {
+   "sig": "create()",
+   "sigs": [
+    "create()"
+   ],
+   "ok": true,
+   "solidity": "function create()\npublic payable\nreturns(bool success)\n{\n    require(redeem != true);\n    return createInternal(msg.sender, msg.value);\n}\n\nfunction createInternal(address _owner, uint256 _value)\ninternal\nreturns(bool success)\n{\n    require(_value >= feePerCreate);\n\n    uint256 amountA = _value.mul(100).div(priceA.add(priceB)).sub(feePerCreate);\n    uint256 amountB = _value.sub(amountA).sub(feePerCreate);\n\n    require(amountA > 0 && amountB > 0);\n\n    uint256 tokenId = users.length;\n    users.push(_owner);\n    balanceOf[tokenId] = balanceOf[tokenId].add(1);\n    totalSupplyA = totalSupplyA.add(amountA);\n    totalSupplyB = totalSupplyB.add(amountB);\n    emit Transfer(address(0), _owner, tokenId);\n    return true;\n}\n"
+  },
+  {
+   "sig": "approve(uint256,address,address,uint256)",
+   "sigs": [
+    "approve(uint256,address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(\n    uint256 _tokenId,\n    address _spender,\n    uint256 _value\n)\npublic\nreturns(bool success)\n{\n    require(_tokenId == 0 || _tokenId == 1);\n\n    address owner = users[_tokenId];\n    require(owner != address(0));\n\n    if (_value > 0 && allowance[owner][_spender] == 0) {\n        allowance[owner][_spender] = _value;\n        emit Approval(owner, _spender, _value);\n    } else if (_value == 0 && allowance[owner][_spender] != 0) {\n        delete allowance[owner][_spender];\n        emit Approval(owner, _spender, 0);\n    }\n    return true;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "allowance(uint256,address,address)",
+  "lastOperationTime()",
+  "balanceOf(uint256,address)",
+  "users(uint256)",
+  "operationCoolDown()",
+  "operator()",
+  "contractCode()",
+  "existingUsers(address)",
+  "roleManagerAddress()"
+ ],
+ "n_functions": 22,
+ "seconds": 250.1,
+ "n_calls": 23
+}

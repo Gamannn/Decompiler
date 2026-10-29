@@ -1,0 +1,119 @@
+{
+ "id": "b04_contract_196",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract BuyerFund {\n    mapping (address => uint256) public balances;\n    bool public bought_tokens;\n    bool public contract_enabled;\n    uint256 public contract_eth_value;\n    uint256 constant public min_required_amount = 20 ether;\n    uint256 public max_raised_amount = 1000 ether;\n    address constant public creator = 0x5777c72Fb022DdF1185D3e2C7BB858862c134080;\n    address public sale;\n    uint256 public drain_block;\n    uint256 public picops_block = 0;\n    address public picops_user;\n    bool public picops_enabled = false;\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable {\n  require(!bought_tokens);\n\n  if (!contract_enabled) {\n\n    require (block.number >= (picops_block + 120));\n\n    picops_user = msg.sender;\n\n    picops_block = block.number;\n  } else {\n    require(this.balance < max_raised_amount);\n\n    balances[msg.sender] += msg.value;\n  }\n}\n"
+  },
+  {
+   "sig": "enable_deposits(bool)",
+   "sigs": [
+    "enable_deposits(bool)"
+   ],
+   "ok": true,
+   "solidity": "function enable_deposits(bool toggle) {\n  require(msg.sender == creator);\n\n  require(sale != 0x0);\n\n  require(drain_block != 0x0);\n\n  require(picops_enabled);\n\n  contract_enabled = toggle;\n}\n"
+  },
+  {
+   "sig": "buy_the_tokens()",
+   "sigs": [
+    "buy_the_tokens()"
+   ],
+   "ok": true,
+   "solidity": "function buy_the_tokens() {\n\n  require(this.balance > min_required_amount);\n\n  require(!bought_tokens);\n\n  bought_tokens = true;\n\n  contract_eth_value = this.balance;\n\n  sale.transfer(contract_eth_value);\n}\n"
+  },
+  {
+   "sig": "pool_drain(address)",
+   "sigs": [
+    "pool_drain(address)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20 {\n  function transfer(address _to, uint256 _value) returns (bool success);\n  function balanceOf(address _owner) constant returns (uint256 balance);\n}\n\nfunction pool_drain(address tokenAddress) {\n  require(msg.sender == creator);\n\n  require(bought_tokens);\n\n  require(block.number >= (drain_block));\n\n  ERC20 token = ERC20(tokenAddress);\n\n  uint256 contract_token_balance = token.balanceOf(address(this));\n\n  require(token.transfer(msg.sender, contract_token_balance));\n}\n"
+  },
+  {
+   "sig": "refund_me()",
+   "sigs": [
+    "refund_me()"
+   ],
+   "ok": true,
+   "solidity": "function refund_me() {\n  require(!bought_tokens);\n\n  uint256 eth_to_withdraw = balances[msg.sender];\n\n  balances[msg.sender] = 0;\n\n  msg.sender.transfer(eth_to_withdraw);\n}\n"
+  },
+  {
+   "sig": "set_block(uint256)",
+   "sigs": [
+    "set_block(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function set_block(uint256 _drain_block) {\n  require(msg.sender == creator);\n\n  require(drain_block == 0x0);\n\n  drain_block = _drain_block;\n}\n"
+  },
+  {
+   "sig": "picops_is_enabled()",
+   "sigs": [
+    "picops_is_enabled()"
+   ],
+   "ok": true,
+   "solidity": "function picops_is_enabled() {\n  require(msg.sender == creator);\n\n  picops_enabled = !picops_enabled;\n}\n"
+  },
+  {
+   "sig": "picops_identity(address,uint256)",
+   "sigs": [
+    "picops_identity(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function picops_identity(address picopsAddress, uint256 amount) {\n\n  require(msg.sender == picops_user);\n\n  require(!picops_enabled);\n\n  picopsAddress.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "set_sale_address(address)",
+   "sigs": [
+    "set_sale_address(address)"
+   ],
+   "ok": true,
+   "solidity": "function set_sale_address(address _sale) {\n  require(msg.sender == creator);\n\n  require(sale == 0x0);\n\n  require(!bought_tokens);\n\n  sale = _sale;\n}\n"
+  },
+  {
+   "sig": "set_successful_verifier(address)",
+   "sigs": [
+    "set_successful_verifier(address)"
+   ],
+   "ok": true,
+   "solidity": "function set_successful_verifier(address _picops_user) {\n  require(msg.sender == creator);\n\n  picops_user = _picops_user;\n}\n"
+  },
+  {
+   "sig": "picops_withdraw_excess()",
+   "sigs": [
+    "picops_withdraw_excess()"
+   ],
+   "ok": true,
+   "solidity": "function picops_withdraw_excess() {\n\n  require(sale == 0x0);\n\n  require(msg.sender == picops_user);\n\n  require(!picops_enabled);\n\n  picops_block = 0;\n\n  msg.sender.transfer(this.balance);\n}\n"
+  },
+  {
+   "sig": "perform_withdraw(address)",
+   "sigs": [
+    "perform_withdraw(address)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20 {\n  function transfer(address _to, uint256 _value) returns (bool success);\n  function balanceOf(address _owner) constant returns (uint256 balance);\n}\n\nfunction perform_withdraw(address tokenAddress) {\n\n  require(bought_tokens);\n\n  ERC20 token = ERC20(tokenAddress);\n\n  uint256 contract_token_balance = token.balanceOf(address(this));\n\n  require(contract_token_balance != 0);\n\n  uint256 tokens_to_withdraw = (balances[msg.sender] * contract_token_balance) / contract_eth_value;\n\n  contract_eth_value -= balances[msg.sender];\n\n  balances[msg.sender] = 0;\n\n  uint256 fee = tokens_to_withdraw / 100 ;\n\n  require(token.transfer(msg.sender, tokens_to_withdraw - (fee * 2)));\n\n  require(token.transfer(creator, fee));\n\n  require(token.transfer(picops_user, fee));\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "creator()",
+  "picops_block()",
+  "balances(address)",
+  "min_required_amount()",
+  "picops_enabled()",
+  "bought_tokens()",
+  "sale()",
+  "picops_user()",
+  "contract_eth_value()",
+  "drain_block()",
+  "max_raised_amount()",
+  "contract_enabled()"
+ ],
+ "n_functions": 12,
+ "seconds": 0.0,
+ "n_calls": 12
+}

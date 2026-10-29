@@ -1,0 +1,220 @@
+{
+ "id": "b7_contract_1038",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Token is Controllerable {\n    using SafeMath for uint256;\n    uint256 public totalSupply;\n    mapping(address => uint256) balances;\n    mapping (address => mapping (address => uint256)) allowed;\n    address public authority;\n    address public owner;\n    bool public stopped = false;\n    mapping (address => mapping (address => bool)) public trusted;\n    string public symbol;\n    uint256 public decimals;\n    string public name;\n    address public controller;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(\n      address indexed owner,\n      address indexed spender,\n      uint256 value\n    );\n    modifier onlyPayloadSize(uint numwords) {\n       require(msg.data.length == numwords * 32 + 4);\n       _;\n    }\n    modifier onlyAuthorized {\n        require(allowedToAct(msg.sender));\n        _;\n    }\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier whenNotStopped {\n        require(!stopped);\n        _;\n    }\n    modifier whenStopped {\n        require(stopped);\n        _;\n    }\n    function allowedToAct(address who) view internal returns(bool) {\n        return msg.sender == who || trusted[owner][who] || trusted[controller][who];\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "trust(address,bool)",
+   "sigs": [
+    "trust(address,bool)"
+   ],
+   "ok": true,
+   "solidity": "function trust(address who, bool canTrust) external whenNotStopped {\n    trusted[msg.sender][who] = canTrust;\n    emit LogTrusted(msg.sender, who, canTrust);\n}\n\nevent LogTrusted(address indexed who, address indexed target, bool canTrust);\n"
+  },
+  {
+   "sig": "stop()",
+   "sigs": [
+    "stop()"
+   ],
+   "ok": true,
+   "solidity": "interface IAuthority {\n\n    function canCall(\n        address sender,\n        address delegate,\n        bytes4 selector\n    ) external view returns (bool);\n}\n\nfunction stop() onlyAuthorized public {\n    emit Stop(msg.sender, msg.sig, msg.data);\n    stopped = true;\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public whenNotStopped returns (bool success) {\n    require(checkInterface(_spender));\n    require(controller.call(bytes4(keccak256(\"approve(address,uint256)\")), _spender, _value));\n    return super.approve(_spender, _value);\n}\n\nfunction checkInterface(address _contract) view internal returns(bool) {\n    if (_contract == 0) {\n        return false;\n    }\n    uint size;\n    assembly { size := extcodesize(_contract) }\n    return size > 0;\n}\n"
+  },
+  {
+   "sig": "setOwner(address)",
+   "sigs": [
+    "setOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function setOwner(address newOwner) external onlyAuthorized {\n    owner = newOwner;\n    emit OwnerChanged(owner);\n}\n\nfunction ownerChanged(address newOwner) external;\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(\n    address _from,\n    address _to,\n    uint256 _value\n)\n    public\n    whenNotStopped\n    returns (bool success)\n{\n    require(checkAllowance(controller, _from, _to, _value));\n    return super.transferFrom(_from, _to, _value);\n}\n\nfunction checkAllowance(address controller, address from, address to, uint256 amount) view internal returns(bool) {\n    return Controller(controller).allowTransfer(from, to, amount);\n}\n"
+  },
+  {
+   "sig": "changeController(address)",
+   "sigs": [
+    "changeController(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeController(address newController) external {\n    require(controller == msg.sender);\n    controller = newController;\n}\n"
+  },
+  {
+   "sig": "mint(address,uint256)",
+   "sigs": [
+    "mint(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface Controller {\n    function onTransferHook(address from, address to, uint256 amount, bytes data) external returns(bool);\n    function onMintHook(address to, uint256 amount, bytes data) external returns(bool);\n    function onBurnHook(address from, uint256 amount, bytes data) external returns(bool);\n}\n\nfunction mint(address _to, uint256 _amount) public onlyAuthorized whenNotStopped {\n    super.mint(_to, _amount);\n}\n"
+  },
+  {
+   "sig": "burn(uint256)",
+   "sigs": [
+    "burn(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burn(uint256 amount) external {\n    _burn(msg.sender, amount);\n}\n\nfunction _burn(address who, uint256 value) internal whenNotStopped {\n    super._burn(who, value);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256,bytes,string)",
+   "sigs": [
+    "transferFrom(address,address,uint256,bytes,string)"
+   ],
+   "ok": true,
+   "solidity": "interface IERC223Receiver {\n    function tokenFallback(address from, uint256 value, bytes data) external;\n}\n\nfunction transferFrom(\n    address _from,\n    address _to,\n    uint256 _value,\n    bytes _data,\n    string _custom_fallback\n)\n    public\n    returns (bool success)\n{\n    require(isContract(_to));\n\n    if (!super.transferFrom(_from, _to, _value)) revert();\n\n    if (isContract(_to)) {\n        IERC223Receiver receiver = IERC223Receiver(_to);\n\n        receiver.tokenFallback(_from, _value, _data);\n    }\n\n    emit Transfer(_from, _to, _value, _data, _custom_fallback);\n\n    return true;\n}\n\nfunction isContract(address _addr) view internal returns (bool is_contract) {\n    uint length;\n    assembly {\n\n        length := extcodesize(_addr)\n    }\n    return (length > 0);\n}\n"
+  },
+  {
+   "sig": "setName(bytes32)",
+   "sigs": [
+    "setName(bytes32)"
+   ],
+   "ok": true,
+   "solidity": "interface IERC20 {\n    function totalSupply() external view returns (uint256);\n\n    function balanceOf(address account) external view returns (uint256);\n\n    function transfer(address recipient, uint256 amount) external returns (bool);\n\n    function allowance(address owner, address spender) external view returns (uint256);\n\n    function approve(address spender, uint256 amount) external returns (bool);\n\n    function transferFrom(address sender, address recipient, uint256 amount) external returns (bool);\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\nfunction setName(string _name) onlyAuthorized public {\n    name = _name;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public view returns (uint256 balance) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "setAuthority(address)",
+   "sigs": [
+    "setAuthority(address)"
+   ],
+   "ok": true,
+   "solidity": "function setAuthority(address newAuthority) external onlyAuthorized {\n    authority = newAuthority;\n    emit AuthorityChanged(newAuthority);\n}\n"
+  },
+  {
+   "sig": "burn(address,uint256)",
+   "sigs": [
+    "burn(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burn(address who, uint256 amount) external onlyAuthorized whenNotStopped {\n    super.burn(who, amount);\n}\n"
+  },
+  {
+   "sig": "mint(uint256)",
+   "sigs": [
+    "mint(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function mint(uint256 amount) external {\n    doMint(msg.sender, amount);\n}\n\nfunction doMint(address to, uint256 amount) internal whenNotStopped {\n    super.doMint(to, amount);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool success) {\n    return doTransfer(msg.sender, _to, _value);\n}\n\nfunction doTransfer(address _from, address _to, uint256 _value) internal returns (bool success) {\n    require(_to != address(0));\n\n    uint256 fee = 0;\n    if (isContract(controller)) {\n        fee = IHook(controller).onTransfer(_from, _to, _value);\n    }\n\n    bool ok = super.doTransfer(_from, _to, _value.sub(fee));\n    if (!ok) return false;\n\n    if (fee > 0) {\n        IERC20Token(__self()).push(controller, fee);\n        emit Transfer(_from, controller, fee);\n    }\n\n    return true;\n}\n\nfunction isContract(address _addr) internal view returns (bool) {\n    uint size;\n    assembly { size := extcodesize(_addr) }\n    return size > 0;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256,bytes)",
+   "sigs": [
+    "transferFrom(address,address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "interface IERC223Receiver {\n    function tokenFallback(address from, uint256 value, bytes data) external;\n}\n\nfunction transferFrom(\n    address _from,\n    address _to,\n    uint256 _value,\n    bytes _data\n)\n    public\n    returns (bool success)\n{\n    require(isContract(_to));\n\n    if (!super.transferFrom(_from, _to, _value)) {\n        revert();\n    }\n\n    IERC223Receiver receiver = IERC223Receiver(_to);\n\n    receiver.tokenFallback(_from, _value, _data);\n\n    emit Transfer(_from, _to, _value, _data);\n\n    return true;\n}\n\nfunction isContract(address _addr) view internal returns (bool is_contract) {\n    uint length;\n    assembly {\n\n        length := extcodesize(_addr)\n    }\n    return (length > 0);\n}\n"
+  },
+  {
+   "sig": "push(address,uint256)",
+   "sigs": [
+    "push(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function push(address _to, uint256 _value) external {\n    doPush(_to, _value, msg.sender);\n}\n\nfunction doPush(address _to, uint256 _value, address _from) internal returns(bool success) {\n    require(isContract(controller));\n    require(Controller(controller).onPullCheck(_from, _to, _value));\n\n    success = super.push(_to, _value);\n\n    if (!success) {\n        success = super.pull(_to, _value);\n    }\n\n    if (success) {\n        emit TokenFallback(_to, _value);\n    }\n}\n\nfunction isContract(address _addr) internal view returns(bool) {\n    uint size;\n    assembly { size := extcodesize(_addr) }\n    return size > 0;\n}\n"
+  },
+  {
+   "sig": "move(address,address,uint256)",
+   "sigs": [
+    "move(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function move(address _from, address _to, uint256 _value) external whenNotStopped {\n    doMove(_from, _to, _value);\n}\n\nfunction doMove(address _from, address _to, uint256 _value) internal returns(bool success) {\n    require(balanceOf(_from) >= _value);\n    return super.move(_from, _to, _value);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256,bytes)",
+   "sigs": [
+    "transfer(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value, bytes _data) external returns (bool success) {\n    return transfer(_to, _value, _data, \"\");\n}\n"
+  },
+  {
+   "sig": "start()",
+   "sigs": [
+    "start()"
+   ],
+   "ok": true,
+   "solidity": "interface Controller {\n    function onTransfer(address from, address to, uint256 amount, bytes data) external returns(bool);\n    function onApprove(address owner, address spender, uint256 amount, bytes data) external returns(bool);\n}\n\nfunction start() onlyAuthorized public payable {\n    emit Transfer(this, msg.sender, msg.value, msg.data, msg.sig);\n    stopped = false;\n}\n"
+  },
+  {
+   "sig": "approveAndCall(address,uint256,bytes)",
+   "sigs": [
+    "approveAndCall(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "interface ApproveAndCallFallBack {\n    function receiveApproval(address from, uint256 amount, address token, bytes data) external;\n}\n\nfunction approveAndCall(address _spender, uint256 _value, bytes _data) public returns (bool success) {\n    require(approve(_spender, _value));\n    ApproveAndCallFallBack(_spender).receiveApproval(msg.sender, _value, this, _data);\n    return true;\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(\n  address _owner,\n  address _spender\n )\n  public\n  view\n  returns (uint256)\n{\n  return allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "claimTokens(address)",
+   "sigs": [
+    "claimTokens(address)"
+   ],
+   "ok": true,
+   "solidity": "function claimTokens(address token) external {\n    require(msg.sender == controller);\n    if (token == address(0)) {\n        controller.transfer(address(this).balance);\n        return;\n    }\n    ERC20 erc20Token = ERC20(token);\n    uint256 amount = erc20Token.balanceOf(this);\n    erc20Token.transfer(controller, amount);\n    emit TokensClaimed(token, amount);\n}\n"
+  },
+  {
+   "sig": "pull(address,uint256)",
+   "sigs": [
+    "pull(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function pull(address _to, uint256 _value) external {\n    doPull(_to, _value, msg.sender);\n}\n\nfunction doPull(address _to, uint256 _value, address _from) internal returns(bool success) {\n    require(isContract(controller));\n    require(Controller(controller).pullAllowed(_from, _to, _value));\n\n    success = super.pull(_to, _value);\n\n    if (success) {\n        emit Pull(_from, _to, _value);\n    }\n}\n\nfunction isContract(address _addr) internal view returns(bool) {\n    uint size;\n    assembly { size := extcodesize(_addr) }\n    return size > 0;\n}\n\nevent Pull(address indexed from, address indexed to, uint256 value);\n"
+  },
+  {
+   "sig": "transfer(address,uint256,bytes,string)",
+   "sigs": [
+    "transfer(address,uint256,bytes,string)"
+   ],
+   "ok": true,
+   "solidity": "interface IERC223Receiver {\n    function tokenFallback(address from, uint256 value, bytes data) external;\n}\n\nfunction transfer(address to, uint256 value, bytes data, string note) public returns (bool success) {\n    return transferInternal(msg.sender, to, value, data, note);\n}\n\nfunction transferInternal(address from, address to, uint256 value, bytes data, string note) internal returns (bool success) {\n    require(to != address(0));\n\n    require(isContract(to));\n\n    balances[from] = balances[from].sub(value);\n\n    emit Transfer(from, to, value, data, note);\n\n    return true;\n}\n\nfunction isContract(address _addr) view internal returns (bool is_contract) {\n    uint length;\n    assembly {\n\n        length := extcodesize(_addr)\n    }\n    return (length > 0);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "stopped()",
+  "trusted(address,address)",
+  "owner()",
+  "symbol()",
+  "authority()",
+  "controller()"
+ ],
+ "n_functions": 25,
+ "seconds": 134.6,
+ "n_calls": 26
+}

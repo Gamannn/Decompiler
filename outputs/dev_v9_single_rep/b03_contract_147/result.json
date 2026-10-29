@@ -1,0 +1,136 @@
+{
+ "id": "b03_contract_147",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n  function mul(uint256 _a, uint256 _b) internal pure returns (uint256 c) {\n\n    if (_a == 0) {\n      return 0;\n    }\n\n    c = _a * _b;\n    assert(c / _a == _b);\n    return c;\n  }\n\n  function div(uint256 _a, uint256 _b) internal pure returns (uint256) {\n\n    return _a / _b;\n  }\n\n  function sub(uint256 _a, uint256 _b) internal pure returns (uint256) {\n    assert(_b <= _a);\n    return _a - _b;\n  }\n\n  function add(uint256 _a, uint256 _b) internal pure returns (uint256 c) {\n    c = _a + _b;\n    assert(c >= _a);\n    return c;\n  }\n}\n\ncontract DiceGame {\n    using SafeMath for uint256;\n    address public owner;\n    uint256 public minBet;\n    uint256 public maxBet;\n    bool public paused;\n    address public signer;\n    address public house;\n    mapping (address => uint256) public balances;\n    mapping (address => bool) public diceRolled;\n    mapping (address => string) public betSignature;\n    mapping (address => uint256) public betAmount;\n    mapping (address => uint256) public betValue;\n    mapping (address => uint256) public totalDiceRollsByAddress;\n    mapping (address => uint256) public totalBetsByAddress;\n    mapping (address => uint256) public totalBetsWonByAddress;\n    mapping (address => uint256) public totalBetsLostByAddress;\n    uint256 public pendingBetsBalance;\n    uint256 public belowSevenBets;\n    uint256 public aboveSevenBets;\n    uint256 public luckySevenBets;\n    uint256 public betsWon;\n    uint256 public betsLost;\n    event OwnershipRenounced(address indexed previousOwner);\n    event OwnershipTransferred(\n      address indexed previousOwner,\n      address indexed newOwner\n    );\n    event BetPlaced(address indexed player, uint256 value, uint256 timestamp);\n    event BetCompleted(address indexed player, uint256 value, uint256 result, uint256 timestamp);\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n    modifier onlyNotPaused() {\n        require(!paused);\n        _;\n    }\n    modifier onlyPaused {\n        require(paused);\n        _;\n    }\n    modifier onlySigner() {\n        require(msg.sender == signer);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    topup();\n}\n"
+  },
+  {
+   "sig": "setPaused(bool)",
+   "sigs": [
+    "setPaused(bool)"
+   ],
+   "ok": true,
+   "solidity": "function setPaused(bool _paused) external onlyOwner {\n    paused = _paused;\n}\n"
+  },
+  {
+   "sig": "withdraw(uint256)",
+   "sigs": [
+    "withdraw(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(uint256 _value) external {\n    require(_value > 0);\n    require(balances[msg.sender] >= _value);\n\n    balances[msg.sender] = balances[msg.sender].sub(_value);\n    msg.sender.transfer(_value);\n}\n"
+  },
+  {
+   "sig": "placeBet(uint256,uint256)",
+   "sigs": [
+    "placeBet(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function placeBet(uint256 _value, uint256 _result) external onlyNotPaused {\n    require(minBet < _value && _value <= maxBet);\n    require(1 <= _result && _result <= 3);\n\n    require(diceRolled[msg.sender] == false);\n    require(betAmount[msg.sender] == 0);\n    require(balances[msg.sender] >= _value);\n\n    balances[house] = balances[house].add(_value.sub(_value.div(10)));\n    balances[house] = balances[house].sub(_value);\n    pendingBetsBalance = pendingBetsBalance.add(_value);\n    betValue[msg.sender] = _value;\n    betAmount[msg.sender] = _value;\n    totalBetsByAddress[msg.sender] = totalBetsByAddress[msg.sender].add(1);\n    emit BetPlaced(msg.sender, _value, now);\n}\n"
+  },
+  {
+   "sig": "topup()",
+   "sigs": [
+    "topup()"
+   ],
+   "ok": true,
+   "solidity": "function topup() external payable {\n    require(msg.value > 0);\n\n    balances[msg.sender] = msg.value.add(balances[msg.sender]);\n}\n"
+  },
+  {
+   "sig": "setSigner(address)",
+   "sigs": [
+    "setSigner(address)"
+   ],
+   "ok": true,
+   "solidity": "function setSigner(address _signer) external onlyOwner {\n    signer = _signer;\n}\n"
+  },
+  {
+   "sig": "renounceOwnership()",
+   "sigs": [
+    "renounceOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function renounceOwnership() public onlyOwner {\n  emit OwnershipRenounced(owner);\n  owner = address(0);\n}\n"
+  },
+  {
+   "sig": "setHouse(address)",
+   "sigs": [
+    "setHouse(address)"
+   ],
+   "ok": true,
+   "solidity": "function setHouse(address _house) external onlyOwner {\n    uint256 amount = balances[house];\n    balances[house] = 0;\n    house = _house;\n    balances[house] = amount.add(balances[house]);\n}\n"
+  },
+  {
+   "sig": "setMaxBet(uint256)",
+   "sigs": [
+    "setMaxBet(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setMaxBet(uint256 _maxBet) external onlyOwner {\n    maxBet = _maxBet;\n}\n"
+  },
+  {
+   "sig": "setMinBet(uint256)",
+   "sigs": [
+    "setMinBet(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setMinBet(uint256 _minBet) external onlyOwner {\n    minBet = _minBet;\n}\n"
+  },
+  {
+   "sig": "rollDice(bytes)",
+   "sigs": [
+    "rollDice(bytes)"
+   ],
+   "ok": true,
+   "solidity": "function rollDice(bytes _sig) external onlyNotPaused {\n    require(betSignature[msg.sender] != \"\");\n    require(betAmount[msg.sender] != 0);\n\n    diceRolled[msg.sender] = true;\n\n    emit BetCompleted(msg.sender, betValue[msg.sender], uint8(sha3(keccak256(_sig), keccak256(_sig))[11]), now);\n}\n"
+  },
+  {
+   "sig": "completeBet(bytes32)",
+   "sigs": [
+    "completeBet(bytes32)"
+   ],
+   "ok": true,
+   "solidity": "interface IERC20 {\n  function totalSupply() public view returns (uint256);\n\n  function balanceOf(address _who) public view returns (uint256);\n\n  function allowance(address _owner, address _spender)\n    public view returns (uint256);\n\n  function transfer(address _to, uint256 _value) public returns (bool);\n\n  function approve(address _spender, uint256 _value)\n    public returns (bool);\n\n  function transferFrom(address _from, address _to, uint256 _value)\n    public returns (bool);\n\n  event Transfer(\n    address indexed from,\n    address indexed to,\n    uint256 value\n  );\n\n  event Approval(\n    address indexed owner,\n    address indexed spender,\n    uint256 value\n  );\n}\n\nfunction completeBet(bytes32 _rnsig) public view returns (uint256, uint256) {\n    uint256 randomNumber;\n    uint256 result;\n\n    bytes32 rnsig = keccak256(abi.encodePacked(msg.sender));\n\n    if (\n        betSignature[msg.sender].length != 0 &&\n        !diceRolled[msg.sender] &&\n        balances[msg.sender] > 0 &&\n        betAmount[msg.sender] > 0 &&\n        betValue[msg.sender] > 0 &&\n        rnsig == keccak256(abi.encodePacked(betSignature[msg.sender]))\n    ) {\n\n        delete betSignature[msg.sender];\n\n        randomNumber = getRandomNumber();\n\n        result = getResult(randomNumber);\n\n        emit BetCompleted(msg.sender, betValue[msg.sender], result, now);\n\n        return (randomNumber, result);\n    } else {\n        revert();\n    }\n}\n\nfunction getRandomNumber() internal view returns (uint256) {\n    return uint256(keccak256(abi.encodePacked(blockhash(block.number - 1), block.timestamp, msg.sender)));\n}\n\nfunction getResult(uint256 _randomNumber) internal view returns (uint256) {\n    uint256 result;\n\n    if (_randomNumber < 1000000000000000000) {\n        result = 1;\n    } else if (_randomNumber < 2000000000000000000) {\n        result = 2;\n    } else if (_randomNumber < 3000000000000000000) {\n        result = 3;\n    } else if (_randomNumber < 4000000000000000000) {\n        result = 4;\n    } else if (_randomNumber < 5000000000000000000) {\n        result = 5;\n    } else if (_randomNumber < 6000000000000000000) {\n        result = 6;\n    } else if (_randomNumber < 7000000000000000000) {\n        result = 7;\n    } else if (_randomNumber < 8000000000000000000) {\n        result = 8;\n    } else if (_randomNumber < 9000000000000000000) {\n        result = 9;\n    } else if (_randomNumber < 10000000000000000000) {\n        result = 10;\n    } else if (_randomNumber < 11000000000000000000) {\n        result = 11;\n    } else if (_randomNumber < 12000000000000000000) {\n        result = 12;\n    }\n\n    return result;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address _newOwner) public onlyOwner {\n  _transferOwnership(_newOwner);\n}\n\nfunction _transferOwnership(address _newOwner) internal {\n  require(_newOwner != address(0));\n  emit OwnershipTransferred(owner, _newOwner);\n  owner = _newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "pendingBetsBalance()",
+  "diceRolled(address)",
+  "totalBetsByAddress(address)",
+  "betValue(address)",
+  "signer()",
+  "balances(address)",
+  "maxBet()",
+  "betAmount(address)",
+  "betsWon()",
+  "aboveSevenBets()",
+  "totalDiceRollsByAddress(address)",
+  "paused()",
+  "owner()",
+  "minBet()",
+  "betSignature(address)",
+  "belowSevenBets()",
+  "totalBetsWonByAddress(address)",
+  "totalBetsLostByAddress(address)",
+  "betsLost()",
+  "luckySevenBets()",
+  "house()"
+ ],
+ "n_functions": 13,
+ "seconds": 88.3,
+ "n_calls": 14
+}

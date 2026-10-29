@@ -1,0 +1,90 @@
+{
+ "id": "b05_contract_198",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract CoinFlip {\n    address owner;\n    address houseAddress;\n    address airDroperAddress;\n    address lastKicker;\n    uint currentBlockNumber;\n    address targetBlockAddress;\n    address sundownGraceTargetBlockAddress;\n    uint targetBlockNumber;\n    uint numberOfBlocksPerKick;\n    uint costToKick;\n    bool isGameActive;\n    uint currentValue;\n    uint sundownGraceTargetBlock;\n    uint getNumberOfBlocksPerKick;\n    uint getCostToKick;\n    uint getTargetBlockNumber;\n    mapping (address => uint) shares;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n    modifier onlyHouse() {\n        require(msg.sender == houseAddress);\n        _;\n    }\n    modifier onlyAirDroper() {\n        require(msg.sender == airDroperAddress);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "isGameActive()+getCurrentValue()+sundown()+changeHouseAddress(address)+getTargetBlockNumber()",
+   "sigs": [
+    "isGameActive()",
+    "getCurrentValue()",
+    "sundown()",
+    "changeHouseAddress(address)",
+    "getTargetBlockNumber()"
+   ],
+   "ok": true,
+   "solidity": "function isGameActive() public view returns(bool) {\n    return numberOfBlocksPerKick >= block.number;\n}\n\nfunction getCurrentValue() public view returns(uint) {\n    if(isGameActive()) {\n        return currentValue;\n    } else {\n        return 0;\n    }\n}\n\nfunction sundown() public onlyHouse {\n    if(!isGameActive()) {\n        revert();\n    }\n\n    isGameActive = false;\n    sundownGraceTargetBlock = block.number + 100000;\n}\n\nfunction changeHouseAddress(address newHouseAddress) public onlyHouse {\n    if(!isGameActive()) {\n        revert();\n    }\n\n    houseAddress = newHouseAddress;\n}\n"
+  },
+  {
+   "sig": "getLastKicker()+changeAirDroper(address)+getGameIndex()+clear()",
+   "sigs": [
+    "getLastKicker()",
+    "changeAirDroper(address)",
+    "getGameIndex()",
+    "clear()"
+   ],
+   "ok": true,
+   "solidity": "function getLastKicker() public view returns (address){\n    if(isGameActive()){\n        return lastKicker;\n    }else{\n        return 0x0;\n    }\n}\n\nfunction changeAirDroper(address newAirDroperAddress) external onlyHouse(){\n    airDroperAddress = newAirDroperAddress;\n}\n\nfunction getGameIndex() public view returns (uint){\n    return getNumberOfBlocksPerKick();\n}\n\nfunction clear() external {\n    if(isGameActive() && currentValue != 0 && currentBlockNumber < sundownGraceTargetBlock){\n        owner.transfer(this.balance);\n    }\n}\n"
+  },
+  {
+   "sig": "changeGameParameters(uint256,uint256)+getCurrentBlockNumber()+getSundownGraceTargetBlock()+getBlocksLeftInCurrentKick()",
+   "sigs": [
+    "changeGameParameters(uint256,uint256)",
+    "getCurrentBlockNumber()",
+    "getSundownGraceTargetBlock()",
+    "getBlocksLeftInCurrentKick()"
+   ],
+   "ok": true,
+   "solidity": "function changeGameParameters(\n    uint _numberOfBlocksPerKick,\n    uint _costToKick\n)\npublic\nonlyHouse\n{\n    if (!isGameActive()) {\n        revert();\n    }\n\n    numberOfBlocksPerKick = _numberOfBlocksPerKick;\n    costToKick = _costToKick;\n}\n"
+  },
+  {
+   "sig": "kickTheCoin()",
+   "sigs": [
+    "kickTheCoin()"
+   ],
+   "ok": true,
+   "solidity": "function kickTheCoin() payable public {\n    require(isGameActive);\n    require(msg.value == costToKick);\n\n    if(hasWinner()) {\n        payOut();\n        reset();\n    }\n\n    currentBlockNumber += 1;\n    updateGame();\n\n    lastKicker = msg.sender;\n    targetBlockNumber = block.number + numberOfBlocksPerKick;\n\n    emit KickTheCoinEvent(currentValue, lastKicker, targetBlockNumber);\n}\n\nfunction payOut() internal {\n    int payout = currentValue;\n    currentValue = 0;\n\n    shares[lastKicker] += uint(payout);\n\n    if(payout > 0) {\n        emit PayoutEvent(lastKicker, currentValue);\n    }\n}\n\nfunction reset() internal {\n    currentValue += 1;\n    updateGame();\n    lastKicker = address(0);\n    targetBlockAddress = address(0);\n    currentBlockNumber = 0;\n}\n\nfunction updateGame() internal {\n\n    if(getNumberOfBlocksPerKick() <= 0) {\n        return;\n    }\n\n    if(gameIsSundown()) {\n        sundown();\n    } else {\n        sunrise();\n    }\n}\n"
+  },
+  {
+   "sig": "withdrawShares()",
+   "sigs": [
+    "withdrawShares()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawShares() external {\n\n    if(hasWinner()) {\n        payWinner();\n        resetGame();\n    }\n\n    pullShares(msg.sender);\n\n}\n\nfunction payWinner() internal {\n    uint winnings = currentValue;\n    currentValue = 0;\n\n    shares[lastKicker] += winnings;\n\n    if(winnings > 0) {\n        SharePaid(lastKicker, currentValue, winnings);\n    }\n}\n\nfunction resetGame() internal {\n    getNumberOfBlocksPerKick++;\n    costToKick = 0;\n    currentValue = 0;\n    currentBlockNumber = 0;\n    targetBlockAddress = address(0);\n    sundownGraceTargetBlockAddress = address(0);\n    lastKicker = address(0);\n}\n\nfunction pullShares(address beneficiary) internal {\n    uint amount = shares[beneficiary];\n\n    if(amount == 0) return;\n\n    shares[beneficiary] = 0;\n\n    beneficiary.transfer(amount);\n\n    ShareWithdrawn(beneficiary, amount);\n}\n"
+  },
+  {
+   "sig": "checkShares(address)+hasWinner()+getCostToKick()+changeOwner(address)+gameIsSundown()",
+   "sigs": [
+    "checkShares(address)",
+    "hasWinner()",
+    "getCostToKick()",
+    "changeOwner(address)",
+    "gameIsSundown()"
+   ],
+   "ok": true,
+   "solidity": "function checkShares(address _owner) public view returns (uint) {\n    return shares[_owner];\n}\n\nfunction hasWinner() public view returns (bool) {\n    if (currentValue > 0) {\n        return !gameIsSundown();\n    } else {\n        return false;\n    }\n}\n\nfunction getCostToKick() public view returns (uint) {\n    return costToKick;\n}\n\nfunction changeOwner(address _newOwner) public onlyOwner {\n    owner = _newOwner;\n}\n"
+  },
+  {
+   "sig": "airDrop(address)+getNumberOfBlocksPerKick()+pullShares(address)",
+   "sigs": [
+    "airDrop(address)",
+    "getNumberOfBlocksPerKick()",
+    "pullShares(address)"
+   ],
+   "ok": true,
+   "solidity": "function airDrop(address beneficiary) external payable onlyAirDroper {\n    beneficiary.transfer(1);\n\n    if (msg.value > 1) {\n        msg.sender.transfer(msg.value - 1);\n    }\n}\n"
+  },
+  {
+   "sig": "sunrise()",
+   "sigs": [
+    "sunrise()"
+   ],
+   "ok": true,
+   "solidity": "function sunrise() external onlyAirDroper {\n    require(gameIsSundown());\n    isGameActive = false;\n    currentValue = 0;\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 24,
+ "seconds": 55.0,
+ "n_calls": 9
+}

@@ -1,0 +1,113 @@
+{
+ "id": "b02_contract_176",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract ETXInterface {\n    function balanceOfAt(address _owner, uint256 _blockNumber) constant returns (uint);\n    function transfer(address to, uint value) returns (bool);\n}\n\ncontract Exchange {\n    address public admin;\n    address public feeAccount;\n    ETXInterface public etxAddress;\n    uint public makeFee;\n    uint public takeFee;\n    uint public lastFreeBlock;\n    mapping (bytes32 => uint) public sellOrderBalances;\n    mapping (bytes32 => uint) public buyOrderBalances;\n    event Order(address tokenGet, uint amountGet, address tokenGive, uint amountGive, uint expires, uint nonce, address user);\n    event Cancel(address tokenGet, uint amountGet, address tokenGive, uint amountGive, uint expires, uint nonce, address user, uint8 v, bytes32 r, bytes32 s);\n    event Trade(address tokenGet, uint amountGet, address tokenGive, uint amountGive, address get, address give);\n    event Deposit(address token, address user, uint amount, uint balance);\n    event Withdraw(address token, address user, uint amount, uint balance);\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () {\n\n    throw;\n}\n"
+  },
+  {
+   "sig": "takeSellOrder(address,uint256,uint256,address)",
+   "sigs": [
+    "takeSellOrder(address,uint256,uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function takeSellOrder(address tokenGet, uint amountGet, address tokenGive, uint amountGive, uint expires, address user) payable {\n\n    if (amountGet == 0) throw;\n    if (expires < block.number) throw;\n\n    bytes32 hash = sha256(this, tokenGet, amountGet, tokenGive, amountGive, expires, user);\n\n    uint fee = calculateFee(msg.value, takeFee);\n    uint feeAmount = safeSub(amountGet, fee);\n    uint tradeAmount = safeMul(feeAmount, msg.value) / amountGive;\n\n    address sender = tx.origin;\n\n    if (sellOrderBalances[hash] < tradeAmount) throw;\n\n    if (!verifySign(tokenGet, amountGet, tokenGive, amountGive, expires, user, hash, msg.data)) throw;\n\n    sellOrderBalances[hash] = safeSub(sellOrderBalances[hash], tradeAmount);\n\n    if (!etxAddress.transfer(user, tradeAmount)) throw;\n\n    if (fee > 0 && !feeAccount.send(fee)) throw;\n\n    emit Trade(tokenGet, amountGet, tokenGive, amountGive, user, sender);\n}\n\nfunction verifySign(address tokenGet, uint amountGet, address tokenGive, uint amountGive, uint expires, address user, bytes32 hash, bytes data) internal returns (bool) {\n    bytes32 r;\n    bytes32 s;\n    uint8 v;\n\n    assembly {\n        r := mload(add(data, 0x20))\n        s := mload(add(data, 0x40))\n        v := byte(0, mload(add(data, 0x60)))\n    }\n\n    return ecrecover(sha3(\"\\x19Ethereum Signed Message:\\n32\", hash), v, r, s) == user;\n}\n\nfunction safeSub(uint a, uint b) internal returns (uint) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction safeMul(uint a, uint b) internal returns (uint) {\n    uint c = a * b;\n    assert(a == 0 || c / a == b);\n    return c;\n}\n"
+  },
+  {
+   "sig": "changeMakeFee(uint256)+calculateFee(uint256,uint256)",
+   "sigs": [
+    "changeMakeFee(uint256)",
+    "calculateFee(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changeMakeFee(uint newMakeFee) {\n  if (msg.sender != admin) throw;\n  if (newMakeFee < makeFee) throw;\n  makeFee = newMakeFee;\n}\n\nfunction calculateFee(uint amount, uint fee) constant returns (uint) {\n  return safeMul(fee, amount) / 1 ether;\n}\n\nfunction safeMul(uint a, uint b) internal returns (uint) {\n  uint c = a * b;\n  assert(a == 0 || c / a == b);\n  return c;\n}\n"
+  },
+  {
+   "sig": "makeBuyOrder(address,uint256)",
+   "sigs": [
+    "makeBuyOrder(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function makeBuyOrder(address tokenGet, uint amountGet) payable {\n    if (amountGet == 0) throw;\n    if (msg.value == 0) throw;\n    var makeValue = safeSub(msg.value, calculateFee(msg.value, makeFee));\n    var buyValue = safeDiv(safeMul(makeValue, 1 ether), safeAdd(amountGet, calculateFee(amountGet, takeFee)));\n    var buyer = msg.sender;\n    var buyOrderHash = sha256(this, tokenGet, amountGet, buyer);\n    if (!buyer.call.gas(50000).value(0)(makeOrder(tokenGet, amountGet, 0, buyValue, block.number, 0, buyer))) throw;\n    buyOrderBalances[buyOrderHash] = safeAdd(buyOrderBalances[buyOrderHash], buyValue);\n    emit Order(tokenGet, amountGet, 0, buyValue, block.number, 0, buyer);\n}\n\nfunction safeSub(uint a, uint b) internal returns (uint) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction safeDiv(uint a, uint b) internal returns (uint) {\n    assert(b > 0);\n    uint c = a / b;\n    assert(a == b * c + a % b);\n    return c;\n}\n\nfunction safeMul(uint a, uint b) internal returns (uint) {\n    uint c = a * b;\n    assert(a == 0 || c / a == b);\n    return c;\n}\n\nfunction assert(bool assertion) internal {\n    if (!assertion) throw;\n}\n"
+  },
+  {
+   "sig": "cancelAllBuyOrders(address,uint256,uint256)",
+   "sigs": [
+    "cancelAllBuyOrders(address,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function cancelAllBuyOrders(address tokenGive, uint amountGive, uint expires) {\n    bytes32 hash = sha256(this, tokenGive, amountGive, expires);\n    var amount = buyOrderBalances[hash];\n    delete buyOrderBalances[hash];\n    if (!msg.sender.send(amount)) throw;\n    emit Cancel(tokenGive, amountGive, 0, 0, expires, 0, msg.sender);\n}\n"
+  },
+  {
+   "sig": "makeSellOrder(address,uint256,uint256)",
+   "sigs": [
+    "makeSellOrder(address,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function makeSellOrder(address token, uint amount, uint expires) {\n    if (amount == 0) throw;\n    if (expires == 0) throw;\n    bytes32 hash = sha256(this, token, amount, expires, msg.sender);\n    sellOrderBalances[hash] = safeAdd(sellOrderBalances[hash], amount);\n    if (!etxAddress.transfer(token, this, amount)) throw;\n    if (etxAddress.balanceOfAt(msg.sender, block.number) < amount) throw;\n    if (!etxAddress.transfer(token, msg.sender, amount)) throw;\n    emit Order(token, amount, 0, 0, expires, 0, msg.sender);\n}\n\nfunction safeAdd(uint a, uint b) internal returns (uint) {\n    uint c = a + b;\n    assert(c>=a && c>=b);\n    return c;\n}\n"
+  },
+  {
+   "sig": "changeFeeAccount(address)+feeFromTotalCost(uint256,uint256)",
+   "sigs": [
+    "changeFeeAccount(address)",
+    "feeFromTotalCost(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changeFeeAccount(address feeAccount_) {\n  if (msg.sender != admin) throw;\n  feeAccount = feeAccount_;\n}\n\nfunction feeFromTotalCost(uint amount, uint total) constant returns (uint fee) {\n  return safeSub(safeMul(amount, total), safeDiv(safeMul(safeAdd(amount, total), safeDiv(total, amount)), safeAdd(1, safeDiv(makeFee, 1 ether))));\n}\n\nfunction safeSub(uint a, uint b) internal returns (uint) {\n  assert(b <= a);\n  return a - b;\n}\n\nfunction safeMul(uint a, uint b) internal returns (uint) {\n  uint c = a * b;\n  assert(a == 0 || c / a == b);\n  return c;\n}\n\nfunction safeDiv(uint a, uint b) internal returns (uint) {\n  assert(b > 0);\n  uint c = a / b;\n  assert(a == b * c + a % b);\n  return c;\n}\n"
+  },
+  {
+   "sig": "takeBuyOrder(address,uint256,uint256,uint256,address)",
+   "sigs": [
+    "takeBuyOrder(address,uint256,uint256,uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function takeBuyOrder(address tokenGet, uint amountGet, address tokenGive, uint amountGive, uint expires, address user) {\n\n    if (amountGet == 0) throw;\n    if (expires < block.number) throw;\n    bytes32 hash = sha256(this, tokenGet, amountGet, tokenGive, amountGive, expires, user);\n    address sender = msg.sender;\n\n    uint feeMake = safeMul(amountGet, makeFee) / amountGive;\n    uint feeTake = safeMul(amountGet, takeFee) / amountGive;\n    address senderBalance = buyOrderBalances[hash];\n    if (senderBalance < feeTake) throw;\n    uint tradeAmount = safeSub(amountGet, feeMake);\n    uint tradeValue = safeSub(tradeAmount, feeTake);\n\n    if (tradeValue<feeTake) throw;\n    if (tradeAmount<feeMake) throw;\n\n    if (!etxAddress.transfer(user, tradeValue)) throw;\n    if (!etxAddress.transfer(feeAccount, safeAdd(feeMake, feeTake))) throw;\n\n    if (!etxAddress.transfer(sender, safeSub(tradeAmount, tradeValue))) throw;\n\n    emit Trade(tokenGet, tradeAmount, tokenGive, tradeValue, user, sender);\n}\n\nfunction safeMul(uint a, uint b) internal returns (uint) {\n    uint c = a * b;\n    assert(a == 0 || c / a == b);\n    return c;\n}\n\nfunction safeSub(uint a, uint b) internal returns (uint) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction assert(bool assertion) internal {\n    if (!assertion) throw;\n}\n"
+  },
+  {
+   "sig": "changeAdmin(address)+changeLastFreeBlock(uint256)+calculateFeeForAccount(uint256,uint256,address)",
+   "sigs": [
+    "changeAdmin(address)",
+    "changeLastFreeBlock(uint256)",
+    "calculateFeeForAccount(uint256,uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function changeAdmin(address admin_) {\n    if (msg.sender != admin) throw;\n    admin = admin_;\n}\n\nfunction changeLastFreeBlock(uint lastFreeBlock_) {\n    if (msg.sender != admin) throw;\n    if (lastFreeBlock_ > block.number + 100) throw;\n    lastFreeBlock = lastFreeBlock_;\n}\n\nfunction calculateFeeForAccount(uint amount, uint fee, address account) constant returns(uint) {\n    if (etxAddress.balanceOfAt(account, block.number) == 0) return 0;\n    if (block.number <= lastFreeBlock) return 0;\n    return calculateFee(amount, fee);\n}\n"
+  },
+  {
+   "sig": "changeETXAddress(address)+cancelAllSellOrders(address,uint256,uint256)",
+   "sigs": [
+    "changeETXAddress(address)",
+    "cancelAllSellOrders(address,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changeETXAddress(address newTokenAddress) {\n    if (msg.sender != admin) throw;\n    if (etxAddress.balanceOfAt(this, block.number) > 0) throw;\n    etxAddress = ETXInterface(newTokenAddress);\n}\n\nfunction cancelAllSellOrders(address tokenGive, uint amountGive, uint expires) {\n    bytes32 hash = sha256(abi.encodePacked(this, tokenGive, amountGive, expires));\n    var balance = sellOrderBalances[hash];\n    delete sellOrderBalances[hash];\n    if (!tokenGive.call(bytes4(bytes32(keccak256(\"transfer\"))), msg.sender, balance)) throw;\n    emit Cancel(tokenGive, amountGive, 0, 0, expires, 0, msg.sender, 255, 0, 0);\n}\n"
+  },
+  {
+   "sig": "feeFromTotalCostForAccount(uint256,uint256,address)+changeTakeFee(uint256)",
+   "sigs": [
+    "feeFromTotalCostForAccount(uint256,uint256,address)",
+    "changeTakeFee(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function feeFromTotalCostForAccount(uint amount, uint totalCost, address sender) constant returns (uint feeAmount) {\n    if(etxAddress.balanceOfAt(sender, block.number) == 0) return 0;\n    if(block.number <= lastFreeBlock) return 0;\n    return calculateFee(amount, totalCost);\n}\n\nfunction changeTakeFee(uint newTakeFee) {\n    if (msg.sender != admin) throw;\n    if (newTakeFee < takeFee) throw;\n    takeFee = newTakeFee;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "sellOrderBalances(bytes32)",
+  "takeFee()",
+  "makeFee()",
+  "buyOrderBalances(bytes32)",
+  "feeAccount()",
+  "etxAddress()",
+  "lastFreeBlock()",
+  "admin()"
+ ],
+ "n_functions": 17,
+ "seconds": 110.6,
+ "n_calls": 12
+}

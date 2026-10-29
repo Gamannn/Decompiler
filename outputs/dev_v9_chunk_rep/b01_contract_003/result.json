@@ -1,0 +1,32 @@
+{
+ "id": "b01_contract_003",
+ "skeleton": "pragma solidity ^0.5.16;\n\ncontract DGD {\n    string public constant name = \"Delegated Good Dollars\";\n    string public constant symbol = \"DGD\";\n    uint8 public decimals = 9;\n    uint256 public totalSupply;\n    mapping(address => uint256) public balanceOf;\n    mapping(address => mapping(address => uint256)) public allowance;\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n\n    constructor() public {\n        uint256 _totalSupply = 10**27;\n        totalSupply = _totalSupply;\n        balanceOf[msg.sender] = _totalSupply;\n    }\n\n    function transfer(address _to, uint256 _value) public returns (bool success) {\n        require(balanceOf[msg.sender] >= _value);\n        balanceOf[msg.sender] -= _value;\n        balanceOf[_to] += _value;\n        emit Transfer(msg.sender, _to, _value);\n        return true;\n    }\n\n    function approve(address _spender, uint256 _value) public returns (bool success) {\n        allowance[msg.sender][_spender] = _value;\n        emit Approval(msg.sender, _spender, _value);\n        return true;\n    }\n\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n        require(_value <= balanceOf[_from]);\n        require(_value <= allowance[_from][msg.sender]);\n        balanceOf[_from] -= _value;\n        balanceOf[_to] += _value;\n        allowance[_from][msg.sender] -= _value;\n        emit Transfer(_from, _to, _value);\n        return true;\n    }\n}\n\ncontract Burner {\n    uint256 public weiPerNanoDGD;\n    bool public isInitialized;\n    DGD public dgdTokenContract;\n    address payable public owner;\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier onlyInitialized {\n        require(isInitialized);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "init(uint256,address)+fallback()",
+   "sigs": [
+    "init(uint256,address)",
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function init(uint256 _weiPerNanoDGD, address payable _owner) external onlyOwner onlyInitialized returns(bool) {\n    require(_weiPerNanoDGD > 0, \"rate cannot be zero\");\n    require(_owner != address(0), \"owner cannot be empty\");\n\n    weiPerNanoDGD = _weiPerNanoDGD;\n    owner = _owner;\n\n    isInitialized = true;\n    return true;\n}\n\nfunction () external payable {}\n"
+  },
+  {
+   "sig": "burn()",
+   "sigs": [
+    "burn()"
+   ],
+   "ok": true,
+   "solidity": "function burn() public onlyInitialized returns(bool) {\n\n    uint256 nanoDGBal = dgdTokenContract.balanceOf(msg.sender);\n    uint256 weiAmount = mul(nanoDGBal, weiPerNanoDGD);\n\n    require(address(this).balance >= weiAmount, \"Transferred from Ether failed\");\n\n    require(dgdTokenContract.transfer(address(0),nanoDGBal),\"Transfer from Ether failed\");\n    msg.sender.transfer(weiAmount);\n    emit Burnt(msg.sender, nanoDGBal, now);\n    return true;\n}\n\nfunction mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    if (a == 0) {\n        return 0;\n    }\n    c = a * b;\n    assert(c / a == b);\n    return c;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "weiPerNanoDGD()",
+  "owner()",
+  "isInitialized()",
+  "dgdTokenContract()"
+ ],
+ "n_functions": 3,
+ "seconds": 28.0,
+ "n_calls": 3
+}

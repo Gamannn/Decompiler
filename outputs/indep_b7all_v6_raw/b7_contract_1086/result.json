@@ -1,0 +1,281 @@
+{
+ "id": "b7_contract_1086",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract Axies {\n    mapping(bytes4 => bool) public supportsInterface;\n    address public whitelistSetterAddress;\n    address public ceoAddress;\n    address public cfoAddress;\n    address public cooAddress;\n    address public geneManager;\n    address public spawningManager;\n    address public marketplaceManager;\n    address public retirementManager;\n    mapping(address => bool) public whitelistedByeSayer;\n    mapping(address => bool) public whitelistedGeneScientist;\n    mapping(address => bool) public whitelistedMarketplace;\n    mapping(address => bool) public whitelistedSpawner;\n    address private _owner;\n    bool private _paused;\n    uint256 public totalSupply;\n    mapping(uint256 => uint256) public tokenByIndex;\n    mapping(uint256 => uint256[]) private _ownedTokens;\n    mapping(uint256 => mapping(address => bool)) private _ownedTokensApprovals;\n    mapping(uint256 => address) public getAxie;\n    mapping(uint256 => uint256) public getAxieId;\n    mapping(uint256 => address) public getAxieOwner;\n    mapping(address => uint256) public balanceOf;\n    mapping(uint256 => string) public tokenURI;\n    string public constant name = \"Axies\";\n    string public constant symbol = \"AXY\";\n    string public tokenURIPrefix = \"\";\n    string public tokenURISuffix = \".json\";\n    event Transfer(\n        address indexed from,\n        address indexed to,\n        uint256 indexed tokenId\n    );\n    event Approval(\n        address indexed owner,\n        address indexed approved,\n        uint256 indexed tokenId\n    );\n    event ApprovalForAll(\n        address indexed owner,\n        address indexed operator,\n        bool approved\n    );\n    event Pause();\n    event Unpause();\n    modifier onlyWhitelistedByeSayer() {\n        require(whitelistedByeSayer[msg.sender]);\n        _;\n    }\n    modifier onlyWhitelistedGeneScientist() {\n        require(whitelistedGeneScientist[msg.sender]);\n        _;\n    }\n    modifier onlyWhitelistedMarketplace() {\n        require(whitelistedMarketplace[msg.sender]);\n        _;\n    }\n    modifier onlyWhitelistedSpawner() {\n        require(whitelistedSpawner[msg.sender]);\n        _;\n    }\n    modifier onlyCeo() {\n        require(msg.sender == ceoAddress);\n        _;\n    }\n    modifier onlyCFO() {\n        require(msg.sender == cfoAddress);\n        _;\n    }\n    modifier onlyCOO() {\n        require(msg.sender == cooAddress);\n        _;\n    }\n    modifier onlyGeneManager() {\n        require(msg.sender == geneManager);\n        _;\n    }\n    modifier onlySpawningManager() {\n        require(msg.sender == spawningManager);\n        _;\n    }\n    modifier onlyMarketplaceManager() {\n        require(msg.sender == marketplaceManager);\n        _;\n    }\n    modifier onlyRetirementManager() {\n        require(msg.sender == retirementManager);\n        _;\n    }\n    modifier onlyWhitelistSetter() {\n        require(msg.sender == whitelistSetterAddress);\n        _;\n    }\n    modifier whenNotPaused() {\n        require(!_paused);\n        _;\n    }\n    modifier whenPaused() {\n        require(_paused);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "getApproved(uint256)",
+   "sigs": [
+    "getApproved(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getApproved(uint256 _tokenId) external view returns (address) {\n    require(getAxie[_tokenId] != address(0));\n    return getAxieOwner[_tokenId];\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address to, uint256 tokenId) external {\n    address owner = getAxie(tokenId);\n\n    require(owner != address(0));\n    require(_isApprovedOrOwner(msg.sender, tokenId));\n\n    require(!_paused);\n\n    address currentApproved = getAxie[tokenId];\n    require(currentApproved != to);\n\n    getAxie[tokenId] = to;\n\n    emit Approval(owner, to, tokenId);\n}\n\nfunction _isApprovedOrOwner(address spender, uint256 tokenId) internal view returns (bool) {\n    address owner = getAxie(tokenId);\n    return (\n        owner == spender ||\n        getApproved(tokenId) == spender ||\n        isApprovedForAll(owner, spender)\n    );\n}\n"
+  },
+  {
+   "sig": "rebirthAxie(uint256,uint256)",
+   "sigs": [
+    "rebirthAxie(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n\n        uint256 c = a * b;\n        require(c / a == b);\n\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        require(b > 0);\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b <= a);\n        uint256 c = a - b;\n\n        return c;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        require(c >= a);\n\n        return c;\n    }\n\n    function mod(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b != 0);\n        return a % b;\n    }\n}\n\nfunction rebirthAxie(uint256 _axieId, uint256 _newAxieId) external onlyWhitelistedByeSayer {\n    require(getAxie[_axieId] != address(0));\n    require(ceoAddress != address(0));\n\n    if (!ceoAddress.call.value(0)(abi.encodePacked(\"rebirth\", _axieId, _newAxieId))) revert();\n\n    tokenURI[_newAxieId] = tokenURI[_axieId];\n    tokenURIIndex[_newAxieId] = tokenURIIndex[_axieId];\n\n    emit Rebirth(_axieId, _newAxieId, now);\n}\n"
+  },
+  {
+   "sig": "setRetirementManager(address)",
+   "sigs": [
+    "setRetirementManager(address)"
+   ],
+   "ok": true,
+   "solidity": "function setRetirementManager(address _retirementManager) external onlyCFO {\n    retirementManager = _retirementManager;\n}\n"
+  },
+  {
+   "sig": "setGeneScientist(address,bool)",
+   "sigs": [
+    "setGeneScientist(address,bool)"
+   ],
+   "ok": true,
+   "solidity": "function setGeneScientist(address _geneScientistAddress, bool _isWhitelisted) external onlyWhitelistSetter {\n    require(whitelistedGeneScientist[_geneScientistAddress] != _isWhitelisted);\n    whitelistedGeneScientist[_geneScientistAddress] = _isWhitelisted;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(\n    address from,\n    address to,\n    uint256 tokenId\n)\npublic payable {\n    _transferFrom(from, to, tokenId);\n}\n\nfunction _transferFrom(\n    address from,\n    address to,\n    uint256 tokenId\n)\ninternal {\n    require(getAxieOwner[tokenId] == from);\n    require(to != address(0));\n\n    clearApprovalAndTransfer(from, to, tokenId);\n}\n\nfunction clearApprovalAndTransfer(\n    address from,\n    address to,\n    uint256 tokenId\n)\nprivate {\n\n    removeTokenFromOwner(from, tokenId);\n\n    addTokenToOwner(to, tokenId);\n\n    emit Transfer(from, to, tokenId);\n}\n\nfunction removeTokenFromOwner(address from, uint256 tokenId) internal {\n    require(getAxieOwner[tokenId] == from);\n\n    uint256 tokenIndex = tokenIndexOf(from, tokenId);\n    if (tokenIndex != uint256(tokenIndex)) {\n        uint256 lastTokenIndex = balanceOf[from].sub(1);\n        uint256 lastToken = tokenOfOwnerByIndex(from, lastTokenIndex);\n\n        tokenByIndex[tokenIndex] = lastToken;\n        _ownedTokens[from][tokenIndex] = lastToken;\n        _ownedTokens[from][lastTokenIndex] = tokenId;\n    }\n\n    delete _ownedTokens[from][balanceOf[from]];\n    delete tokenByIndex[tokenIndex];\n    getAxie[tokenId] = address(0);\n    getAxieOwner[tokenId] = address(0);\n    balanceOf[from] -= 1;\n}\n\nfunction addTokenToOwner(address to, uint256 tokenId) internal {\n    uint256 length = balanceOf[to];\n    tokenByIndex[length] = tokenId;\n    _ownedTokens[to].push(tokenId);\n    getAxie[tokenId] = to;\n    getAxieOwner[tokenId] = to;\n    balanceOf[to] += 1;\n}\n\nfunction tokenIndexOf(address owner, uint256 tokenId) internal view returns (uint256) {\n    for (uint256 i = 0; i < _ownedTokens[owner].length; i++) {\n        if (_ownedTokens[owner][i] == tokenId) {\n            return i;\n        }\n    }\n    assert(false);\n}\n"
+  },
+  {
+   "sig": "setCEO(address)",
+   "sigs": [
+    "setCEO(address)"
+   ],
+   "ok": true,
+   "solidity": "function setCEO(address _newCEO) external onlyWhitelistSetter {\n    require(_newCEO != address(0));\n    ceoAddress = _newCEO;\n}\n"
+  },
+  {
+   "sig": "setCOO(address)",
+   "sigs": [
+    "setCOO(address)"
+   ],
+   "ok": true,
+   "solidity": "function setCOO(address _newCOOAddress) external onlyWhitelistSetter {\n    cooAddress = _newCOOAddress;\n}\n"
+  },
+  {
+   "sig": "tokenOfOwnerByIndex(address,uint256)",
+   "sigs": [
+    "tokenOfOwnerByIndex(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function tokenOfOwnerByIndex(\n    address owner,\n    uint256 index\n)\n    external\n    view\n    returns (uint256)\n{\n    require(owner != address(0));\n    require(index < balanceOf[owner]);\n\n    return _ownedTokens[owner][index];\n}\n"
+  },
+  {
+   "sig": "setMarketplaceManager(address)",
+   "sigs": [
+    "setMarketplaceManager(address)"
+   ],
+   "ok": true,
+   "solidity": "function setMarketplaceManager(address _marketplaceManager) external onlyCeo {\n    marketplaceManager = _marketplaceManager;\n}\n"
+  },
+  {
+   "sig": "unpause()",
+   "sigs": [
+    "unpause()"
+   ],
+   "ok": true,
+   "solidity": "function unpause() external onlyCeo whenPaused {\n    _paused = false;\n}\n"
+  },
+  {
+   "sig": "safeTransferFrom(address,address,uint256)",
+   "sigs": [
+    "safeTransferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function safeTransferFrom(\n    address from,\n    address to,\n    uint256 tokenId\n)\n    external\n{\n    safeTransferFrom(from, to, tokenId, \"\");\n}\n"
+  },
+  {
+   "sig": "setCFO(address)",
+   "sigs": [
+    "setCFO(address)"
+   ],
+   "ok": true,
+   "solidity": "function setCFO(address _newCFO) external onlyCeo {\n    cfoAddress = _newCFO;\n}\n"
+  },
+  {
+   "sig": "setWhitelistSetter(address)",
+   "sigs": [
+    "setWhitelistSetter(address)"
+   ],
+   "ok": true,
+   "solidity": "function setWhitelistSetter(address _newWhitelistSetterAddress) external onlyWhitelistSetter {\n    whitelistSetterAddress = _newWhitelistSetterAddress;\n}\n"
+  },
+  {
+   "sig": "paused()",
+   "sigs": [
+    "paused()"
+   ],
+   "ok": true,
+   "solidity": "function paused() public view returns(bool) {\n    return _paused;\n}\n"
+  },
+  {
+   "sig": "spawnAxie(uint256,address)",
+   "sigs": [
+    "spawnAxie(uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n\n        uint256 c = a * b;\n        require(c / a == b);\n\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        require(b > 0);\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b <= a);\n        uint256 c = a - b;\n\n        return c;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        require(c >= a);\n\n        return c;\n    }\n\n    function mod(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b != 0);\n        return a % b;\n    }\n}\n\nfunction spawnAxie(uint256 axieId, address newOwner) external onlyWhitelistedSpawner returns (uint256) {\n    return _spawnAxie(axieId, newOwner);\n}\n\nfunction _spawnAxie(uint256 axieId, address newOwner) internal returns (uint256) {\n    require(newOwner != address(0));\n    uint256 newItemId = _mint(newOwner, axieId);\n    return newItemId;\n}\n\nfunction _mint(address to, uint256 tokenId) internal returns (uint256) {\n    super._mint(to, tokenId);\n    return tokenId;\n}\n"
+  },
+  {
+   "sig": "withdrawBalance()",
+   "sigs": [
+    "withdrawBalance()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawBalance() external onlyCFO {\n    address myAddress = this;\n    uint256 etherBalance = myAddress.balance;\n    cfoAddress.transfer(etherBalance);\n}\n"
+  },
+  {
+   "sig": "ownerOf(uint256)",
+   "sigs": [
+    "ownerOf(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function ownerOf(uint256 _tokenId) external view returns (address owner) {\n    owner = getAxieOwner[_tokenId];\n    require(owner != address(0));\n}\n"
+  },
+  {
+   "sig": "setMarketplace(address,bool)",
+   "sigs": [
+    "setMarketplace(address,bool)"
+   ],
+   "ok": true,
+   "solidity": "function setMarketplace(address _marketplaceAddress, bool _isWhitelisted) external onlyWhitelistSetter {\n    require(whitelistedMarketplace[_marketplaceAddress] != _isWhitelisted);\n    whitelistedMarketplace[_marketplaceAddress] = _isWhitelisted;\n}\n"
+  },
+  {
+   "sig": "setByeSayer(address,bool)",
+   "sigs": [
+    "setByeSayer(address,bool)"
+   ],
+   "ok": true,
+   "solidity": "function setByeSayer(address _newByeSayer, bool _isWhitelisted) public onlyWhitelistSetter {\n    require(whitelistedByeSayer[_newByeSayer] != _isWhitelisted);\n    whitelistedByeSayer[_newByeSayer] = _isWhitelisted;\n}\n"
+  },
+  {
+   "sig": "pause()",
+   "sigs": [
+    "pause()"
+   ],
+   "ok": true,
+   "solidity": "function pause() external onlyCeoOrCFOOrCOO whenNotPaused {\n    _paused = true;\n}\n\nfunction whenNotPaused() view internal returns (bool) {\n    return !_paused;\n}\n"
+  },
+  {
+   "sig": "setSpawningManager(address)",
+   "sigs": [
+    "setSpawningManager(address)"
+   ],
+   "ok": true,
+   "solidity": "function setSpawningManager(address _newSpawningManager) external onlyCeo {\n    spawningManager = _newSpawningManager;\n}\n"
+  },
+  {
+   "sig": "setGeneManager(address)",
+   "sigs": [
+    "setGeneManager(address)"
+   ],
+   "ok": true,
+   "solidity": "function setGeneManager(address _geneManager) external onlyCeo {\n    geneManager = _geneManager;\n}\n"
+  },
+  {
+   "sig": "symbol()",
+   "sigs": [
+    "symbol()"
+   ],
+   "ok": true,
+   "solidity": "function symbol() external view returns (string) {\n    return symbol;\n}\n"
+  },
+  {
+   "sig": "setSpawner(address,bool)",
+   "sigs": [
+    "setSpawner(address,bool)"
+   ],
+   "ok": true,
+   "solidity": "function setSpawner(address _spawnerAddress, bool _isWhitelisted) external onlyCeo {\n    require(whitelistedSpawner[_spawnerAddress] != _isWhitelisted);\n    whitelistedSpawner[_spawnerAddress] = _isWhitelisted;\n}\n"
+  },
+  {
+   "sig": "setApprovalForAll(address,bool)",
+   "sigs": [
+    "setApprovalForAll(address,bool)"
+   ],
+   "ok": true,
+   "solidity": "function setApprovalForAll(address to, bool approved) public whenNotPaused {\n    require(to != msg.sender);\n    _ownedTokensApprovals[msg.sender][to] = approved;\n    emit ApprovalForAll(msg.sender, to, approved);\n}\n"
+  },
+  {
+   "sig": "evolveAxie(uint256,uint256)",
+   "sigs": [
+    "evolveAxie(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "```solidity\ncontract IAxie {\n\n    function getSpecies(uint256 _axieId) external view returns (uint256);\n\n    function getGenetics(uint256 _axieId) external view returns (uint256);\n\n    function getCooldownEndTime(uint256 _axieId) external view returns (uint256);\n\n    function getEnergy(uint256 _axieId) external view returns (uint256);\n\n    function getBreedingFee(uint256 _axieId) external view returns (uint256);\n\n    function getCooldownStartTime(uint256 _axieId) external view returns (uint256);\n\n    function getCooldownDuration(uint256 _axieId) external view returns (uint256);\n\n    function getGeneration(uint256 _axieId) external view returns (uint256);\n\n    function getNumChildren(uint256 _axieId) external view returns (uint256);\n\n    function getNumEggs(uint256 _axieId) external view returns (uint256);\n\n    function getNumBreedingCalls(uint256 _axieId) external view returns (uint256);\n\n    function getNumBreedingCallsInLastWeek(uint256 _axieId) external view returns (uint256);\n\n    function getNumBreedingCallsInLastMonth(uint256 _axieId) external view returns (uint256);\n\n    function getNumBreedingCallsInLastYear(uint256 _axieId) external view returns (uint256);\n\n    function getNumBreedingCallsInLastFiveYears(uint256 _axieId) external view returns (uint256);\n\n    function getNumBreedingCallsInLastTenYears(uint256 _axieId) external view returns (uint256);\n\n    function getNumBreedingCallsInLastTwentyYears(uint256 _axieId) external view returns (uint256);\n\n    function getNumBreedingCallsInLastFortyYears(uint256 _axieId) external view returns (uint256);\n\n    function getNumBreedingCallsInLastEightyYears(uint256 _axieId) external view returns (uint256);\n\n    function getNumBreedingCallsInLastHundredYears(uint256 _axieId) external view returns (uint256);\n\n    function getNumBreedingCallsInLastTwoHundredYears(uint256 _axieId) external view returns (uint256);\n\n    function getNumBreedingCallsInLastFourHundredYears(uint256 _axieId) external view returns (uint256);\n\n    function getNumBreedingCallsInLastEightHundredYears(uint256 _axieId) external view returns (uint256);\n\n    function getNumBreedingCallsInLastOneThousandYears(uint256 _axieId) external view returns (uint256);\n\n    function getNumBreedingCallsInLastTwoThousandYears(uint256 _axieId) external view returns (uint256);\n\n    function getNumBreedingCallsInLastFourThousandYears(uint256 _axieId) external view returns (uint256);\n\n    function getNumBreedingCallsInLastEightThousandYears(uint256 _axieId) external view returns (uint256);\n\n    function getNumBreedingCallsInLastTenThousandYears(uint256 _axieId) external view returns (uint256);\n\n    function getNumBreedingCallsInLastTwentyThousandYears(uint256 _axieId) external view returns (uint256);\n\n    function getNumBreedingCallsInLastFortyThousandYears(uint256 _axieId) external view returns (uint256);\n\n    function getNumBreedingCallsInLastEightyThousandYears(uint256 _axieId) external view returns (uint256);\n\n    function getNumBreedingCallsInLastHundredThousandYears(uint256 _axieId) external view returns (uint256);\n\n    function getNumBreedingCallsInLastTwoHundredThousandYears(uint256 _axieId) external view returns (uint256);\n\n    function getNumBreedingCallsInLastFourHundredThousandYears(uint256 _axieId) external view returns (uint256);\n\n    function getNumBreedingCallsInLastEightHundredThousandYears(uint256 _axieId) external view returns (uint256);\n\n    function getNumBreedingCallsInLastOneMillionYears(uint256 _axieId) external view returns\n"
+  },
+  {
+   "sig": "safeTransferFrom(address,address,uint256,bytes)",
+   "sigs": [
+    "safeTransferFrom(address,address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "```solidity\nlibrary SafeERC20 {\n\n    using AddressUtils for address;\n\n    bytes4 constant private ERC20_INTERFACE_ID = 0x90f8db6f;\n\n    function safeTransfer(IERC20 token, address to, uint256 value) internal {\n        require(token.transfer(to, value));\n    }\n\n    function safeTransferFrom(\n        IERC20 token,\n        address from,\n        address to,\n        uint256 value\n    )\n        internal\n    {\n        require(token.transferFrom(from, to, value));\n    }\n\n    function safeApprove(IERC20 token, address spender, uint256 value) internal {\n        require(token.approve(spender, value));\n    }\n\n    function safeIncreaseAllowance(IERC20 token, address spender, uint256 value) internal {\n        uint256 newAllowance = token.allowance(address(this), spender).add(value);\n        require(token.approve(spender, newAllowance));\n    }\n\n    function safeDecreaseAllowance(IERC20 token, address spender, uint256 value) internal {\n        uint256 newAllowance = token.allowance(address(this), spender).sub(value);\n        require(token.approve(spender, newAllowance));\n    }\n\n    function staticTokenBalanceOf(IERC20 token, address who) internal view returns (uint256) {\n        return token.balanceOf(who);\n    }\n\n    function staticTokenAllowance(IERC20 token, address owner, address spender) internal view returns (uint256) {\n        return token.allowance(owner, spender);\n    }\n\n    function setApprovalForAll(IERC721NonFungible token, address to, bool approved) internal {\n        require(token.setApprovalForAll(to, approved));\n    }\n\n    function safeTransferFrom(IERC721NonFungible token, address from, address to, uint256 id) internal {\n        require(token.ownerOf(id) == from);\n        require(token.safeTransferFrom(from, to, id));\n    }\n\n    function safeBatchTransferFrom(IERC721NonFungible token, address from, address to, uint256[] ids) internal {\n        require(token.supportsInterface(ERC721_ENUMERABLE_INTERFACE_ID));\n\n        for (uint256 i = 0; i < ids.length; i++) {\n            require(token.ownerOf(ids[i]) == from);\n            require(token.safeTransferFrom(from, to, ids[i]));\n        }\n    }\n\n    function safeTransferFromWithFallback(IERC721NonFungible token, address from, address to, uint256 id) internal {\n        if (!token.supportsInterface(ERC721_TOKEN_RECEIVER_INTERFACE_ID)) {\n            token.safeTransferFrom(from, to, id);\n        } else {\n            require(token.ownerOf(id) == from);\n            require(token.safeTransferFrom(from, to, id, \"\"));\n        }\n    }\n\n    function safeBatchTransferFromWithFallback(IERC721NonFungible token, address from, address to, uint256[] ids) internal {\n        if (!token.supportsInterface(ERC721_TOKEN_RECEIVER_INTERFACE_ID)) {\n            token.safeBatchTransferFrom(from, to, ids);\n        } else {\n            require(token.supportsInterface(ERC721_ENUMERABLE_INTERFACE_ID));\n            for (uint256 i = 0; i < ids.length; i++) {\n                require(token.ownerOf(ids[i]) == from);\n                require(token.safeTransferFrom(from, to, ids[i], \"\"));\n            }\n        }\n    }\n}\n\ninterface IERC20 {\n\n    function totalSupply() external view returns (uint256);\n\n    function balanceOf(address account) external view returns (uint256);\n\n    function transfer(address recipient, uint256 amount) external returns (bool);\n\n    function allowance(address owner, address spender) external view returns (uint256);\n\n    function approve(address spender, uint256 amount) external returns (bool);\n\n    function transferFrom(address sender, address recipient, uint256 amount) external returns (bool);\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\nlibrary AddressUtils {\n\n    function isContract(address addr) internal view returns (bool) {\n        uint256 size;\n\n        assembly { size := extcodesize(addr) }\n        return size > 0;\n    }\n}\n\ninterface IERC721NonFungible {\n\n    event Transfer(address indexed from, address indexed to, uint256 indexed tokenId);\n    event Approval(address indexed owner, address indexed approved, uint256 indexed tokenId);\n    event ApprovalForAll(address indexed owner, address indexed operator, bool approved);\n\n    function supportsInterface(bytes4 interfaceID) external\n"
+  },
+  {
+   "sig": "retireAxie(uint256,bool)",
+   "sigs": [
+    "retireAxie(uint256,bool)"
+   ],
+   "ok": true,
+   "solidity": "```solidity\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction retireAxie(uint256 _tokenId, bool _isMale) external onlyWhitelistedGeneScientist {\n    require(getAxieOwner[_tokenId] != address(0));\n    _burn(getAxieOwner[_tokenId], _tokenId);\n    if (_isMale) {\n        delete axies[_tokenId];\n    } else {\n        delete femaleAxies[_tokenId];\n    }\n    emit Retirement(_tokenId);\n}\n\nfunction _burn(address _from, uint256 _tokenId) internal {\n    super._burn(_from, _tokenId);\n\n    delete getAxie[_tokenId];\n\n    uint256 tokenIndex = tokenByIndex[_tokenId];\n    uint256 lastTokenIndex = totalSupply.sub(1);\n    uint256 lastToken = tokenByIndex[lastTokenIndex];\n\n    tokenByIndex[tokenIndex] = lastToken;\n    _ownedTokens[_from].value[tokenIndex] = _ownedTokens[_from].value[lastTokenIndex];\n\n    delete tokenByIndex[lastTokenIndex];\n\n    delete _ownedTokens[_from].value[lastTokenIndex];\n    delete _ownedTokens[_from].length;\n\n    balanceOf[_from] = 0;\n}\n\nfunction deleteMappingValue(mapping(uint256 => T) storage m, uint256 key) private {\n    delete m[key];\n}\n\nfunction deleteMappingValues(mapping(uint256 => T) storage m, uint256[] keys) private {\n    for (uint i = 0; i < keys.length; i++) {\n        delete m[keys[i]];\n    }\n}\n\nfunction deleteArrayElement(T[] storage arr, uint index) private {\n    assembly {\n        let size := extcodesize(0x1)\n        let ptr := mload(0x40)\n\n        switch eq(size, 0)\n        case 1 {\n            let codeSize := returndatasize()\n\n            switch lt(codeSize, 0x20)\n            case 1 {\n                revert(ptr, 0)\n            }\n\n            switch gt(returndatasize(), 0x20)\n            case 1 {\n                revert(ptr, 0)\n            }\n\n            let length := mload(ptr)\n\n            switch lt(length, 1)\n            case 1 {\n                revert(ptr, 0)\n            }\n\n            switch gt(index, sub(length, 1))\n            case 1 {\n                revert(ptr, 0)\n            }\n\n            switch gt(index, 0)\n            case 1 {\n                let prev := sub(mload(add(arr, add(index, 0x20))), 0x20)\n                let dest := add(add(arr, mul(index, 0x20)), 0x20)\n                let src := add(dest, 0x20)\n                let count := sub(sub(length, 1), index)\n                for {} lt(count, 0) {} {\n                    mstore(dest, mload(src))\n                    dest := add(dest, 0x20)\n                    src := add(src, 0x20)\n                    count := sub(count, 1)\n                }\n            }\n\n            mstore(arr, sub(length, 1))\n        }\n\n        default {\n            let length := mload(arr)\n\n            switch lt(length, 1)\n            case 1 {\n                revert(ptr, 0)\n            }\n\n            switch gt(index, sub(length, 1))\n            case 1 {\n                revert(ptr, 0)\n            }\n\n            switch gt(index, 0)\n            case 1 {\n                let prev := sub(mload(add(arr, add(index, 0x20))), 0x20)\n                let dest := add(add(arr, mul(index, 0x20)), 0x20)\n                let src := add(dest, 0x20)\n                let count := sub(sub(length, 1), index)\n                for {} lt(count, 0) {} {\n                    mstore(dest, mload(src))\n                   \n"
+  },
+  {
+   "sig": "isApprovedForAll(address,address)",
+   "sigs": [
+    "isApprovedForAll(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function isApprovedForAll(\n    address owner,\n    address operator\n)\npublic view returns (bool) {\n    return _ownedTokensApprovals[owner][operator];\n}\n"
+  },
+  {
+   "sig": "setTokenURIAffixes(string,string)",
+   "sigs": [
+    "setTokenURIAffixes(string,string)"
+   ],
+   "ok": true,
+   "solidity": "function setTokenURIAffixes(string _tokenURIPrefix, string _tokenURISuffix) external onlyWhitelistSetter {\n    tokenURIPrefix = _tokenURIPrefix;\n    tokenURISuffix = _tokenURISuffix;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "supportsInterface(bytes4)",
+  "cfoAddress()",
+  "name()",
+  "ceoAddress()",
+  "whitelistSetterAddress()",
+  "totalSupply()",
+  "marketplaceManager()",
+  "tokenByIndex(uint256)",
+  "retirementManager()",
+  "balanceOf(address)",
+  "geneManager()",
+  "whitelistedByeSayer(address)",
+  "spawningManager()",
+  "whitelistedGeneScientist(address)",
+  "whitelistedMarketplace(address)",
+  "getAxie(uint256)",
+  "cooAddress()",
+  "tokenURIPrefix()",
+  "whitelistedSpawner(address)",
+  "tokenURI(uint256)",
+  "tokenURISuffix()"
+ ],
+ "n_functions": 31,
+ "seconds": 233.6,
+ "n_calls": 32
+}

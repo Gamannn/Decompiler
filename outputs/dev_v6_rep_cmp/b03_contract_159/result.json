@@ -1,0 +1,45 @@
+{
+ "id": "b03_contract_159",
+ "skeleton": "pragma solidity ^0.5.13;\n\ncontract Wallet {\n    mapping(address => uint16) public percentages;\n    mapping(address => uint256) public withdraws;\n    address payable private wallet;\n    event Withdraw(address indexed user, uint256 amount);\n    modifier onlyOwner() {\n        require(msg.sender == wallet);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    wallet.transfer(msg.value);\n}\n"
+  },
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() external {\n    require(percentages[msg.sender] != 0, \"You are not a member\");\n    uint256 amount = msg.value * percentages[msg.sender] / 10000;\n    require(amount > 0 && amount > withdraws[msg.sender], \"No funds to withdraw\");\n\n    withdraws[msg.sender] += amount - withdraws[msg.sender];\n    msg.sender.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address user) external view returns(uint256) {\n    if(percentages[user] == 0) return 0;\n    uint256 total = address(this).balance - withdraws[user];\n    uint256 value = (total * percentages[user]) / 10000;\n    if(value > total) return 0;\n    return value - withdraws[user];\n}\n"
+  },
+  {
+   "sig": "changeWallet(address)",
+   "sigs": [
+    "changeWallet(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeWallet(address newWallet) external onlyOwner {\n    require(newWallet != address(0), \"Zero address\");\n    percentages[newWallet] = percentages[msg.sender];\n    withdraws[newWallet] = withdraws[msg.sender];\n    percentages[msg.sender] = 0;\n    withdraws[msg.sender] = 0;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "percentages(address)",
+  "withdraws(address)"
+ ],
+ "n_functions": 4,
+ "seconds": 16.7,
+ "n_calls": 5
+}

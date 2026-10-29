@@ -1,0 +1,209 @@
+{
+ "id": "b7_contract_1083",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ReserveManagerInterface {\n    using SafeMath for uint256;\n    address public owner;\n    address public authority;\n    bool public stopped;\n    address public escrow;\n    address public accountFactory;\n    address public config;\n    address public dateTime;\n    uint256 public deployTimestamp;\n    uint256 public TIME_INTERVAL;\n    Order[] public orders;\n    mapping (bytes32 => Order) public orderToOrder;\n    mapping (bytes32 => bool) public isOrder;\n    mapping (address => bytes32[]) public accountToOrders;\n    mapping (bytes32 => bool) public cancelledOrders;\n    mapping (uint256 => mapping (address => uint256)) public deposits;\n    mapping (uint256 => mapping (address => uint256)) public withdrawals;\n    mapping (uint256 => mapping (address => uint256)) public profits;\n    mapping (uint256 => mapping (address => uint256)) public losses;\n    mapping (uint256 => mapping (address => uint256)) public reserves;\n    mapping (address => uint256) public lastReserveRuns;\n    mapping (bytes32 => Cumulative) public orderToCumulative;\n    string public constant VERSION = '1.0.0';\n    string public constant TIME_UNIT = 'seconds';\n    string public constant TIME_INTERVAL_UNIT = 'minutes';\n    event LogDeploy(\n      address indexed _owner,\n      address indexed _authority,\n      bool _stopped,\n      address _escrow,\n      address _accountFactory,\n      address _config,\n      address _dateTime,\n      uint256 _deployTimestamp,\n      uint256 _TIME_INTERVAL\n    );\n    event LogStop();\n    event LogStart();\n    event LogSetOwner(address indexed previousOwner, address indexed newOwner);\n    event LogSetAuthority(address indexed authority);\n    event LogSetEscrow(address indexed escrow);\n    event LogSetAccountFactory(address indexed accountFactory);\n    event LogSetConfig(address indexed config);\n    event LogSetDateTime(address indexed dateTime);\n    event LogCreateOrder(\n      bytes32 indexed _hash,\n      address indexed _maker,\n      address indexed _taker,\n      address _tokenA,\n      address _tokenB,\n      uint256 _amountA,\n      uint256 _amountB,\n      uint256 _value,\n      uint256 _timestamp\n    );\n    event LogProcessOrder(\n      bytes32 indexed _hash,\n      address indexed _maker,\n      address indexed _taker,\n      address _tokenA,\n      address _tokenB,\n      uint256 _amountA,\n      uint256 _amountB,\n      uint256 _value,\n      uint256 _timestamp\n    );\n    event LogCancelOrder(\n      bytes32 indexed _hash,\n      address indexed _maker,\n      address indexed _taker,\n      address _tokenA,\n      address _tokenB,\n      uint256 _amountA,\n      uint256 _amountB,\n      uint256 _value,\n      uint256 _timestamp\n    );\n    event LogUpdateOrderCumulativeValue(\n      bytes32 indexed _hash,\n      uint256 _cumulativeAmountA,\n      uint256 _cumulativeAmountB,\n      uint256 _cumulativeValue\n    );\n    event LogTransferSurplus(\n      address indexed _from,\n      address indexed _to,\n      address _token,\n      uint256 _value\n    );\n    event LogLockSurplus(\n      address indexed _from,\n      address indexed _to,\n      address _token,\n      uint256 _value\n    );\n    event LogRelease(\n      address indexed _from,\n      address indexed _to,\n      address _token,\n      uint256 _value\n    );\n    event LogLock(\n      address indexed _from,\n      address indexed _to,\n      address _token,\n      uint256 _value,\n      uint256 _timestamp,\n      uint256 _duration\n    );\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n    modifier onlyAuthority() {\n      require(msg.sender == authority);\n      _;\n    }\n    modifier stoppable {\n      require(!stopped);\n      _;\n    }\n    modifier stoppableByOwner {\n      require(stopped || msg.sender == owner);\n      _;\n    }\n    modifier nonReentrant() {\n      require(_nonReentrantStatus != 1);\n      _nonReentrantStatus = 1;\n      _;\n      _nonReentrantAfter();\n      _nonReentrantStatus = 2;\n    }\n    modifier reentrantNotInitialized() {\n      require(_nonReentrantStatus == 0);\n      _nonReentrantInit();\n      _;\n    }\n    modifier reentrantOnlyInitialized() {\n      require(_nonReentrantStatus == 2);\n      _;\n    }\n    modifier nonReentrantBefore() {\n      require(_nonReentrantStatus != 1);\n      _;\n    }\n    modifier nonReentrantAfter() {\n      _nonReentrantStatus = 2;\n    }\n    function _nonReentrantInit() internal {\n      assert(_nonReentrantStatus == 0);\n      _nonReentrantStatus = 1;\n    }\n    function _nonReentrantAfter() internal {\n      assert(_nonReentrantStatus == 1);\n      _nonReentrantStatus = 0;\n    }\n    function _msgSender() internal view returns (address payable) {\n      return msg.sender;\n    }\n    uint256 private _nonReentrantStatus;\n    struct Order {\n      address maker;\n      address taker;\n      address tokenA;\n      address tokenB;\n      uint256 amountA;\n      uint256 amountB;\n      uint256 value;\n      uint256 timestamp;\n    }\n    struct Cumulative {\n      uint256 cumulativeAmountA;\n      uint256 cumulativeAmountB;\n      uint256 cumulativeValue;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "stop()",
+   "sigs": [
+    "stop()"
+   ],
+   "ok": true,
+   "solidity": "function stop() external onlyStoppable {\n  emit LogStop();\n  stopped = true;\n}\n\nfunction onlyStoppable() public view returns(bool) {\n  return _isContract(msg.sender) || msg.sender == authority || owner == address(0);\n}\n\nfunction _isContract(address _addr) internal view returns (bool) {\n  uint size;\n  assembly { size := extcodesize(_addr) }\n  return size > 0;\n}\n"
+  },
+  {
+   "sig": "lock(address,address,uint256,uint256,uint256)",
+   "sigs": [
+    "lock(address,address,uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface AccountInterface {\n  function balanceOf(address _owner, address _token) external view returns (uint256);\n  function allowance(address _owner, address _spender, address _token) external view returns (uint256);\n  function totalSupply(address _token) external view returns (uint256);\n  function transfer(address _to, uint256 _value, address _token) external returns (bool);\n  function transferFrom(address _from, address _to, uint256 _value, address _token) external returns (bool);\n  function approve(address _spender, uint256 _value, address _token) external returns (bool);\n  function increaseAllowance(address _spender, uint256 _addedValue, address _token) external returns (bool);\n  function decreaseAllowance(address _spender, uint256 _subtractedValue, address _token) external returns (bool);\n}\n\nfunction lock(address _tokenA, address _tokenB, uint256 _amountA, uint256 _amountB, uint256 _value) public {\n  emit LogLock(msg.sender, tx.origin, _tokenA, _amountA, _amountB, _value, now, TIME_INTERVAL);\n\n  require(isValidToken(_tokenA));\n  require(isValidToken(_tokenB));\n\n  AccountInterface account = AccountInterface(accountFactory);\n\n  require(account.balanceOf(tx.origin, _tokenA) >= _amountA, \"Reserve:lock INSUFFICIENT_BALANCE\");\n  require(account.balanceOf(tx.origin, _tokenB) >= _amountB, \"Reserve:lock INSUFFICIENT_BALANCE\");\n\n  if (_amountA > 0) {\n    reserves[_value][_tokenA] = reserves[_value][_tokenA].add(_amountA);\n  }\n\n  if (_amountB > 0) {\n    reserves[_value][_tokenB] = reserves[_value][_tokenB].add(_amountB);\n  }\n}\n\nfunction isValidToken(address _token) internal view returns (bool) {\n  if (_token == address(0)) {\n    return true;\n  } else if (_token == address(authority)) {\n    return true;\n  } else if (owner == address(0)) {\n    return false;\n  } else {\n    return Authority(authority).getPermission(owner, _token);\n  }\n}\n"
+  },
+  {
+   "sig": "setOwner(address)",
+   "sigs": [
+    "setOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function setOwner(address _newOwner) external onlyOwner {\n  emit LogSetOwner(owner, _newOwner);\n  owner = _newOwner;\n}\n"
+  },
+  {
+   "sig": "setDateTime(address)",
+   "sigs": [
+    "setDateTime(address)"
+   ],
+   "ok": true,
+   "solidity": "interface DateTimeInterface {\n  function getTimestamp() external view returns (uint256);\n}\n\nfunction setDateTime(address _dateTime) public onlyAuthority {\n  require(_dateTime != address(0), \"Utils::INVALID_ADDRESS\");\n  dateTime = _dateTime;\n}\n"
+  },
+  {
+   "sig": "setConfig(address)",
+   "sigs": [
+    "setConfig(address)"
+   ],
+   "ok": true,
+   "solidity": "```solidity\ninterface ConfigInterface {\n  function getTimeInterval() external view returns (string memory);\n  function getMinDeposit() external view returns (uint256);\n  function getMaxDeposit() external view returns (uint256);\n  function getFeeNumerator() external view returns (uint256);\n  function getFeeDenominator() external view returns (uint256);\n  function getMinimumTimeIncrement() external view returns (uint256);\n  function getMaximumTimeIncrement() external view returns (uint256);\n  function getMaximumDuration() external view returns (uint256);\n  function getInitialPriceImpactFactor() external view returns (uint256);\n  function getPriceImpactFactorReductionPerTimeInterval() external view returns (uint256);\n  function getMinimumProfitRequirement() external view returns (uint256);\n  function getMinimumLossRequirement() external view returns (uint256);\n  function getMinimumWithdrawal() external view returns (uint256);\n  function getMaximumWithdrawal() external view returns (uint256);\n  function getMinimumBalance() external view returns (uint256);\n  function getMaximumBalance() external view returns (uint256);\n  function getMinimumSurplus() external view returns (uint256);\n  function getMaximumSurplus() external view returns (uint256);\n  function getMinimumReserve() external view returns (uint256);\n  function getMaximumReserve() external view returns (uint256);\n  function getMinimumTakerFee() external view returns (uint256);\n  function getMaximumTakerFee() external view returns (uint256);\n  function getMinimumMakerFee() external view returns (uint256);\n  function getMaximumMakerFee() external view returns (uint256);\n  function getMinimumFee() external view returns (uint256);\n  function getMaximumFee() external view returns (uint256);\n  function getMinimumAmount() external view returns (uint256);\n  function getMaximumAmount() external view returns (uint256);\n  function getMinimumValue() external view returns (uint256);\n  function getMaximumValue() external view returns (uint256);\n  function getMinimumTokenSupply() external view returns (uint256);\n  function getMaximumTokenSupply() external view returns (uint256);\n  function getMinimumTokenDecimals() external view returns (uint256);\n  function getMaximumTokenDecimals() external view returns (uint256);\n  function getMinimumTokenPrice() external view returns (uint256);\n  function getMaximumTokenPrice() external view returns (uint256);\n  function getMinimumTokenVolume() external view returns (uint256);\n  function getMaximumTokenVolume() external view returns (uint256);\n  function getMinimumTokenLiquidity() external view returns (uint256);\n  function getMaximumTokenLiquidity() external view returns (uint256);\n  function getMinimumTokenMarketCap() external view returns (uint256);\n  function getMaximumTokenMarketCap() external view returns (uint256);\n  function getMinimumTokenCirculatingSupply() external view returns (uint256);\n  function getMaximumTokenCirculatingSupply() external view returns (uint256);\n  function getMinimumTokenTotalSupply() external view returns (uint256);\n  function getMaximumTokenTotalSupply() external view returns (uint256);\n  function getMinimumTokenHolders() external view returns (uint256);\n  function getMaximumTokenHolders() external view returns (uint256);\n  function getMinimumTokenTransactions() external view returns (uint256);\n  function getMaximumTokenTransactions() external view returns (uint256);\n  function getMinimumTokenAge() external view returns (uint256);\n  function getMaximumTokenAge() external view returns (uint256);\n  function getMinimumTokenRating() external view returns (uint256);\n  function getMaximumTokenRating() external view returns (uint256);\n  function getMinimumTokenRiskLevel() external view returns (uint256);\n  function getMaximumTokenRiskLevel() external view returns (uint256);\n  function getMinimumTokenIndustry() external view returns (uint256);\n  function getMaximumTokenIndustry() external view returns (uint256);\n  function getMinimumTokenCountry() external view returns (uint256);\n  function getMaximumTokenCountry() external view returns (uint256);\n  function getMinimumTokenRegion() external view returns (uint256);\n  function getMaximumTokenRegion() external view returns (uint256);\n  function getMinimumTokenSector() external view returns (uint25\n"
+  },
+  {
+   "sig": "createOrder(address[3],uint256[3],bytes)",
+   "sigs": [
+    "createOrder(address[3],uint256[3],bytes)"
+   ],
+   "ok": true,
+   "solidity": "interface TokenInterface {\n  function totalSupply() external returns (uint256);\n\n  function balanceOf(address owner) external returns (uint256);\n\n  function allowance(address owner, address spender) external returns (uint256);\n\n  function transfer(address to, uint256 value) external returns (bool);\n\n  function approve(address spender, uint256 value) external returns (bool);\n\n  function transferFrom(address from, address to, uint256 value) external returns (bool);\n\n  event Transfer(address indexed from, address indexed to, uint256 value);\n  event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\nfunction createOrder(\n  address[3] _addresses,\n  uint256[3] _values,\n  bytes calldata _data\n) external nonReentrant {\n  address maker = _addresses[0];\n  address taker = _addresses[1];\n  address tokenA = _addresses[2];\n  uint256 amountA = _values[0];\n  uint256 amountB = _values[1];\n  uint256 value = _values[2];\n\n  require(maker != address(0));\n  require(taker != address(0));\n  require(tokenA != address(0));\n  require(amountA > 0);\n  require(amountB > 0);\n  require(value > 0);\n\n  bytes32 hash = keccak256(abi.encodePacked(this, maker, taker, tokenA, amountA, amountB, value));\n\n  require(isOrder[hash] == false);\n\n  Order memory order = Order({\n    maker: maker,\n    taker: taker,\n    tokenA: tokenA,\n    tokenB: tokenB,\n    amountA: amountA,\n    amountB: amountB,\n    value: value,\n    timestamp: now\n  });\n\n  orderToOrder[hash] = order;\n  isOrder[hash] = true;\n  orders.push(order);\n\n  emit LogCreateOrder(hash, maker, taker, tokenA, tokenB, amountA, amountB, value, now);\n}\n"
+  },
+  {
+   "sig": "getOrdersForAccount(address)",
+   "sigs": [
+    "getOrdersForAccount(address)"
+   ],
+   "ok": true,
+   "solidity": "function getOrdersForAccount(address _account) external view returns (bytes32[]) {\n  return accountToOrders[_account];\n}\n"
+  },
+  {
+   "sig": "lockSurplus(address,address,address,uint256)",
+   "sigs": [
+    "lockSurplus(address,address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface EscrowInterface {\n  function withdraw(address _token, address _to, uint256 _value) external;\n  function deposit(address _token, address _from, uint256 _value) external;\n  function balanceOf(address _token, address _account) external view returns (uint256);\n  function totalBalanceOf(address _token) external view returns (uint256);\n}\n\nfunction lockSurplus(\n  address _token,\n  address _from,\n  address _to,\n  uint256 _value\n) external {\n  emit LogLockSurplus(_from, _to, _token, _value);\n\n  require(isContract(_to), \"Reserve::lockSurplus INSUFFICIENT_BALANCE_IN_ESCROW\");\n  require(EscrowInterface(escrow).balanceOf(_token, _to) >= _value, \"Reserve::lockSurplus RESERVE_INSUFFICIENT_BALANCE\");\n\n  reserves[_to][_token] = reserves[_to][_token].add(_value);\n\n  emit LogRelease(_token, _to, _to, _value);\n}\n\nfunction isContract(address _addr) internal view returns (bool) {\n  uint256 length;\n\n  assembly {\n\n    length := extcodesize(_addr)\n  }\n  return (length > 0);\n}\n"
+  },
+  {
+   "sig": "updateOrderCumulativeValue(bytes32,uint256)",
+   "sigs": [
+    "updateOrderCumulativeValue(bytes32,uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface TokenInterface {\n  function totalSupply() external returns (uint256);\n\n  function balanceOf(address owner) external returns (uint256);\n\n  function allowance(address owner, address spender) external returns (uint256);\n\n  function transfer(address to, uint256 value) external returns (bool);\n\n  function approve(address spender, uint256 value) external returns (bool);\n\n  function transferFrom(address from, address to, uint256 value) external returns (bool);\n\n  event Transfer(address indexed from, address indexed to, uint256 value);\n  event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\nfunction updateOrderCumulativeValue(bytes32 _hash, uint256 _cumulativeAmountA) public onlyAuthority {\n  Order storage order = orderToOrder[_hash];\n  require(order.timestamp > 0);\n  require(order.value > 0);\n  require(order.amountA > 0);\n  require(order.amountB > 0);\n  require(order.tokenA != address(0));\n  require(order.tokenB != address(0));\n\n  Cumulative storage cumulative = orderToCumulative[_hash];\n\n  cumulative.cumulativeAmountA = _cumulativeAmountA;\n  cumulative.cumulativeAmountB = _cumulativeAmountA.mul(order.amountB).div(order.amountA);\n  cumulative.cumulativeValue = cumulative.cumulativeAmountB.mul(order.value).div(order.amountB);\n\n  emit LogUpdateOrderCumulativeValue(_hash, cumulative.cumulativeAmountA, cumulative.cumulativeAmountB, cumulative.cumulativeValue);\n}\n"
+  },
+  {
+   "sig": "getOrder(bytes32)",
+   "sigs": [
+    "getOrder(bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function getOrder(bytes32 _hash) external view returns (\n  address maker,\n  address taker,\n  address tokenA,\n  address tokenB,\n  uint256 amountA,\n  uint256 amountB,\n  uint256 value,\n  uint256 timestamp\n) {\n  Order memory o = orderToOrder[_hash];\n  return (\n    o.maker,\n    o.taker,\n    o.tokenA,\n    o.tokenB,\n    o.amountA,\n    o.amountB,\n    o.value,\n    o.timestamp\n  );\n}\n"
+  },
+  {
+   "sig": "cancelOrder(bytes32,bytes)",
+   "sigs": [
+    "cancelOrder(bytes32,bytes)"
+   ],
+   "ok": true,
+   "solidity": "interface TokenInterface {\n  function totalSupply() external returns (uint256);\n\n  function balanceOf(address owner) external returns (uint256);\n\n  function allowance(address owner, address spender) external returns (uint256);\n\n  function transfer(address to, uint256 value) external returns (bool);\n\n  function approve(address spender, uint256 value) external returns (bool);\n\n  function transferFrom(address from, address to, uint256 value) external returns (bool);\n\n  event Transfer(address indexed from, address indexed to, uint256 value);\n  event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\nfunction cancelOrder(bytes32 _hash, bytes _signature) public nonReentrant {\n  require(isOrder[_hash]);\n  require(cancelledOrders[_hash] == false);\n  require(orderToOrder[_hash].maker == _msgSender());\n\n  Order memory order = orderToOrder[_hash];\n\n  require(keccak256(abi.encodePacked(\"\\x19Ethereum Signed Message:\\n32\", keccak256(abi.encodePacked(order.maker, order.taker, order.tokenA, order.tokenB, order.amountA, order.amountB, order.value, order.timestamp))))).toBytes().recover(_signature) == order.maker);\n\n  cancelledOrders[_hash] = true;\n\n  emit LogCancelOrder(\n    _hash,\n    order.maker,\n    order.taker,\n    order.tokenA,\n    order.tokenB,\n    order.amountA,\n    order.amountB,\n    order.value,\n    order.timestamp\n  );\n}\n"
+  },
+  {
+   "sig": "setAuthority(address)",
+   "sigs": [
+    "setAuthority(address)"
+   ],
+   "ok": true,
+   "solidity": "function setAuthority(address _newAuthority) public onlyOwner returns (bool success) {\n  address oldAuthority = authority;\n  authority = _newAuthority;\n  emit LogSetAuthority(oldAuthority);\n  return true;\n}\n"
+  },
+  {
+   "sig": "getAllOrders()",
+   "sigs": [
+    "getAllOrders()"
+   ],
+   "ok": true,
+   "solidity": "function getAllOrders() external view returns(Order[] memory) {\n  return orders;\n}\n"
+  },
+  {
+   "sig": "release(address,address,uint256)",
+   "sigs": [
+    "release(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface EscrowInterface {\n  function run(address _reserve, uint256 _runAt) external;\n}\n\nfunction release(address _token, address _to, uint256 _value) external {\n  emit LogRelease(_token, _to, _token, _value);\n\n  require(isUserWhitelisted(_token));\n  require(ReserveInterface(escrow).reserves(_token) >= _value, \"Release: reserve INSUFFICIENT_BALANCE\");\n  EscrowInterface(escrow).run(_token, now);\n  emit LogRelease(_token, _to, _token, _value);\n}\n\nfunction isUserWhitelisted(address _user) internal view returns (bool) {\n  if (_user == address(this)) {\n    return true;\n  } else if (_user == authority) {\n    return true;\n  } else if (owner == address(0)) {\n    return false;\n  } else {\n    return Authority(owner).isWhitelisted(_user);\n  }\n}\n"
+  },
+  {
+   "sig": "processOrder(bytes32)",
+   "sigs": [
+    "processOrder(bytes32)"
+   ],
+   "ok": true,
+   "solidity": "interface TokenInterface {\n  function totalSupply() external returns (uint256);\n\n  function balanceOf(address owner) external returns (uint256);\n\n  function allowance(address owner, address spender) external returns (uint256);\n\n  function transfer(address to, uint256 value) external returns (bool);\n\n  function approve(address spender, uint256 value) external returns (bool);\n\n  function transferFrom(address from, address to, uint256 value) external returns (bool);\n\n  event Transfer(address indexed from, address indexed to, uint256 value);\n  event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\nfunction processOrder(bytes32 _hash) public {\n  require(isOrder[_hash]);\n  require(cancelledOrders[_hash] == false);\n  Order memory order = orderToOrder[_hash];\n  require(order.timestamp < now);\n  require(order.value > 0);\n  require(order.amountA > 0);\n  require(order.amountB > 0);\n  require(order.tokenA != address(0));\n  require(order.tokenB != address(0));\n\n  bytes32 key = keccak256(abi.encodePacked(order.maker, order.taker, order.tokenA, order.tokenB, order.amountA, order.amountB, order.value, order.timestamp));\n\n  require(key == _hash);\n\n  require(orderToCumulative[key].cumulativeAmountA == 0 && orderToCumulative[key].cumulativeAmountB == 0 && orderToCumulative[key].cumulativeValue == 0);\n\n  orderToCumulative[key].cumulativeAmountA = order.amountA;\n  orderToCumulative[key].cumulativeAmountB = order.amountB;\n  orderToCumulative[key].cumulativeValue = order.value;\n\n  emit LogProcessOrder(\n    _hash,\n    order.maker,\n    order.taker,\n    order.tokenA,\n    order.tokenB,\n    order.amountA,\n    order.amountB,\n    order.value,\n    order.timestamp\n  );\n\n  isOrder[_hash] = false;\n}\n"
+  },
+  {
+   "sig": "setAccountFactory(address)",
+   "sigs": [
+    "setAccountFactory(address)"
+   ],
+   "ok": true,
+   "solidity": "```solidity\ninterface AccountInterface {\n  function createAccount(address _owner) external returns (address);\n\n  function deposit(address _account, address _token, uint256 _value) external;\n\n  function withdraw(address _account, address _token, uint256 _value) external;\n\n  function balanceOf(address _account, address _token) external view returns (uint256);\n\n  function transferFrom(address _from, address _to, address _token, uint256 _value) external;\n\n  function transferFromWithPermit(\n    address _from,\n    address _to,\n    address _token,\n    uint256 _value,\n    uint256 _fee,\n    bytes _permit\n  ) external;\n\n  function permit(\n    address _owner,\n    address _spender,\n    bytes32 _r,\n    bytes32 _s,\n    uint256 _deadline\n  ) external;\n\n  function nonces(address _owner) external view returns (uint256);\n\n  function transferWithPermit(\n    address _to,\n    address _token,\n    uint256 _value,\n    uint256 _fee,\n    bytes _permit\n  ) external;\n\n  function approveWithPermit(\n    address _spender,\n    address _token,\n    uint256 _value,\n    uint256 _fee,\n    bytes _permit\n  ) external;\n\n  function allowanceWithPermit(\n    address _owner,\n    address _spender,\n    address _token,\n    uint256 _fee,\n    bytes _permit\n  ) external view returns (uint256);\n\n  function approve(address _spender, address _token, uint256 _value) external;\n\n  function allowance(address _owner, address _spender, address _token) external view returns (uint256);\n\n  function transfer(address _to, address _token, uint256 _value) external;\n\n  function transferWithFee(address _to, address _token, uint256 _value, uint256 _fee) external;\n\n  function transferWithFeeWithPermit(\n    address _to,\n    address _token,\n    uint256 _value,\n    uint256 _fee,\n    bytes _permit\n  ) external;\n\n  function transferWithPermitAndApprove(\n    address _to,\n    address _token,\n    uint256 _value,\n    uint256 _fee,\n    bytes _permit\n  ) external;\n\n  function approveWithPermitAndCall(\n    address _spender,\n    address _token,\n    uint256 _value,\n    uint256 _fee,\n    bytes _permit,\n    bytes _data\n  ) external returns (bytes memory);\n\n  function approveWithPermitAndTransfer(\n    address _spender,\n    address _token,\n    uint256 _value,\n    uint256 _fee,\n    bytes _permit,\n    address _to,\n    uint256 _toValue\n  ) external;\n\n  function approveWithPermitAndTransferWithPermit(\n    address _spender,\n    address _token,\n    uint256 _value,\n    uint256 _fee,\n    bytes _permit,\n    address _to,\n    address _toToken,\n    uint256 _toValue,\n    uint256 _toFee,\n    bytes _toPermit\n  ) external;\n\n  function approveWithPermitAndTransferWithPermitAndData(\n    address _spender,\n    address _token,\n    uint256 _value,\n    uint256 _fee,\n    bytes _permit,\n    address _to,\n    address _toToken,\n    uint256 _toValue,\n    uint256 _toFee,\n    bytes _toPermit,\n    bytes _data\n  ) external returns (bytes memory);\n\n  function approveWithPermitAndTransferWithPermitAndApprove(\n    address _spender,\n    address _token,\n    uint256 _value,\n    uint256 _fee,\n    bytes _permit,\n    address _to,\n    address _toToken,\n    uint256 _toValue,\n    uint256 _toFee,\n    bytes _toPermit,\n    address _toSpender,\n    uint256 _toAllowance\n  ) external;\n\n  function approveWithPermitAndTransferWithPermitAndApproveWithPermit(\n    address _spender,\n    address _token,\n    uint256 _value,\n    uint256 _fee,\n    bytes _permit,\n    address _to,\n    address _toToken,\n    uint256 _toValue,\n    uint256 _toFee,\n    bytes _toPermit,\n    address _toSpender,\n    uint256 _toAllowance,\n    address _toSpender2\n"
+  },
+  {
+   "sig": "updateOrderCumulativeValueBatch(bytes32[],uint256[])",
+   "sigs": [
+    "updateOrderCumulativeValueBatch(bytes32[],uint256[])"
+   ],
+   "ok": true,
+   "solidity": "function updateOrderCumulativeValueBatch(bytes32[] hashes, uint256[] values) external {\n  require(hashes.length == values.length);\n\n  for (uint i = 0; i < hashes.length; i++) {\n    updateOrderCumulativeValue(hashes[i], values[i]);\n  }\n}\n"
+  },
+  {
+   "sig": "start()",
+   "sigs": [
+    "start()"
+   ],
+   "ok": true,
+   "solidity": "function start() external onlyStoppable {\n  emit LogStart();\n  stopped = false;\n}\n"
+  },
+  {
+   "sig": "setEscrow(address)",
+   "sigs": [
+    "setEscrow(address)"
+   ],
+   "ok": true,
+   "solidity": "interface EscrowInterface {\n  function withdraw(address _token, address _to, uint256 _value) external;\n  function deposit(address _token, address _from, uint256 _value) external;\n  function balanceOf(address _token, address _account) external view returns (uint256);\n  function totalBalanceOf(address _token) external view returns (uint256);\n  function totalSupplyOf(address _token) external view returns (uint256);\n}\n\nfunction setEscrow(address _escrow) public onlyOwner {\n  require(_escrow != address(0), \"Utils::INVALID_ADDRESS\");\n  escrow = _escrow;\n}\n"
+  },
+  {
+   "sig": "hashToOrder(bytes32)",
+   "sigs": [
+    "hashToOrder(bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function hashToOrder(bytes32 _hash) external view returns (\n  address maker,\n  address taker,\n  address tokenA,\n  address tokenB,\n  uint256 amountA,\n  uint256 amountB,\n  uint256 value,\n  uint256 timestamp\n) {\n  Order memory o = orderToOrder[_hash];\n  return (\n    o.maker,\n    o.taker,\n    o.tokenA,\n    o.tokenB,\n    o.amountA,\n    o.amountB,\n    o.value,\n    o.timestamp\n  );\n}\n"
+  },
+  {
+   "sig": "transferSurplus(address,address,address,uint256)",
+   "sigs": [
+    "transferSurplus(address,address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface EscrowInterface {\n  function withdraw(address _token, address _to, uint256 _value) external;\n}\n\nfunction transferSurplus(address _from, address _to, address _token, uint256 _value) external {\n  emit LogTransferSurplus(msg.sender, _to, _token, _value);\n\n  require(isContractAllowed(msg.sender), \"DSAuth::callers must be allowed\");\n  require(ReserveManagerInterface(reserve).reserves(_token) >= _value, \"Reserve: insufficient balance\");\n\n  reserves[_token][_from] = reserves[_token][_from].sub(_value);\n\n  EscrowInterface(escrow).withdraw(_token, _to, _value);\n}\n\nfunction isContractAllowed(address _contract) internal view returns (bool) {\n  if (_contract == address(this)) {\n    return true;\n  } else if (_contract == authority) {\n    return true;\n  } else if (owner == address(0)) {\n    return false;\n  } else {\n    return Authority(owner).allowed(_contract, address(this));\n  }\n}\n"
+  },
+  {
+   "sig": "updateReserveValues(address,uint256)",
+   "sigs": [
+    "updateReserveValues(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface TokenInterface {\n  function totalSupply() external returns (uint256);\n\n  function balanceOf(address owner) external returns (uint256);\n\n  function allowance(address owner, address spender) external returns (uint256);\n\n  function transfer(address to, uint256 value) external returns (bool);\n\n  function approve(address spender, uint256 value) external returns (bool);\n\n  function transferFrom(address from, address to, uint256 value) external returns (bool);\n\n  function name() external view returns (string memory);\n\n  function symbol() external view returns (string memory);\n\n  function decimals() external view returns (uint8);\n\n  event Transfer(address indexed from, address indexed to, uint256 value);\n\n  event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\nfunction updateReserveValues(address _account, uint256 _timestamp) external {\n  require(lastReserveRuns[_account] < _timestamp);\n  lastReserveRuns[_account] = _timestamp;\n\n  uint256 reserveA = 0;\n  uint256 reserveB = 0;\n  uint256 reserveValue = 0;\n\n  for (uint i = 0; i < accountToOrders[_account].length; i++) {\n    bytes32 hash = accountToOrders[_account][i];\n    Order storage order = orderToOrder[hash];\n\n    if (!cancelledOrders[hash]) {\n      reserveA += deposits[_timestamp][_account];\n      reserveB += deposits[_timestamp][_account];\n      reserveValue += deposits[_timestamp][_account];\n    } else {\n      reserveA -= withdrawals[_timestamp][_account];\n      reserveB -= withdrawals[_timestamp][_account];\n      reserveValue -= withdrawals[_timestamp][_account];\n    }\n  }\n\n  reserves[_timestamp][_account] = reserveValue;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "losses(uint256,address)",
+  "reserves(uint256,address)",
+  "profits(uint256,address)",
+  "orderToCumulative(bytes32)",
+  "dateTime()",
+  "deposits(uint256,address)",
+  "deployTimestamp()",
+  "accountFactory()",
+  "withdrawals(uint256,address)",
+  "accountToOrders(address,uint256)",
+  "stopped()",
+  "config()",
+  "isOrder(bytes32)",
+  "owner()",
+  "lastReserveRuns(address)",
+  "cancelledOrders(bytes32)",
+  "orders(uint256)",
+  "authority()",
+  "escrow()",
+  "TIME_INTERVAL()",
+  "VERSION()"
+ ],
+ "n_functions": 22,
+ "seconds": 275.2,
+ "n_calls": 23
+}

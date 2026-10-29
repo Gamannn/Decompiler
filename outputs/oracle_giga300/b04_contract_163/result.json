@@ -1,0 +1,42 @@
+{
+ "id": "b04_contract_163",
+ "skeleton": "pragma solidity ^0.5.4;\n\ncontract MasterContract {\n    function returnUserControlAddress(uint account_id) public view returns (address);\n    function returnIsValidSendingKey(address sending_key) public view returns (bool);\n    function returnStaticContractAddress() public view returns (address);\n    function recover(bytes32 hash, bytes memory sig) public pure returns (address);\n    function returnTxMessageToSign(bytes memory txData, address des_add, uint value, uint tx_count)\n    public view returns(bytes32);\n}\n\ncontract NiftyWallet {\n    address masterContractAdd = 0x4CADB4bAd0e2a49CC5D6CE26D8628C8f451dA346;\n    uint userAccountID = 0;\n    uint walletTxCount = 0;\n    event Execution(address indexed destinationAddress, uint value, bytes txData);\n    event ExecutionFailure(address indexed destinationAddress, uint value, bytes txData);\n    event Deposit(address indexed sender, uint value);\n    modifier onlyValidSender() {\n      MasterContract m_c_instance = MasterContract(masterContractAdd);\n      require(m_c_instance.returnIsValidSendingKey(msg.sender) == true);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "returnUserAccountAddress()",
+   "sigs": [
+    "returnUserAccountAddress()"
+   ],
+   "ok": true,
+   "solidity": "function returnUserAccountAddress() public view returns(address) {\n    MasterContract m_c_instance = MasterContract(masterContractAdd);\n    return (m_c_instance.returnUserControlAddress(userAccountID));\n}\n"
+  },
+  {
+   "sig": "returnWalletTxCount()",
+   "sigs": [
+    "returnWalletTxCount()"
+   ],
+   "ok": true,
+   "solidity": "function returnWalletTxCount() public view returns(uint) {\n    return(walletTxCount);\n}\n"
+  },
+  {
+   "sig": "callTx(bytes,address,uint256,bytes)",
+   "sigs": [
+    "callTx(bytes,address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "function callTx(bytes memory _signedData,\n                 address destination,\n                 uint value,\n                 bytes memory data)\npublic onlyValidSender returns (bool) {\n    address userSigningAddress = returnUserAccountAddress();\n    MasterContract m_c_instance = MasterContract(masterContractAdd);\n    bytes32 dataHash = m_c_instance.returnTxMessageToSign(data, destination, value, walletTxCount);\n    address recoveredAddress = m_c_instance.recover(dataHash, _signedData);\n    if (recoveredAddress==userSigningAddress) {\n        if (external_call(destination, value, data.length, data)) {\n            emit Execution(destination, value, data);\n            walletTxCount = walletTxCount + 1;\n        } else {\n            emit ExecutionFailure(destination, value, data);\n            walletTxCount = walletTxCount +1;\n        }\n        return(true);\n    } else {\n        revert();\n    }\n}\n\nfunction external_call(address destination, uint value, uint dataLength, bytes memory data) private returns (bool) {\n    bool result;\n    assembly {\n        let x := mload(0x40)\n        let d := add(data, 32)\n        result := call(\n            sub(gas, 34710),\n\n            destination,\n            value,\n            d,\n            dataLength,\n            x,\n            0\n        )\n    }\n    return result;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function()\n    payable\n    external\n{\n    if (msg.value > 0)\n        emit Deposit(msg.sender, msg.value);\n    else if (msg.data.length > 0) {\n\n        MasterContract m_c_instance = MasterContract(masterContractAdd);\n        address loc =  (m_c_instance.returnStaticContractAddress());\n            assembly {\n                calldatacopy(0, 0, calldatasize())\n                let result := staticcall(gas, loc, 0, calldatasize(), 0, 0)\n                returndatacopy(0, 0, returndatasize())\n                switch result\n                case 0 {revert(0, returndatasize())}\n                default {return (0, returndatasize())}\n            }\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 4,
+ "seconds": 0.0,
+ "n_calls": 4
+}

@@ -1,0 +1,92 @@
+{
+ "id": "b7_contract_1064",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract TokenFundsToken {\n    string constant public name = \"TokenFunds Token\";\n    string constant public symbol = \"TFT\";\n    uint8 constant public decimals = 0;\n    uint256 public totalSupply = 0;\n    address public creator;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    mapping (address => bool) public whitelist;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event Issuance(address indexed to, uint256 amount);\n    event Destruction(address indexed burner, uint256 amount);\n    modifier onlyWhitelisted {\n        require(whitelist[msg.sender]);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address spender, uint256 value) public returns (bool success) {\n    allowance[msg.sender][spender] = value;\n    Approval(msg.sender, spender, value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "allowTransfers(address[])",
+   "sigs": [
+    "allowTransfers(address[])"
+   ],
+   "ok": true,
+   "solidity": "function allowTransfers(address[] addresses) external {\n    require(msg.sender == creator);\n\n    for (uint i = 0; i < addresses.length; i++) {\n        whitelist[addresses[i]] = true;\n    }\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address from, address to, uint256 amount) public onlyWhitelisted returns (bool success) {\n    return super.transferFrom(from, to, amount);\n}\n"
+  },
+  {
+   "sig": "issue(address[],uint256)",
+   "sigs": [
+    "issue(address[],uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract TokenFunds {\n    function createTokens(address[] recipients, uint256[] amounts) payable;\n}\n\nfunction issue(address[] recipients, uint256 amount) external {\n    require(msg.sender == creator);\n\n    for (uint i = 0; i < recipients.length; i++) {\n        var recipient = recipients[i];\n        var currentBalance = balanceOf[recipient];\n\n        balanceOf[recipient] = TokenFunds(TokenFunds(0xa6A67E10D132Ce7511f842d10C4022Bb6276a2C3)).createTokens.value(amount)([recipient], [amount]);\n\n        balanceOf[recipient] = currentBalance + amount;\n        Issuance(recipient, amount);\n        Transfer(0x0, recipient, amount);\n    }\n\n    totalSupply = TokenFunds(TokenFunds(0xa6A67E10D132Ce7511f842d10C4022Bb6276a2C3)).createTokens.value(amount)(recipients, amounts);\n}\n"
+  },
+  {
+   "sig": "burn(uint256)",
+   "sigs": [
+    "burn(uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract BurnableToken is StandardToken {\n\n    function burn(uint256 _value) public {\n        require(_value <= balances[msg.sender]);\n\n        address burner = msg.sender;\n        balances[burner] = balances[burner].sub(_value);\n        totalSupply = totalSupply.sub(_value);\n        Destruction(burner, _value);\n        Transfer(burner, address(0), _value);\n    }\n\n}\n\nfunction burn(uint256 _amount) public {\n    require(balanceOf[msg.sender] >= _amount);\n\n    BurnableToken tokenContract = BurnableToken(this);\n    tokenContract.burn(_amount);\n\n    balanceOf[msg.sender] = balanceOf[msg.sender].sub(_amount);\n    totalSupply = totalSupply.sub(_amount);\n\n    Destruction(msg.sender, _amount);\n    Transfer(msg.sender, address(0), _amount);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address to, uint256 amount) public onlyWhitelisted returns (bool success) {\n    return super.transfer(to, amount);\n}\n"
+  },
+  {
+   "sig": "disallowTransfers(address[])",
+   "sigs": [
+    "disallowTransfers(address[])"
+   ],
+   "ok": true,
+   "solidity": "function disallowTransfers(address[] addresses) external {\n    require(msg.sender == creator);\n\n    for (uint i = 0; i < addresses.length; i++) {\n        whitelist[addresses[i]] = false;\n    }\n}\n"
+  },
+  {
+   "sig": "emergencyERC20Drain(address,uint256)",
+   "sigs": [
+    "emergencyERC20Drain(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20 {\n\n    function totalSupply() public view returns (uint256);\n\n    function balanceOf(address who) public view returns (uint256);\n\n    function allowance(address owner, address spender) public view returns (uint256);\n\n    function transfer(address to, uint256 value) public returns (bool);\n\n    function approve(address spender, uint256 value) public returns (bool);\n\n    function transferFrom(address from, address to, uint256 value) public returns (bool);\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\nfunction emergencyERC20Drain(ERC20 token, uint amount) external {\n    token.transfer(this, amount);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) external {\n    require(msg.sender == creator);\n    require(newOwner != address(0));\n    OwnershipTransferred(creator, newOwner);\n    creator = newOwner;\n}\n\nevent OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "balanceOf(address)",
+  "symbol()",
+  "whitelist(address)",
+  "allowance(address,address)",
+  "fallback()",
+  "creator()"
+ ],
+ "n_functions": 9,
+ "seconds": 42.9,
+ "n_calls": 10
+}

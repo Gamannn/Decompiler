@@ -1,0 +1,52 @@
+{
+ "id": "b05_contract_195",
+ "skeleton": "pragma solidity ^0.4.25;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ETHX2P1 {\n    using SafeMath for uint;\n    mapping (address => uint) public investedETH;\n    mapping (address => uint) public lastInvest;\n    mapping (address => uint) public getProfit;\n    address creator = 0x4B0E0F8C760A669148790F624604366656004000;\n    address owner = 0x4B0E0F8C760A669148790F624604366656004000;\n    modifier isHuman() {\n        address _addr = msg.sender;\n        uint256 _codeLength;\n\n        assembly {_codeLength := extcodesize(_addr)}\n        require(_codeLength == 0, \"sorry humans only\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "affiliateCommision(address)+getProfitFromSender()",
+   "sigs": [
+    "affiliateCommision(address)",
+    "getProfitFromSender()"
+   ],
+   "ok": true,
+   "solidity": "function affiliateCommision(address customer) public view returns(uint){\n    return getProfit[customer];\n}\n\nfunction getProfitFromSender() public view returns(uint){\n    return getProfit[msg.sender];\n}\n"
+  },
+  {
+   "sig": "investETH(address)",
+   "sigs": [
+    "investETH(address)"
+   ],
+   "ok": true,
+   "solidity": "function investETH(address referral) public payable isHuman(){\n    require(msg.value >= .05 ether);\n\n    if(getProfit(msg.sender) > 0){\n        uint profit = getProfit(msg.sender);\n        lastInvest[msg.sender] = now;\n        msg.sender.transfer(profit);\n    }\n\n    uint amount = msg.value.div(20);\n    uint commision = 0;\n\n    if(referral != msg.sender && referral != 0x1 && referral != creator && referral != owner){\n        commision = amount.mul(3);\n        getProfit(referral) = getProfit(referral).add(commision);\n    }\n\n    getProfit(creator) = getProfit(creator).add(amount.mul(1));\n    getProfit(owner) = getProfit(owner).add(amount.mul(1));\n\n    investedETH[msg.sender] = investedETH[msg.sender].add(msg.value);\n    lastInvest[msg.sender] = now;\n}\n"
+  },
+  {
+   "sig": "getInvested()+reinvestProfit()+withdrawAffiliateCommision()+getBalance()+withdraw()",
+   "sigs": [
+    "getInvested()",
+    "reinvestProfit()",
+    "withdrawAffiliateCommision()",
+    "getBalance()",
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function getInvested() public view returns(uint){\n    return investedETH[msg.sender];\n}\n\nfunction reinvestProfit() public{\n    uint profit = getProfit(msg.sender);\n    require(profit > 0);\n    lastInvest[msg.sender] = now;\n    investedETH[msg.sender] = investedETH[msg.sender].add(profit);\n}\n\nfunction withdrawAffiliateCommision() public{\n    require(getProfit(msg.sender) > 0);\n    uint profit = getProfit(msg.sender);\n    getProfit[msg.sender] = 0;\n    msg.sender.transfer(profit);\n}\n\nfunction getBalance() public view returns(uint){\n    return address(this).balance;\n}\n\nfunction withdraw() public{\n    uint profit = getProfit(msg.sender);\n    require(profit > 0);\n    lastInvest[msg.sender] = now;\n    msg.sender.transfer(profit);\n}\n"
+  },
+  {
+   "sig": "getAffiliateCommision()",
+   "sigs": [
+    "getAffiliateCommision()"
+   ],
+   "ok": true,
+   "solidity": "function getAffiliateCommision() public view returns(uint){\n    return getProfit[msg.sender];\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "lastInvest(address)",
+  "getProfit(address)",
+  "investedETH(address)",
+  "fallback()"
+ ],
+ "n_functions": 9,
+ "seconds": 36.7,
+ "n_calls": 5
+}

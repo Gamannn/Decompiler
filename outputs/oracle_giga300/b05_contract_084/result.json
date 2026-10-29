@@ -1,0 +1,181 @@
+{
+ "id": "b05_contract_084",
+ "skeleton": "pragma solidity ^0.5.11;\n\nlibrary SafeMath256 {\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        require(c >= a, \"SafeMath: addition overflow\");\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        return sub(a, b, \"SafeMath: subtraction overflow\");\n    }\n\n    function sub(uint256 a, uint256 b, string memory errorMessage) internal pure returns (uint256) {\n        require(b <= a, errorMessage);\n        uint256 c = a - b;\n\n        return c;\n    }\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n\n        uint256 c = a * b;\n        require(c / a == b, \"SafeMath: multiplication overflow\");\n\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n        return div(a, b, \"SafeMath: division by zero\");\n    }\n\n    function div(uint256 a, uint256 b, string memory errorMessage) internal pure returns (uint256) {\n\n        require(b > 0, errorMessage);\n        return a / b;\n    }\n\n    function mod(uint256 a, uint256 b) internal pure returns (uint256) {\n        return mod(a, b, \"SafeMath: modulo by zero\");\n    }\n\n    function mod(uint256 a, uint256 b, string memory errorMessage) internal pure returns (uint256) {\n        require(b != 0, errorMessage);\n        return a % b;\n    }\n}\n\ncontract CoinMiner {\n    using SafeMath256 for uint256;\n    address public owner;\n    bool public paused = false;\n    string private _name = \"CoinMiner V1.1\";\n    string private _symbol = \"COM\";\n    uint8 private _decimals = 6;\n    uint256 private _totalSupply;\n    mapping(address => uint256) internal balances;\n    uint256 private _WHITELIST_TRIGGER = 1024000000;\n    mapping (address => address) private _referee;\n    mapping (address => address[]) private _referrals;\n    mapping (address => bool) private _register;\n    uint256 private _whitelistCounter = 0;\n    uint8[10] private WHITELIST_REWARDS = [\n        5,\n        4,\n        3,\n        2,\n        1\n    ];\n    uint256 private _k1 = 1;\n    uint256 private _k2 = 9765625;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event OwnershipRenounced(address indexed previousOwner);\n    event OwnershipTransferred(\n      address indexed previousOwner,\n      address indexed newOwner\n    );\n    event Pause();\n    event Unpause();\n    event Donate(address indexed account, uint256 amount);\n    event Mint(address indexed to, uint256 amount);\n    event Burn(address indexed from, uint256 amount);\n    event JoinWhiteList(address indexed parent, address indexed child);\n    modifier onlyOwner() {\n      require(msg.sender == owner, \"Ownable: [onlyOwner]\");\n      _;\n    }\n    modifier whenNotPaused() {\n      require(!paused, \"Pausable: not paused\");\n      _;\n    }\n    modifier whenPaused() {\n      require(paused, \"Pausable: paused\");\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable whenNotPaused {\n    require(msg.value >= 1 ether, \"CoinMiner: must greater 1 ether\");\n\n    require(!(balanceOf(msg.sender) > 0), \"CoinMiner: balance is greater than zero\");\n    require(!isInWhiteList(msg.sender), \"CoinMiner: already whitelisted\");\n    require(!_register[msg.sender], \"CoinMiner: already register\");\n    uint256 award = 1024000000;\n    uint256 useEther = award.mul(_k2).div(_k1);\n    uint256 backEther = msg.value.sub(useEther);\n\n    _register[msg.sender] = true;\n\n    msg.sender.transfer(backEther);\n\n    _mint(msg.sender, award);\n}\n\nfunction isInWhiteList(address account) private view returns(bool) {\n    return _referee[account] != address(0);\n}\n\nfunction _mint(address to, uint256 value) private {\n    _totalSupply = _totalSupply.add(value);\n    balances[to] = balances[to].add(value);\n    emit Mint(to, value);\n    emit Transfer(address(0), to, value);\n}\n"
+  },
+  {
+   "sig": "name()",
+   "sigs": [
+    "name()"
+   ],
+   "ok": true,
+   "solidity": "function name() public view returns (string memory) {\n    return _name;\n}\n"
+  },
+  {
+   "sig": "burnByOwner(address,uint256)",
+   "sigs": [
+    "burnByOwner(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burnByOwner(address who, uint256 value) external onlyOwner {\n    _burn(who, value);\n}\n\nfunction _burn(address who, uint256 value) private {\n    require(value <= balances[who], \"CoinMiner: [_burn] value exceeds balance\");\n    balances[who] = balances[who].sub(value);\n    _totalSupply = _totalSupply.sub(value);\n    emit Burn(who, value);\n    emit Transfer(who, address(0), value);\n}\n"
+  },
+  {
+   "sig": "setScale(uint256,uint256)",
+   "sigs": [
+    "setScale(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setScale(uint256 k1, uint256 k2) external onlyOwner {\n    _k1 = k1;\n    _k2 = k2;\n}\n"
+  },
+  {
+   "sig": "totalSupply()",
+   "sigs": [
+    "totalSupply()"
+   ],
+   "ok": true,
+   "solidity": "function totalSupply() public view returns (uint256) {\n    return _totalSupply;\n}\n"
+  },
+  {
+   "sig": "whitelistCounter()",
+   "sigs": [
+    "whitelistCounter()"
+   ],
+   "ok": true,
+   "solidity": "function whitelistCounter() public view returns (uint256) {\n    return _whitelistCounter;\n}\n"
+  },
+  {
+   "sig": "decimals()",
+   "sigs": [
+    "decimals()"
+   ],
+   "ok": true,
+   "solidity": "function decimals() public view returns (uint8) {\n    return _decimals;\n}\n"
+  },
+  {
+   "sig": "whitelistRewards()",
+   "sigs": [
+    "whitelistRewards()"
+   ],
+   "ok": true,
+   "solidity": "function whitelistRewards() public view returns(uint8[10] memory) {\n    return WHITELIST_REWARDS;\n}\n"
+  },
+  {
+   "sig": "unpause()",
+   "sigs": [
+    "unpause()"
+   ],
+   "ok": true,
+   "solidity": "function unpause() public onlyOwner whenPaused {\n  paused = false;\n  emit Unpause();\n}\n"
+  },
+  {
+   "sig": "mint(address,uint256)",
+   "sigs": [
+    "mint(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function mint(address to, uint256 amount) external onlyOwner {\n    _mint(to, amount);\n}\n\nfunction _mint(address to, uint256 value) private {\n    _totalSupply = _totalSupply.add(value);\n    balances[to] = balances[to].add(value);\n    emit Mint(to, value);\n    emit Transfer(address(0), to, value);\n}\n"
+  },
+  {
+   "sig": "burn(uint256)",
+   "sigs": [
+    "burn(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burn(uint256 value) public {\n    _burn(msg.sender, value);\n}\n\nfunction _burn(address who, uint256 value) private {\n    require(value <= balances[who], \"CoinMiner: [_burn] value exceeds balance\");\n    balances[who] = balances[who].sub(value);\n    _totalSupply = _totalSupply.sub(value);\n    emit Burn(who, value);\n    emit Transfer(who, address(0), value);\n}\n"
+  },
+  {
+   "sig": "withdrawEther(address,uint256)",
+   "sigs": [
+    "withdrawEther(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawEther(address payable recipient, uint256 amount) external onlyOwner {\n    require(recipient != address(0), \"CoinMiner: [WithdrawEther] recipient is the zero address\");\n\n    uint256 balance = address(this).balance;\n\n    require(balance >= amount, \"CoinMiner: [WithdrawEther] amount exceeds balance\");\n    recipient.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public view returns (uint256) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "renounceOwnership()",
+   "sigs": [
+    "renounceOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function renounceOwnership() public onlyOwner {\n  emit OwnershipRenounced(owner);\n  owner = address(0);\n}\n"
+  },
+  {
+   "sig": "pause()",
+   "sigs": [
+    "pause()"
+   ],
+   "ok": true,
+   "solidity": "function pause() public onlyOwner whenNotPaused {\n  paused = true;\n  emit Pause();\n}\n"
+  },
+  {
+   "sig": "whitelistOf(address)",
+   "sigs": [
+    "whitelistOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function whitelistOf(address who) public view returns (address[] memory) {\n    return _referrals[who];\n}\n"
+  },
+  {
+   "sig": "symbol()",
+   "sigs": [
+    "symbol()"
+   ],
+   "ok": true,
+   "solidity": "function symbol() public view returns (string memory) {\n    return _symbol;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool) {\n    if (_value == _WHITELIST_TRIGGER && isInWhiteList(_to) && !isInWhiteList(msg.sender)) {\n\n        _joinWhiteList(_to, msg.sender);\n        return _transfer(_to, _value);\n    } else {\n\n        return _transfer(_to, _value);\n    }\n}\n\nfunction isInWhiteList(address account) private view returns(bool) {\n    return _referee[account] != address(0);\n}\n\nfunction _joinWhiteList(address parent, address child) private returns (bool) {\n\n    _referee[child] = parent;\n\n    _referrals[parent].push(child);\n\n    _whitelistCounter = _whitelistCounter.add(1);\n    emit JoinWhiteList(parent, child);\n    return true;\n}\n\nfunction _transfer(address to, uint256 value) private returns (bool) {\n    _move(msg.sender, to, value);\n    emit Transfer(msg.sender, to, value);\n    return true;\n}\n\nfunction _move(address from, address to, uint256 value) private {\n    require(value <= balances[from], \"CoinMiner: [_move] balance not enough\");\n    require(to != address(0), \"CoinMiner: [_move] balance not enough\");\n\n    balances[from] = balances[from].sub(value);\n    balances[to] = balances[to].add(value);\n}\n"
+  },
+  {
+   "sig": "getScale()",
+   "sigs": [
+    "getScale()"
+   ],
+   "ok": true,
+   "solidity": "function getScale() public view returns (uint256, uint256) {\n    return (_k1, _k2);\n}\n"
+  },
+  {
+   "sig": "parentOf(address)",
+   "sigs": [
+    "parentOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function parentOf(address who) public view returns(address) {\n    return _referee[who];\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address _newOwner) public onlyOwner {\n  _transferOwnership(_newOwner);\n}\n\nfunction _transferOwnership(address _newOwner) internal {\n  require(_newOwner != address(0), \"Ownable: _newOwner illegal\");\n  emit OwnershipTransferred(owner, _newOwner);\n  owner = _newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "paused()",
+  "owner()"
+ ],
+ "n_functions": 21,
+ "seconds": 0.0,
+ "n_calls": 21
+}

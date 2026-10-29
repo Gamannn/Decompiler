@@ -1,0 +1,56 @@
+{
+ "id": "b03_contract_115",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract Ico {\n    mapping(uint => mapping(address => uint)) public balance;\n    mapping(uint => mapping(address => uint)) public time;\n    mapping(uint => mapping(address => uint)) public percentWithdraw;\n    mapping(uint => mapping(address => uint)) public allPercentWithdraw;\n    mapping(uint => uint) public investorsByRound;\n    uint public stepTime = 1 hours;\n    uint public countOfInvestors = 0;\n    uint public totalRaised = 0;\n    uint public rounds_counter = 0;\n    uint public projectPercent = 0;\n    uint public totalWithdrawed = 0;\n    bool public started = false;\n    address public ownerAddress;\n    event Invest(address investor, uint round, uint amount);\n    event Withdraw(address investor, uint round, uint amount);\n    modifier isOwner(){\n        require(msg.sender == ownerAddress);\n        _;\n    }\n    modifier isStarted(){\n        require(started);\n        _;\n    }\n    modifier isNotStarted(){\n        require(!started);\n        _;\n    }\n    modifier isTime(uint _round){\n        require(time[_round][msg.sender] + stepTime <= now);\n        _;\n    }\n    modifier isBalanceExist(uint _round){\n        require(balance[_round][msg.sender] > 0);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "payoutAmount()",
+   "sigs": [
+    "payoutAmount()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    if (a == 0) {\n      return 0;\n    }\n    c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    return a / b;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction payoutAmount()\npublic\nview\nreturns(uint)\n{\n    uint _rate = percentRate();\n    uint _time = SafeMath.sub(now, time[rounds_counter][msg.sender]);\n    uint _percent = SafeMath.div(_time, stepTime) * _rate;\n    uint _totalPayout = SafeMath.div(SafeMath.mul(balance[rounds_counter][msg.sender], _rate), 1000);\n    uint _payout = SafeMath.sub(_totalPayout, percentWithdraw[rounds_counter][msg.sender]);\n\n    return SafeMath.div(SafeMath.add(_payout, totalWithdrawed), investorsByRound[rounds_counter]);\n}\n"
+  },
+  {
+   "sig": "percentRate()",
+   "sigs": [
+    "percentRate()"
+   ],
+   "ok": true,
+   "solidity": "function percentRate() public view returns(uint){\n    uint rate = 0;\n    uint balanceContract = this.balance;\n    if(balanceContract < 1 ether){\n        rate = 20;\n    }else{\n        if(balance[rounds_counter][msg.sender] >= 0 && balance[rounds_counter][msg.sender] < 10 ether){\n            rate = 20;\n        }else if(balance[rounds_counter][msg.sender] >= 10 ether && balance[rounds_counter][msg.sender] < 20 ether){\n            rate = 25;\n        }else if(balance[rounds_counter][msg.sender] >= 20 ether && balance[rounds_counter][msg.sender] < 30 ether){\n            rate = 30;\n        }else{\n            rate = 35;\n        }\n    }\n\n    return rate;\n}\n"
+  },
+  {
+   "sig": "start()",
+   "sigs": [
+    "start()"
+   ],
+   "ok": true,
+   "solidity": "function start() external isOwner{\n    started = true;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    if (a == 0) {\n      return 0;\n    }\n    c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    return a / b;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction () payable public{\n    require(started);\n\n    uint value = msg.value.add(balance[rounds_counter][msg.sender]);\n    require(value <= 1 ether, \"More than 100 ethers\");\n\n    if(this.balance < SafeMath.div(SafeMath.mul(totalRaised, 100), 99)){\n        return;\n    }\n\n    rounds_counter = rounds_counter.add(1);\n    totalRaised = this.balance;\n    checkAndPay();\n}\n\nfunction checkAndPay() internal {\n    if(msg.value > 0 && balance[rounds_counter][msg.sender] == 0){\n        revert();\n    }\n\n    if(balance[rounds_counter][msg.sender] > 0 && time[rounds_counter][msg.sender] <= now){\n        pay();\n        percentWithdraw[rounds_counter][msg.sender] = 0;\n    }\n\n    balance[rounds_counter][msg.sender] = balance[rounds_counter][msg.sender].add(msg.value);\n    time[rounds_counter][msg.sender] = now;\n\n    ownerAddress.transfer(SafeMath.div(SafeMath.mul(msg.value, projectPercent), 100));\n    totalWithdrawed = totalWithdrawed.add(msg.value);\n    emit Invest(rounds_counter, msg.sender, msg.value);\n}\n\nfunction pay() internal {\n    uint payment = balance[rounds_counter][msg.sender];\n    uint withdrawPercent = SafeMath.div(payment, 100);\n    uint lastPayment = payment.sub(withdrawPercent);\n\n    if(allPercentWithdraw[rounds_counter][msg.sender] == 0){\n        allPercentWithdraw[rounds_counter][msg.sender] = withdrawPercent;\n        investorsByRound[rounds_counter] = investorsByRound[rounds_counter].add(1);\n    }\n\n    if(investorsByRound[rounds_counter] > 0 && now > time[rounds_counter][msg.sender].add(stepTime)){\n\n        ownerAddress.transfer(lastPayment);\n        totalWithdrawed = totalWithdrawed.add(lastPayment);\n        emit Withdraw(msg.sender, rounds_counter, lastPayment);\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "balance(uint256,address)",
+  "started()",
+  "percentWithdraw(uint256,address)",
+  "projectPercent()",
+  "time(uint256,address)",
+  "investorsByRound(uint256)",
+  "ownerAddress()",
+  "totalWithdrawed()",
+  "totalRaised()",
+  "rounds_counter()",
+  "allPercentWithdraw(uint256,address)",
+  "countOfInvestors()",
+  "stepTime()"
+ ],
+ "n_functions": 4,
+ "seconds": 54.2,
+ "n_calls": 5
+}

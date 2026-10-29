@@ -1,0 +1,178 @@
+{
+ "id": "b7_contract_1229",
+ "skeleton": "```solidity\npragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract FomoSports {\n    using SafeMath for uint256;\n    string constant public name_ = \"FomoSports\";\n    uint256 public gameIDIndex_;\n    mapping(uint256 => Game) private games_;\n    mapping(uint256 => GameStatus) public gameStatus_;\n    mapping(uint256 => mapping(uint256 => Player)) private players_;\n    mapping(uint256 => mapping(uint256 => Team)) private teams_;\n    mapping(uint256 => mapping(uint256 => mapping(uint256 => PlayerTeam))) private playerTeams_;\n    mapping(uint256 => mapping(uint256 => PlayerComment)) private playerComments_;\n    mapping(uint256 => uint256) public playerCommentsIndex_;\n    event CreateGame(\n        uint256 indexed gameId,\n        address creator,\n        string name,\n        bytes32[] teamNames,\n        uint256 createdAt\n    );\n    event ActivateGame(\n        uint256 indexed gameId,\n        bool isActivate,\n        uint256 updatedAt\n    );\n    event PauseGame(\n        uint256 indexed gameId,\n        bool isPause,\n        uint256 updatedAt\n    );\n    event SetCloseTime(\n        uint256 indexed gameId,\n        uint256 closeAt,\n        uint256 updatedAt\n    );\n    event CancelGame(\n        uint256 indexed gameId,\n        string reason,\n        uint256 canceledAt\n    );\n    event Buy(\n        uint256 indexed gameId,\n        uint256 indexed playerId,\n        uint256 indexed teamId,\n        uint256 amount,\n        uint256 price,\n        uint256 keys,\n        uint256 boughtAt\n    );\n    event Withdraw(\n        uint256 indexed gameId,\n        uint256 indexed playerId,\n        uint256 amount,\n        uint256 withdrawnAt\n    );\n    event ClearFund(\n        uint256 indexed gameId,\n        uint256 amount,\n        uint256 clearedAt\n    );\n    event Settle(\n        uint256 indexed gameId,\n        string result,\n        uint256 settledAt\n    );\n    event PlayerComment(\n        uint256 indexed gameId,\n        uint256 indexed playerId,\n        string comment,\n        uint256 commentedAt\n    );\n    modifier onlyOwnerOfGame(uint256 _gameId) {\n        require(msg.sender == games_[_gameId].creator);\n        _;\n    }\n    modifier onlyPlayerInGame(uint256 _gameId, uint256 _playerId) {\n        require(players_[_gameId][_playerId].status != Status.None);\n        _;\n    }\n    modifier onlyActiveGame(uint256 _gameId) {\n        require(gameStatus_[_gameId].isActive);\n        _;\n    }\n    modifier onlyOpenGame(uint256 _gameId) {\n        require(!gameStatus_[_gameId].isClosed && !gameStatus_[_gameId].isSettled);\n        _;\n    }\n    modifier onlyPausedGame(uint256 _gameId) {\n        require(gameStatus_[_gameId].isPaused);\n        _;\n    }\n    modifier onlyNotPausedGame(uint256 _gameId) {\n        require(!gameStatus_[_gameId].isPaused);\n        _;\n    }\n    modifier onlyCreatorOrAdmin(uint256 _gameId) {\n        require(msg.sender == games_[_gameId].creator || msg.sender == admin_);\n        _;\n    }\n    modifier onlyAdmin() {\n        require(msg.sender == admin_);\n        _;\n    }\n    modifier onlyPlayer(uint256 _playerId) {\n        require(players_[_gameId][_playerId].status != Status.None);\n        _;\n    }\n    modifier onlyTeam(uint256 _teamId) {\n        require(teams_[_gameId][_teamId].status != Status.None);\n        _;\n    }\n    modifier onlyPlayerTeam(uint256 _playerId, uint256 _teamId) {\n        require(playerTeams_[_gameId][_playerId][_teamId].status != Status.None);\n        _;\n    }\n    modifier onlyPlayerComment(uint256 _playerId) {\n        require(playerComments_[_gameId][_playerId].comment.length > 0);\n        _;\n    }\n    modifier onlyValidAmount(uint256 _amount) {\n        require(_amount > 0);\n        _;\n    }\n    modifier onlyValidPrice(uint256 _price) {\n        require(_price > 0);\n        _;\n    }\n    modifier onlyValidKeys(uint256 _keys) {\n        require(_keys > 0);\n        _;\n    }\n    modifier onlyValidEthValue(uint256 _value) {\n        require(_value > 0);\n        _;\n    }\n    modifier onlyValidReason(string _reason) {\n        require(bytes(_reason).length > 0);\n        _;\n    }\n    modifier onlyValidResult(string _result) {\n        require(bytes(_result).length > 0);\n        _;\n    }\n    modifier onlyValidComment(string _comment) {\n        require(bytes(_comment).length > 0);\n        _;\n    }\n    modifier onlyValidName(string _name) {\n        require(bytes(_name).length > 0);\n        _;\n    }\n    modifier onlyValidTeamName(bytes32 _name) {\n        require(bytes(_name).length > 0);\n        _;\n    }\n    modifier onlyValidAddress(address _address) {\n        require(_address != address(0));\n        _;\n    }\n    modifier onlyDifferentAddress(address _address) {\n        require(_address != address(this));\n        _;\n    }\n    modifier onlyDifferentTeam(uint256 _teamId) {\n        require(_teamId != games_[_gameId].winningTeamId);\n        _;\n    }\n    modifier onlyDifferentPlayer(uint256 _playerId) {\n        require(_playerId != games_[_gameId].winningPlayerId);\n        _;\n    }\n    modifier onlyDifferentPlayerTeam(uint256 _playerId, uint256\n",
+ "functions": [
+  {
+   "sig": "playerComments_(uint256,uint256)",
+   "sigs": [
+    "playerComments_(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function playerComments_(uint256 _gameId, uint256 _playerId) external view returns (\n    string comment,\n    address commenter,\n    uint256 commentedAt\n) {\n    PlayerComment memory pc = playerComments_[_gameId][_playerId];\n    return (pc.comment, pc.commenter, pc.commentedAt);\n}\n"
+  },
+  {
+   "sig": "getPlayerStatus(uint256,uint256)",
+   "sigs": [
+    "getPlayerStatus(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getPlayerStatus(\n    uint256 _gameId,\n    uint256 _playerId\n)\n    external\n    view\n    onlyPlayerInGame(_gameId, _playerId)\n    onlyOpenGame(_gameId)\n    returns(Status status, uint256 totalKeys, uint256 winningKeys, uint256 winningAmount)\n{\n    status = players_[_gameId][_playerId].status;\n    totalKeys = players_[_gameId][_playerId].totalKeys;\n    winningKeys = players_[_gameId][_playerId].winningKeys;\n    winningAmount = players_[_gameId][_playerId].winningAmount;\n}\n"
+  },
+  {
+   "sig": "getBuyPrices(uint256,uint256[])",
+   "sigs": [
+    "getBuyPrices(uint256,uint256[])"
+   ],
+   "ok": true,
+   "solidity": "function getBuyPrices(\n    uint256 _gameId,\n    uint256[] _teamIds\n)\n    external\n    view\n    returns (uint256[] prices, uint256 length)\n{\n    require(games_[_gameId].status == Status.Open);\n\n    length = _teamIds.length;\n    prices = new uint256[](length);\n\n    for (uint256 i = 0; i < length; i++) {\n        prices[i] = getBuyPrice(_gameId, _teamIds[i], now);\n    }\n}\n"
+  },
+  {
+   "sig": "getGameStatus(uint256)",
+   "sigs": [
+    "getGameStatus(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getGameStatus(uint256 _gameId) external view returns (\n    uint256 openAt,\n    uint256 closeAt,\n    uint256 createdAt,\n    uint256 updatedAt,\n    bool isActive,\n    bool isClosed,\n    bool isSettled,\n    bool isPaused\n) {\n    require(games_[_gameId].createdAt > 0, \"Not activated yet\");\n    require(now < games_[_gameId].createdAt, \"game not started yet\");\n\n    openAt = games_[_gameId].createdAt;\n    closeAt = games_[_gameId].closeAt;\n    createdAt = games_[_gameId].createdAt;\n    updatedAt = games_[_gameId].updatedAt;\n\n    isActive = gameStatus_[_gameId].isActive;\n    isClosed = gameStatus_[_gameId].isClosed;\n    isSettled = gameStatus_[_gameId].isSettled;\n    isPaused = gameStatus_[_gameId].isPaused;\n}\n"
+  },
+  {
+   "sig": "getKeysfromETH(uint256,uint256,uint256)",
+   "sigs": [
+    "getKeysfromETH(uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getKeysfromETH(\n    uint256 _gameId,\n    uint256 _playerId,\n    uint256 _eth\n)\n    external\n    view\n    onlyOpenGame(_gameId)\n    onlyPlayerInGame(_gameId, _playerId)\n    returns (uint256)\n{\n    return getBuyPrice(_gameId, _playerId, _eth);\n}\n"
+  },
+  {
+   "sig": "pauseGame(uint256,bool)",
+   "sigs": [
+    "pauseGame(uint256,bool)"
+   ],
+   "ok": true,
+   "solidity": "function pauseGame(uint256 _gameId, bool _isPause) external onlyOwnerOfGame(_gameId) onlyOpenGame(_gameId) onlyNotPausedGame(_gameId) onlyAdmin {\n    games_[_gameId].isPaused = _isPause;\n    emit PauseGame(_gameId, _isPause, now);\n}\n"
+  },
+  {
+   "sig": "buysXid(uint256,uint256[],uint256,string)+withdraw(uint256)+gameIDIndex_()+playerCommentsIndex_(uint256)",
+   "sigs": [
+    "buysXid(uint256,uint256[],uint256,string)",
+    "withdraw(uint256)",
+    "gameIDIndex_()",
+    "playerCommentsIndex_(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function buysXid(\n    uint256 _gameId,\n    uint256[] _teamIds,\n    uint256 _amount,\n    string _comment\n)\n    external\n    payable\n    onlyOpenGame(_gameId)\n    onlyValidAmount(_amount)\n{\n    require(_teamIds.length > 0);\n\n    uint256 totalKeys = 0;\n    uint256 totalPrice = 0;\n    uint256 totalAmount = 0;\n\n    for (uint256 i = 0; i < _teamIds.length; i++) {\n        uint256 teamId = _teamIds[i];\n        require(teamId != games_[_gameId].losingTeamId);\n        require(teamId != games_[_gameId].winningTeamId);\n\n        uint256 price = getBuyPrice(_gameId, teamId, _amount);\n        uint256 keys = getKeysfromETH(price, _amount, 0);\n\n        totalKeys += keys;\n        totalPrice += price.mul(keys);\n        totalAmount += _amount;\n\n        buyInternal(\n            _gameId,\n            players_[_gameId][msg.sender].playerId,\n            teamId,\n            price,\n            keys,\n            now\n        );\n    }\n\n    if (_comment.length > 0) {\n        playerComments_[_gameId][players_[_gameId][msg.sender].playerId] = PlayerComment({\n            comment: _comment,\n            commentedAt: now\n        });\n    }\n\n    games_[_gameId].totalKeys += totalKeys;\n    games_[_gameId].totalPrice += totalPrice;\n    games_[_gameId].totalAmount += totalAmount;\n}\n\nfunction buyInternal(\n    uint256 _gameId,\n    uint256 _playerId,\n    uint256 _teamId,\n    uint256 _price,\n    uint256 _keys,\n    uint256 _boughtAt\n)\n    private\n    onlyOpenGame(_gameId)\n    onlyValidPrice(_price)\n    onlyValidKeys(_keys)\n{\n    require(_price.mul(_keys) <= msg.value);\n\n    Player storage player = players_[_gameId][_playerId];\n\n    if (player.status == Status.None) {\n        player.playerId = _playerId;\n        player.creator = msg.sender;\n        player.status = Status.Buying;\n    } else {\n        require(player.status == Status.Buying);\n    }\n\n    PlayerTeam storage playerTeam = playerTeams_[_gameId][_playerId][_teamId];\n\n    if (playerTeam.status == Status.None) {\n        playerTeam.teamId = _teamId;\n        playerTeam.status = Status.Buying;\n    } else {\n        require(playerTeam.status == Status.Buying);\n    }\n\n    player.balance = player.balance.add(msg.value.sub(_price.mul(_keys)));\n    player.keys = player.keys.add(_keys);\n    player.price = player.price.add(_price);\n\n    playerTeam.keys = playerTeam.keys.add(_keys);\n    playerTeam.price = playerTeam.price.add(_price);\n\n    emit Buy(_gameId, _playerId, _teamId, _amount, _price, _keys, _boughtAt);\n}\n\nfunction withdraw(uint256 _gameId)\n    external\n    onlyPlayerInGame(_gameId, players_[_gameId][msg.sender].playerId)\n    onlyNotPausedGame(_gameId)\n{\n    Player storage player = players_[_gameId][msg.sender];\n\n    require(player.balance > 0);\n\n    uint256 amount = player.balance;\n    player.balance = 0;\n\n    msg.sender.transfer(amount);\n\n    emit Withdraw(_gameId, player.playerId, amount, now);\n}\n\nfunction gameIDIndex_()\n    external\n    view\n    returns (uint256)\n{\n    return gameIDIndex_;\n}\n\nfunction playerCommentsIndex_(uint256 _gameId)\n    external\n    view\n    returns (uint256)\n{\n    return playerCommentsIndex_[_gameId];\n}\n"
+  },
+  {
+   "sig": "clearFund(uint256)",
+   "sigs": [
+    "clearFund(uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface IWallet {\n    function depositFor(address _account, uint256 _amount) external payable;\n}\n\nfunction clearFund(uint256 _gameId) public onlyOwnerOfGame(_gameId) onlyAdmin onlyOpenGame(_gameId) {\n    require(now < games_[_gameId].closeAt, \"withdraw deadline not passed yet\");\n    require(gameStatus_[_gameId].isEnded == false, \"fund already cleared\");\n\n    gameStatus_[_gameId].isEnded = true;\n    gameStatus_[_gameId].endedAt = now.add(1 days);\n\n    uint256 amount = games_[_gameId].pot.sub(games_[_gameId].totalReward);\n    if (amount > 0) {\n        IWallet wallet = IWallet(walletContract_);\n        wallet.depositFor.value(amount)(address(this), amount);\n    }\n\n    emit ClearFund(_gameId, amount, now);\n}\n"
+  },
+  {
+   "sig": "cancelGame(uint256,string,uint256)",
+   "sigs": [
+    "cancelGame(uint256,string,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function cancelGame(\n    uint256 _gameId,\n    string _reason,\n    uint256 _closeAt\n)\n    external\n    onlyCreatorOrAdmin(_gameId)\n{\n    require(now < _closeAt.add(1 days), \"deadline must be more than one day later.\");\n    games_[_gameId].isCanceled = true;\n    games_[_gameId].closedAt = _closeAt;\n    emit CancelGame(_gameId, _reason, now);\n}\n"
+  },
+  {
+   "sig": "setCloseTime(uint256,uint256)",
+   "sigs": [
+    "setCloseTime(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setCloseTime(uint256 _gameId, uint256 _closeAt) external onlyOpenGame(_gameId) onlyCreatorOrAdmin(_gameId) {\n    games_[_gameId].closeAt = _closeAt;\n    emit SetCloseTime(_gameId, _closeAt, now);\n}\n"
+  },
+  {
+   "sig": "getPlayerInstWinning(uint256,uint256,uint256)",
+   "sigs": [
+    "getPlayerInstWinning(uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getPlayerInstWinning(\n    uint256 _gameId,\n    uint256 _playerId,\n    uint256 _teamId\n)\n    external\n    view\n    onlyPlayerInGame(_gameId, _playerId)\n    onlyOpenGame(_gameId)\n    onlyTeam(_teamId)\n    returns (uint256)\n{\n    uint256 instWinning = playerTeams_[_gameId][_playerId][_teamId].instWinning.mul(players_[_gameId][_playerId].keys).div(1 ether);\n\n    if (instWinning > playerTeams_[_gameId][_playerId][_teamId].keys) {\n        instWinning = playerTeams_[_gameId][_playerId][_teamId].keys.sub(instWinning);\n    } else {\n        instWinning = playerTeams_[_gameId][_playerId][_teamId].keys.sub(instWinning);\n    }\n\n    return instWinning;\n}\n"
+  },
+  {
+   "sig": "activate(uint256,uint256)",
+   "sigs": [
+    "activate(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function activate(\n    uint256 _gameId,\n    bool _isActivate\n)\n    external\n    onlyOwnerOfGame(_gameId)\n{\n    require(games_[_gameId].creator == tx.origin, \"only owner can do this\");\n    require(tx.origin == tx.caller, \"only caller can do this\");\n\n    require(_gameId < gameIDIndex_, \"invalid game id\");\n    require(games_[_gameId].isActive == false, \"already activated\");\n\n    games_[_gameId].isActive = _isActivate;\n    emit ActivateGame(_gameId, _isActivate, now);\n}\n"
+  },
+  {
+   "sig": "game_(uint256)",
+   "sigs": [
+    "game_(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function game_(uint256 _gameId) external view returns (\n    address creator,\n    uint256 createdAt,\n    uint256 openAt,\n    uint256 closeAt,\n    uint256 winningPlayerId,\n    uint256 winningTeamId,\n    bool isOpen,\n    bool isClosed,\n    bool isSettled,\n    string name,\n    bytes32[] teamNames\n) {\n    Game memory game = games_[_gameId];\n    creator = game.creator;\n    createdAt = game.createdAt;\n    openAt = game.openAt;\n    closeAt = game.closeAt;\n    winningPlayerId = game.winningPlayerId;\n    winningTeamId = game.winningTeamId;\n    isOpen = game.isOpen;\n    isClosed = game.isClosed;\n    isSettled = game.isSettled;\n    name = game.name;\n    teamNames = game.teamNames;\n}\n"
+  },
+  {
+   "sig": "getPlayerPotWinning(uint256,uint256,uint256)",
+   "sigs": [
+    "getPlayerPotWinning(uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getPlayerPotWinning(\n    uint256 _gameId,\n    uint256 _playerId,\n    uint256 _teamId\n)\n    external\n    view\n    onlyOpenGame(_gameId)\n    onlyPlayerInGame(_gameId, _playerId)\n    onlyTeam(_gameId, _teamId)\nreturns (uint256) {\n    if (players_[_gameId][_playerId].keys > 0) {\n        return players_[_gameId][_playerId].keys.mul(games_[_gameId].pot).div(players_[_gameId][_playerId].keys);\n    } else {\n        return 0;\n    }\n}\n"
+  },
+  {
+   "sig": "players_(uint256,uint256)+gameStatus_(uint256)",
+   "sigs": [
+    "players_(uint256,uint256)",
+    "gameStatus_(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function players_(uint256 _gameId, uint256 _playerId) external view returns (\n    Player memory player,\n    bool isExist\n) {\n    player = players_[_gameId][_playerId];\n    isExist = player.status != Status.None;\n}\n\nfunction gameStatus_(uint256 _gameId) external view returns (\n    uint256 totalPlayers,\n    uint256 totalKeys,\n    uint256 winningKeys,\n    uint256 winningAmount,\n    bool isClosed,\n    bool isSettled\n) {\n    totalPlayers = gameStatus_[_gameId].totalPlayers;\n    totalKeys = gameStatus_[_gameId].totalKeys;\n    winningKeys = gameStatus_[_gameId].winningKeys;\n    winningAmount = gameStatus_[_gameId].winningAmount;\n    isClosed = gameStatus_[_gameId].isClosed;\n    isSettled = gameStatus_[_gameId].isSettled;\n}\n"
+  },
+  {
+   "sig": "settleGame(uint256,uint256,string,uint256)",
+   "sigs": [
+    "settleGame(uint256,uint256,string,uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface IWalletable {\n    function transferToWallet(uint256 _amount) external payable;\n}\n\nfunction settleGame(\n    uint256 _gameId,\n    uint256 _closeAt,\n    string _result,\n    uint256 _potSplitPercent\n)\n    external\n    onlyCreatorOrAdmin(_gameId)\n{\n    require(now < games_[_gameId].createdAt.add(1 days), \"deadline must be more than one day away.\");\n    games_[_gameId].isSettled = true;\n    games_[_gameId].settledAt = now;\n    games_[_gameId].closeAt = _closeAt;\n    games_[_gameId].result = _result;\n    if (players_[_gameId][games_[_gameId].winningPlayerId].keys > 0) {\n        uint256 winningReward = players_[_gameId][games_[_gameId].winningPlayerId].keys.mul(games_[_gameId].pot).div(100);\n        gameStatus_[_gameId].totalPrizePool = gameStatus_[_gameId].totalPrizePool.sub(winningReward);\n        IWalletable(walletContract_).transferToWallet.value(winningReward)(winningReward);\n    }\n    emit Settle(_gameId, _result, now);\n}\n"
+  },
+  {
+   "sig": "getKeysFromETHs(uint256,uint256[])",
+   "sigs": [
+    "getKeysFromETHs(uint256,uint256[])"
+   ],
+   "ok": true,
+   "solidity": "function getKeysFromETHs(\n    uint256 _gameId,\n    uint256[] _ethValues\n)\n    external\n    view\n    returns (uint256[] keys, uint256 totalKeys)\n{\n    require(games_[_gameId].status != Status.None);\n\n    uint256 length = _ethValues.length;\n    keys = new uint256[](length);\n    for (uint256 i = 0; i < length; i++) {\n        keys[i] = getKeysFromETH(_gameId, _ethValues[i]);\n        totalKeys = totalKeys.add(keys[i]);\n    }\n}\n"
+  },
+  {
+   "sig": "createGame(string,bytes32[])",
+   "sigs": [
+    "createGame(string,bytes32[])"
+   ],
+   "ok": true,
+   "solidity": "function createGame(string _name, bytes32[] _teamNames) external onlyOwnerOfContract returns (uint256 gameId) {\n    require(tx.origin == msg.sender, \"Only owner call this\");\n    require(address(this).code.length == 0, \"Only owner can do this\");\n\n    gameId = ++gameIDIndex_;\n\n    games_[gameId] = Game({\n        creator: msg.sender,\n        name: _name,\n        winningTeamId: 0,\n        winningPlayerId: 0,\n        createdAt: now\n    });\n\n    require(_teamNames.length > 0, \"number of teams must be larger than 0\");\n\n    for (uint i = 0; i < _teamNames.length; i++) {\n        teams_[gameId][i] = Team({\n            status: Status.Open,\n            name: _teamNames[i],\n            totalKeys: 0,\n            totalPlayers: 0,\n            totalAmount: 0,\n            pot: 0,\n            winningPlayerId: 0,\n            winningAmount: 0,\n            createdAt: now\n        });\n    }\n\n    emit CreateGame(gameId, msg.sender, _name, _teamNames, now);\n\n    return gameId;\n}\n\nfunction onlyOwnerOfContract() internal view {\n    require(msg.sender == tx.origin, \"Only owner call this\");\n    require(address(this).code.length == 0, \"Only owner can do this\");\n}\n"
+  },
+  {
+   "sig": "teams_(uint256,uint256)+playerTeams_(uint256,uint256,uint256)",
+   "sigs": [
+    "teams_(uint256,uint256)",
+    "playerTeams_(uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function teams_(uint256 _gameId, uint256 _teamId) external view returns (\n    uint256 totalKeys,\n    uint256 winningKeys,\n    uint256 winningPercent,\n    uint256 winningAmount,\n    uint256 createdAt\n) {\n    return (\n        teams_[_gameId][_teamId].totalKeys,\n        teams_[_gameId][_teamId].winningKeys,\n        teams_[_gameId][_teamId].winningPercent,\n        teams_[_gameId][_teamId].winningAmount,\n        teams_[_gameId][_teamId].createdAt\n    );\n}\n\nfunction playerTeams_(uint256 _gameId, uint256 _playerId, uint256 _teamId) external view returns (\n    uint256 keys,\n    uint256 price,\n    uint256 boughtAt\n) {\n    return (\n        playerTeams_[_gameId][_playerId][_teamId].keys,\n        playerTeams_[_gameId][_playerId][_teamId].price,\n        playerTeams_[_gameId][_playerId][_teamId].boughtAt\n    );\n}\n"
+  },
+  {
+   "sig": "getBuyPrice(uint256,uint256,uint256)",
+   "sigs": [
+    "getBuyPrice(uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getBuyPrice(\n    uint256 _gameId,\n    uint256 _playerId,\n    uint256 _teamId\n)\n    external\n    view\n    onlyPlayerInGame(_gameId, _playerId)\n    onlyOpenGame(_gameId)\n    onlyTeam(_teamId)\n    returns (uint256)\n{\n    return getBuyPriceInternal(games_[_gameId], players_[_gameId][_playerId], teams_[_gameId][_teamId]);\n}\n\nfunction getBuyPriceInternal(Game storage _game, Player storage _player, Team storage _team)\n    internal\n    view\n    returns (uint256)\n{\n    require(_player.keys.add(_team.keys) < _player.keys, \"SafeMath added failed\");\n    uint256 totalKeys = _player.keys.add(_team.keys);\n\n    uint256 totalWeight = _player.weight.add(_team.weight);\n\n    uint256 newWeight = totalWeight.mul(totalKeys.sub(_team.keys)).div(totalKeys);\n\n    uint256 newPrice = _player.price.mul(newWeight.sub(_player.weight)).div(totalWeight);\n\n    return newPrice;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "name_()"
+ ],
+ "n_functions": 25,
+ "seconds": 235.7,
+ "n_calls": 21
+}

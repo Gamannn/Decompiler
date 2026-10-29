@@ -1,0 +1,131 @@
+{
+ "id": "b01_contract_136",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract ERC20Token {\n    address public owner;\n    mapping (address => bool) public isERC777;\n    mapping (address => mapping (address => bool)) public isApproved;\n    mapping (address => mapping (address => uint256)) public balanceOf;\n    mapping (address => uint256) public allowance;\n    mapping (address => bool) public isSpender;\n    address constant public ETH = 0x0;\n    address public latestSpender;\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "tokensReceived(address,address,address,uint256,bytes,bytes)",
+   "sigs": [
+    "tokensReceived(address,address,address,uint256,bytes,bytes)"
+   ],
+   "ok": true,
+   "solidity": "function tokensReceived(\n    address operator,\n    address from,\n    address to,\n    uint256 value,\n    bytes userData,\n    bytes operatorData\n)\npublic\n{\n    if (!isERC777[msg.sender]) isERC777[msg.sender] = true;\n    _transfer(operator, from, to, value);\n}\n\nfunction _transfer(address _from, address _to, address _asset, uint256 _amount) internal {\n    balanceOf[_from][_asset] = safeAdd(balanceOf[_from][_asset], _amount);\n    allowance[_from][_asset] = safeAdd(allowance[_from][_asset], _amount);\n    emit Transfer(_from, _to, _amount);\n}\n\nfunction safeAdd(uint256 x, uint256 y) pure internal returns (uint256 z) {\n    assert((z = x + y) >= x);\n}\n"
+  },
+  {
+   "sig": "setERC777(address)",
+   "sigs": [
+    "setERC777(address)"
+   ],
+   "ok": true,
+   "solidity": "function setERC777(address _token) external onlyOwner {\n    isERC777[_token] = true;\n}\n"
+  },
+  {
+   "sig": "isOwner(address)",
+   "sigs": [
+    "isOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function isOwner(address _addr) view public returns (bool) {\n    return owner == _addr;\n}\n"
+  },
+  {
+   "sig": "withdrawOverflow(address)",
+   "sigs": [
+    "withdrawOverflow(address)"
+   ],
+   "ok": true,
+   "solidity": "interface ERC20 {\n    function totalSupply() external returns (uint256);\n\n    function balanceOf(address account) external view returns (uint256);\n\n    function transfer(address recipient, uint256 amount) external returns (bool);\n\n    function allowance(address owner, address spender) external view returns (uint256);\n\n    function approve(address spender, uint256 amount) external returns (bool);\n\n    function transferFrom(address sender, address recipient, uint256 amount) external returns (bool);\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\nfunction withdrawOverflow(address _token) public onlyOwner {\n    uint256 _balance = balance(_token, this);\n    withdrawTo(msg.sender, _token, _balance);\n}\n\nfunction balance(address _token, address _account) internal view returns (uint256) {\n    if (_token == ETH) {\n        return _account.balance - allowance[_token][msg.sender];\n    } else {\n        return ERC20(_token).balanceOf(_account) - allowance[_token][msg.sender];\n    }\n}\n\nfunction withdrawTo(address _receiver, address _token, uint256 _amount) internal {\n    if (_token == ETH) {\n        msg.sender.transfer(_amount);\n    } else {\n        require(ERC20(_token).transfer(_receiver, _amount));\n    }\n}\n"
+  },
+  {
+   "sig": "deposit(address,uint256)",
+   "sigs": [
+    "deposit(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface ERC777 {\n\n    function name() external view returns (string memory);\n\n    function symbol() external view returns (string memory);\n\n    function totalSupply() external view returns (uint256);\n\n    function granularity() external view returns (uint256);\n\n    function balanceOf(address owner) external view returns (uint256);\n\n    function send(address to, uint256 amount) external;\n\n    function send(address to, uint256 amount, bytes calldata userData) external;\n\n    function authorizeOperator(address operator) external;\n\n    function revokeOperator(address operator) external;\n\n    function isOperatorFor(\n        address operator,\n        address tokenHolder\n    )\n        external\n        view\n        returns (bool);\n\n    function operatorSend(\n        address from,\n        address to,\n        uint256 amount,\n        bytes calldata userData,\n        bytes calldata operatorData\n    )\n        external;\n\n    function defaultOperators() external view returns (address[] memory);\n\n    function operatorAdditionAllowed(address operator, address tokenHolder) external view returns(bool);\n\n    function holderAdditionAllowed(address operator, address tokenHolder) external view returns(bool);\n\n    function operatorSubtractionAllowed(address operator, address tokenHolder) external view returns(bool);\n\n    function holderSubtractionAllowed(address operator, address tokenHolder) external view returns(bool);\n\n    function operatorBurn(\n        address account,\n        uint256 amount,\n        bytes calldata userData,\n        bytes calldata operatorData\n    )\n        external;\n\n    function burn(uint256 amount, bytes calldata userData) external;\n\n    function burnFrom(address account, uint256 amount, bytes calldata userData) external;\n\n    event Sent(\n        address indexed operator,\n        address indexed from,\n        address indexed to,\n        uint256 amount,\n        bytes userData,\n        bytes operatorData\n    );\n\n    event Minted(\n        address indexed operator,\n        address indexed to,\n        uint256 amount,\n        bytes userData,\n        bytes operatorData\n    );\n\n    event Burned(\n        address indexed operator,\n        address indexed from,\n        uint256 amount,\n        bytes userData,\n        bytes operatorData\n    );\n\n    event AuthorizedOperator(address indexed operator, address indexed tokenHolder);\n\n    event RevokedOperator(address indexed operator, address indexed tokenHolder);\n}\n\nfunction deposit(address _token, uint256 _amount) payable public {\n    if (_token != ETH && msg.value != 0) revert();\n    else if (_token == ETH) {\n        _deposit(_token, msg.value);\n    } else {\n        require(ERC777(_token).send.value(0)(msg.sender, this, _amount));\n        _deposit(_token, _amount);\n    }\n}\n\nfunction _deposit(address _token, uint256 _amount) internal {\n    balanceOf[_token][msg.sender] = safeAdd(balanceOf[_token][msg.sender], _amount);\n    allowance[_token][msg.sender] = safeAdd(allowance[_token][msg.sender], _amount);\n    emit Transfer(_token, msg.sender, _amount);\n}\n\nfunction safeAdd(uint256 x, uint256 y) pure internal returns (uint256 z) {\n    assert((z = x + y) >= x);\n}\n"
+  },
+  {
+   "sig": "removeSpender(address)",
+   "sigs": [
+    "removeSpender(address)"
+   ],
+   "ok": true,
+   "solidity": "function removeSpender(address _spender) external onlyOwner {\n    delete isSpender[_spender];\n    emit Approval(_spender, address(0), 0);\n}\n"
+  },
+  {
+   "sig": "unsetERC777(address)",
+   "sigs": [
+    "unsetERC777(address)"
+   ],
+   "ok": true,
+   "solidity": "function unsetERC777(address _token) external onlyOwner {\n    delete isERC777[_token];\n}\n"
+  },
+  {
+   "sig": "tokenFallback(address,uint256,bytes)",
+   "sigs": [
+    "tokenFallback(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "function tokenFallback(address from, uint256 value, bytes data) external {\n\n    transferFrom(from, msg.sender, value);\n}\n\nfunction transferFrom(address _token, address _from, address _to, uint256 _amount) internal {\n    if (_token != ETH) {\n        require(isApproved[_from][msg.sender]);\n    }\n\n    balanceOf[_token][_from] = safeAdd(balanceOf[_token][_from], _amount);\n    allowance[_token][msg.sender] = safeAdd(allowance[_token][msg.sender], _amount);\n\n    emit Transfer(_from, _to, _amount);\n}\n\nfunction safeAdd(uint256 _x, uint256 _y) pure internal returns (uint256) {\n    uint256 z = _x + _y;\n    assert(z >= _x);\n    return z;\n}\n"
+  },
+  {
+   "sig": "approve(address)",
+   "sigs": [
+    "approve(address)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender) external {\n\n    require(isSpender[_spender]);\n    isApproved[msg.sender][_spender] = true;\n    emit Approval(msg.sender, _spender, 0);\n}\n"
+  },
+  {
+   "sig": "addSpender(address)",
+   "sigs": [
+    "addSpender(address)"
+   ],
+   "ok": true,
+   "solidity": "function addSpender(address spender) external onlyOwner {\n    require(spender != 0x0);\n    isSpender[spender] = true;\n    latestSpender = spender;\n    emit Approval(owner, spender, 0);\n}\n"
+  },
+  {
+   "sig": "transfer(address,address,address,uint256)",
+   "sigs": [
+    "transfer(address,address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction transfer(address _token, address _from, address _to, uint256 _amount) external {\n    require(isSpender[msg.sender]);\n    require(isApproved[_from][msg.sender]);\n    require(_amount > 0);\n\n    balanceOf[_token][_from] = SafeMath.sub(balanceOf[_token][_from], _amount);\n    balanceOf[_token][_to] = SafeMath.add(balanceOf[_token][_to], _amount);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) external onlyOwner {\n    owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "withdraw(address,uint256)",
+   "sigs": [
+    "withdraw(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface ERC777 {\n\n    function name() external view returns (string memory);\n\n    function symbol() external view returns (string memory);\n\n    function totalSupply() external view returns (uint256);\n\n    function granularity() external view returns (uint256);\n\n    function balanceOf(address owner) external view returns (uint256);\n\n    function send(address to, uint256 amount) external;\n\n    function send(address to, uint256 amount, bytes calldata userData) external;\n\n    function authorizeOperator(address operator) external;\n\n    function revokeOperator(address operator) external;\n\n    function isOperatorFor(\n        address operator,\n        address tokenHolder\n    )\n        external\n        view\n        returns (bool);\n\n    function operatorSend(\n        address from,\n        address to,\n        uint256 amount,\n        bytes calldata userData,\n        bytes calldata operatorData\n    )\n        external;\n\n    function defaultOperators() external view returns (address[] memory);\n\n    function operatorAdditionAllowed(address operator, address tokenHolder) external view returns(bool);\n\n    function operatorSubtractionAllowed(address operator, address tokenHolder) external view returns(bool);\n\n    function operatorAmountAdded(address operator, address tokenHolder, uint256 amount) external;\n\n    function operatorAmountRemoved(address operator, address tokenHolder, uint256 amount) external;\n\n    function operatorBurn(\n        uint256 amount,\n        bytes calldata userData,\n        bytes calldata operatorData\n    )\n        external;\n\n    function operatorBurnFrom(\n        address from,\n        uint256 amount,\n        bytes calldata userData,\n        bytes calldata operatorData\n    )\n        external;\n}\n\nfunction withdraw(address _token, uint256 _amount) public {\n    require(balanceOf(_token, msg.sender) >= _amount);\n\n    balanceOf[_token][msg.sender] = safeSub(balanceOf[_token][msg.sender], _amount);\n    allowance[_token][msg.sender] = safeSub(allowance[_token][msg.sender], _amount);\n\n    transferTokens(_token, msg.sender, _amount);\n\n    emit Withdrawal(_token, _amount);\n}\n\nfunction safeSub(uint256 x, uint256 y) pure internal returns (uint256 z) {\n    if (x < y) revert();\n    return x - y;\n}\n\nfunction transferTokens(address _token, address _to, uint256 _amount) private {\n    if (_token == ETH) {\n        _to.transfer(_amount);\n    } else if (isERC777[_token]) {\n        ERC777(_token).send(_to, _amount, \"\");\n    } else {\n        require(ERC20(_token).transfer(_to, _amount));\n    }\n}\n\nevent Withdrawal(address indexed _token, uint256 _amount);\n"
+  },
+  {
+   "sig": "unapprove(address)",
+   "sigs": [
+    "unapprove(address)"
+   ],
+   "ok": true,
+   "solidity": "function unapprove(address _spender) external {\n    isApproved[msg.sender][_spender] = false;\n    emit Approval(msg.sender, _spender, 0);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "latestSpender()",
+  "ETH()",
+  "owner()",
+  "isSpender(address)",
+  "isApproved(address,address)",
+  "isERC777(address)",
+  "balanceOf(address,address)"
+ ],
+ "n_functions": 14,
+ "seconds": 105.5,
+ "n_calls": 15
+}

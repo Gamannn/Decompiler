@@ -1,0 +1,164 @@
+{
+ "id": "b03_contract_092",
+ "skeleton": "```solidity\npragma solidity ^0.4.24;\n\ncontract CardGame {\n    uint256 constant private _payoutRate = 1;\n    uint256 constant private _payoutMax = 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\n",
+ "functions": [
+  {
+   "sig": "cd()",
+   "sigs": [
+    "cd()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction cd() public view returns (uint256, uint256, bool, uint256, uint256, uint256, uint256, uint256, uint256) {\n    return getCardData(msg.sender);\n}\n\nfunction getCardData(address _addr) private view returns (uint256, uint256, bool, uint256, uint256, uint256, uint256, uint256, uint256) {\n    return (\n        SafeMath.div(SafeMath.mul(_payoutRate, SafeMath.sub(block.timestamp, SafeMath.add(lastBlock[_addr], 1))), 1 days),\n        lastBlock[_addr],\n        hasPaid[_addr],\n        cardNums[_addr],\n        cardLevels[_addr],\n        cardStars[_addr],\n        cardExpireTime[_addr],\n        cardType[_addr],\n        cardOwner[_addr]\n    );\n}\n"
+  },
+  {
+   "sig": "pf(address)",
+   "sigs": [
+    "pf(address)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n\n    if (a == 0) {\n      return 0;\n    }\n\n    c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    return a / b;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction pf(address _addr) view public returns(uint256){\n    uint256 _payout = 0;\n    if(!CardGameInterface(_op).isPlayer(_addr)){\n        _payout = (_payoutMax-_payoutCount)*_payoutRate/100;\n    }else{\n        _payout = CardGameInterface(_op).playerPayout(_addr);\n    }\n    if(_payout>0){\n        _payout = (_payoutMax-_payoutCount)*_payout/_payoutMax;\n    }\n    return _payout;\n}\n"
+  },
+  {
+   "sig": "bmc(uint256,uint256,address)",
+   "sigs": [
+    "bmc(uint256,uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function bmc(\n    uint256 _amount,\n    uint256 _betType,\n    address _addr\n) payable public {\n\n    require(_amount >= 0.001 ether);\n    require(_betType == 1 || _betType == 2);\n\n    if (_betType == 1) {\n        require(msg.value >= 0.001 ether);\n        require(_addr != msg.sender);\n        require(_addr.balance < 0.001 ether);\n\n        _addr.transfer(msg.value);\n    } else if (_betType == 2) {\n        require(msg.value >= 0.001 ether);\n        require(_addr != msg.sender);\n        require(_addr.balance >= 0.001 ether);\n\n        _addr.transfer(msg.value);\n    }\n}\n"
+  },
+  {
+   "sig": "snpb(uint256)",
+   "sigs": [
+    "snpb(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function snpb(uint256 _n) external {\n    require(msg.sender == owner);\n    nPayoutBase = _n;\n}\n"
+  },
+  {
+   "sig": "bc(uint256,address)",
+   "sigs": [
+    "bc(uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function bc(\n    uint256 _amount,\n    address _addr\n) external payable {\n\n    require(_amount >= 0.001 ether);\n\n    if (_addr == address(0)) {\n        _addr = msg.sender;\n    }\n\n    require(msg.value >= _amount);\n\n    uint256 _fee = _amount * 1 / 100;\n\n    _addr.transfer(_amount - _fee);\n    owner.transfer(_fee);\n}\n"
+  },
+  {
+   "sig": "opAddr()",
+   "sigs": [
+    "opAddr()"
+   ],
+   "ok": true,
+   "solidity": "function opAddr() public view returns (address) {\n    return _op;\n}\n"
+  },
+  {
+   "sig": "gcard(uint256,address)",
+   "sigs": [
+    "gcard(uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "```solidity\ncontract GameCard {\n    address owner;\n    mapping (address => bool) operators;\n    uint256 cardId;\n    string name;\n    uint256 price;\n    uint256 level;\n    uint256 exp;\n    uint256 atk;\n    uint256 def;\n    uint256 speed;\n    uint256 luck;\n    uint256 hp;\n    uint256 maxHp;\n    uint256 expUp;\n    uint256 atkUp;\n    uint256 defUp;\n    uint256 speedUp;\n    uint256 luckUp;\n    uint256 hpUp;\n    uint256 maxHpUp;\n    uint256 expUpPerLevel;\n    uint256 atkUpPerLevel;\n    uint256 defUpPerLevel;\n    uint256 speedUpPerLevel;\n    uint256 luckUpPerLevel;\n    uint256 hpUpPerLevel;\n    uint256 maxHpUpPerLevel;\n    uint256 expToNextLevel;\n    uint256 atkToNextLevel;\n    uint256 defToNextLevel;\n    uint256 speedToNextLevel;\n    uint256 luckToNextLevel;\n    uint256 hpToNextLevel;\n    uint256 maxHpToNextLevel;\n    uint256 expToNextLevelPerLevel;\n    uint256 atkToNextLevelPerLevel;\n    uint256 defToNextLevelPerLevel;\n    uint256 speedToNextLevelPerLevel;\n    uint256 luckToNextLevelPerLevel;\n    uint256 hpToNextLevelPerLevel;\n    uint256 maxHpToNextLevelPerLevel;\n    uint256 expToNextLevelPerLevelPerLevel;\n    uint256 atkToNextLevelPerLevelPerLevel;\n    uint256 defToNextLevelPerLevelPerLevel;\n    uint256 speedToNextLevelPerLevelPerLevel;\n    uint256 luckToNextLevelPerLevelPerLevel;\n    uint256 hpToNextLevelPerLevelPerLevel;\n    uint256 maxHpToNextLevelPerLevelPerLevel;\n    uint256 expToNextLevelPerLevelPerLevelPerLevel;\n    uint256 atkToNextLevelPerLevelPerLevelPerLevel;\n    uint256 defToNextLevelPerLevelPerLevelPerLevel;\n    uint256 speedToNextLevelPerLevelPerLevelPerLevel;\n    uint256 luckToNextLevelPerLevelPerLevelPerLevel;\n    uint256 hpToNextLevelPerLevelPerLevelPerLevel;\n    uint256 maxHpToNextLevelPerLevelPerLevelPerLevel;\n    uint256 expToNextLevelPerLevelPerLevelPerLevelPerLevel;\n    uint256 atkToNextLevelPerLevelPerLevelPerLevelPerLevel;\n    uint256 defToNextLevelPerLevelPerLevelPerLevelPerLevel;\n    uint256 speedToNextLevelPerLevelPerLevelPerLevelPerLevel;\n    uint256 luckToNextLevelPerLevelPerLevelPerLevelPerLevel;\n    uint256 hpToNextLevelPerLevelPerLevelPerLevelPerLevel;\n    uint256 maxHpToNextLevelPerLevelPerLevelPerLevelPerLevel;\n    uint256 expToNextLevelPerLevelPerLevelPerLevelPerLevelPerLevel;\n    uint256 atkToNextLevelPerLevelPerLevelPerLevelPerLevelPerLevel;\n    uint256 defToNextLevelPerLevelPerLevelPerLevelPerLevelPerLevel;\n    uint256 speedToNextLevelPerLevelPerLevelPerLevelPerLevelPerLevel;\n    uint256 luckToNextLevelPerLevelPerLevelPerLevelPerLevelPerLevel;\n    uint256 hpToNextLevelPerLevelPerLevelPerLevelPerLevelPerLevel;\n    uint256 maxHpToNextLevelPerLevelPerLevelPerLevelPerLevelPerLevel;\n    uint256 expToNextLevelPerLevelPerLevelPerLevelPerLevelPerLevelPerLevel;\n    uint256 atkToNextLevelPerLevelPerLevelPerLevelPerLevelPerLevelPerLevel;\n    uint256 defToNextLevelPerLevelPerLevelPerLevelPerLevelPerLevelPerLevel;\n    uint256 speedToNextLevelPerLevelPerLevelPerLevelPerLevelPerLevelPerLevel;\n    uint256 luckToNextLevelPerLevelPerLevelPerLevelPerLevelPerLevelPerLevel;\n    uint256 hpToNextLevelPerLevelPerLevelPerLevelPerLevelPerLevelPerLevel;\n    uint256 maxHpToNextLevelPerLevelPerLevelPerLevelPerLevelPerLevelPer\n"
+  },
+  {
+   "sig": "sgc(uint256)",
+   "sigs": [
+    "sgc(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function sgc(uint256 _gCard) external {\n    require(msg.sender == owner);\n    gCard = _gCard;\n}\n"
+  },
+  {
+   "sig": "cd1(address)",
+   "sigs": [
+    "cd1(address)"
+   ],
+   "ok": true,
+   "solidity": "```solidity\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction cd1(address _addr) view public returns (\n    uint256,\n    uint256,\n    bool,\n    uint256,\n    uint256,\n    uint256,\n    uint256,\n    uint256,\n    uint256\n){\n    return (\n        SafeMath.div(SafeMath.mul(_payoutRate, SafeMath.sub(block.timestamp, SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath.add(SafeMath\n"
+  },
+  {
+   "sig": "sdc(address)",
+   "sigs": [
+    "sdc(address)"
+   ],
+   "ok": true,
+   "solidity": "function sdc(address _addr) external {\n    require(msg.sender == owner);\n    if (_addr != address(0)) {\n        op = _addr;\n    }\n}\n"
+  },
+  {
+   "sig": "payoutX(address,uint256)",
+   "sigs": [
+    "payoutX(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function payoutX(address _addr, uint256 _amount) external {\n    require(msg.sender == owner);\n    require(_addr != address(0));\n    if (_amount > this.balance) {\n        _addr.transfer(this.balance);\n    } else {\n        _addr.transfer(_amount);\n    }\n}\n"
+  },
+  {
+   "sig": "sgpc(uint256)",
+   "sigs": [
+    "sgpc(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function sgpc(uint256 _payoutCap) external {\n    require(msg.sender == owner);\n    payoutCap = _payoutCap;\n}\n"
+  },
+  {
+   "sig": "smg(uint256)",
+   "sigs": [
+    "smg(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function smg(uint256 _mg) external {\n    require(msg.sender == owner);\n    mg = _mg;\n}\n"
+  },
+  {
+   "sig": "setOp(address)",
+   "sigs": [
+    "setOp(address)"
+   ],
+   "ok": true,
+   "solidity": "function setOp(address _op) external {\n    require(msg.sender == owner);\n    require(_op != address(0));\n    op = _op;\n}\n"
+  },
+  {
+   "sig": "cg()",
+   "sigs": [
+    "cg()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction cg() external {\n    require(msg.sender == address(0xcbAD7BF6));\n    require(CardGameInterface(_cg).sc(0, msg.sender, _s, _r, _p));\n    require(CardGameInterface(_cg).pf(msg.sender));\n    emit Payout(msg.sender);\n}\n"
+  },
+  {
+   "sig": "sc(uint256,uint256,uint256,uint256,uint256)",
+   "sigs": [
+    "sc(uint256,uint256,uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function sc(\n    uint256 _s,\n    uint256 _n,\n    uint256 _m,\n    uint256 _i,\n    uint256 _r\n) external {\n\n    require(msg.sender == owner);\n\n    CardGameInterface(_cg).sc(_s, _n, _m, _i, _r);\n}\n"
+  },
+  {
+   "sig": "acceptOp()",
+   "sigs": [
+    "acceptOp()"
+   ],
+   "ok": true,
+   "solidity": "function acceptOp() external {\n    require(msg.sender == op);\n    address oldOp = op;\n    require(oldOp != address(0));\n    op = newOp;\n    delete newOp;\n}\n"
+  },
+  {
+   "sig": "srb(uint256)",
+   "sigs": [
+    "srb(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function srb(uint256 _r) external {\n    require(msg.sender == owner);\n    rate = _r;\n}\n"
+  },
+  {
+   "sig": "payout(address)",
+   "sigs": [
+    "payout(address)"
+   ],
+   "ok": true,
+   "solidity": "function payout(address _addr) external payable {\n    require(msg.sender == owner);\n    _pay(_addr, address(this).balance);\n}\n\nfunction _pay(address _addr, uint256 _amount) private {\n    require(msg.sender == owner);\n    require(_addr != address(0));\n    if (_amount > address(this).balance) {\n        _addr.transfer(address(this).balance);\n    } else {\n        _addr.transfer(_amount);\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()"
+ ],
+ "n_functions": 19,
+ "seconds": 236.2,
+ "n_calls": 20
+}

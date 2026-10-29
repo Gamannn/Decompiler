@@ -1,0 +1,66 @@
+{
+ "id": "b04_contract_169",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC20 is ERC20Basic {\n  function allowance(address owner, address spender) public view returns (uint256);\n  function transferFrom(address from, address to, uint256 value) public returns (bool);\n  function approve(address spender, uint256 value) public returns (bool);\n  event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract ERC20Basic {\n  function totalSupply() public view returns (uint256);\n  function balanceOf(address who) public view returns (uint256);\n  function transfer(address to, uint256 value) public returns (bool);\n  event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract Crowdsale {\n    using SafeMath for uint256;\n    address public owner;\n    ERC20 public token;\n    string public name;\n    uint256 public startsAt;\n    uint256 public endsAt;\n    uint256 public TokenPerETH;\n    uint256 public MAX_GOAL_EBC;\n    bool public finalized;\n    uint256 public tokensSold;\n    uint256 public weiRaised;\n    uint256 public investorCount;\n    mapping (address => uint256) public investedAmountOf;\n    mapping (address => uint256) public tokenAmountOf;\n    State public state;\n    enum State { Active, Expired, Closed }\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    event Finalized();\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n    modifier atState(State _state) {\n        require(state == _state);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    buy();\n}\n"
+  },
+  {
+   "sig": "setRate(uint256)+kill()",
+   "sigs": [
+    "setRate(uint256)",
+    "kill()"
+   ],
+   "ok": true,
+   "solidity": "function setRate(uint256 _rate) external onlyOwner atState(State.Active) {\n    require(_rate > 0);\n\n    emit RateChanged(TokenPerETH, _rate);\n    TokenPerETH = _rate;\n}\n\nfunction kill() external onlyOwner {\n    selfdestruct(owner);\n}\n"
+  },
+  {
+   "sig": "finalize(address)+setEndsAt(uint256)",
+   "sigs": [
+    "finalize(address)",
+    "setEndsAt(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function finalize(address beneficiary) external onlyOwner atState(State.Active) {\n    require(endsAt < now);\n\n    finalized = true;\n    token.finalize();\n\n    beneficiary.transfer(this.balance);\n}\n"
+  },
+  {
+   "sig": "buy()",
+   "sigs": [
+    "buy()"
+   ],
+   "ok": true,
+   "solidity": "function buy() payable public atState(State.Active) {\n    require(now > startsAt && now < endsAt);\n    require(tokensSold <= MAX_GOAL_EBC);\n\n    address investor = msg.sender;\n    uint256 weisent = msg.value;\n\n    if(investedAmountOf[investor] == 0){\n        investorCount++;\n    }\n\n    investedAmountOf[investor] += weisent;\n    tokenAmountOf[investor] += weisent * TokenPerETH;\n\n    tokensSold += weisent * TokenPerETH;\n    weiRaised += weisent;\n\n    InvestedLog(investor, weisent, weisent * TokenPerETH);\n\n    token.transfer(investor, weisent * TokenPerETH);\n}\n\nfunction InvestedLog(address _investor, uint256 _wei, uint256 _token) internal;\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n  require(newOwner != address(0));\n  OwnershipTransferred(owner, newOwner);\n  owner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "endsAt()",
+  "investedAmountOf(address)",
+  "TokenPerETH()",
+  "weiRaised()",
+  "MAX_GOAL_EBC()",
+  "tokensSold()",
+  "owner()",
+  "tokenAmountOf(address)",
+  "startsAt()",
+  "finalized()",
+  "state()",
+  "investorCount()",
+  "token()"
+ ],
+ "n_functions": 7,
+ "seconds": 40.1,
+ "n_calls": 6
+}

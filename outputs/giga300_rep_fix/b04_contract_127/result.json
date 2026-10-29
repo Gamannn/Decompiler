@@ -1,0 +1,36 @@
+{
+ "id": "b04_contract_127",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract HodlEthereum {\n    using SafeMath for uint256;\n    mapping (address => uint256) public hodlers;\n    uint256 constant private hodlTime = 1 days * 365;\n}\n",
+ "functions": [
+  {
+   "sig": "withdrawForeignTokens(address)",
+   "sigs": [
+    "withdrawForeignTokens(address)"
+   ],
+   "ok": true,
+   "solidity": "contract ForeignToken {\n    function balanceOf(address _owner) constant public returns (uint256);\n    function transfer(address _to, uint256 _value) public returns (bool);\n}\n\nfunction withdrawForeignTokens(address _tokenContract) public returns (bool) {\n    require(msg.sender == 0x239C09C910EA910994B320EBDC6BB159E71D0B30);\n    require(now > hodlTime);\n\n    ForeignToken token = ForeignToken(_tokenContract);\n    uint256 amount = token.balanceOf(this);\n    amount = amount.div(100);\n    return token.transfer(0x239C09C910EA910994B320EBDC6BB159E71D0B30, amount);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    hodlers[msg.sender] += msg.value;\n    emit LogDeposit(msg.sender, msg.value);\n}\n\nevent LogDeposit(address indexed _from, uint256 _value);\n"
+  },
+  {
+   "sig": "party()",
+   "sigs": [
+    "party()"
+   ],
+   "ok": true,
+   "solidity": "function party() external {\n    require(block.timestamp > hodlTime && hodlers[msg.sender] > 0);\n\n    uint256 amount = hodlers[msg.sender];\n    hodlers[msg.sender] = 0;\n    msg.sender.transfer(amount / 100);\n    emit Party(msg.sender, amount / 100);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "hodlers(address)"
+ ],
+ "n_functions": 3,
+ "seconds": 24.6,
+ "n_calls": 4
+}

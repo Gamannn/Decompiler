@@ -1,0 +1,116 @@
+{
+ "id": "b01_contract_043",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract EtherToken {\n    uint256 constant MAX_UINT256 = 2**256 - 1;\n    uint256 public totalSupply;\n    uint256 public submitted;\n    uint256[] private balances;\n    uint256[] private allowances;\n    uint256 public tier;\n    uint256 public endTime;\n    string public name = \"Ether Token\";\n    uint8 public decimals = 18;\n    string public symbol = \"ETH\";\n    bool public swap = false;\n    bool public wait = true;\n    bool public extended = false;\n    uint256 public balanceMinusFeesOutstanding;\n    uint256 public endTimePlusOneDay;\n    uint256 public endTimePlusTwoDays;\n    uint256 public endTimePlusThreeDays;\n    uint256 public endTimePlusFourDays;\n    uint256 public payRate;\n    uint256 public balanceAtSwap;\n    uint256 public balanceAtWait;\n    uint256 public balanceAtExtended;\n    mapping(address => uint256) public balanceOf;\n    mapping(address => mapping(address => uint256)) public allowance;\n    address public foundation;\n    address public owner;\n    address public dev;\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n    modifier isOwner() { require(msg.sender == owner); _; }\n    modifier isNotSwapped() { require(!swap); _; }\n    modifier isSwapped() { require(swap); _; }\n    modifier isWaiting() { require(wait); _; }\n    modifier isNotWaiting() { require(!wait); _; }\n    modifier isExtended() { require(extended); _; }\n    modifier isNotExtended() { require(!extended); _; }\n    modifier isWithinLimits(uint256 _value) {\n        require(_value <= MAX_UINT256);\n        require(_value > 0);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable isNotSwapped isWaiting isNotExtended external {\n    uint256 value = msg.value;\n    uint256 fees = 0;\n    uint256 tokens = 0;\n    uint256 remainingBalance = balanceMinusFeesOutstanding + value;\n    if (remainingBalance > totalSupply) {\n\n        fees = remainingBalance - totalSupply - 1;\n        value -= fees;\n        msg.sender.transfer(fees);\n    }\n\n    tier += value;\n    tokens = calculateTokens(value, remainingBalance - fees);\n\n    balanceOf[msg.sender] += tokens;\n    submitted += tokens;\n\n    Transfer(this, msg.sender, tokens);\n}\n\nfunction calculateTokens(uint256 _value, uint256 _balance) internal returns (uint256) {\n    if (tier == 10) return 1000000000000000000;\n    else {\n        uint256 tokens = 0;\n        uint256 remainingBalance = _balance;\n        while (_value > 0) {\n            if (remainingBalance <= balances[tier]) {\n                uint256 amount = balances[tier] - remainingBalance;\n                if (amount > _value) amount = _value;\n                tokens += amount * allowances[tier];\n                _value -= amount;\n                remainingBalance += amount;\n                tier++;\n            } else {\n                tokens += _value * allowances[tier];\n                _value = 0;\n            }\n        }\n        return tokens;\n    }\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool success) {\n    allowance[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "restart()",
+   "sigs": [
+    "restart()"
+   ],
+   "ok": true,
+   "solidity": "function restart()\n    isExtended\n    public\n{\n    endTimePlusOneDay = now + 1 days;\n    endTimePlusTwoDays = endTimePlusOneDay + 1 days;\n    endTimePlusThreeDays = endTimePlusTwoDays + 1 days;\n    endTimePlusFourDays = endTimePlusThreeDays + 1 days;\n    balanceAtWait = this.balance * 2000 / 10000;\n    pay();\n    wait = false;\n    swap = false;\n    extended = false;\n    tier = 0;\n    submitted = 0;\n    balanceMinusFeesOutstanding = 0;\n    endTime = 0;\n    Transfer(this, foundation, balanceAtWait / 3);\n    Transfer(this, owner, balanceAtWait / 3);\n    Transfer(this, dev, balanceAtWait / 3);\n}\n\nfunction pay()\n    private\n{\n\n    payForTokens(balanceMinusFeesOutstanding);\n\n    uint256 fees = (balanceMinusFeesOutstanding - balanceAtSwap) * 1500 / 10000;\n\n    balanceAtWait += fees;\n\n    balanceMinusFeesOutstanding = 0;\n\n    if (balanceAtWait > 0) {\n\n        foundation.transfer(balanceAtWait / 3);\n        owner.transfer(balanceAtWait / 3);\n        dev.transfer(balanceAtWait / 3);\n    }\n}\n\nfunction payForTokens(uint256 _amount)\n    private\n{\n    uint256 tokens = _amount / payRate;\n\n    balanceOf[this] -= tokens;\n    balanceOf[owner] += tokens;\n    totalSupply += tokens;\n\n    Transfer(this, owner, tokens);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns(bool success) {\n\n    uint256 allowanceAmount = allowance[_from][msg.sender];\n    require(balanceOf[_from] >= _value && allowanceAmount >= _value);\n\n    balanceOf[_to] += _value;\n    balanceOf[_from] -= _value;\n    if (allowanceAmount < MAX_UINT256) {\n        allowance[_from][msg.sender] -= _value;\n    }\n\n    Transfer(_from, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "payFees()",
+   "sigs": [
+    "payFees()"
+   ],
+   "ok": true,
+   "solidity": "function payFees() external {\n\n    update();\n\n    uint256 fees = (tier - balanceMinusFeesOutstanding) * 1530 / 10000;\n\n    balanceMinusFeesOutstanding += fees;\n\n    tier = balanceMinusFeesOutstanding;\n\n    balanceAtSwap = 0;\n    balanceAtWait = 0;\n    balanceAtExtended = 0;\n\n    if(fees > 0){\n\n        foundation.transfer(fees / 3);\n        owner.transfer(fees / 3);\n        dev.transfer(fees / 3);\n\n    }\n\n}\n\nfunction update() internal {\n\n    if(now >= endTime && !swap){\n\n        swap = true;\n\n        endTime = now + 1 days;\n\n        endTimePlusOneDay = now + 2 days;\n        endTimePlusTwoDays = now + 3 days;\n        endTimePlusThreeDays = now + 4 days;\n        endTimePlusFourDays = now + 5 days;\n\n        payRate = balanceMinusFeesOutstanding / 1000000000000000000;\n\n    } else if(now >= endTimePlusOneDay && swap && wait){\n\n        wait = false;\n\n        endTime = now + 1 days;\n\n        endTimePlusOneDay = now + 2 days;\n        endTimePlusTwoDays = now + 3 days;\n        endTimePlusThreeDays = now + 4 days;\n        endTimePlusFourDays = now + 5 days;\n\n        payRate = balanceMinusFeesOutstanding / 1000000000000000000;\n\n    } else if(now >= endTimePlusTwoDays && swap && !wait){\n\n        extended = true;\n\n        endTime = now + 1 days;\n\n        endTimePlusOneDay = now + 2 days;\n        endTimePlusTwoDays = now + 3 days;\n        endTimePlusThreeDays = now + 4 days;\n        endTimePlusFourDays = now + 5 days;\n\n        payRate = balanceMinusFeesOutstanding / 1000000000000000000;\n\n    } else if(now >= endTimePlusThreeDays && swap && extended){\n\n        endTime = now + 1 days;\n\n        endTimePlusOneDay = now + 2 days;\n        endTimePlusTwoDays = now + 3 days;\n        endTimePlusThreeDays = now + 4 days;\n        endTimePlusFourDays = now + 5 days;\n\n        payRate = balanceMinusFeesOutstanding / 1000000000000000000;\n\n    } else if(now >= endTimePlusFourDays && swap && extended){\n\n        endTime = now + 1 days;\n\n        endTimePlusOneDay = now + 2 days;\n        endTimePlusTwoDays = now + 3 days;\n        endTimePlusThreeDays = now + 4 days;\n        endTimePlusFourDays = now + 5 days;\n\n        payRate = balanceMinusFeesOutstanding / 1000000000000000000;\n\n    }\n\n}\n"
+  },
+  {
+   "sig": "changeFoundation(address)",
+   "sigs": [
+    "changeFoundation(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeFoundation(address _receiver) public isOwner {\n    foundation = _receiver;\n}\n"
+  },
+  {
+   "sig": "changeDev(address)",
+   "sigs": [
+    "changeDev(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeDev(address _receiver) public isOwner {\n    dev = _receiver;\n}\n"
+  },
+  {
+   "sig": "changeOwner(address)",
+   "sigs": [
+    "changeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeOwner(address _receiver) public isOwner {\n    owner = _receiver;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns(bool success) {\n\n    require(balanceOf[msg.sender] >= _value);\n\n    checkTime();\n\n    if (_to == address(this)) {\n\n        if (!wait) revert();\n        else {\n\n            if (balanceAtSwap == 0) calculateBalanceAtSwap();\n            balanceAtSwap += _value * payRate / 1 ether;\n            balance -= _value;\n            emit Transfer(msg.sender, _to, _value);\n        }\n\n    } else {\n\n        balanceOf[msg.sender] -= _value;\n        balanceOf[_to] += _value;\n        emit Transfer(msg.sender, _to, _value);\n    }\n\n    msg.sender.transfer(_value * payRate / 1 ether);\n    return true;\n}\n\nfunction checkTime() private {\n\n    if (now < endTime && !wait && !extended) {\n\n        if (tier == 10) {\n\n            wait = true;\n            tier = 0;\n            emit Wait(tier);\n        } else if (endTime == 10) {\n\n            wait = true;\n            tier = 0;\n            emit Wait(tier);\n        } else {\n\n            wait = true;\n            emit Wait(tier);\n        }\n\n    } else if (wait) {\n\n        wait = false;\n\n        if (tier != 0) {\n\n            balanceAtWait = balanceMinusFeesOutstanding;\n            tier = 0;\n        } else {\n\n            balanceAtWait = balanceMinusFeesOutstanding;\n            tier = 0;\n        }\n\n        emit BalanceAtWait(balanceAtWait);\n    }\n}\n\nfunction calculateBalanceAtSwap() private {\n\n    balanceAtSwap = (balanceMinusFeesOutstanding - balanceAtExtended) * 1530 / 1 ether;\n    balance -= balanceAtSwap;\n    balanceAtSwap /= 1 ether;\n}\n"
+  },
+  {
+   "sig": "currentTier()",
+   "sigs": [
+    "currentTier()"
+   ],
+   "ok": true,
+   "solidity": "function currentTier() public view returns (uint256) {\n    if (endTime == 10 days) {\n        return 10;\n    } else {\n        return endTime + 1;\n    }\n}\n"
+  },
+  {
+   "sig": "leftInTier()",
+   "sigs": [
+    "leftInTier()"
+   ],
+   "ok": true,
+   "solidity": "function leftInTier() public view returns (uint256) {\n    if(tier == 10) return 0;\n    else return balances[tier] - submitted;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "tier()",
+  "totalSupply()",
+  "balanceMinusFeesOutstanding()",
+  "decimals()",
+  "endTime()",
+  "foundation()",
+  "wait()",
+  "extended()",
+  "submitted()",
+  "balanceOf(address)",
+  "swap()",
+  "owner()",
+  "dev()",
+  "symbol()",
+  "allowance(address,address)",
+  "payRate()"
+ ],
+ "n_functions": 11,
+ "seconds": 100.9,
+ "n_calls": 12
+}

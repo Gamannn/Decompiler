@@ -1,0 +1,50 @@
+{
+ "id": "b05_contract_171",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract LifetimeLottery {\n    uint internal constant MIN_SEND_VAL = 5000000000000000;\n    uint internal constant JACKPOT_INC = 2000000000000000;\n    uint internal constant JACKPOT_CHANCE = 2;\n    uint internal nonce;\n    uint internal random;\n    uint internal jackpot;\n    uint internal jackpotNumber;\n    address[] internal lotteryList;\n    address internal lastWinner;\n    address internal lastJackpotWinner;\n    mapping(address => bool) addressMapping;\n    event LotteryLog(address adrs, string message);\n}\n",
+ "functions": [
+  {
+   "sig": "ourLastJackpotWinner()",
+   "sigs": [
+    "ourLastJackpotWinner()"
+   ],
+   "ok": true,
+   "solidity": "function ourLastJackpotWinner() public constant returns(address) {\n    return lastJackpotWinner;\n}\n"
+  },
+  {
+   "sig": "currentJackpotInWei()",
+   "sigs": [
+    "currentJackpotInWei()"
+   ],
+   "ok": true,
+   "solidity": "function currentJackpotInWei() public constant returns(uint) {\n    return jackpot;\n}\n"
+  },
+  {
+   "sig": "amountOfRegisters()",
+   "sigs": [
+    "amountOfRegisters()"
+   ],
+   "ok": true,
+   "solidity": "function amountOfRegisters() public constant returns(uint) {\n    return lotteryList.length;\n}\n"
+  },
+  {
+   "sig": "ourLastWinner()",
+   "sigs": [
+    "ourLastWinner()"
+   ],
+   "ok": true,
+   "solidity": "function ourLastWinner() public constant returns(address) {\n    return lastWinner;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () public payable {\n    LotteryLog(msg.sender, \"Received new funds...\");\n    if(msg.value >= MIN_SEND_VAL) {\n        if(addressMapping[msg.sender] == false) {\n            addressMapping[msg.sender] = true;\n            lotteryList.push(msg.sender);\n            nonce++;\n            random = uint(keccak256(block.timestamp + block.number + uint(msg.sender) + nonce)) % lotteryList.length;\n            lastWinner = lotteryList[random];\n            jackpotNumber = uint(keccak256(block.timestamp + block.number + random)) % 100;\n            if(jackpotNumber < JACKPOT_CHANCE) {\n                lastJackpotWinner = lastWinner;\n                lastJackpotWinner.transfer(msg.value + jackpot);\n                jackpot = 0;\n                LotteryLog(lastJackpotWinner, \"Jackpot is hit!\");\n            } else {\n                jackpot += JACKPOT_INC;\n                lastWinner.transfer(msg.value - JACKPOT_INC);\n                LotteryLog(lastWinner, \"We have a Winner!\");\n            }\n        } else {\n            msg.sender.transfer(msg.value);\n            LotteryLog(msg.sender, \"Failed: already joined! Sending back received ether...\");\n        }\n    } else {\n        msg.sender.transfer(msg.value);\n        LotteryLog(msg.sender, \"Failed: not enough Ether sent! Sending back received ether...\");\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 5,
+ "seconds": 0.0,
+ "n_calls": 5
+}

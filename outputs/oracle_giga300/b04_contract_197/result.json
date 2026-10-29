@@ -1,0 +1,63 @@
+{
+ "id": "b04_contract_197",
+ "skeleton": "pragma solidity ^0.4.13;\n\ncontract ERC20 {\nfunction transfer(address _to, uint256 _value) returns (bool success);\nfunction balanceOf(address _owner) constant returns (uint256 balance);\n}\n\ncontract EnjinBuyer {\n    mapping (address => uint256) public balances;\n    mapping (address => uint256) public balances_for_refund;\n    bool public bought_tokens;\n    bool public token_set;\n    uint256 public contract_eth_value;\n    uint256 public refund_contract_eth_value;\n    uint256 public refund_eth_value;\n    bool public kill_switch;\n    bytes32 password_hash = 0x8bf0720c6e610aace867eba51b03ab8ca908b665898b10faddc95a96e829539d;\n    address public developer = 0x0e7CE7D6851F60A1eF2CAE9cAD765a5a62F32A84;\n    address public sale = 0xc4740f71323129669424d1Ae06c42AEE99da30e2;\n    ERC20 public token;\n    uint256 public eth_minimum = 3235 ether;\n}\n",
+ "functions": [
+  {
+   "sig": "personal_withdraw(string,uint256)",
+   "sigs": [
+    "personal_withdraw(string,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function personal_withdraw(string password, uint256 transfer_amount){\nrequire(msg.sender == developer || sha3(password) == password_hash);\nmsg.sender.transfer(transfer_amount);\n}\n"
+  },
+  {
+   "sig": "withdraw_refund()",
+   "sigs": [
+    "withdraw_refund()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw_refund(){\nrequire(refund_eth_value!=0);\nrequire(balances_for_refund[msg.sender] != 0);\nuint256 eth_to_withdraw = (balances_for_refund[msg.sender] * refund_eth_value) / refund_contract_eth_value;\nrefund_contract_eth_value -= balances_for_refund[msg.sender];\nrefund_eth_value -= eth_to_withdraw;\nbalances_for_refund[msg.sender] = 0;\nmsg.sender.transfer(eth_to_withdraw);\n}\n"
+  },
+  {
+   "sig": "withdraw_token(address)",
+   "sigs": [
+    "withdraw_token(address)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw_token(address _token){\nERC20 myToken = ERC20(_token);\nif (balances[msg.sender] == 0) return;\nrequire(msg.sender != sale);\nif (!bought_tokens) {\nuint256 eth_to_withdraw = balances[msg.sender];\nbalances[msg.sender] = 0;\nmsg.sender.transfer(eth_to_withdraw);\n}\nelse {\nuint256 contract_token_balance = myToken.balanceOf(address(this));\nrequire(contract_token_balance != 0);\nuint256 tokens_to_withdraw = (balances[msg.sender] * contract_token_balance) / contract_eth_value;\ncontract_eth_value -= balances[msg.sender];\nbalances[msg.sender] = 0;\nuint256 fee = tokens_to_withdraw / 100;\nrequire(myToken.transfer(developer, fee));\nrequire(myToken.transfer(msg.sender, tokens_to_withdraw - fee));\n}\n}\n"
+  },
+  {
+   "sig": "set_token(address)",
+   "sigs": [
+    "set_token(address)"
+   ],
+   "ok": true,
+   "solidity": "function set_token(address _token) {\nrequire(msg.sender == developer);\ntoken = ERC20(_token);\ntoken_set = true;\n}\n"
+  },
+  {
+   "sig": "activate_kill_switch(string)",
+   "sigs": [
+    "activate_kill_switch(string)"
+   ],
+   "ok": true,
+   "solidity": "function activate_kill_switch(string password) {\nrequire(msg.sender == developer || sha3(password) == password_hash);\nkill_switch = true;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "balances(address)",
+  "balances_for_refund(address)",
+  "refund_contract_eth_value()",
+  "bought_tokens()",
+  "sale()",
+  "refund_eth_value()",
+  "token_set()",
+  "kill_switch()",
+  "eth_minimum()",
+  "contract_eth_value()",
+  "developer()",
+  "token()"
+ ],
+ "n_functions": 5,
+ "seconds": 0.0,
+ "n_calls": 5
+}

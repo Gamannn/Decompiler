@@ -1,0 +1,410 @@
+{
+ "id": "b7_contract_1178",
+ "skeleton": "```solidity\npragma solidity ^0.4.18;\n\ncontract PandaEartHub {\n    string public constant NAME = \"PandaEther\";\n    string public constant SYMBOL = \"PE\";\n    uint256 public constant GEN0_TOTAL_COUNT = 10000;\n    uint256 public constant GEN0_CREATION_LIMIT = 2750;\n    uint256 public constant GEN0_STARTING_PRICE = 1 finney;\n    uint256 public constant GEN0_AUCTION_DURATION = 1 days;\n    uint256 public constant GENSIS_TOTAL_COUNT = 100;\n    uint256 public constant OPEN_PACKAGE_PRICE = 1 ether / 10;\n    bool public paused = false;\n    address public ceoAddress;\n    address public cfoAddress;\n    address public cooAddress;\n    address private newCeoCandidate;\n    address private newCfoCandidate;\n    address private newCooCandidate;\n    uint256 public gen0CreatedCount;\n    uint32[9] private GEN0_COOLDOWNS = [\n        1 hours,\n        1 hours,\n        1 hours,\n        1 hours,\n        1 hours,\n        1 hours,\n        1 hours,\n        1 hours,\n        1 hours\n    ];\n    uint256 public secondsPerBlock;\n    Panda[] pandas;\n    mapping (uint256 => address) public pandaIndexToOwner;\n    mapping (address => uint256) ownershipTokenCount;\n    mapping (uint256 => address) public pandaIndexToApproved;\n    mapping (address => address) public sireAllowedToAddress;\n    SaleAuction public saleAuction;\n    SiringAuction public siringAuction;\n    address public geneScience;\n    mapping (uint256 => uint256) public wizzPandaQuota;\n    mapping (uint256 => uint256) public wizzPandaCount;\n    uint256 public pregnantPandas;\n    uint256 public autoBirthFee;\n    mapping (address => uint256) pendingWithdrawals;\n    address public newContractAddress;\n    event Birth(\n        uint256 indexed _puppyId,\n        uint256 indexed _momId,\n        uint256 indexed _dadId,\n        address _owner\n    );\n    event Transfer(\n      address indexed from,\n      address indexed to,\n      uint256 value\n    );\n    event Approval(\n      address indexed owner,\n      address indexed approved,\n      uint256 indexed tokenId\n    );\n    event Pause();\n    event Unpause();\n    modifier onlyCEO() {\n      require(msg.sender == ceoAddress);\n      _;\n    }\n    modifier onlyCFO() {\n      require(msg.sender == cfoAddress);\n      _;\n    }\n    modifier onlyCOO() {\n      require(msg.sender == cooAddress);\n      _;\n    }\n    modifier onlyCLevel() {\n      require(\n        msg.sender == ceoAddress ||\n        msg.sender == cfoAddress ||\n        msg.sender == cooAddress\n      );\n      _;\n    }\n    modifier onlyCEOorCFO() {\n      require(msg.sender == ceoAddress || msg.sender == cfoAddress);\n      _;\n    }\n    modifier onlyNonZero(uint256 _value) {\n      require(_value != 0);\n      _;\n    }\n    modifier onlyNotPaused() {\n      require(!paused);\n      _;\n    }\n    modifier onlyBreedingAllowed(uint256 _pandaId) {\n      require(isReadyToBreed(_pandaId));\n      _;\n    }\n    modifier onlyCooldownExpired(uint256 _pandaId) {\n      require(isReadyToBreed(_pandaId));\n      _;\n    }\n    modifier onlyOwnerOf(uint256 _pandaId) {\n      address owner = ownerOf(_pandaId);\n      require(owner == msg.sender);\n      _;\n    }\n    modifier onlyAllowedToPregnate(uint256 _pandaId) {\n      require(sireAllowedToAddress[_pandaId] == msg.sender);\n      _;\n    }\n    modifier onlyValidWizzPanda(uint256 _wizzPandaId) {\n      require(wizzPandaQuota[_wizzPandaId] > 0 && wizzPandaCount[_wizzPandaId] < wizzPandaQuota[_wizzPandaId]);\n      _;\n    }\n    modifier onlyValidWizzPandaCount(uint256 _wizzPandaId, uint256 _count) {\n      require(wizzPandaQuota[_wizzPandaId] >= _count + wizzPandaCount[_wizzPandaId]);\n      _;\n    }\n    modifier onlyValidWizzPandaQuota(uint256 _wizzPandaId, uint256 _quota) {\n      require(wizzPandaQuota[_wizzPandaId] <= _quota);\n      _;\n    }\n    modifier onlyValidWizzPandaCountAndQuota(uint256 _wizzPandaId, uint256 _count, uint256 _quota) {\n      require(wizzPandaQuota[_wizzPandaId] >= _count + wizzPandaCount[_wizzPandaId] && wizzPandaQuota[_wizzPandaId] <= _quota);\n      _;\n    }\n    modifier onlyValidWizzPandaCountAndQuotaAndPrice(uint256 _wizzPandaId, uint256 _count, uint256 _quota, uint256 _price) {\n      require(wizzPandaQuota[_wizzPandaId] >= _count + wizzPandaCount[_wizzPandaId] && wizzPandaQuota[_wizzPandaId] <= _quota && _price % 1 wei == 0);\n      _;\n    }\n    modifier onlyValidWizzPandaCountAndQuotaAndPriceAndDuration(uint256 _wizzPandaId, uint256 _count, uint256 _quota, uint256 _price, uint256 _duration) {\n      require(wizzPandaQuota[_wizzPandaId] >= _count + wizzPandaCount[_wizzPandaId] && wizzPandaQuota[_wizzPandaId] <= _quota && _price % 1 wei == 0 && _duration % 1 seconds == 0);\n      _;\n    }\n    modifier onlyValidWizzPandaCountAndQuotaAndPriceAndDurationAndStarttime(uint256 _wizzPandaId, uint256 _count, uint256 _quota, uint256 _price, uint256 _duration, uint256 _starttime) {\n      require(wizzPandaQuota[_wizzPandaId] >= _count + wizzPandaCount[_wizzPandaId] && wizzPandaQuota[_\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n\n}\n"
+  },
+  {
+   "sig": "supportsInterface(bytes4)",
+   "sigs": [
+    "supportsInterface(bytes4)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction supportsInterface(bytes4 _interfaceID) external view returns (bool) {\n  return (\n    _interfaceID == InterfaceIds.supportsInterface.selector ||\n    _interfaceID == InterfaceIds.tokenableMetadataUint256.selector ||\n    _interfaceID == InterfaceIds.tokenableOwnership.selector ||\n    _interfaceID == InterfaceIds.tokenableEnumerable.selector ||\n    _interfaceID == InterfaceIds.tokenablePausable.selector ||\n    _interfaceID == InterfaceIds.tokenableBasic.selector ||\n    _interfaceID == this.name.selector\n  );\n}\n"
+  },
+  {
+   "sig": "cfoAddress()+name()",
+   "sigs": [
+    "cfoAddress()",
+    "name()"
+   ],
+   "ok": true,
+   "solidity": "function cfoAddress() public view returns (\n  address\n) {\n  return cfoAddress;\n}\n\nfunction name() external pure returns (string) {\n  return NAME;\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _to, uint256 _tokenId) external onlyNotPaused {\n  require(_owns(msg.sender, _tokenId));\n  _approve(_to, _tokenId);\n\n  Approval(msg.sender, _to, _tokenId);\n}\n\nfunction _owns(address claimant, uint256 _tokenId) private view returns (bool) {\n  return pandaIndexToOwner[_tokenId] == claimant;\n}\n\nfunction _approve(address _to, uint256 _tokenId) private {\n  pandaIndexToApproved[_tokenId] = _to;\n}\n"
+  },
+  {
+   "sig": "ceoAddress()+GEN0_STARTING_PRICE()",
+   "sigs": [
+    "ceoAddress()",
+    "GEN0_STARTING_PRICE()"
+   ],
+   "ok": true,
+   "solidity": "function ceoAddress() external view returns (\n  address\n) {\n  return ceoAddress;\n}\n\nfunction GEN0_STARTING_PRICE()\n  public\n  pure\n  returns (uint256)\n{\n  return GEN0_STARTING_PRICE;\n}\n"
+  },
+  {
+   "sig": "getPanda(uint256)",
+   "sigs": [
+    "getPanda(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getPanda(uint256 _id) external view returns (\n    uint256 genes,\n    uint256 wizzPandaId,\n    uint256 birthTime,\n    uint256 cooldownEndTime,\n    uint256 momId,\n    uint256 dadId,\n    uint256 generation,\n    uint256 matronId,\n    uint256 sireId,\n    bool isGrownup\n) {\n    Panda storage _panda = pandas[_id];\n    genes = _panda.genes;\n    wizzPandaId = _panda.wizzPandaId;\n    birthTime = _panda.birthTime;\n    cooldownEndTime = _panda.cooldownEndTime;\n    momId = _panda.momId;\n    dadId = _panda.dadId;\n    generation = _panda.generation;\n    matronId = _panda.matronId;\n    sireId = _panda.sireId;\n    isGrownup = (_panda.cooldownEndTime <= block.number);\n}\n"
+  },
+  {
+   "sig": "setSiringAuctionAddress(address)+GEN0_TOTAL_COUNT()",
+   "sigs": [
+    "setSiringAuctionAddress(address)",
+    "GEN0_TOTAL_COUNT()"
+   ],
+   "ok": true,
+   "solidity": "contract SiringAuction {\n\n  function() external payable { }\n\n  function createSiringAuction(\n    uint256 _pandaId,\n    uint256 _startPrice,\n    uint256 _endPrice,\n    uint256 _duration\n  )\n    external\n    returns (uint256)\n  ;\n\n  function cancelSiringAuction(uint256 _pandaId) external;\n}\n\nfunction setSiringAuctionAddress(address _newSiringAuctionAddress) external onlyCEO {\n  require(SiringAuction(_newSiringAuctionAddress).isSiringAuction());\n  siringAuction = SiringAuction(_newSiringAuctionAddress);\n}\n\nfunction GEN0_TOTAL_COUNT() external pure returns (uint256) {\n  return GEN0_TOTAL_COUNT;\n}\n"
+  },
+  {
+   "sig": "totalSupply()+isPregnant(uint256)+GEN0_AUCTION_DURATION()",
+   "sigs": [
+    "totalSupply()",
+    "isPregnant(uint256)",
+    "GEN0_AUCTION_DURATION()"
+   ],
+   "ok": true,
+   "solidity": "function totalSupply() external view returns (uint256);\n\nfunction isPregnant(uint256 _pandaId)\n  external\n  view\n  onlyValidPanda(_pandaId)\n  returns (bool)\n{\n  return (pandas[_pandaId].sireId != 0);\n}\n\nfunction GEN0_AUCTION_DURATION()\n  external\n  pure\n  returns (uint256)\n{\n  return GEN0_AUCTION_DURATION;\n}\n"
+  },
+  {
+   "sig": "withdrawERC20Balance(address,address)",
+   "sigs": [
+    "withdrawERC20Balance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20 {\n\n  function totalSupply() public view returns (uint256);\n\n  function balanceOf(address _who) public view returns (uint256);\n\n  function allowance(address _owner, address _spender)\n    public view returns (uint256);\n\n  function transfer(address _to, uint256 _value) public returns (bool);\n\n  function approve(address _spender, uint256 _value)\n    public returns (bool);\n\n  function transferFrom(address _from, address _to, uint256 _value)\n    public returns (bool);\n\n  event Transfer(\n    address indexed from,\n    address indexed to,\n    uint256 value\n  );\n\n  event Approval(\n    address indexed owner,\n    address indexed spender,\n    uint256 value\n  );\n}\n\nfunction withdrawERC20Balance(ERC20 _tokenAddr, address _to) external onlyCLevel {\n  require(newContractAddress != address(0));\n  ERC20(_tokenAddr).withdrawERC20Balance(_to, this);\n}\n"
+  },
+  {
+   "sig": "siringAuction()",
+   "sigs": [
+    "siringAuction()"
+   ],
+   "ok": true,
+   "solidity": "function siringAuction() external view returns (\n  address\n) {\n  return address(siringAuction);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _tokenId)\n  external\n  onlyNotPaused\n  onlyNonZero(_to)\n  onlyOwnerOf(_tokenId)\n{\n  require(super.transferFrom(_from, _to, _tokenId));\n}\n"
+  },
+  {
+   "sig": "setGeneScienceAddress(address)",
+   "sigs": [
+    "setGeneScienceAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "```solidity\ncontract IGeneScience {\n\n  function isGeneScience() external pure returns (bool);\n\n  function getGeneration(uint256 _pandaId) external view returns (uint256);\n  function getCooldownEndTime(uint256 _pandaId) external view returns (uint256);\n  function getCooldown(uint256 _pandaId) external view returns (uint256);\n  function getCooldownIndex(uint256 _pandaId) external view returns (uint256);\n  function getCooldownLength(uint256 _pandaId) external view returns (uint256);\n  function getCooldownLengthAtIndex(uint256 _index) external view returns (uint256);\n  function getCooldownIndexAt(uint256 _pandaId, uint256 _time) external view returns (uint256);\n  function getCooldownLengthAt(uint256 _pandaId, uint256 _time) external view returns (uint256);\n  function getCooldownLengthAtIndexAt(uint256 _index, uint256 _time) external view returns (uint256);\n\n  function getCooldownIndexAt(uint256 _pandaId, uint256 _time) external view returns (uint256);\n  function getCooldownLengthAt(uint256 _pandaId, uint256 _time) external view returns (uint256);\n  function getCooldownLengthAtIndexAt(uint256 _index, uint256 _time) external view returns (uint256);\n\n  function getCooldownIndexAt(uint256 _pandaId, uint256 _time) external view returns (uint256);\n  function getCooldownLengthAt(uint256 _pandaId, uint256 _time) external view returns (uint256);\n  function getCooldownLengthAtIndexAt(uint256 _index, uint256 _time) external view returns (uint256);\n\n  function getCooldownIndexAt(uint256 _pandaId, uint256 _time) external view returns (uint256);\n  function getCooldownLengthAt(uint256 _pandaId, uint256 _time) external view returns (uint256);\n  function getCooldownLengthAtIndexAt(uint256 _index, uint256 _time) external view returns (uint256);\n\n  function getCooldownIndexAt(uint256 _pandaId, uint256 _time) external view returns (uint256);\n  function getCooldownLengthAt(uint256 _pandaId, uint256 _time) external view returns (uint256);\n  function getCooldownLengthAtIndexAt(uint256 _index, uint256 _time) external view returns (uint256);\n\n  function getCooldownIndexAt(uint256 _pandaId, uint256 _time) external view returns (uint256);\n  function getCooldownLengthAt(uint256 _pandaId, uint256 _time) external view returns (uint256);\n  function getCooldownLengthAtIndexAt(uint256 _index, uint256 _time) external view returns (uint256);\n\n  function getCooldownIndexAt(uint256 _pandaId, uint256 _time) external view returns (uint256);\n  function getCooldownLengthAt(uint256 _pandaId, uint256 _time) external view returns (uint256);\n  function getCooldownLengthAtIndexAt(uint256 _index, uint256 _time) external view returns (uint256);\n\n  function getCooldownIndexAt(uint256 _pandaId, uint256 _time) external view returns (uint256);\n  function getCooldownLengthAt(uint256 _pandaId, uint256 _time) external view returns (uint256);\n  function getCooldownLengthAtIndexAt(uint256 _index, uint256 _time) external view returns (uint256);\n\n  function getCooldownIndexAt(uint256 _pandaId, uint256 _time) external view returns (uint256);\n  function getCooldownLengthAt(uint256 _pandaId, uint256 _time) external view returns (uint256);\n  function getCooldownLengthAtIndexAt(uint256 _index, uint256 _time) external view returns (uint256);\n\n  function getCooldownIndexAt(uint256 _pandaId, uint256 _time) external view returns (uint256);\n  function getCooldownLengthAt(uint25\n"
+  },
+  {
+   "sig": "setCEO(address)+setCOO(address)",
+   "sigs": [
+    "setCEO(address)",
+    "setCOO(address)"
+   ],
+   "ok": true,
+   "solidity": "function setCEO(address _newCEO) external onlyCEO {\n  require(_newCEO != address(0));\n\n  ceoAddress = _newCEO;\n}\n\nfunction setCOO(address _newCOO) external onlyCEO {\n  require(_newCOO != address(0));\n\n  cooAddress = _newCOO;\n}\n"
+  },
+  {
+   "sig": "createSaleAuction(uint256,uint256,uint256,uint256)",
+   "sigs": [
+    "createSaleAuction(uint256,uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function createSaleAuction(\n    uint256 _pandaId,\n    uint256 _startPrice,\n    uint256 _endPrice,\n    uint256 _durationInBlocks\n)\n    external\n    onlyNotPaused\n    onlyOwnerOf(_pandaId)\n    onlyValidPanda(_pandaId)\n{\n    address seller = ownerOf(_pandaId);\n\n    clearPregnancy(_pandaId);\n\n    saleAuction.createSaleAuction(\n        _pandaId,\n        _startPrice,\n        _endPrice,\n        _durationInBlocks,\n        seller\n    );\n}\n\nfunction onlyValidPanda(uint256 _pandaId) private view returns (bool) {\n    return _pandaId > 0 && _pandaId < pandas.length;\n}\n\nfunction clearPregnancy(uint256 _pandaId) private {\n    sireAllowedToAddress[_pandaId] = address(0);\n}\n"
+  },
+  {
+   "sig": "unpause()",
+   "sigs": [
+    "unpause()"
+   ],
+   "ok": true,
+   "solidity": "function unpause() external onlyCEO onlyNotPaused {\n\n  require(geneScience != address(0));\n  require(saleAuction != address(0));\n  require(siringAuction != address(0));\n\n  super.unpause();\n}\n"
+  },
+  {
+   "sig": "sireAllowedToAddress(uint256)+canBreedWith(uint256,uint256)",
+   "sigs": [
+    "sireAllowedToAddress(uint256)",
+    "canBreedWith(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "library Math {\n\n  function max64(uint64 _a, uint64 _b) internal pure returns (uint64) {\n    return _a >= _b ? _a : _b;\n  }\n\n  function min64(uint64 _a, uint64 _b) internal pure returns (uint64) {\n    return _a < _b ? _a : _b;\n  }\n\n  function max256(uint256 _a, uint256 _b) internal pure returns (uint256) {\n    return _a >= _b ? _a : _b;\n  }\n\n  function min256(uint256 _a, uint256 _b) internal pure returns (uint256) {\n    return _a < _b ? _a : _b;\n  }\n}\n\nfunction sireAllowedToAddress(uint256 _pandaId) external view returns (address) {\n  return sireAllowedToAddress[_pandaId];\n}\n\nfunction canBreedWith(uint256 _pandaId1, uint256 _pandaId2)\n  external\n  view\n  onlyValidPanda(_pandaId1)\n  onlyValidPanda(_pandaId2)\n  returns (bool)\n{\n  return _canBreedWith(_pandaId1, _pandaId2);\n}\n\nfunction _canBreedWith(uint256 _pandaId1, uint256 _pandaId2) internal view returns (bool) {\n  return (\n    _pandasAreDifferent(_pandaId1, _pandaId2) &&\n    !_isPregnant(_pandaId1) &&\n    !_isPregnant(_pandaId2) &&\n    !isParentOfChild(_pandaId1, _pandaId2) &&\n    !isParentOfChild(_pandaId2, _pandaId1)\n  );\n}\n\nfunction _pandasAreDifferent(uint256 _pandaId1, uint256 _pandaId2) internal pure returns (bool) {\n  return _pandaId1 != _pandaId2;\n}\n\nfunction _isPregnant(uint256 _pandaId) internal view returns (bool) {\n  return isPregnant(_pandaId);\n}\n\nfunction isParentOfChild(uint256 _pandaId1, uint256 _pandaId2) public view returns (bool) {\n  return _pandaId1 == parentOf(_pandaId2) || _pandaId2 == parentOf(_pandaId1);\n}\n\nfunction parentOf(uint256 _pandaId) public view returns (uint256) {\n  return getPanda(_pandaId).parentPandaId;\n}\n"
+  },
+  {
+   "sig": "createSiringAuction(uint256,uint256,uint256,uint256)",
+   "sigs": [
+    "createSiringAuction(uint256,uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function createSiringAuction(\n    uint256 _pandaId,\n    uint256 _startPrice,\n    uint256 _endPrice,\n    uint256 _durationInBlocks\n)\n    external\n    onlyNotPaused\n    onlyOwnerOf(_pandaId)\n    onlyCooldownExpired(_pandaId)\n{\n    address seller = ownerOf(_pandaId);\n\n    _transfer(pandaIndexToOwner[_pandaId], this, _pandaId);\n\n    siringAuction.createSaleAuction(\n        _pandaId,\n        _startPrice,\n        _endPrice,\n        _durationInBlocks,\n        msg.sender\n    );\n}\n"
+  },
+  {
+   "sig": "setAutoBirthFee(uint256)+approveSiring(address,uint256)",
+   "sigs": [
+    "setAutoBirthFee(uint256)",
+    "approveSiring(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setAutoBirthFee(uint256 _autoBirthFee) external onlyCOO {\n  autoBirthFee = _autoBirthFee;\n}\n\nfunction approveSiring(address _address, uint256 _pandaId) external onlyNotPaused {\n  require(_owns(msg.sender, _pandaId));\n\n  sireAllowedToAddress[_pandaId] = _address;\n}\n\nfunction _owns(address claimant, uint256 _pandaId) internal view returns (bool) {\n  return ownerOf(_pandaId) == claimant;\n}\n"
+  },
+  {
+   "sig": "setCFO(address)",
+   "sigs": [
+    "setCFO(address)"
+   ],
+   "ok": true,
+   "solidity": "function setCFO(address _newCFO) external onlyCEO {\n  require(_newCFO != address(0));\n\n  cfoAddress = _newCFO;\n}\n"
+  },
+  {
+   "sig": "getWizzTypeOf(uint256)",
+   "sigs": [
+    "getWizzTypeOf(uint256)"
+   ],
+   "ok": true,
+   "solidity": "```solidity\ninterface IERC20 {\n  function transfer(address _to, uint256 _value) external returns (bool success);\n  function transferFrom(address _from, address _to, uint256 _value) external returns (bool success);\n  function balanceOf(address _owner) external view returns (uint256 balance);\n}\n\ninterface IGeneScience {\n\n  function getParentsGenes(uint256 _pandaId) external view returns (uint256 genes1, uint256 genes2);\n\n  function getGeneration(uint256 _genes) external pure returns (uint256 generation);\n\n  function getCooldownEndTime(uint256 _pandaId) external view returns (uint256 cooldownEndTime);\n\n  function getCooldownTime(uint256 _pandaId) external view returns (uint256 cooldownTime);\n\n  function getCooldown(uint256 _pandaId) external view returns (uint256 cooldown);\n\n  function getCooldownIndex(uint256 _pandaId) external view returns (uint256 cooldownIndex);\n\n  function getCooldowns(uint256 _pandaId) external view returns (uint32[9] cooldowns);\n\n  function getCooldownsLength(uint256 _pandaId) external view returns (uint256 cooldownsLength);\n\n  function getCooldownsAt(uint256 _pandaId, uint256 index) external view returns (uint256 cooldown);\n\n  function getCooldownsAtIndex(uint256 _pandaId, uint256 index) external view returns (uint256 cooldownIndex);\n\n  function getCooldownsAtTime(uint256 _pandaId, uint256 time) external view returns (uint256 cooldownIndex);\n\n  function getCooldownsAtTimeIndex(uint256 _pandaId, uint256 time) external view returns (uint256 cooldownIndex);\n\n  function getCooldownsAtTimeIndexSafe(uint256 _pandaId, uint256 time) external view returns (uint256 cooldownIndex);\n\n  function getCooldownsAtTimeIndexSafeEx(uint256 _pandaId, uint256 time) external view returns (uint256 cooldownIndex, uint256 cooldown);\n\n  function getCooldownsAtTimeIndexSafeEx2(uint256 _pandaId, uint256 time) external view returns (uint256 cooldownIndex, uint256 cooldown, uint256 cooldownTime);\n\n  function getCooldownsAtTimeIndexSafeEx3(uint256 _pandaId, uint256 time) external view returns (uint256 cooldownIndex, uint256 cooldown, uint256 cooldownTime, uint256 cooldownEndTime);\n\n  function getCooldownsAtTimeIndexSafeEx4(uint256 _pandaId, uint256 time) external view returns (uint256 cooldownIndex, uint256 cooldown, uint256 cooldownTime, uint256 cooldownEndTime, uint256 cooldownsLength);\n\n  function getCooldownsAtTimeIndexSafeEx5(uint256 _pandaId, uint256 time) external view returns (uint256 cooldownIndex, uint256 cooldown, uint256 cooldownTime, uint256 cooldownEndTime, uint256 cooldownsLength, uint256 nextCooldown);\n\n  function getCooldownsAtTimeIndexSafeEx6(uint256 _pandaId, uint256 time) external view returns (uint256 cooldownIndex, uint256 cooldown, uint256 cooldownTime, uint256 cooldownEndTime, uint256 cooldownsLength, uint256 nextCooldown, uint256 nextCooldownTime);\n\n  function getCooldownsAtTimeIndexSafeEx7(uint256 _pandaId, uint256 time) external view returns (uint256 cooldownIndex, uint256 cooldown, uint256 cooldownTime, uint256 cooldownEndTime, uint256 cooldownsLength, uint256 nextCooldown, uint256 nextCooldownTime, uint256 nextNextCooldown);\n\n  function getCooldownsAtTimeIndexSafeEx8(uint256 _pandaId, uint256 time) external view returns (uint256 cooldownIndex, uint256 cooldown, uint256 cooldownTime, uint256 cooldownEndTime, uint256 cooldownsLength, uint256 nextCooldown, uint256 nextCooldownTime, uint256 nextNextCooldown, uint256 nextNextCooldownTime);\n\n  function getCooldownsAtTimeIndexSafeEx9(uint256 _pandaId, uint2\n"
+  },
+  {
+   "sig": "createWizzPanda(uint256[2],uint256,address)",
+   "sigs": [
+    "createWizzPanda(uint256[2],uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function createWizzPanda(uint256[2] _genes, uint256 _wizzPandaId, address _owner) external onlyCOO {\n  createPanda(_genes, _wizzPandaId, _owner);\n}\n"
+  },
+  {
+   "sig": "setSecondsPerBlock(uint256)+paused()",
+   "sigs": [
+    "setSecondsPerBlock(uint256)",
+    "paused()"
+   ],
+   "ok": true,
+   "solidity": "function setSecondsPerBlock(uint256 _secondsPerBlock) external onlyCLevel {\n  require(_secondsPerBlock < GEN0_COOLDOWNS[0]);\n  secondsPerBlock = _secondsPerBlock;\n}\n\nfunction paused() public view returns (bool currentlyPaused) {\n  return paused;\n}\n"
+  },
+  {
+   "sig": "withdrawBalance()+ownerOf(uint256)+GEN0_CREATION_LIMIT()",
+   "sigs": [
+    "withdrawBalance()",
+    "ownerOf(uint256)",
+    "GEN0_CREATION_LIMIT()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction withdrawBalance()\n  external\n  onlyCFO\n{\n  uint256 balance = this.balance;\n\n  if (balance > pendingWithdrawals[cfoAddress] + autoBirthFee) {\n    cfoAddress.transfer(balance - pendingWithdrawals[cfoAddress] - autoBirthFee);\n  }\n}\n\nfunction ownerOf(uint256 _tokenId)\n  external\n  view\n  returns (address owner)\n{\n  owner = pandaIndexToOwner[_tokenId];\n  require(owner != address(0));\n}\n\nfunction GEN0_CREATION_LIMIT() external pure returns (uint256) {\n  return GEN0_CREATION_LIMIT;\n}\n"
+  },
+  {
+   "sig": "newContractAddress()",
+   "sigs": [
+    "newContractAddress()"
+   ],
+   "ok": true,
+   "solidity": "function newContractAddress() external view returns (address) {\n  return newContractAddress;\n}\n"
+  },
+  {
+   "sig": "setSaleAuctionAddress(address)",
+   "sigs": [
+    "setSaleAuctionAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function setSaleAuctionAddress(address _saleAuctionAddress) external onlyCEO {\n  require(SaleAuction(_saleAuctionAddress).isSaleAuction());\n  saleAuction = SaleAuction(_saleAuctionAddress);\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)+setNewAddress(address)",
+   "sigs": [
+    "balanceOf(address)",
+    "setNewAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) external view returns (uint256 balance);\n\nfunction setNewAddress(address _newAddress) external onlyCEO onlyNotPaused {\n  newContractAddress = _newAddress;\n  NewContractAddress(newContractAddress);\n}\n"
+  },
+  {
+   "sig": "wizzPandaQuota(uint256)+wizzPandaCount(uint256)+pandaIndexToOwner(uint256)+secondsPerBlock()",
+   "sigs": [
+    "wizzPandaQuota(uint256)",
+    "wizzPandaCount(uint256)",
+    "pandaIndexToOwner(uint256)",
+    "secondsPerBlock()"
+   ],
+   "ok": true,
+   "solidity": "function wizzPandaQuota(uint256 _wizzPandaId) external view returns (uint256) {\n  return wizzPandaQuota[_wizzPandaId];\n}\n\nfunction wizzPandaCount(uint256 _wizzPandaId) external view returns (uint256) {\n  return wizzPandaCount[_wizzPandaId];\n}\n\nfunction pandaIndexToOwner(uint256 _tokenId) external view returns (\n  address owner\n) {\n  return pandaIndexToOwner[_tokenId];\n}\n\nfunction secondsPerBlock() external view returns (uint256) {\n  return secondsPerBlock;\n}\n"
+  },
+  {
+   "sig": "createSaleAuctionERC20(uint256,address,uint256,uint256,uint256)",
+   "sigs": [
+    "createSaleAuctionERC20(uint256,address,uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function createSaleAuctionERC20(\n    uint256 _pandaId,\n    address _erc20Address,\n    uint256 _startPrice,\n    uint256 _increment,\n    uint256 _durationInBlocks\n)\n    external\n    onlyCLevel\n    onlyOwnerOf(_pandaId)\n    onlyValidPanda(_pandaId)\n{\n    address seller = ownerOf(_pandaId);\n\n    _transfer(pandaIndexToApproved[_pandaId], this, _pandaId);\n\n    saleAuction.createSaleAuctionERC20(\n        _pandaId,\n        _erc20Address,\n        _startPrice,\n        _increment,\n        _durationInBlocks,\n        msg.sender\n    );\n}\n\nfunction onlyValidPanda(uint256 _pandaId) private view returns (bool) {\n    return _pandaId > 0 && _pandaId < pandas.length;\n}\n"
+  },
+  {
+   "sig": "getWizzPandaQuotaOf(uint256)+pause()",
+   "sigs": [
+    "getWizzPandaQuotaOf(uint256)",
+    "pause()"
+   ],
+   "ok": true,
+   "solidity": "function getWizzPandaQuotaOf(uint256 _wizzPandaId) external view returns (uint256) {\n  return wizzPandaQuota[_wizzPandaId];\n}\n\nfunction pause() external onlyCLevel onlyNotPaused {\n  paused = true;\n  Pause();\n}\n"
+  },
+  {
+   "sig": "tokensOfOwner(address)",
+   "sigs": [
+    "tokensOfOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function tokensOfOwner(address _owner) external view returns (uint256[]) {\n  uint256 tokenCount = balanceOf(_owner);\n\n  if (tokenCount == 0) {\n    return new uint256[](0);\n  } else {\n    uint256[] memory result = new uint256[](tokenCount);\n    uint256 totalPandas = totalSupply();\n    uint256 resultIndex = 0;\n\n    uint256 pandaId = 0;\n\n    while(pandaId <= totalPandas) {\n      if (pandaIndexToOwner[pandaId] == _owner) {\n        result[resultIndex] = pandaId;\n        resultIndex++;\n      }\n\n      pandaId++;\n    }\n\n    return result;\n  }\n}\n"
+  },
+  {
+   "sig": "saleAuctionERC20()",
+   "sigs": [
+    "saleAuctionERC20()"
+   ],
+   "ok": true,
+   "solidity": "function saleAuctionERC20() external view returns (SaleAuctionERC20) {\n  return saleAuction;\n}\n"
+  },
+  {
+   "sig": "withdrawAuctionBalances()",
+   "sigs": [
+    "withdrawAuctionBalances()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawAuctionBalances()\n  external\n  onlyCLevel\n{\n  saleAuction.withdraw();\n  siringAuction.withdraw();\n}\n"
+  },
+  {
+   "sig": "createPanda(uint256[2],uint256,uint256)",
+   "sigs": [
+    "createPanda(uint256[2],uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction createPanda(uint256[2] _genes, uint256 _wizzPandaId, uint256 _price) external payable onlyCOO onlyNotPaused {\n  require(msg.value >= OPEN_PACKAGE_PRICE);\n\n  uint256 newPandaId = createPandabyGenes(_genes, _wizzPandaId, msg.sender);\n\n  saleAuction.createSaleAuction(newPandaId, _price, _price, now + 1 weeks);\n}\n\nfunction createPandabyGenes(uint256[2] _genes, uint256 _wizzPandaId, address _owner) private onlyValidWizzPanda(_wizzPandaId) returns (uint256) {\n  uint256 newPandaId = _createPanda(_genes, _wizzPandaId, _owner);\n  wizzPandaCount[_wizzPandaId]++;\n  return newPandaId;\n}\n\nfunction _createPanda(uint256[2] _genes, uint256 _wizzPandaId, address _owner) private onlyValidWizzPanda(_wizzPandaId) returns (uint256) {\n  uint256 newPandaId = _getNextPandaId();\n\n  Panda storage newPanda = pandas[newPandaId];\n\n  newPanda.wizzPandaId = _wizzPandaId;\n  newPanda.genes = _genes;\n  newPanda.cooldownEndTime = now + _getCooldownInBlocks(GEN0_COOLDOWNS[wizzPandaQuota[_wizzPandaId]]);\n\n  _transfer(0, _owner, newPandaId);\n\n  return newPandaId;\n}\n\nfunction _getNextPandaId() internal view returns (uint256) {\n  return pandas.length;\n}\n\nfunction _getCooldownInBlocks(uint256 _cooldown) internal view returns (uint256) {\n  return SafeMath.div(_cooldown, secondsPerBlock);\n}\n\nfunction _transfer(address _from, address _to, uint256 _tokenId) internal {\n\n  ownershipTokenCount[_to]++;\n\n  ownershipTokenCount[_from]--;\n\n  pandaIndexToOwner[_tokenId] = _to;\n\n  pandaIndexToApproved[_tokenId] = 0;\n\n  Transfer(_from, _to, _tokenId);\n}\n"
+  },
+  {
+   "sig": "symbol()",
+   "sigs": [
+    "symbol()"
+   ],
+   "ok": true,
+   "solidity": "function symbol() external view returns (string) {\n  return SYMBOL;\n}\n"
+  },
+  {
+   "sig": "setSaleAuctionERC20Address(address)",
+   "sigs": [
+    "setSaleAuctionERC20Address(address)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20 {\n\n  function totalSupply() public view returns (uint256);\n\n  function balanceOf(address _who) public view returns (uint256);\n\n  function allowance(address _owner, address _spender)\n    public view returns (uint256);\n\n  function transfer(address _to, uint256 _value) public returns (bool);\n\n  function approve(address _spender, uint256 _value)\n    public returns (bool);\n\n  function transferFrom(address _from, address _to, uint256 _value)\n    public returns (bool);\n\n  event Transfer(\n    address indexed from,\n    address indexed to,\n    uint256 value\n  );\n\n  event Approval(\n    address indexed owner,\n    address indexed spender,\n    uint256 value\n  );\n}\n\nfunction setSaleAuctionERC20Address(address _newSaleAuctionERC20Address) external onlyCEO {\n  require(ERC20(_newSaleAuctionERC20Address).totalSupply() > 0);\n  saleAuction = SaleAuction(_newSaleAuctionERC20Address);\n}\n"
+  },
+  {
+   "sig": "switchSaleAuctionERC20For(address,uint256)+cooldowns(uint256)",
+   "sigs": [
+    "switchSaleAuctionERC20For(address,uint256)",
+    "cooldowns(uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20 {\n\n  function totalSupply() public view returns (uint256);\n\n  function balanceOf(address _who) public view returns (uint256);\n\n  function allowance(address _owner, address _spender)\n    public view returns (uint256);\n\n  function transfer(address _to, uint256 _value) public returns (bool);\n\n  function approve(address _spender, uint256 _value)\n    public returns (bool);\n\n  function transferFrom(address _from, address _to, uint256 _value)\n    public returns (bool);\n\n  event Transfer(\n    address indexed from,\n    address indexed to,\n    uint256 value\n  );\n\n  event Approval(\n    address indexed owner,\n    address indexed spender,\n    uint256 value\n  );\n}\n\nfunction switchSaleAuctionERC20For(address _newAddress, uint256 _newAuctionLengthInBlocks) external onlyCFO {\n  saleAuction.switchToAnotherAuction(_newAddress, _newAuctionLengthInBlocks);\n}\n\nfunction cooldowns(uint256 _pandaId) external view returns (uint256) {\n  return GEN0_COOLDOWNS[_pandaId / 8] >> ((_pandaId % 8) * 4);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _tokenId) external onlyNotPaused onlyNonZero(_tokenId) {\n\n  require(_to != address(0));\n\n  require(_to != address(this));\n\n  require(_to != newContractAddress);\n\n  require(_to != cooAddress);\n\n  require(ownerOf(_tokenId) == msg.sender);\n\n  clearApprovalAndTransfer(msg.sender, _to, _tokenId);\n}\n\nfunction clearApprovalAndTransfer(address _from, address _to, uint256 _tokenId) private {\n\n  ownershipTokenCount[_to]++;\n  pandaIndexToOwner[_tokenId] = _to;\n\n  if (_from != address(0)) {\n    ownershipTokenCount[_from]--;\n    delete sireAllowedToAddress[_tokenId];\n    delete pandaIndexToApproved[_tokenId];\n  }\n\n  Transfer(_from, _to, _tokenId);\n}\n"
+  },
+  {
+   "sig": "cooAddress()+autoBirthFee()+setTotalWizzPandaOf(uint256,uint256)",
+   "sigs": [
+    "cooAddress()",
+    "autoBirthFee()",
+    "setTotalWizzPandaOf(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function cooAddress() public view returns (\n  address\n) {\n  return cooAddress;\n}\n\nfunction autoBirthFee() public view returns (uint256 fee) {\n  return autoBirthFee;\n}\n\nfunction setTotalWizzPandaOf(uint256 _wizzPandaId, uint256 _totalCount) external onlyCLevel onlyValidWizzPanda(_wizzPandaId) {\n  wizzPandaQuota[_wizzPandaId] = _totalCount;\n}\n"
+  },
+  {
+   "sig": "pandaIndexToApproved(uint256)",
+   "sigs": [
+    "pandaIndexToApproved(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function pandaIndexToApproved(uint256 _pandaId)\n  external\n  view\n  returns (address)\n{\n  return sireAllowedToAddress[_pandaId];\n}\n"
+  },
+  {
+   "sig": "createGen0Auction(uint256)",
+   "sigs": [
+    "createGen0Auction(uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction createGen0Auction(uint256 _pandaId) external onlyCFO {\n  require(_owns(msg.sender, _pandaId));\n\n  _transfer(geneScience, _pandaId);\n\n  saleAuction.createAuction(\n    _pandaId,\n    _currentPandaSalePrice(),\n    GEN0_AUCTION_DURATION,\n    msg.sender\n  );\n}\n\nfunction _owns(address claimant, uint256 _pandaId) internal view returns (bool) {\n  address owner = pandaIndexToOwner[_pandaId];\n  return owner == claimant;\n}\n\nfunction _transfer(address _receiver, uint256 _pandaId) internal {\n  ownershipTokenCount[pandaIndexToOwner[_pandaId]]--;\n  pandaIndexToOwner[_pandaId] = _receiver;\n  ownershipTokenCount[_receiver]++;\n}\n\nfunction _currentPandaSalePrice() internal view returns (uint256) {\n  return _startingPrice().mul(3);\n}\n\nfunction _startingPrice() internal view returns (uint256) {\n  return SafeMath.div(GEN0_STARTING_PRICE, 2);\n}\n"
+  },
+  {
+   "sig": "GENSIS_TOTAL_COUNT()",
+   "sigs": [
+    "GENSIS_TOTAL_COUNT()"
+   ],
+   "ok": true,
+   "solidity": "function GENSIS_TOTAL_COUNT() external pure returns (uint256) {\n  return 100;\n}\n"
+  },
+  {
+   "sig": "isReadyToBreed(uint256)",
+   "sigs": [
+    "isReadyToBreed(uint256)"
+   ],
+   "ok": true,
+   "solidity": "library Math {\n\n  function max64(uint64 _a, uint64 _b) internal pure returns (uint64) {\n    return _a >= _b ? _a : _b;\n  }\n\n  function min64(uint64 _a, uint64 _b) internal pure returns (uint64) {\n    return _a < _b ? _a : _b;\n  }\n\n  function max256(uint256 _a, uint256 _b) internal pure returns (uint256) {\n    return _a >= _b ? _a : _b;\n  }\n\n  function min256(uint256 _a, uint256 _b) internal pure returns (uint256) {\n    return _a < _b ? _a : _b;\n  }\n}\n\nfunction isReadyToBreed(uint256 _pandaId)\n  external\n  view\n  returns (bool)\n{\n  require(_pandaId > 0);\n\n  Panda storage panda = pandas[_pandaId];\n\n  return (now >= panda.cooldownEndTime);\n}\n"
+  },
+  {
+   "sig": "init()+saleAuction()+OPEN_PACKAGE_PRICE()",
+   "sigs": [
+    "init()",
+    "saleAuction()",
+    "OPEN_PACKAGE_PRICE()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction init()\n  external\n  onlyCEO\n  onlyNotPaused\n{\n  require(pandas.length == 0);\n\n  Panda memory _pandaTemplate;\n  _pandaTemplate.gene = 0;\n  _pandaTemplate.cooldownEndTime = now;\n  _pandaTemplate.wizzPandaId = 0;\n  _pandaTemplate.pregnantUntilTime = 0;\n  _pandaTemplate.siredByAddress = 0;\n  _pandaTemplate.birthFee = 0;\n  _pandaTemplate.isMale = true;\n  _pandaTemplate.price = 0;\n  _pandaTemplate.duration = 0;\n  _pandaTemplate.starttime = 0;\n\n  pandas.push(_pandaTemplate);\n\n  createGen0Auction(0, 0, 0, 0);\n}\n\nfunction saleAuction() public view returns (SaleAuction) {\n  return saleAuction;\n}\n\nfunction OPEN_PACKAGE_PRICE() public pure returns (uint256) {\n  return OPEN_PACKAGE_PRICE;\n}\n"
+  },
+  {
+   "sig": "bidOnSiringAuction(uint256,uint256)",
+   "sigs": [
+    "bidOnSiringAuction(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction bidOnSiringAuction(uint256 _pandaId, uint256 _siringAuctionId) external payable onlyNotPaused onlyOwnerOf(_pandaId) onlyValidSiringAuction(_siringAuctionId) {\n  Panda storage existingPanda = pandas[_pandaId];\n  uint256 existingPandaPrice = siringAuction.getPendingBid(_siringAuctionId);\n\n  require(msg.value >= existingPandaPrice + pregnantPandas);\n\n  siringAuction.bidOnSiringAuction(_siringAuctionId, msg.value - existingPandaPrice);\n\n  _transfer(pandaIndexToOwner[_pandaId], _pandaId, msg.sender);\n}\n\nfunction onlyValidSiringAuction(uint256 _siringAuctionId) private view returns (bool) {\n  require(_siringAuctionId > 0 && _siringAuctionId < siringAuction.totalSupply());\n}\n"
+  },
+  {
+   "sig": "gen0CreatedCount()+geneScience()",
+   "sigs": [
+    "gen0CreatedCount()",
+    "geneScience()"
+   ],
+   "ok": true,
+   "solidity": "function gen0CreatedCount() external view returns (uint256) {\n  return gen0CreatedCount;\n}\n\nfunction geneScience() external view returns (address) {\n  return geneScience;\n}\n"
+  },
+  {
+   "sig": "giveBirth(uint256,uint256[2],uint256[2])",
+   "sigs": [
+    "giveBirth(uint256,uint256[2],uint256[2])"
+   ],
+   "ok": true,
+   "solidity": "```solidity\nlibrary SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction giveBirth(uint256 _pandaId, uint256[2] _genes, uint256[2] _wizzPandaIds) external onlyNotPaused onlyCEOorCFO onlyOwnerOf(_pandaId) returns (uint256) {\n    Panda storage dad = pandas[_pandaId];\n    require(dad.sireId != 0);\n\n    uint256 babyId = _createPanda(_genes, _wizzPandaIds, dad.momId, dad.sireId, dad.cooldownEndTime);\n    _breedWithSuccess(dad, babyId);\n\n    return babyId;\n}\n\nfunction _createPanda(uint256[2] _genes, uint256[2] _wizzPandaIds, uint256 _momId, uint256 _sireId, uint256 _cooldownEndTime) internal returns (uint256) {\n    uint256 babyId = _totalSupply();\n\n    Panda memory baby = Panda({\n        genes: _genes,\n        momId: _momId,\n        sireId: _sireId,\n        cooldownEndTime: _cooldownEndTime\n    });\n\n    _addPanda(baby);\n    return babyId;\n}\n\nfunction _breedWithSuccess(Panda storage _mom, uint256 _babyId) internal {\n    uint256 babyMomId = _mom.momId;\n    uint256 babySireId = _mom.sireId;\n    uint256 babyCooldownEndTime = now.add(GEN0_COOLDOWNS[babySireId]);\n\n    _clearCooldown(_mom);\n    _clearCooldown(pandas[babySireId]);\n\n    _startCooldown(_mom, babyCooldownEndTime);\n    _startCooldown(pandas[babySireId], babyCooldownEndTime);\n\n    _transfer(_mom.owner, _mom.momId, 0);\n    _transfer(_mom.owner, _mom.sireId, 0);\n\n    _approve(0, _mom.momId);\n    _approve(0, _mom.sireId);\n\n    _setCooldownEndTime(_mom, babyCooldownEndTime);\n    _setCooldownEndTime(pandas[babySireId], babyCooldownEndTime);\n\n    _changeBabyMom(_mom, _babyId);\n    _changeBabyDad(_mom, _babyId);\n\n    _incrementPregnantPandas();\n}\n\nfunction _totalSupply() internal view returns (uint256) {\n    return pandas.length;\n}\n\nfunction _addPanda(Panda _panda) internal {\n    uint256 babyId = _totalSupply();\n    pandas.push(_panda);\n    pandaIndexToOwner[babyId] = _panda.owner;\n    ownershipTokenCount[_panda.owner]++;\n    emit Birth(babyId, _panda.momId, _panda.sireId, _panda.owner);\n}\n\nfunction _clearCooldown(Panda storage _panda) internal {\n    _panda.cooldownEndTime = 0;\n}\n\nfunction _startCooldown(Panda storage _panda, uint256 _endTime) internal {\n    _panda.cooldownEndTime = _endTime;\n}\n\nfunction _transfer(address _from, uint256 _toPandaId, uint256 _amount) internal {\n    address _toAddress = ownerOf(_toPandaId);\n    ownershipTokenCount[_from]--;\n    ownershipTokenCount[_toAddress]++;\n    pandaIndexToOwner[_toPandaId] = _toAddress;\n    emit Transfer(_from, _toAddress, _amount);\n}\n\nfunction _approve(address _approved, uint256 _tokenId) internal {\n  pandaIndexToApproved[_tokenId] = _approved;\n  emit Approval(ownerOf(_tokenId), _approved, _tokenId);\n}\n\nfunction _setCooldownEndTime(Panda storage _panda, uint256 _endTime) internal {\n"
+  },
+  {
+   "sig": "getWizzPandaCountOf(uint256)+breedWithAuto(uint256,uint256)+pregnantPandas()",
+   "sigs": [
+    "getWizzPandaCountOf(uint256)",
+    "breedWithAuto(uint256,uint256)",
+    "pregnantPandas()"
+   ],
+   "ok": true,
+   "solidity": "```solidity\nfunction getWizzPandaCountOf(uint256 _wizzPandaId) external view returns (uint256) {\n  return wizzPandaCount[_wizzPandaId];\n}\n\nfunction breedWithAuto(uint256 _pandaId, uint256 _sireId) external payable {\n\n  require(_pandaId != _sireId);\n\n  require(pandaIndexToOwner[_pandaId] == msg.sender);\n\n  require(pandaIndexToOwner[_sireId] == msg.sender);\n\n  require(canBreedWith(_pandaId, _sireId));\n\n  require(autoBirthFee <= msg.value);\n\n  require(block.number % secondsPerBlock == 0);\n\n  require(tx.origin == msg.sender);\n\n  require(GEN0_COOLDOWNS[pandas[_pandaId].generation] <= block.timestamp - pandas[_pandaId].cooldownEndTime);\n\n  require(GEN0_COOLDOWNS[pandas[_sireId].generation] <= block.timestamp - pandas[_sireId].cooldownEndTime);\n\n  require(pandas[_pandaId].isPregnant == false);\n\n  require(pandas[_sireId].isPregnant == false);\n\n  require(pandas[_pandaId].sireId == 0);\n\n  require(pandas[_sireId].sireId == 0);\n\n  require(pandas[_pandaId].matronId == 0);\n\n  require(pandas[_sireId].matronId == 0);\n\n  require(pandas[_pandaId].gender == Gender.Male);\n\n  require(pandas[_sireId].gender == Gender.Female);\n\n  require(pandas[_pandaId].genes[0] != pandas[_sireId].genes[0]);\n\n  require(pandas[_pandaId].genes[1] != pandas[_sireId].genes[1]);\n\n  require(pandas[_pandaId].genes[2] != pandas[_sireId].genes[2]);\n\n  require(pandas[_pandaId].genes[3] != pandas[_sireId].genes[3]);\n\n  require(pandas[_pandaId].genes[4] != pandas[_sireId].genes[4]);\n\n  require(pandas[_pandaId].genes[5] != pandas[_sireId].genes[5]);\n\n  require(pandas[_pandaId].genes[6] != pandas[_sireId].genes[6]);\n\n  require(pandas[_pandaId].genes[7] != pandas[_sireId].genes[7]);\n\n  require(pandas[_pandaId].genes[8] != pandas[_sireId].genes[8]);\n\n  require(pandas[_pandaId].genes[9] != pandas[_sireId].genes[9]);\n\n  require(pandas[_pandaId].genes[10] != pandas[_sireId].genes[10]);\n\n  require(pandas[_pandaId].genes[11] != pandas[_sireId].genes[11]);\n\n  require(pandas[_pandaId].genes[12] != pandas[_sireId].genes[12]);\n\n  require(pandas[_pandaId].genes[13] != pandas[_sireId].genes[13]);\n\n  require(pandas[_pandaId].genes[14] != pandas[_sireId].genes[14]);\n\n  require(pandas[_pandaId].genes[15] != pandas[_sireId].genes[15]);\n\n  require(pandas[_pandaId].genes[16] != pandas[_sireId].genes[16]);\n\n  require(pandas[_pandaId].genes[17] != pandas[_sireId].genes[17]);\n\n  require(pandas[_pandaId].genes[18] != pandas[_sireId].genes[18]);\n\n  require(pandas[_pandaId].genes[19] != pandas[_sireId].genes[19]);\n\n  require(pandas[_pandaId].genes[20] != pandas[_sireId].genes[20]);\n\n  require(pandas[_pandaId].genes[21] != pandas[_sireId].genes[21]);\n\n  require(pandas[_pandaId].genes[22] != pandas[_sireId].genes[22]);\n\n  require(pandas[_pandaId].genes[23] != pandas[_sireId].genes[23]);\n\n  require(pandas[_pandaId].genes[24] != pandas[_sireId].genes[24]);\n\n  require(pandas[_pandaId].genes[25] != pandas[_sireId].genes[25]);\n\n  require(pandas[_pandaId].genes[26] != pandas[_sireId].genes[26]);\n\n  require(pandas[_pandaId].genes[27] != pandas[_sireId].genes[27]);\n\n  require(pandas[_pandaId].genes[28] != pandas[_sireId].genes[28]);\n\n  require(pandas[_pandaId].genes[29] != pandas[_sireId].genes[29]);\n\n  require(pandas[_pandaId].genes[30] != pandas[_sireId].genes[30]);\n\n  require(pandas[_pandaId].genes[31] != pandas[_sireId].genes[31]);\n\n  require(pandas[_pandaId].genes[32] != pandas[_sireId].genes[32]);\n\n  require(pandas[_pandaId].genes[33] != pandas[_sireId].genes[33]);\n\n  require(pandas[_pandaId].genes[34] != pandas[_sireId].genes[34]);\n\n  require(pandas[_pandaId].genes[35] != pandas[_sireId].genes[35]);\n\n  require(pandas[_pandaId].genes[36] != pandas[_sireId].genes[36]);\n\n  require(pandas[_pandaId].genes[37] != pandas[_sireId].genes[37]);\n\n  require(pandas[_pandaId].genes[38] != pandas[_sireId].genes[38]);\n\n  require(pandas[_pandaId].genes[39] != pandas[_sireId].genes[39]);\n\n  require(pandas[_pandaId].genes[40] != pandas[_sireId].genes[40]);\n\n  require(pandas[_pandaId].genes[41] != pandas[_sireId].genes[41]);\n\n  require(pandas[_pandaId].genes[42] != pandas[_sireId].genes[42]);\n\n  require(pandas[_pandaId].genes[43] != pandas[_sireId].genes[43]);\n\n  require(pandas[_pandaId].genes[44] != pandas[_sireId].genes[44]);\n\n  require(pandas[_pandaId].genes[45] != pandas[_sireId].genes[45]);\n\n  require(pandas[_pandaId].genes[46] != pandas[_sireId].genes[46]);\n\n  require(pandas[_pandaId].genes[47] != pandas[_sireId].genes[47]);\n\n  require(pandas[_pandaId].genes[48] != pandas[_sireId].genes[48]);\n\n  require(pandas[_pandaId].genes[49] != pandas[_sireId].genes[49]);\n\n  require(pandas[_pandaId].genes[50] != pandas[_sireId].genes[50]);\n\n  require(pandas[_pandaId].genes[51] != pandas[_sireId].genes[51]);\n\n  require(pandas[_pandaId].genes[52] != pandas[_sireId].genes[52]);\n\n  require(pandas[_pandaId].genes[53] != pandas[_sireId].genes[53]);\n\n  require(pandas[_pandaId].genes[54] != pandas[_sireId].genes[54]);\n\n  require(pandas[_pandaId].genes[55] != pandas[_sireId].genes[55]);\n\n  require(pandas[_pandaId].genes[56] != pandas[_sireId].genes[56]);\n\n  require(pandas[_pandaId].genes[57] != pandas[_sireId].genes[57]);\n\n  require(pandas[_pandaId].genes[58] != pandas[_sireId].genes[58]);\n\n  require(pandas[_pandaId].genes[59] != pandas[_sireId].genes[59]);\n\n  require(pandas[_pandaId].genes[60] != pandas[_sireId].genes[60]);\n\n  require(pandas[_pandaId].genes[61] != pandas[_sireId].genes[61]);\n\n  require(pandas[_pandaId].genes[62] != pandas[_sireId].genes[62]);\n\n  require(pandas[_pandaId].genes[63] != pandas[_sireId].genes[63]);\n\n  require(pandas[_pandaId].genes[64] != pandas[_sireId].genes[64]);\n\n  require(pandas[_pandaId].genes[65] != pandas[_sireId].genes[65]);\n\n  require(pandas[_pandaId].genes[66] != pandas[_sireId].genes[66]);\n\n  require(pandas[_pandaId].genes[67] != pandas[_sireId].genes[67]);\n\n  require(pandas[_pandaId].genes[68] != pandas[_sireId].genes[68]);\n\n  require(pandas[_pandaId].genes[69] != pandas[_sireId].genes[69]);\n\n  require(pandas[_pandaId].genes[70] != pandas[_sireId].genes[70]);\n\n  require(pandas[_pandaId].genes[71] != pandas[_sireId].genes[71]);\n\n  require(pandas[_pandaId].genes[72] != pandas[_sireId].genes[72]);\n\n  require(pandas[_pandaId].genes[73] != pandas[_sireId].genes[73]);\n\n  require(pandas[_pandaId].genes[74] != pandas[_sireId].genes[74]);\n\n  require(pandas[_pandaId].genes[75] != pandas[_sireId].genes[75]);\n\n  require(pandas[_pandaId].genes[76] != pandas[_sireId].genes[76]);\n\n  require(pandas[_pandaId].genes[77] != pandas[_sireId].genes[77]);\n\n  require(pandas[_pandaId].genes[78] != pandas[_sireId].genes[78]);\n\n  require(pandas[_pandaId].genes[79] != pandas[_sireId].genes[79]);\n\n  require(pandas[_pandaId].genes[80] != pandas[_sireId].genes[80]);\n\n  require(pandas[_pandaId].genes[81] != pandas[_sireId].genes[81]);\n\n  require(pandas[_pandaId].genes[82] != pandas[_sireId].genes[82]);\n\n  require(pandas[_pandaId].genes[83] != pandas[_sireId].genes[83]);\n\n  require(pandas[_pandaId].genes[84] != pandas[_sireId].genes[84]);\n\n  require(pandas[_pandaId].genes[85] != pandas[_sireId].genes[85]);\n\n  require(pandas[_pandaId].genes[86] != pandas[_sireId].genes[86]);\n\n  require(pandas[_pandaId].genes[87] != pandas[_sireId].genes[87]);\n\n  require(pandas[_pandaId].genes[88] != pandas[_sireId].genes[88]);\n\n  require(pandas[_pandaId].genes[89] != pandas[_sireId].genes[89]);\n\n  require(pandas[_pandaId].genes[90] != pandas[_sireId].genes[90]);\n\n  require(pandas[_pandaId].genes[91] != pandas[_sireId].genes[91]);\n\n  require(pandas[_pandaId].genes[92] != pandas[_sireId].genes[92]);\n\n  require(pandas[_pandaId].genes[93] != pandas[_sireId].genes[93]);\n\n  require(pandas[_pandaId].genes[94] != pandas[_sireId].genes[94]);\n\n  require(pandas[_pandaId].genes[95] != pandas[_sireId].genes[95]);\n\n  require(pandas[_pandaId].genes[96] != pandas[_sireId].genes[96]);\n\n  require(pandas[_pandaId].genes[97] != pandas[_sireId].genes[97]);\n\n  require(pandas[_pandaId].genes[98] != pandas[_sireId].genes[98]);\n\n  require(pandas[_pandaId].genes[99] != pandas[_sireId].genes[99]);\n\n  require(pandas[_pandaId].genes[100] != pandas[_sireId].genes[100]);\n\n  require(pandas[_pandaId].genes[101] != pandas[_sireId].genes[101]);\n\n  require(pandas[_pandaId].genes[102] != pandas[_sireId].genes[102]);\n\n  require(pandas[_pandaId].genes[103] != pandas[_sireId].genes[103]);\n\n  require(pandas[_pandaId].genes[104] != pandas[_sireId].genes[104]);\n\n  require\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 71,
+ "seconds": 546.9,
+ "n_calls": 48
+}

@@ -1,0 +1,125 @@
+{
+ "id": "b05_contract_041",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract EtherBet {\n    address public owner;\n    address newOwner;\n    uint public createTime;\n    string public gameState;\n    uint public gameCount;\n    uint public minEth;\n    uint public maxEth;\n    uint public cut;\n    uint public ethQuantity;\n    address public opponent;\n    uint public opponentAmount;\n    ERC20 tokenContract;\n    event OwnershipTransferred(address indexed _from, address indexed _to);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n\n    if (msg.value > 0 && msg.value >= minEth && msg.value <= maxEth) {\n        bet();\n    } else if (msg.value == 0) {\n        checkGame();\n    }\n\n}\n"
+  },
+  {
+   "sig": "bet()",
+   "sigs": [
+    "bet()"
+   ],
+   "ok": true,
+   "solidity": "function bet() payable external {\n\n    if (gameState == \"running\") {\n        require(msg.value >= minEth && msg.value <= maxEth);\n\n        if (msg.value > ethQuantity) {\n            msg.sender.transfer(ethQuantity);\n            ethQuantity = msg.value;\n        } else {\n            ethQuantity += msg.value;\n        }\n\n        if (opponent != address(0)) {\n            opponent.send(opponentAmount);\n            opponentAmount = 0;\n        }\n\n        if (ethQuantity >= maxEth) {\n            finishGame();\n        }\n    } else if (gameState == \"finished\") {\n        require(msg.value >= minEth && msg.value <= maxEth);\n\n        if (msg.value > ethQuantity) {\n            msg.sender.transfer(ethQuantity);\n            ethQuantity = msg.value;\n        } else {\n            ethQuantity += msg.value;\n        }\n\n        if (opponent != address(0)) {\n            opponent.send(opponentAmount);\n            opponentAmount = 0;\n        }\n\n        if (ethQuantity >= maxEth) {\n            finishGame();\n        }\n    } else if (gameState == \"waiting\") {\n        require(msg.value >= minEth && msg.value <= maxEth);\n\n        if (msg.value > ethQuantity) {\n            msg.sender.transfer(ethQuantity);\n            ethQuantity = msg.value;\n        } else {\n            ethQuantity += msg.value;\n        }\n\n        if (opponent != address(0)) {\n            opponent.send(opponentAmount);\n            opponentAmount = 0;\n        }\n\n        if (ethQuantity >= maxEth) {\n            finishGame();\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "random(uint64)",
+   "sigs": [
+    "random(uint64)"
+   ],
+   "ok": true,
+   "solidity": "function random(uint64 seed) view public returns (uint) {\n    return uint(keccak256(blockhash(block.number - 1), seed, now)) % seed;\n}\n"
+  },
+  {
+   "sig": "setTokenAddress(address)",
+   "sigs": [
+    "setTokenAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function setTokenAddress(address _tokenAddress) external onlyOwner {\n    tokenContract = ERC20(_tokenAddress);\n}\n"
+  },
+  {
+   "sig": "withdraw(uint256)",
+   "sigs": [
+    "withdraw(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(uint amount) external onlyOwner {\n    if(opponent != address(0)) {\n        require((this.balance - opponentAmount) >= amount);\n    } else {\n        require(this.balance >= amount);\n    }\n\n    msg.sender.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "setMaxEth(uint256)",
+   "sigs": [
+    "setMaxEth(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setMaxEth(uint _maxEth) public onlyOwner{\n    require(_maxEth >= 1 finney);\n    maxEth = _maxEth;\n}\n"
+  },
+  {
+   "sig": "tokenContract()",
+   "sigs": [
+    "tokenContract()"
+   ],
+   "ok": true,
+   "solidity": "function tokenContract() external constant returns (ERC20) {\n    return tokenContract;\n}\n"
+  },
+  {
+   "sig": "setFinished()",
+   "sigs": [
+    "setFinished()"
+   ],
+   "ok": true,
+   "solidity": "function setFinished() external onlyOwner {\n    gameState = \"finished\";\n}\n"
+  },
+  {
+   "sig": "setCut(uint256)",
+   "sigs": [
+    "setCut(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setCut(uint _cut) public onlyOwner{\n    require(_cut > 0 && _cut <= 20);\n    cut = _cut;\n}\n"
+  },
+  {
+   "sig": "acceptOwnership()",
+   "sigs": [
+    "acceptOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function acceptOwnership() public {\n    require(msg.sender == newOwner);\n    OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "setMinEth(uint256)",
+   "sigs": [
+    "setMinEth(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setMinEth(uint _minEth) public onlyOwner{\n    require(_minEth >= 1 finney);\n    minEth = _minEth;\n}\n"
+  },
+  {
+   "sig": "setRunning()",
+   "sigs": [
+    "setRunning()"
+   ],
+   "ok": true,
+   "solidity": "function setRunning() external onlyOwner {\n    gameState = \"running\";\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address _newOwner) public onlyOwner {\n    newOwner = _newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "gameCount()",
+  "maxEth()",
+  "createTime()",
+  "ethQuantity()",
+  "owner()",
+  "opponent()",
+  "opponentAmount()",
+  "gameState()",
+  "cut()",
+  "minEth()"
+ ],
+ "n_functions": 13,
+ "seconds": 46.4,
+ "n_calls": 14
+}

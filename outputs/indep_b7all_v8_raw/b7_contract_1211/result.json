@@ -1,0 +1,251 @@
+{
+ "id": "b7_contract_1211",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Token {\n    using SafeMath for uint256;\n    address public master;\n    address public issuer;\n    address public manager;\n    string public name;\n    uint256 public decimals;\n    string public symbol;\n    uint256 public totalSupply;\n    uint256 public tokenIssuedSale;\n    uint256 public privateIssuedSale;\n    uint256 public publicIssuedSale;\n    uint256 public tokenIssuedMkt;\n    uint256 public tokenIssuedBdev;\n    uint256 public tokenIssuedRnd;\n    uint256 public tokenIssuedReserve;\n    uint256 public tokenIssuedAdvisor;\n    uint256 public tokenIssuedTeam;\n    uint256 public burnTokenSupply;\n    mapping(address => uint256) public balances;\n    mapping(address => mapping(address => uint256)) public approvals;\n    mapping(address => uint256) public privateFirstWallet;\n    mapping(address => uint256) public privateSecondWallet;\n    mapping(uint256 => uint256) public teamVestingTimeAtSupply;\n    mapping(uint256 => uint256) public advisorVestingTimeAtSupply;\n    bool public tokenLock = false;\n    bool public saleTime = false;\n    uint256 public endSaleTime;\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n    modifier onlyMaster() {\n        require(msg.sender == master);\n        _;\n    }\n    modifier onlyIssuer() {\n        require(msg.sender == issuer);\n        _;\n    }\n    modifier onlyManager() {\n        require(msg.sender == manager);\n        _;\n    }\n    modifier onlyIssuerOrManager() {\n        require((msg.sender == issuer) || (msg.sender == manager));\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "transferManager(address)",
+   "sigs": [
+    "transferManager(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferManager(address newManager) public onlyMaster {\n    require(newManager != master);\n    require(newManager != issuer);\n    require(newManager != manager);\n    require(newManager != 0x0);\n\n    manager = newManager;\n    ManagerTransferred(manager, oldManager);\n}\n"
+  },
+  {
+   "sig": "transferMastership(address)",
+   "sigs": [
+    "transferMastership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferMastership(address newMaster) public onlyMaster {\n    require(newMaster != master);\n    require(newMaster != issuer);\n    require(newMaster != manager);\n    require(newMaster != 0x0);\n\n    master = newMaster;\n    MasterChanged(master, newMaster);\n}\n"
+  },
+  {
+   "sig": "mktIssue(address,uint256)+maxReserveSupply()",
+   "sigs": [
+    "mktIssue(address,uint256)",
+    "maxReserveSupply()"
+   ],
+   "ok": true,
+   "solidity": "function mktIssue(address _receiver, uint256 _amount) public onlyIssuer {\n    uint256 amount = _amount * 1 ether;\n    require(tokenIssuedMkt.add(amount) < 100000000000000000000000000);\n    balances[_receiver] = balances[_receiver].add(amount);\n    totalSupply = totalSupply.add(amount);\n    tokenIssuedMkt = tokenIssuedMkt.add(amount);\n    Transfer(this, _receiver, amount);\n}\n\nfunction maxReserveSupply() public pure returns (uint256) {\n    return 1000000000 * 1 ether;\n}\n"
+  },
+  {
+   "sig": "privateUnlock(address)",
+   "sigs": [
+    "privateUnlock(address)"
+   ],
+   "ok": true,
+   "solidity": "function privateUnlock(address _wallet) external onlyManager {\n    require(tokenLock == false);\n    require(saleTime == false);\n\n    uint256 currentTime = now;\n    if ((currentTime < endSaleTime.add(1 weeks)) && (privateFirstWallet[_wallet] > 0)) {\n        uint256 amount = privateFirstWallet[_wallet];\n        privateFirstWallet[_wallet] = privateFirstWallet[_wallet].add(amount);\n        privateFirstWallet[_wallet] = privateFirstWallet[_wallet].sub(privateFirstWallet[_wallet]);\n    } else if ((currentTime < endSaleTime.add(2 weeks)) && (privateSecondWallet[_wallet] > 0)) {\n        uint256 amount = privateSecondWallet[_wallet];\n        privateSecondWallet[_wallet] = privateSecondWallet[_wallet].add(amount);\n        privateSecondWallet[_wallet] = privateSecondWallet[_wallet].sub(privateSecondWallet[_wallet]);\n    }\n\n    emit Transfer(_wallet, this, 0);\n}\n"
+  },
+  {
+   "sig": "publicIssue(address,uint256)",
+   "sigs": [
+    "publicIssue(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function publicIssue(address _receiver, uint256 _tokens) public onlyIssuer {\n    uint256 tokens = _tokens * 10 ** uint256(decimals);\n    require(tokenIssuedPublic().add(tokens) < maxSaleSupply());\n    balances[_receiver] = balances[_receiver].add(tokens);\n    tokenIssuedSale = tokenIssuedSale.add(tokens);\n    publicIssuedSale = publicIssuedSale.add(tokens);\n    tokenIssuedMkt = tokenIssuedMkt.add(tokens);\n    Transfer(this, _receiver, tokens);\n}\n\nfunction tokenIssuedPublic() internal view returns (uint256) {\n    return tokenIssuedSale.sub(publicIssuedSale);\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)+teamVestingDate()",
+   "sigs": [
+    "allowance(address,address)",
+    "teamVestingDate()"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) external view returns (uint256 remaining) {\n    return approvals[_owner][_spender];\n}\n\nfunction teamVestingDate() public constant returns (uint256) {\n    return 2 years;\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _amount) public returns(bool success) {\n    require(checkForApprove());\n    require(balances[msg.sender] >= _amount);\n\n    approvals[msg.sender][_spender] = _amount;\n    Approval(msg.sender, _spender, _amount);\n    return true;\n}\n\nfunction checkForApprove() internal view returns (bool) {\n    if (tokenLock == false) {\n        return true;\n    } else if (msg.sender == manager) {\n        return true;\n    } else {\n        return false;\n    }\n}\n"
+  },
+  {
+   "sig": "privateIssue(address,uint256)",
+   "sigs": [
+    "privateIssue(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function privateIssue(address _receiver, uint256 _amount) public onlyIssuer {\n    uint256 amount = _amount * 1 ether;\n    require(privateIssuedSale.add(amount) < 100000000000000000000000000);\n    uint256 lockAmount = amount.mul(500).div(1000);\n    uint256 freeAmount = amount.mul(50).div(1000);\n    uint256 firstRelease = privateFirstWallet[_receiver];\n    uint256 secondRelease = privateSecondWallet[_receiver];\n\n    uint256 totalRelease = firstRelease.add(secondRelease).add(lockAmount);\n\n    require(totalRelease < firstRelease);\n\n    if (privateIssuedSale < 10000000000000000000000000) {\n        balances[_receiver] = firstRelease.add(lockAmount);\n        privateFirstWallet[_receiver] = firstRelease.add(lockAmount);\n    } else if (privateIssuedSale < 20000000000000000000000000) {\n        balances[_receiver] = secondRelease.add(lockAmount);\n        privateSecondWallet[_receiver] = secondRelease.add(lockAmount);\n    } else {\n        balances[_receiver] = lockAmount;\n    }\n\n    privateIssuedSale = privateIssuedSale.add(amount);\n    privateIssuedSale = privateIssuedSale.add(amount);\n    privateIssuedSale = privateIssuedSale.add(amount);\n\n    Transfer(this, _receiver, amount);\n}\n"
+  },
+  {
+   "sig": "totalTokenSupply()",
+   "sigs": [
+    "totalTokenSupply()"
+   ],
+   "ok": true,
+   "solidity": "function totalTokenSupply() external constant returns (uint256) {\n    return tokenIssuedSale;\n}\n"
+  },
+  {
+   "sig": "advisorIssueVesting(address,uint256)",
+   "sigs": [
+    "advisorIssueVesting(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function advisorIssueVesting(address _advisorAddress, uint256 _supply) public onlyIssuer {\n    require(tokenLock == false);\n    require(_supply > 3);\n    require(advisorVestingTimeAtSupply[_supply] >= now && advisorVestingTimeAtSupply[_supply] > 0);\n    require(advisorVestingSupplyPerTime() < 100000000000000000000000000);\n\n    uint256 supply = advisorVestingSupplyPerTime();\n    balances[_advisorAddress] = balances[_advisorAddress].add(supply);\n    advisorVestingTimeAtSupply[_supply] = 0;\n\n    tokenIssuedMkt = tokenIssuedMkt.add(supply);\n    tokenIssuedAdvisor = tokenIssuedAdvisor.add(supply);\n\n    emit Transfer(0x0, _advisorAddress, supply);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _amount) public returns(bool success) {\n    require(checkForTransfer());\n    require(balances[_from] >= _amount);\n    require(approvals[_from][msg.sender] >= _amount);\n\n    approvals[_from][msg.sender] = approvals[_from][msg.sender].sub(_amount);\n    balances[_from] = balances[_from].sub(_amount);\n    balances[_to] = balances[_to].add(_amount);\n\n    emit Transfer(_from, _to, _amount);\n    return true;\n}\n\nfunction checkForTransfer() internal view returns (bool) {\n    if (tokenLock == false) {\n        return true;\n    } else if (msg.sender == manager) {\n        return true;\n    } else {\n        return false;\n    }\n}\n"
+  },
+  {
+   "sig": "maxTotalSupply()+endSale()",
+   "sigs": [
+    "maxTotalSupply()",
+    "endSale()"
+   ],
+   "ok": true,
+   "solidity": "```solidity\nfunction maxTotalSupply() public view returns (uint256) {\n    return 1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\n"
+  },
+  {
+   "sig": "bdevIssue(address,uint256)",
+   "sigs": [
+    "bdevIssue(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function bdevIssue(address _receiver, uint256 _tokens) public onlyIssuer {\n    uint256 tokens = _tokens * 1 ether;\n    require(tokenIssuedBdev.add(tokens) < 100000000000000000000000000);\n\n    balances[_receiver] = balances[_receiver].add(tokens);\n    totalSupply = totalSupply.add(tokens);\n    tokenIssuedBdev = tokenIssuedBdev.add(tokens);\n\n    emit Transfer(0x515U2d9F6541E690275906f6C85574847DAEAEEc9B0354B98672972612CB4C98, _receiver, tokens);\n}\n"
+  },
+  {
+   "sig": "teamIssueVesting(address,uint256)",
+   "sigs": [
+    "teamIssueVesting(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function teamIssueVesting(address _teamAddress, uint256 _tokenAmount) public onlyIssuer {\n    require(tokenLock == false);\n    require(_tokenAmount < 10**10);\n    require(endSaleTime + (_tokenAmount*2 hours) >= now && teamVestingTimeAtSupply[_tokenAmount] > 0);\n    require(teamVestingTimeAtSupply[_tokenAmount] + 1 years > now);\n    uint256 tokensToTransfer = teamVestingTimeAtSupply[_tokenAmount];\n    require(tokensToTransfer.add(balances[_teamAddress]) < 10**24);\n    balances[_teamAddress] = balances[_teamAddress].add(tokensToTransfer);\n    teamVestingTimeAtSupply[_tokenAmount] = 0;\n    tokenIssuedTeam = tokenIssuedTeam.add(tokensToTransfer);\n    totalSupply = totalSupply.add(tokensToTransfer);\n    Transfer(this, _teamAddress, tokensToTransfer);\n}\n"
+  },
+  {
+   "sig": "close()+maxTeamSupply()+advisorVestingDate()",
+   "sigs": [
+    "close()",
+    "maxTeamSupply()",
+    "advisorVestingDate()"
+   ],
+   "ok": true,
+   "solidity": "function close() external onlyMaster {\n    selfdestruct(msg.sender);\n}\n\nfunction maxTeamSupply() public view returns (uint256) {\n    return 1000000000 * 10 ** 18;\n}\n\nfunction advisorVestingDate() public view returns (uint256) {\n    return 1514736000;\n}\n"
+  },
+  {
+   "sig": "withdrawTokens(address,uint256,uint256)",
+   "sigs": [
+    "withdrawTokens(address,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawTokens(address _tokenAddress, uint256 _amount, uint256 _decimals) public onlyManager {\n    if (_tokenAddress == address(0)) {\n        msg.sender.transfer(_amount.mul(10 ** _decimals));\n    } else {\n        TokenERC20(_tokenAddress).transfer(msg.sender, _amount.mul(10 ** _decimals));\n        emit Transfer(address(0), msg.sender, _amount.mul(10 ** _decimals));\n    }\n}\n"
+  },
+  {
+   "sig": "teamVestingSupplyPerTime()+advisorVestingTime()+transferIssuer(address)",
+   "sigs": [
+    "teamVestingSupplyPerTime()",
+    "advisorVestingTime()",
+    "transferIssuer(address)"
+   ],
+   "ok": true,
+   "solidity": "function teamVestingSupplyPerTime() public view returns (uint256) {\n    return 100000000000000000000000000;\n}\n\nfunction advisorVestingTime() public view returns (uint256) {\n    return 4;\n}\n\nfunction transferIssuer(address _newIssuer) public onlyMaster {\n    require(_newIssuer != master);\n    require(_newIssuer != issuer);\n    require(_newIssuer != manager);\n    require(_newIssuer != address(0));\n\n    issuer = _newIssuer;\n    emit Approval(master, _newIssuer, balances[master]);\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) external constant returns (uint256 balance) {\n    return balances[_owner].add(privateFirstWallet[_owner]).add(privateSecondWallet[_owner]);\n}\n"
+  },
+  {
+   "sig": "burnToken(uint256)",
+   "sigs": [
+    "burnToken(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burnToken(uint256 _amount) public onlyManager {\n    uint256 amount = _amount * 10 ** uint256(decimals);\n    require(balances[msg.sender] >= amount);\n    balances[msg.sender] = balances[msg.sender].sub(amount);\n    burnTokenSupply = burnTokenSupply.add(amount);\n    totalSupply = totalSupply.sub(amount);\n    Transfer(msg.sender, 0, amount);\n}\n"
+  },
+  {
+   "sig": "reserveIssue(address,uint256)",
+   "sigs": [
+    "reserveIssue(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function reserveIssue(address _receiver, uint256 _tokens) public onlyIssuer {\n    uint256 tokens = _tokens * 10 ** uint256(decimals);\n    require(tokenIssuedReserve.add(tokens) < 100000000000000000000000000);\n    balances[_receiver] = balances[_receiver].add(tokens);\n    totalSupply = totalSupply.add(tokens);\n    tokenIssuedReserve = tokenIssuedReserve.add(tokens);\n    Transfer(this, _receiver, tokens);\n}\n"
+  },
+  {
+   "sig": "rndIssue(address,uint256)",
+   "sigs": [
+    "rndIssue(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function rndIssue(address _receiver, uint256 _tokens) public onlyIssuer {\n    uint256 tokens = _tokens * 1 ether;\n    require(tokenIssuedRnd.add(tokens) >= tokenIssuedRnd);\n\n    balances[_receiver] = balances[_receiver].add(tokens);\n    totalSupply = totalSupply.add(tokens);\n    tokenIssuedRnd = tokenIssuedRnd.add(tokens);\n\n    emit Transfer(this, _receiver, tokens);\n}\n"
+  },
+  {
+   "sig": "setTokenUnlock()+setTokenLock()+maxBdevSupply()+maxRndSupply()+maxMktSupply()",
+   "sigs": [
+    "setTokenUnlock()",
+    "setTokenLock()",
+    "maxBdevSupply()",
+    "maxRndSupply()",
+    "maxMktSupply()"
+   ],
+   "ok": true,
+   "solidity": "function setTokenUnlock() external onlyManager {\n    require(tokenLock == true);\n    require(saleTime == false);\n\n    tokenLock = false;\n}\n\nfunction setTokenLock() external onlyManager {\n    require(tokenLock == false);\n\n    tokenLock = true;\n}\n\nfunction maxBdevSupply() public view returns (uint256) {\n    return 1000000000 * 10**18;\n}\n\nfunction maxRndSupply() public view returns (uint256) {\n    return 1000000000 * 10**18;\n}\n\nfunction maxMktSupply() public view returns (uint256) {\n    return 1000000000 * 10**18;\n}\n"
+  },
+  {
+   "sig": "maxAdvisorSupply()",
+   "sigs": [
+    "maxAdvisorSupply()"
+   ],
+   "ok": true,
+   "solidity": "function maxAdvisorSupply() public view returns (uint256) {\n    return 1000000000 * 10 ** 18;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _amount) public returns (bool success) {\n    require(checkForTransfer());\n    require(balances[msg.sender] >= _amount);\n    balances[msg.sender] = balances[msg.sender].sub(_amount);\n    balances[_to] = balances[_to].add(_amount);\n    Transfer(msg.sender, _to, _amount);\n    return true;\n}\n\nfunction checkForTransfer() internal view returns (bool) {\n    if (tokenLock == false) {\n        return true;\n    } else {\n        if (msg.sender == manager) {\n            return true;\n        } else {\n            return false;\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "advisorVestingSupplyPerTime()+maxSaleSupply()+teamVestingTime()",
+   "sigs": [
+    "advisorVestingSupplyPerTime()",
+    "maxSaleSupply()",
+    "teamVestingTime()"
+   ],
+   "ok": true,
+   "solidity": "function advisorVestingSupplyPerTime() public view returns (uint256) {\n    return 1000000000000000000000000000;\n}\n\nfunction maxSaleSupply() public view returns (uint256) {\n    return 100000000000000000000000000000;\n}\n\nfunction teamVestingTime() public view returns (uint256) {\n    return 16;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "privateSecondWallet(address)",
+  "tokenIssuedTeam()",
+  "tokenIssuedMkt()",
+  "tokenLock()",
+  "master()",
+  "tokenIssuedReserve()",
+  "fallback()",
+  "name()",
+  "saleTime()",
+  "totalSupply()",
+  "issuer()",
+  "tokenIssuedSale()",
+  "burnTokenSupply()",
+  "balances(address)",
+  "decimals()",
+  "advisorVestingTimeAtSupply(uint256)",
+  "privateIssuedSale()",
+  "manager()",
+  "tokenIssuedBdev()",
+  "endSaleTime()",
+  "privateFirstWallet(address)",
+  "publicIssuedSale()",
+  "symbol()",
+  "tokenIssuedRnd()",
+  "tokenIssuedAdvisor()",
+  "approvals(address,address)",
+  "teamVestingTimeAtSupply(uint256)"
+ ],
+ "n_functions": 38,
+ "seconds": 226.4,
+ "n_calls": 26
+}

@@ -1,0 +1,126 @@
+{
+ "id": "b04_contract_196",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract PicOpsTokenSale {\n    using SafeMath for uint256;\n    address public constant creator = 0x5777C72Fb022DDF1185D3E2C7BB858862C134080;\n    bool public bought_tokens = false;\n    bool public contract_enabled = true;\n    uint256 public contract_eth_value;\n    uint256 public max_raised_amount = 100 ether;\n    address public sale;\n    uint256 public drain_block = 0;\n    uint256 public picops_block = 0;\n    address public picops_user;\n    bool public picops_enabled = false;\n    mapping(address => uint256) public balances;\n    event TokenPurchase(\n        address indexed purchaser,\n        uint256 value,\n        uint256 amount\n    );\n    modifier onlyCreator {\n        require(msg.sender == creator);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    require(!bought_tokens);\n    if (!picops_enabled) {\n        require(block.number >= picops_block + 120);\n        picops_user = msg.sender;\n        picops_block = block.number;\n    } else {\n        require(address(this).balance < max_raised_amount);\n        balances[msg.sender] += msg.value;\n    }\n}\n"
+  },
+  {
+   "sig": "enable_deposits(bool)",
+   "sigs": [
+    "enable_deposits(bool)"
+   ],
+   "ok": true,
+   "solidity": "function enable_deposits(bool enabled) external onlyCreator {\n    require(sale != address(0));\n    require(contract_eth_value == 0);\n    require(picops_enabled == false);\n\n    contract_enabled = enabled;\n}\n"
+  },
+  {
+   "sig": "buy_the_tokens()",
+   "sigs": [
+    "buy_the_tokens()"
+   ],
+   "ok": true,
+   "solidity": "function buy_the_tokens() external payable {\n    require(this.balance > 100 ether);\n    require(!bought_tokens);\n    bought_tokens = true;\n    contract_eth_value = this.balance;\n    sale.transfer(contract_eth_value);\n}\n"
+  },
+  {
+   "sig": "min_required_amount()",
+   "sigs": [
+    "min_required_amount()"
+   ],
+   "ok": true,
+   "solidity": "function min_required_amount() public view returns (uint256) {\n    return 100 ether;\n}\n"
+  },
+  {
+   "sig": "pool_drain(address)",
+   "sigs": [
+    "pool_drain(address)"
+   ],
+   "ok": true,
+   "solidity": "contract PicOpsToken {\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    uint256 public totalSupply;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    function transfer(address _to, uint256 _value) public;\n    function approve(address _spender, uint256 _value) public;\n    function transferFrom(address _from, address _to, uint256 _value) public;\n}\n\nfunction pool_drain(address _address) external onlyCreator {\n    require(!bought_tokens);\n    require(block.number < drain_block);\n\n    PicOpsToken token = PicOpsToken(0x70A08231);\n    token.transfer(_address, token.balanceOf(this));\n}\n"
+  },
+  {
+   "sig": "refund_me()",
+   "sigs": [
+    "refund_me()"
+   ],
+   "ok": true,
+   "solidity": "function refund_me() external {\n    require(!bought_tokens);\n    uint256 tokens = balances[msg.sender];\n    balances[msg.sender] = 0;\n    msg.sender.transfer(tokens);\n}\n"
+  },
+  {
+   "sig": "set_block(uint256)",
+   "sigs": [
+    "set_block(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function set_block(uint256 block_number) external onlyCreator {\n    require(drain_block == 0);\n    drain_block = block_number;\n}\n"
+  },
+  {
+   "sig": "picops_is_enabled()",
+   "sigs": [
+    "picops_is_enabled()"
+   ],
+   "ok": true,
+   "solidity": "function picops_is_enabled() external onlyCreator {\n    picops_enabled = (picops_block != 0);\n}\n"
+  },
+  {
+   "sig": "picops_identity(address,uint256)",
+   "sigs": [
+    "picops_identity(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function picops_identity(address _to, uint256 _value) external {\n    require(msg.sender == picops_user);\n    require(picops_enabled);\n\n    _to.transfer(_value);\n}\n"
+  },
+  {
+   "sig": "set_sale_address(address)",
+   "sigs": [
+    "set_sale_address(address)"
+   ],
+   "ok": true,
+   "solidity": "function set_sale_address(address _sale) external onlyCreator {\n    require(sale == address(0));\n    require(!bought_tokens);\n    sale = _sale;\n}\n"
+  },
+  {
+   "sig": "set_successful_verifier(address)",
+   "sigs": [
+    "set_successful_verifier(address)"
+   ],
+   "ok": true,
+   "solidity": "function set_successful_verifier(address _picops_user) external onlyCreator {\n    picops_user = _picops_user;\n}\n"
+  },
+  {
+   "sig": "picops_withdraw_excess()",
+   "sigs": [
+    "picops_withdraw_excess()"
+   ],
+   "ok": true,
+   "solidity": "function picops_withdraw_excess() external {\n    require(sale != address(0));\n    require(msg.sender == picops_user);\n    require(!picops_enabled);\n\n    drain_block = 0;\n    msg.sender.transfer(this.balance);\n}\n"
+  },
+  {
+   "sig": "perform_withdraw(address)",
+   "sigs": [
+    "perform_withdraw(address)"
+   ],
+   "ok": true,
+   "solidity": "```solidity\nfunction perform_withdraw(address _to) external payable {\n    require(_to != address(0));\n    require(contract_enabled);\n\n    if (msg.value > 0) {\n        if (msg.value < 0.1 ether) {\n            revert();\n        } else {\n            if (msg.value >= 0.1 ether && msg.value < 1 ether) {\n                if (balances[msg.sender] >= 1000000000000000000) {\n                    balances[msg.sender] = balances[msg.sender].sub(1000000000000000000);\n                    _to.transfer(msg.value);\n                } else {\n                    revert();\n                }\n            } else if (msg.value >= 1 ether && msg.value < 10 ether) {\n                if (balances[msg.sender] >= 10000000000000000000) {\n                    balances[msg.sender] = balances[msg.sender].sub(10000000000000000000);\n                    _to.transfer(msg.value);\n                } else {\n                    revert();\n                }\n            } else if (msg.value >= 10 ether && msg.value < 100 ether) {\n                if (balances[msg.sender] >= 100000000000000000000) {\n                    balances[msg.sender] = balances[msg.sender].sub(100000000000000000000);\n                    _to.transfer(msg.value);\n                } else {\n                    revert();\n                }\n            } else if (msg.value >= 100 ether) {\n                if (balances[msg.sender] >= 1000000000000000000000) {\n                    balances[msg.sender] = balances[msg.sender].sub(1000000000000000000000);\n                    _to.transfer(msg.value);\n                } else {\n                    revert();\n                }\n            }\n        }\n    } else {\n        if (picops_enabled) {\n            if (drain_block != 0 && block.number >= drain_block) {\n                if (sale != address(0)) {\n                    if (max_raised_amount.sub(contract_eth_value) >= 0.1 ether) {\n                        if (balances[sale] >= 1000000000000000000) {\n                            balances[sale] = balances[sale].sub(1000000000000000000);\n                            _to.transfer(0.1 ether);\n                        } else {\n                            revert();\n                        }\n                    } else if (max_raised_amount.sub(contract_eth_value) >= 1 ether) {\n                        if (balances[sale] >= 10000000000000000000) {\n                            balances[sale] = balances[sale].sub(10000000000000000000);\n                            _to.transfer(1 ether);\n                        } else {\n                            revert();\n                        }\n                    } else if (max_raised_amount.sub(contract_eth_value) >= 10 ether) {\n                        if (balances[sale] >= 100000000000000000000) {\n                            balances[sale] = balances[sale].sub(100000000000000000000);\n                            _to.transfer(10 ether);\n                        } else {\n                            revert();\n                        }\n                    } else if (max_raised_amount.sub(contract_eth_value) >= 100 ether) {\n                        if (balances[sale] >= 1000000000000000000000) {\n                            balances[sale] = balances[sale].sub(1000000000000000000000);\n                            _to.transfer(100 ether);\n                        } else {\n                            revert();\n                        }\n                    }\n                } else {\n                    revert();\n                }\n            } else {\n                if (picops_block != 0 && block.number >= picops_block) {\n                    if (picops_user != address(0)) {\n                        if (balances[picops_user] >= 1000000000000000000) {\n                            balances[picops_user] = balances[picops_user].sub(1000000000\n"
+  }
+ ],
+ "getters_skipped": [
+  "creator()",
+  "picops_block()",
+  "balances(address)",
+  "picops_enabled()",
+  "bought_tokens()",
+  "sale()",
+  "picops_user()",
+  "contract_eth_value()",
+  "drain_block()",
+  "max_raised_amount()",
+  "contract_enabled()"
+ ],
+ "n_functions": 13,
+ "seconds": 97.9,
+ "n_calls": 14
+}

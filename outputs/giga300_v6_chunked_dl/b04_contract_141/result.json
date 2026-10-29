@@ -1,0 +1,28 @@
+{
+ "id": "b04_contract_141",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract DepositContract {\n    using SafeMath for uint256;\n    mapping (address => uint256) public balances;\n    mapping (address => uint256) public time;\n    uint256 constant public getPercent = 1;\n    uint256 constant public getDepositMultiplier = 1;\n    uint256 constant internal percentDay = 1 hours;\n    uint256 constant internal percentRate = 1;\n    uint256 constant internal depositLimit = 1 ether;\n    uint256 constant internal minimumTime = 1 days;\n    uint256 public authorizationPayment = 0;\n    uint256 public allDeposits = 0;\n    uint256 public allBeneficiaries = 0;\n    uint256 public allPercents = 0;\n    uint256 public lastPayment = now;\n    event OnInvest(\n        address indexed investor,\n        uint256 value,\n        uint256 timestamp\n    );\n    event OnWithdraw(\n        address indexed investor,\n        uint256 value,\n        uint256 timestamp\n    );\n    modifier isIssetUser() {\n        require(balances[msg.sender] != 0, \"The user does not exist\");\n        _;\n    }\n    modifier isExistUser() {\n        require(balances[msg.sender] == 0, \"The user already exists\");\n        _;\n    }\n    modifier isProfitable() {\n        require(msg.value >= depositLimit, \"The amount must be greater than or equal to the minimum deposit limit\");\n        _;\n    }\n    modifier isTime() {\n        require(now >= time[msg.sender].add(minimumTime), \"Too fast payout request\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    require((balances[msg.sender] += msg.value) >= balances[msg.sender], \"The amount exceeds the balance\");\n\n    if (msg.value > 0) {\n        if (balances[msg.sender] == 0) {\n            emit OnInvest(msg.sender, msg.value, now);\n            allDeposits++;\n        } else {\n            withdraw();\n        }\n        balances[msg.sender] = balances[msg.sender].add(msg.value);\n        time[msg.sender] = now;\n        allPercents += msg.value;\n        emit OnInvest(msg.sender, msg.value, now);\n    } else {\n        withdraw();\n    }\n}\n\nfunction withdraw() private {\n    require(balances[msg.sender] > 0, \"Deposit not found\");\n    require(time[msg.sender] < now, \"Too fast payout request. The time of payment has not yet come.\");\n    uint256 profit = getUserPayout();\n    time[msg.sender] = now;\n    msg.sender.transfer(profit);\n    allBeneficiaries += profit;\n    lastPayment = now;\n    emit OnWithdraw(msg.sender, profit, now);\n}\n\nfunction getUserPayout() private view returns (uint256) {\n    uint256 percent = getUserPercent();\n    uint256 different = now.sub(time[msg.sender]);\n    return ((percent.mul(different)).div(percentDay));\n}\n\nfunction getUserPercent() private view returns (uint256) {\n    return (getPercent.add(getPercent.mul(balances[msg.sender]).div(10000)));\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "getPercent()",
+  "getDepositMultiplier()",
+  "allDeposits()",
+  "time(address)",
+  "lastPayment()",
+  "authorizationPayment()",
+  "allBeneficiaries()",
+  "allPercents()",
+  "balances(address)"
+ ],
+ "n_functions": 1,
+ "seconds": 33.9,
+ "n_calls": 2
+}

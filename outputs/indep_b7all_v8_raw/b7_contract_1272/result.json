@@ -1,0 +1,49 @@
+{
+ "id": "b7_contract_1272",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract Token {\n    string public standard = 'Token 0.1';\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    uint256 public totalSupply;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    address public getOwner;\n    bool public isLocked = true;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n    modifier onlyOwner(){\n        require(isOwner[msg.sender]);\n        _;\n    }\n    modifier notLocked(){\n        require(!isLocked);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)+transferFrom(address,address,uint256)+isOwner(address)",
+   "sigs": [
+    "approve(address,uint256)",
+    "transferFrom(address,address,uint256)",
+    "isOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value)\n    returns (bool success) {\n    return super.approve(_spender, _value);\n}\n\nfunction transferFrom(address _from, address _to, uint256 _value) notLocked returns (bool success){\n    return super.transferFrom(_from, _to, _value);\n}\n\nfunction isOwner(address _addr) constant returns(bool){\n    return (_addr == getOwner);\n}\n"
+  },
+  {
+   "sig": "issue(address,uint256)+retreiveTokens(address)",
+   "sigs": [
+    "issue(address,uint256)",
+    "retreiveTokens(address)"
+   ],
+   "ok": true,
+   "solidity": "contract tokenRecipient { function receiveApproval(address _from, uint256 _value, address _token, bytes _extraData); }\n\nfunction issue(address _to, uint256 _value) onlyOwner returns (bool success){\n    if(msg.data.length != 4 + 2*32) throw;\n    if(balanceOf[_to] + _value < balanceOf[_to]) throw;\n    balanceOf[_to] += _value;\n    totalSupply += _value;\n    Transfer(0, this, _value);\n    Transfer(this, _to, _value);\n    return true;\n}\n\nfunction retreiveTokens(address _tokenAddr) onlyOwner{\n    tokenRecipient token = tokenRecipient(_tokenAddr);\n    uint256 amount = token.balanceOf(address(this));\n    if(amount > 0){\n        token.transfer(getOwner, amount);\n    }\n}\n"
+  },
+  {
+   "sig": "unlock()+transfer(address,uint256)+transferOwnership(address)",
+   "sigs": [
+    "unlock()",
+    "transfer(address,uint256)",
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function unlock() onlyOwner returns(bool success){\n    isLocked = false;\n    return !isLocked;\n}\n\nfunction transfer(address _to, uint256 _value) notLocked returns (bool success) {\n    return super.transfer(_to, _value);\n}\n\nfunction transferOwnership(address newOwner) onlyOwner{\n    getOwner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "totalSupply()",
+  "decimals()",
+  "standard()",
+  "balanceOf(address)",
+  "getOwner()",
+  "symbol()",
+  "isLocked()",
+  "allowance(address,address)",
+  "name()"
+ ],
+ "n_functions": 8,
+ "seconds": 22.2,
+ "n_calls": 4
+}

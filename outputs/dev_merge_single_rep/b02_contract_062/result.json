@@ -1,0 +1,88 @@
+{
+ "id": "b02_contract_062",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract Swap {\n    address public owner;\n    string constant public VERSION = \"0.3.1\";\n    Status public status = Status.ACTIVE;\n    mapping (address => bool) oracles;\n    AssetType public ASSET_TYPE;\n    enum Status { ACTIVE, CLOSED }\n    enum AssetType { ERC20, ETH }\n    event LogCreate(\n        address indexed _buyer,\n        address indexed _seller,\n        address indexed _oracle,\n        bytes _assetData,\n        bytes32 _secretHash,\n        uint8 _v,\n        bytes32 _r,\n        bytes32 _s\n    );\n    event LogClaim(\n        address indexed _buyer,\n        address indexed _seller,\n        address indexed _oracle,\n        bytes _assetData,\n        bytes32 _secret\n    );\n    event LogRelease(\n        address indexed _buyer,\n        address indexed _seller,\n        address indexed _oracle,\n        bytes _assetData\n    );\n    event LogReturnFunds(\n        address indexed _buyer,\n        address indexed _seller,\n        address indexed _oracle,\n        bytes _assetData\n    );\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier onlyOracle() {\n        require(oracles[msg.sender]);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "create(address,bytes,bytes32,uint8,bytes32,bytes32)",
+   "sigs": [
+    "create(address,bytes,bytes32,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction create(\n    address _buyer,\n    bytes _assetData,\n    bytes32 _secretHash,\n    uint8 _v,\n    bytes32 _r,\n    bytes32 _s\n) public payable onlyOracle returns (bool success) {\n    require(status == Status.ACTIVE);\n    require(oracles[msg.sender]);\n\n    bytes32 secret = keccak256(_buyer, msg.sender, this, _assetData, _secretHash);\n\n    address assetContract = getAddressFromBytes(_assetData);\n    require(assetContract != address(0));\n\n    require(ASSET_TYPE == AssetType.ETH || SafeMath.sub(this.balance, msg.value) == 0);\n\n    uint32 swapId = getNextSwapId(assetContract);\n    swaps[swapId] = true;\n\n    LogCreate(\n        _buyer,\n        msg.sender,\n        assetContract,\n        _assetData,\n        _secretHash,\n        _v,\n        _r,\n        _s\n    );\n\n    return true;\n}\n\nfunction getAddressFromBytes(bytes _data) internal pure returns (address addr) {\n    assembly {\n        let ptr := mload(0x40)\n        calldatacopy(ptr, add(_data, 0x20), 32)\n        addr := mload(ptr)\n    }\n}\n\nfunction getNextSwapId(address _assetContract) internal returns (uint32 id) {\n    require(swaps[id] == false);\n    while (swaps[id]) {\n        id++;\n    }\n    return id;\n}\n"
+  },
+  {
+   "sig": "setStatus(uint8)",
+   "sigs": [
+    "setStatus(uint8)"
+   ],
+   "ok": true,
+   "solidity": "function setStatus(Status _status) onlyOwner {\n    LogSetStatus(status, _status);\n    status = _status;\n}\n\nfunction LogSetStatus(Status oldStatus, Status newStatus);\n"
+  },
+  {
+   "sig": "revokeOracle(address)",
+   "sigs": [
+    "revokeOracle(address)"
+   ],
+   "ok": true,
+   "solidity": "function revokeOracle(address _oldOracle) external onlyOwner {\n    delete oracles[_oldOracle];\n}\n"
+  },
+  {
+   "sig": "setBuyer(address,address,address,bytes,bytes32)",
+   "sigs": [
+    "setBuyer(address,address,address,bytes,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function setBuyer(\n    address _buyer,\n    address _seller,\n    address _oracle,\n    bytes _assetData,\n    bytes32 _secretHash\n)\n    public\n{\n    require(status >= Status.ACTIVE, \"invalid current status\");\n    require(_buyer != msg.sender, \"only the seller can call this\");\n\n    bytes32 secretHash = sha3(_buyer, _seller, _oracle, _assetData, _secretHash);\n\n    validateLock(secretHash, _buyer);\n    validateSecret(secretHash, _seller);\n\n    delete swapStatuses[secretHash];\n    swapStatuses[secretHash] = true;\n\n    LogCreate(_buyer, _seller, _oracle, _assetData, _secretHash, 27, \"\", \"\");\n}\n\nfunction validateLock(bytes32 _secretHash, address _buyer) private {\n    require(swapStatuses[_secretHash] == false, \"swap already claimed or invalid\");\n}\n\nfunction validateSecret(bytes32 _secretHash, address _seller) private {\n    require(swapStatuses[_secretHash] == true, \"swap already exists\");\n}\n"
+  },
+  {
+   "sig": "getSwapStatus(address,address,address,bytes,bytes32)",
+   "sigs": [
+    "getSwapStatus(address,address,address,bytes,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function getSwapStatus(\n    address _buyer,\n    address _seller,\n    address _oracle,\n    bytes _assetData,\n    bytes32 _secretHash\n)\n    returns (uint32)\n{\n    return swapStatus(_buyer, _seller, _oracle, _assetData, _secretHash);\n}\n\nfunction swapStatus(\n    address _buyer,\n    address _seller,\n    address _oracle,\n    bytes _assetData,\n    bytes32 _secretHash\n)\n    private\n    returns (uint32)\n{\n    return hashToUint32(keccak256(this, _buyer, _seller, _oracle, _assetData, _secretHash));\n}\n\nfunction hashToUint32(bytes32 _hash)\n    pure\n    internal\n    returns (uint32)\n{\n    return uint32(uint256(_hash));\n}\n"
+  },
+  {
+   "sig": "release(address,address,address,bytes,bytes32)",
+   "sigs": [
+    "release(address,address,address,bytes,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function release(\n    address _buyer,\n    address _seller,\n    address _oracle,\n    bytes _assetData,\n    bytes32 _secretHash\n)\n    public\n{\n    require(status != Status.CLOSED);\n    require((msg.sender == _buyer || msg.sender == _oracle || oracles[msg.sender]));\n    address buyer;\n    address seller;\n    address oracle;\n    bytes memory assetData;\n    bytes32 secretHash;\n    (buyer, seller, oracle, assetData, secretHash) = getSwapStatus(_buyer, _seller, _oracle, _assetData, _secretHash);\n\n    if (!validate(buyer, seller)) {\n        throw;\n    }\n\n    if (msg.sender == _buyer) {\n        LogRelease(buyer, seller, oracle, assetData);\n    } else {\n        LogRelease(buyer, seller, oracle, assetData);\n    }\n}\n\nfunction validate(address _buyer, address _seller) private returns(bool) {\n    require(bytes32(assetBalance(_seller)) > 0, \"failed to send asset to receiver\");\n    return true;\n}\n\nfunction getSwapStatus(\n    address _buyer,\n    address _seller,\n    address _oracle,\n    bytes _assetData,\n    bytes32 _secretHash\n)\n    private\n    returns(address, address, address, bytes, bytes32)\n{\n\n    return (\n        _buyer,\n        _seller,\n        _oracle,\n        _assetData,\n        _secretHash\n    );\n}\n\nfunction assetBalance(address _owner) private returns(uint) {\n    return ERC20Lib.assetBalance(ASSET_TYPE, _owner);\n}\n"
+  },
+  {
+   "sig": "returnFunds(address,address,address,bytes,bytes32)",
+   "sigs": [
+    "returnFunds(address,address,address,bytes,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function returnFunds(\n    address _buyer,\n    address _seller,\n    address _oracle,\n    bytes _assetData,\n    bytes32 _secretHash\n)\n    public\n{\n    require(status >= Status.ACTIVE && status <= Status.CLOSED);\n\n    require(\n        msg.sender == _buyer ||\n        msg.sender == _seller ||\n        oracles[msg.sender]\n    );\n\n    address swapContract = getAddress(_buyer, _seller, _oracle, _assetData, _secretHash);\n\n    checkSwapStatus(swapContract);\n\n    if (msg.sender == _buyer) {\n        LogReturnFunds(_buyer, _seller, _oracle, _assetData);\n    } else {\n        LogReturnFunds(_buyer, _seller, _oracle, _assetData);\n    }\n\n    delete swaps[swapContract];\n\n    sendFunds(_buyer, assetBalance(swapContract));\n}\n\nfunction getAddress(\n    address _buyer,\n    address _seller,\n    address _oracle,\n    bytes _assetData,\n    bytes32 _secretHash\n)\n    pure\n    internal\n    returns (address)\n{\n    return address(sha3(\n        _buyer,\n        _seller,\n        _oracle,\n        keccak256(_assetData),\n        _secretHash\n    ));\n}\n\nfunction checkSwapStatus(address _swapContract)\n    internal\n{\n\n    require(swaps[_swapContract].status > Swap.Status.INITIALIZE &&\n            swaps[_swapContract].status < Swap.Status.RELEASED &&\n            swaps[_swapContract].status != Swap.Status.CLAIMED);\n\n    require(now > swaps[_swapContract].expirationTime);\n}\n\nfunction sendFunds(address _to, uint256 _amount)\n    internal\n    returns (bool)\n{\n    return _to.send(balanceOf(_to, _amount));\n}\n\nfunction assetBalance(address _swapContract)\n    view\n    internal\n    returns (uint256)\n{\n    return balanceOf(_swapContract, assetAmount(_swapContract));\n}\n\nfunction balanceOf(address _owner, uint256 _balance)\n    view\n    internal\n    returns (uint256)\n{\n    return _balance;\n}\n\nfunction assetAmount(address _swapContract)\n    view\n    internal\n    returns (uint256)\n{\n    return assetBalance(_swapContract);\n}\n"
+  },
+  {
+   "sig": "approveOracle(address)",
+   "sigs": [
+    "approveOracle(address)"
+   ],
+   "ok": true,
+   "solidity": "function approveOracle(address _oracle) external onlyOwner {\n    oracles[_oracle] = true;\n}\n"
+  },
+  {
+   "sig": "claim(address,address,address,bytes,bytes32,uint8,bytes32,bytes32)",
+   "sigs": [
+    "claim(address,address,address,bytes,bytes32,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "library ECRecovery {\n\n    function recover(bytes32 hash, bytes sig) constant returns (address) {\n        bytes32 r;\n        bytes32 s;\n        uint8 v;\n\n        if (sig.length != 65) {\n            return (address(0));\n        }\n\n        assembly {\n            r := mload(add(sig, 32))\n            s := mload(add(sig, 64))\n            v := byte(0, mload(add(sig, 96)))\n        }\n\n        if (v < 27) {\n            v += 27;\n        }\n\n        if (v != 27 && v != 28) {\n            return (address(0));\n        } else {\n\n            bytes memory prefix = \"\\x19Ethereum Signed Message:\\n32\";\n            hash = sha3(prefix, hash);\n            return ecrecover(hash, v, r, s);\n        }\n    }\n\n}\n\nfunction claim(\n    address _buyer,\n    address _seller,\n    address _oracle,\n    bytes _assetData,\n    bytes32 _secretHash,\n    uint8 _v,\n    bytes32 _r,\n    bytes32 _s\n) public {\n    require(status >= Status.ACTIVE, \"invalid current status\");\n    require(msg.sender == _oracle || oracles[msg.sender], \"only the oracle can call this\");\n\n    bytes32 secretHash = keccak256(_assetData);\n\n    bytes32 swapSecretHash = keccak256(this, _buyer, _seller, secretHash, _secretHash);\n    uint32 swapExpiryTime = now + 7 days;\n\n    address signer = ECRecovery.recover(swapSecretHash, msg.vrs());\n\n    require(signer == _oracle, \"invalid recovery signature\");\n\n    bytes32 buyerSecretHash = keccak256(_buyer, _assetData);\n    bytes32 sellerSecretHash = keccak256(_seller, _assetData);\n\n    if (oracles[swapExpiryTime] == 0) {\n        oracles[swapExpiryTime] = 1;\n        LogClaim(_buyer, _seller, _oracle, _assetData, _secretHash);\n    } else {\n        checkSwapStatus(swapExpiryTime, buyerSecretHash, sellerSecretHash);\n        delete oracles[swapExpiryTime];\n    }\n}\n\nfunction checkSwapStatus(\n    uint32 _expiryTime,\n    bytes32 _buyerSecretHash,\n    bytes32 _sellerSecretHash\n) private {\n    require(oracles[_expiryTime] == 0, \"swap already claimed or invalid\");\n\n    oracles[_expiryTime] = 1;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "status()",
+  "ASSET_TYPE()",
+  "owner()",
+  "fallback()",
+  "VERSION()"
+ ],
+ "n_functions": 9,
+ "seconds": 112.0,
+ "n_calls": 10
+}

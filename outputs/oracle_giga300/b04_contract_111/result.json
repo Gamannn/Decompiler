@@ -1,0 +1,179 @@
+{
+ "id": "b04_contract_111",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a * b;\n        assert(a == 0 || c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract RaceToken is CommonToken {\n\n    function RaceToken() CommonToken(\n        0x229B9Ef80D25A7e7648b17e2c598805d042f9e56,\n        0xcd7cF1D613D5974876AfBfd612ED6AFd94093ce7,\n        0x2821e1486D604566842FF27F626aF133FddD5f89,\n        'Coin Race',\n        'RACE',\n        100 * 1e6,\n        70 * 1e6\n    ) public {}\n}\n\ncontract CommonToken is StandardToken, MultiOwnable {\n\n    string public name;\n    string public symbol;\n    uint256 public totalSupply;\n    uint8 public decimals = 18;\n    string public version = 'v0.1';\n\n    address public seller;\n\n    uint256 public saleLimit;\n    uint256 public tokensSold;\n    uint256 public totalSales;\n\n    bool public locked = true;\n\n    event SellEvent(address indexed _seller, address indexed _buyer, uint256 _value);\n    event ChangeSellerEvent(address indexed _oldSeller, address indexed _newSeller);\n    event Burn(address indexed _burner, uint256 _value);\n    event Unlock();\n\n    function CommonToken(\n        address _owner1,\n        address _owner2,\n        address _seller,\n        string _name,\n        string _symbol,\n        uint256 _totalSupplyNoDecimals,\n        uint256 _saleLimitNoDecimals\n    ) MultiOwnable(_owner1, _owner2) public {\n\n        require(_seller != address(0));\n        require(_totalSupplyNoDecimals > 0);\n        require(_saleLimitNoDecimals > 0);\n\n        seller = _seller;\n        name = _name;\n        symbol = _symbol;\n        totalSupply = _totalSupplyNoDecimals * 1e18;\n        saleLimit = _saleLimitNoDecimals * 1e18;\n        balances[seller] = totalSupply;\n\n        Transfer(0x0, seller, totalSupply);\n    }\n\n    modifier ifUnlocked(address _from, address _to) {\n        require(!locked || isOwner(_from) || isOwner(_to));\n        _;\n    }\n\n    function unlock() onlySuperOwner public {\n        require(locked);\n        locked = false;\n        Unlock();\n    }\n\n    function changeSeller(address newSeller) onlySuperOwner public returns (bool) {\n        require(newSeller != address(0));\n        require(seller != newSeller);\n\n        address oldSeller = seller;\n        uint256 unsoldTokens = balances[oldSeller];\n        balances[oldSeller] = 0;\n        balances[newSeller] = balances[newSeller].add(unsoldTokens);\n        Transfer(oldSeller, newSeller, unsoldTokens);\n\n        seller = newSeller;\n        ChangeSellerEvent(oldSeller, newSeller);\n\n        return true;\n    }\n\n    function sellNoDecimals(address _to, uint256 _value) public returns (bool) {\n        return sell(_to, _value * 1e18);\n    }\n\n    function sell(address _to, uint256 _value) onlyOwner public returns (bool) {\n\n        require(tokensSold.add(_value) <= saleLimit);\n\n        require(_to != address(0));\n        require(_value > 0);\n        require(_value <= balances[seller]);\n\n        balances[seller] = balances[seller].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        Transfer(seller, _to, _value);\n\n        totalSales++;\n        tokensSold = tokensSold.add(_value);\n        SellEvent(seller, _to, _value);\n\n        return true;\n    }\n\n    function transfer(address _to, uint256 _value) ifUnlocked(msg.sender, _to) public returns (bool) {\n        return super.transfer(_to, _value);\n    }\n\n    function transferFrom(address _from, address _to, uint256 _value) ifUnlocked(_from, _to) public returns (bool) {\n        return super.transferFrom(_from, _to, _value);\n    }\n\n    function burn(uint256 _value) public returns (bool) {\n        require(_value > 0);\n        require(_value <= balances[msg.sender]);\n\n        balances[msg.sender] = balances[msg.sender].sub(_value) ;\n        totalSupply = totalSupply.sub(_value);\n        Transfer(msg.sender, 0x0, _value);\n        Burn(msg.sender, _value);\n\n        return true;\n    }\n}\n\ncontract StandardToken is ERC20 {\n\n    using SafeMath for uint;\n\n    mapping(address => uint256) balances;\n\n    mapping(address => mapping(address => uint256)) allowed;\n\n    function balanceOf(address _owner) public view returns (uint256 balance) {\n        return balances[_owner];\n    }\n\n    function transfer(address _to, uint256 _value) public returns (bool) {\n        require(_to != address(0));\n        require(_value > 0);\n        require(_value <= balances[msg.sender]);\n\n        balances[msg.sender] = balances[msg.sender].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        Transfer(msg.sender, _to, _value);\n        return true;\n    }\n\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n        require(_to != address(0));\n        require(_value > 0);\n        require(_value <= balances[_from]);\n        require(_value <= allowed[_from][msg.sender]);\n\n        balances[_to] = balances[_to].add(_value);\n        balances[_from] = balances[_from].sub(_value);\n        allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n        Transfer(_from, _to, _value);\n        return true;\n    }\n\n    function approve(address _spender, uint256 _value) public returns (bool) {\n        allowed[msg.sender][_spender] = _value;\n        Approval(msg.sender, _spender, _value);\n        return true;\n    }\n\n    function allowance(address _owner, address _spender) public view returns (uint256 remaining) {\n        return allowed[_owner][_spender];\n    }\n}\n\ncontract ERC20 {\n\n    uint256 public totalSupply;\n\n    function balanceOf(address _owner) public view returns (uint256 balance);\n\n    function transfer(address _to, uint256 _value) public returns (bool success);\n\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool success);\n\n    function approve(address _spender, uint256 _value) public returns (bool success);\n\n    function allowance(address _owner, address _spender) public view returns (uint256 remaining);\n\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n}\n\ncontract Tokensale {\n    using SafeMath for uint;\n    address public owner1;\n    address public pendingOwner1;\n    address public owner2;\n    address public pendingOwner2;\n    mapping (address => bool) public ownerMap;\n    address[] public ownerHistory;\n    bool public paused;\n    uint public balance1;\n    uint public balance2;\n    RaceToken public token;\n    uint public minPaymentWei = 0.001 ether;\n    uint public tokensPerWei = 15000;\n    uint public maxCapTokens = 6 * 1e6 ether;\n    uint public totalTokensSold;\n    uint public totalWeiReceived;\n    mapping (address => bool) public isBuyer;\n    event OwnerAddedEvent(address indexed _newOwner);\n    event OwnerRemovedEvent(address indexed _oldOwner);\n    event ChangeTokenEvent(address indexed _oldAddress, address indexed _newAddress);\n    event ChangeMaxCapTokensEvent(uint _oldMaxCap, uint _newMaxCap);\n    event ChangeTokenPriceEvent(uint _oldPrice, uint _newPrice);\n    event ReceiveEthEvent(address indexed _buyer, uint256 _amountWei);\n    modifier onlySuperOwner1() {\n        require(msg.sender == owner1);\n        _;\n    }\n    modifier onlySuperOwner2() {\n        require(msg.sender == owner2);\n        _;\n    }\n    modifier onlySuperOwner() {\n        require(isSuperOwner(msg.sender));\n        _;\n    }\n    modifier onlyOwner() {\n        require(isOwner(msg.sender));\n        _;\n    }\n    modifier ifNotPaused {\n        require(!paused);\n        _;\n    }\n    modifier ifPaused {\n        require(paused);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function() public payable {\n    sellTokensForEth(msg.sender, msg.value);\n}\n"
+  },
+  {
+   "sig": "resume()",
+   "sigs": [
+    "resume()"
+   ],
+   "ok": true,
+   "solidity": "function resume() external onlySuperOwner ifPaused {\n    paused = false;\n}\n"
+  },
+  {
+   "sig": "isSuperOwner(address)",
+   "sigs": [
+    "isSuperOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function isSuperOwner(address _addr) public view returns (bool) {\n    return _addr == owner1 || _addr == owner2;\n}\n"
+  },
+  {
+   "sig": "setToken(address)",
+   "sigs": [
+    "setToken(address)"
+   ],
+   "ok": true,
+   "solidity": "function setToken(address _token) onlySuperOwner public {\n    require(_token != address(0));\n    require(_token != address(token));\n\n    ChangeTokenEvent(token, _token);\n    token = RaceToken(_token);\n}\n"
+  },
+  {
+   "sig": "removeOwner(address)",
+   "sigs": [
+    "removeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function removeOwner(address owner) onlySuperOwner public {\n    require(ownerMap[owner]);\n    ownerMap[owner] = false;\n    OwnerRemovedEvent(owner);\n}\n"
+  },
+  {
+   "sig": "isOwner(address)",
+   "sigs": [
+    "isOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function isOwner(address owner) public view returns (bool) {\n    return isSuperOwner(owner) || ownerMap[owner];\n}\n"
+  },
+  {
+   "sig": "ownerHistoryCount()",
+   "sigs": [
+    "ownerHistoryCount()"
+   ],
+   "ok": true,
+   "solidity": "function ownerHistoryCount() public view returns (uint) {\n    return ownerHistory.length;\n}\n"
+  },
+  {
+   "sig": "claimOwnership1()",
+   "sigs": [
+    "claimOwnership1()"
+   ],
+   "ok": true,
+   "solidity": "function claimOwnership1() public {\n    require(msg.sender == pendingOwner1);\n    owner1 = pendingOwner1;\n    pendingOwner1 = address(0);\n}\n"
+  },
+  {
+   "sig": "withdraw2(address)",
+   "sigs": [
+    "withdraw2(address)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw2(address _to) onlySuperOwner2 public {\n    if (balance2 > 0) _to.transfer(balance2);\n}\n"
+  },
+  {
+   "sig": "weiToTokens(uint256)",
+   "sigs": [
+    "weiToTokens(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function weiToTokens(uint _amountWei) public view returns (uint) {\n    return _amountWei.mul(tokensPerWei);\n}\n"
+  },
+  {
+   "sig": "setTokenPrice(uint256)",
+   "sigs": [
+    "setTokenPrice(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setTokenPrice(uint _tokenPrice) onlySuperOwner public {\n    require(_tokenPrice > 0);\n    ChangeTokenPriceEvent(tokensPerWei, _tokenPrice);\n    tokensPerWei = _tokenPrice;\n}\n"
+  },
+  {
+   "sig": "addOwner(address)",
+   "sigs": [
+    "addOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function addOwner(address owner) onlySuperOwner public {\n    require(owner != address(0));\n    require(!ownerMap[owner]);\n    ownerMap[owner] = true;\n    ownerHistory.push(owner);\n    OwnerAddedEvent(owner);\n}\n"
+  },
+  {
+   "sig": "setMaxCapTokens(uint256)",
+   "sigs": [
+    "setMaxCapTokens(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setMaxCapTokens(uint _maxCap) onlySuperOwner public {\n    require(_maxCap > 0);\n    ChangeMaxCapTokensEvent(maxCapTokens, _maxCap);\n    maxCapTokens = _maxCap;\n}\n"
+  },
+  {
+   "sig": "pause()",
+   "sigs": [
+    "pause()"
+   ],
+   "ok": true,
+   "solidity": "function pause() external onlySuperOwner {\n    paused = true;\n}\n"
+  },
+  {
+   "sig": "claimOwnership2()",
+   "sigs": [
+    "claimOwnership2()"
+   ],
+   "ok": true,
+   "solidity": "function claimOwnership2() public {\n    require(msg.sender == pendingOwner2);\n    owner2 = pendingOwner2;\n    pendingOwner2 = address(0);\n}\n"
+  },
+  {
+   "sig": "transferOwnership2(address)",
+   "sigs": [
+    "transferOwnership2(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership2(address _newOwner2) onlySuperOwner2 public {\n    pendingOwner2 = _newOwner2;\n}\n"
+  },
+  {
+   "sig": "transferOwnership1(address)",
+   "sigs": [
+    "transferOwnership1(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership1(address _newOwner1) onlySuperOwner1 public {\n    pendingOwner1 = _newOwner1;\n}\n"
+  },
+  {
+   "sig": "withdraw1(address)",
+   "sigs": [
+    "withdraw1(address)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw1(address _to) onlySuperOwner1 public {\n    if (balance1 > 0) _to.transfer(balance1);\n}\n"
+  },
+  {
+   "sig": "sellTokensForEth(address,uint256)",
+   "sigs": [
+    "sellTokensForEth(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function sellTokensForEth(\n    address _buyer,\n    uint256 _amountWei\n) ifNotPaused public payable {\n\n    require(_amountWei >= minPaymentWei);\n\n    uint tokensE18 = weiToTokens(_amountWei);\n    require(totalTokensSold.add(tokensE18) <= maxCapTokens);\n\n    require(token.sell(_buyer, tokensE18));\n\n    totalTokensSold = totalTokensSold.add(tokensE18);\n    totalWeiReceived = totalWeiReceived.add(_amountWei);\n    isBuyer[_buyer] = true;\n    ReceiveEthEvent(_buyer, _amountWei);\n\n    uint half = _amountWei / 2;\n    balance1 = balance1.add(half);\n    balance2 = balance2.add(_amountWei - half);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "tokensPerWei()",
+  "isBuyer(address)",
+  "balance2()",
+  "ownerHistory(uint256)",
+  "owner2()",
+  "paused()",
+  "totalTokensSold()",
+  "owner1()",
+  "minPaymentWei()",
+  "ownerMap(address)",
+  "totalWeiReceived()",
+  "pendingOwner2()",
+  "pendingOwner1()",
+  "maxCapTokens()",
+  "balance1()",
+  "token()"
+ ],
+ "n_functions": 19,
+ "seconds": 0.0,
+ "n_calls": 19
+}

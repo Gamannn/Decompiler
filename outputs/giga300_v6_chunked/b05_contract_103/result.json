@@ -1,0 +1,53 @@
+{
+ "id": "b05_contract_103",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract Token {\n\n    function transferFrom(address from, address to, uint tokens) public returns (bool success);\n    function balanceOf(address _owner) public constant returns (uint256 balance);\n\n}\n\ncontract EtherToToken {\n    uint256 public priceInWei;\n    address public creator;\n    Token tokenContract;\n    ExchangeState public exchangeState;\n    uint256 public multiplier;\n    enum ExchangeState { STOPPED, RUNNING }\n    event LogTokenPurchase(address indexed purchaser, uint256 value, uint256 amount);\n    modifier onlyCreator {\n        require(msg.sender == creator);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "drainEther()+startExchange()+tokenExchanged()+safeDiv(uint256,uint256)",
+   "sigs": [
+    "drainEther()",
+    "startExchange()",
+    "tokenExchanged()",
+    "safeDiv(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function drainEther() public onlyCreator returns(bool) {\n    require(exchangeState != ExchangeState.RUNNING);\n    if(creator.send(this.balance)) {\n        LogDrainEtherEvent(this.balance);\n        return true;\n    } else {\n        return false;\n    }\n}\n\nfunction LogDrainEtherEvent(uint256 amount) private {\n    LogTokenPurchase(creator, amount, 0);\n}\n"
+  },
+  {
+   "sig": "setTokenPriceInWei(uint256)+safeMul(uint256,uint256)+stopExchange()",
+   "sigs": [
+    "setTokenPriceInWei(uint256)",
+    "safeMul(uint256,uint256)",
+    "stopExchange()"
+   ],
+   "ok": true,
+   "solidity": "function setTokenPriceInWei(uint256 newPriceInWei) public onlyCreator returns(bool success) {\n    require(exchangeState == ExchangeState.RUNNING);\n    priceInWei = newPriceInWei;\n    return true;\n}\n"
+  },
+  {
+   "sig": "drainTokens()+removeContract()",
+   "sigs": [
+    "drainTokens()",
+    "removeContract()"
+   ],
+   "ok": true,
+   "solidity": "function drainTokens() public onlyCreator returns(bool success) {\n    require(exchangeState == ExchangeState.STOPPED);\n    bool result = tokenContract.transfer(creator, tokenContract.balanceOf(this));\n    if(result) {\n        LogTokenPurchase(creator, this.balance, tokenContract.balanceOf(this));\n        return true;\n    } else {\n        return false;\n    }\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {\n    require(exchangeState == ExchangeState.RUNNING);\n    uint256 weiAmount = msg.value;\n    uint256 tokensBought = safeMul(weiAmount, priceInWei);\n    tokensBought = safeDiv(tokensBought, multiplier);\n    uint256 tokenBalance = tokenContract.balanceOf(this);\n    if (tokensBought <= tokenBalance) {\n        tokenContract.transfer(msg.sender, tokensBought);\n        LogTokenPurchase(msg.sender, weiAmount, tokensBought);\n    } else {\n        LogTokenPurchase(msg.sender, weiAmount, tokensBought);\n        revert();\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "creator()",
+  "exchangeState()",
+  "multiplier()",
+  "priceInWei()"
+ ],
+ "n_functions": 10,
+ "seconds": 25.2,
+ "n_calls": 5
+}

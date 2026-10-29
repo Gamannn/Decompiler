@@ -1,0 +1,58 @@
+{
+ "id": "b05_contract_142",
+ "skeleton": "pragma solidity ^0.4.25;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract URAmarket {\n    using SafeMath for uint256;\n    string public constant name = \"URA market coin\";\n    string public constant symbol = \"URA\";\n    uint256 public totalSupply = 0;\n    mapping(address => uint256) public tokensOwner;\n    uint256 public dividendes = 0;\n    mapping(address => uint256) public dividendesOf;\n    address public constant limiter = 0xD02Ab486CedC0000;\n    uint256 public constant tokenPrice = 0.001 ether;\n    uint256 public constant day = 604800;\n    uint256 public constant dividendsCosts = 10;\n    uint256 public constant forReferralCosts = 2;\n    uint256 public constant forWithdrawCosts = 3;\n    uint256 public constant advertisingCosts = 5;\n    bool public reinvest = false;\n    event Transfer(\n        address indexed from,\n        address indexed to,\n        uint256 value\n    );\n    event Withdraw(\n        address indexed owner,\n        uint256 amount\n    );\n    event Reinvest(\n        address indexed owner,\n        uint256 amount\n    );\n    event Buy(\n        address indexed owner,\n        uint256 amount\n    );\n    modifier isHuman() {\n          address _addr = msg.sender;\n          uint256 _codeLength;\n\n          assembly {_codeLength := extcodesize(_addr)}\n          require(_codeLength == 0, \"sorry humans only\");\n          _;\n      }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "```solidity\nfunction () external payable isHuman{\n    buy(msg.data, msg.value);\n}\n\nfunction buy(bytes memory , uint256 _amount) internal{\n\n    uint256 amount = _amount;\n    if(amount > 1 finney){\n        amount = _amount.sub(1 finney);\n    }\n\n    uint256 fee = getForContract();\n    uint256 nbToken = 0;\n    uint256 refund = 0;\n    uint256 nbTokenToBuy = 0;\n    uint256 nbTokenToTransfer = 0;\n    uint256 nbTokenToReinvest = 0;\n    address ref = address(0);\n\n    if(tokensOwner[msg.sender] == 0 && tokensOwner[limiter] != 0){\n\n        nbTokenToTransfer = getTokensByAmount(tokenPrice.mul(100));\n        nbTokenToTransfer = nbTokenToTransfer.div(100);\n        nbTokenToTransfer = nbTokenToTransfer.add(getTokensByAmount(advertisingCosts.mul(100)));\n        nbTokenToTransfer = nbTokenToTransfer.div(100);\n        nbTokenToReinvest = getTokensByAmount(tokenPrice.mul(10));\n\n        nbTokenToReinvest = nbTokenToReinvest.div(10);\n\n        nbTokenToBuy = getTokensByAmount(amount);\n\n        nbToken = nbTokenToBuy.add(nbTokenToTransfer).add(nbTokenToReinvest);\n\n        transferTokens(limiter, nbTokenToTransfer);\n\n        reinvestTokens(limiter, nbTokenToReinvest);\n\n        ref = limiter;\n    }else{\n\n        nbTokenToBuy = getTokensByAmount(amount);\n\n        nbToken = nbTokenToBuy;\n    }\n\n    nbToken = nbToken.add(fee);\n\n    checkMaxNumberOfTokens(nbToken);\n\n    uint256 price = getTokenPrice();\n\n    uint256 cost = nbToken.mul(price);\n\n    uint256 has = balanceOf(msg.sender);\n\n    uint256 multiple = cost.mul(100);\n\n    multiple = multiple.div(dividendesCosts);\n\n    uint256 mine = multiple.mul(has);\n\n    mine = mine.div(totalSupply);\n\n    uint256 source = cost.sub(mine);\n\n    dividendes = dividendes.add(mine);\n\n    if(ref != address(0)){\n\n        uint256 forReferral = source.mul(forReferralCosts);\n\n        forReferral = forReferral.div(100);\n\n        source = source.sub(forReferral);\n\n        dividendesOf[ref] = dividendesOf[ref].add(forReferral);\n    }\n\n    tokensOwner[msg.sender] = tokensOwner[msg.sender].add(nbToken);\n\n    totalSupply = totalSupply.add(nbToken);\n\n    dividendes = dividendes.add(source);\n\n    emit Buy(msg.sender, nbToken);\n\n    emit Transfer(address(0), msg.sender, nbToken);\n\n    emit Transfer(address(0), msg.sender, source);\n}\n\nfunction getForContract() internal view returns(uint256){\n\n    uint256 res = 0;\n\n    if(totalSupply == 0 || getNumberOfTokens() == 0){\n\n        res = tokenPrice.mul(1000);\n    }else{\n\n        res = tokenPrice.mul(4);\n\n        res = res.div(3);\n    }\n\n    return res;\n}\n\nfunction checkMaxNumberOfTokens(uint256 _nbToken) internal view{\n\n    uint256 max = getMaxNumberOfTokens();\n\n    require(_nbToken < max, \"you can not buy 0 tokens\");\n}\n\nfunction getMaxNumberOfTokens() internal view returns(uint256){\n\n    uint256 res = 0;\n\n    uint256 nbToken = getTokensByAmount(tokenPrice.mul(100));\n\n    nbToken = nbToken.div(100);\n\n    res = nbToken.mul(1000000000000000000);\n\n    res = res.sub(balanceOf(address(0)));\n\n    return res;\n}\n\nfunction getTokensByAmount(uint256 _amount) internal pure returns(uint256){\n\n    return _amount.mul(1000000000000000000).div(tokenPrice);\n}\n\nfunction getTokenPrice() internal view returns(uint256){\n\n    uint256 res = 0;\n\n    uint256 nbToken = getTokensByAmount(tokenPrice.mul(100));\n\n    nbToken = nbToken.div(100);\n\n    res = tokenPrice.mul(1000000000000000000).mul(100);\n\n    res = res.div((totalSupply.add(nbToken)).mul(nbToken));\n\n    return res;\n}\n\nfunction transferTokens(address _to, uint256 _nbToken) internal{\n\n    uint\n"
+  },
+  {
+   "sig": "withdraw(uint256)",
+   "sigs": [
+    "withdraw(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(uint256 _amount) public isHuman returns(bool){\n    uint256 amount = balanceOf(msg.sender);\n\n    require(amount > 0, \"the contract can not hold tokens\");\n\n    uint256 tokens = tokensOwner[msg.sender];\n\n    require(_amount > 0, \"can not pass 0 value\");\n    require(tokens < _amount, \"you do not have enough tokens\");\n\n    uint256 contractValue = contracBalance();\n    uint256 nbTokensToBurn = _amount.div(tokenPrice).mul(100);\n    uint256 dividendsForHolders = getDividends(nbTokensToBurn);\n    uint256 dividendsForContract = dividendsForHolders.mul(3).div(100);\n    uint256 dividendsLeft = dividendsForHolders.sub(dividendsForContract);\n\n    totalSupply = totalSupply.sub(nbTokensToBurn);\n    if (tokens > 0){\n\n        dividendesOf[msg.sender] = 0;\n        tokensOwner[msg.sender] = 0;\n    }\n\n    if (dividendsLeft > contractValue){\n\n        dividendsLeft = contractValue;\n    }\n\n    msg.sender.transfer(dividendsLeft);\n\n    emit Withdraw(msg.sender, dividendsLeft);\n    emit Reinvest(msg.sender, dividendsForContract);\n    return true;\n}\n\nfunction getDividends(uint256 _nbToken) internal view returns(uint256){\n    if(totalSupply == 0 || _nbToken == 0){\n        return 1000000000000000000;\n    }\n\n    uint256 _ether = _nbToken.mul(tokenPrice);\n    uint256 _dividends = (_ether.mul(dividendsCosts)).div(100);\n\n    return _dividends;\n}\n"
+  },
+  {
+   "sig": "withdrawDividendes()",
+   "sigs": [
+    "withdrawDividendes()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawDividendes()\npublic\nisHuman\nreturns(bool)\n{\n    uint256 amount = balanceOf(msg.sender);\n\n    require(amount > 0, \"the contract can not hold tokens\");\n\n    require(dividensesOf[msg.sender] > 0, \"dividenses amount > 0\");\n\n    uint256 amountWeOwe = calculateDividendsAmount(amount);\n\n    require(amountWeOwe > 0, \"amount we owe > 0\");\n\n    dividendesOf[msg.sender] = block.number;\n\n    dividendes = dividendes.sub(amountWeOwe);\n\n    msg.sender.transfer(amountWeOwe);\n\n    emit Withdraw(msg.sender, amountWeOwe);\n\n    return true;\n}\n\nfunction balanceOf(address who) view public returns (uint256) {\n    return tokensOwner[who];\n}\n\nfunction calculateDividendsAmount(uint256 _amount) internal view returns(uint256){\n    if (_amount == 0){\n        return 0;\n    }else{\n\n        uint256 dividends = (_amount.mul(tokenPrice)).mul(dividendes).div(totalSupply).sub(_amount.mul(advertisingCosts).div(100));\n\n        return dividends;\n    }\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)+contracBalance()",
+   "sigs": [
+    "balanceOf(address)",
+    "contracBalance()"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public view returns (uint256){\n    return tokensOwner[_owner];\n}\n\nfunction contracBalance() public view returns(uint256){\n    return address(this).balance;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "tokensOwner()",
+  "dividendsCosts()",
+  "dividendes()",
+  "limiter()",
+  "day()",
+  "tokenPrice()",
+  "symbol()",
+  "forReferralCosts()",
+  "forWithdrawCosts()",
+  "advertisingCosts()",
+  "dividendesOf(address)",
+  "reinvest()"
+ ],
+ "n_functions": 5,
+ "seconds": 92.0,
+ "n_calls": 5
+}

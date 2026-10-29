@@ -1,0 +1,30 @@
+{
+ "id": "b05_contract_171",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract JackPot {\n    uint256 constant private JACKPOT_RATIO = 10;\n    uint256 constant private MIN_JACKPOT_AMOUNT = 0.1 ether;\n    uint256 constant private MAX_JACKPOT_AMOUNT = 10 ether;\n    uint256 constant private JACKPOT_INTERVAL_IN_SECONDS = 1 hours;\n    address[] private amountOfRegisters;\n    uint256 private lastRegisterTime;\n    uint256 public currentJackpotInWei;\n    address public ourLastWinner;\n    address public ourLastJackpotWinner;\n    mapping(address => bool) private winners;\n    event WinnerDeclared(address winnerAddress, uint256 jackpotAmount);\n    modifier isNotRegisteredYet() {\n        require(winners[msg.sender] == false, \"This address has been registered before.\");\n        _;\n    }\n    modifier isTimeToDeclareWinner() {\n        if (now >= lastRegisterTime + JACKPOT_INTERVAL_IN_SECONDS) {\n            declareWinner();\n        }\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "amountOfRegisters()",
+   "sigs": [
+    "amountOfRegisters()"
+   ],
+   "ok": true,
+   "solidity": "function amountOfRegisters() external view returns(uint256) {\n    return amountOfRegisters.length;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable external isTimeToDeclareWinner isNotRegisteredYet {\n    emit WinnerDeclared(msg.sender, msg.value);\n\n    if (msg.value >= JACKPOT_RATIO * 1 ether) {\n        winners[msg.sender] = true;\n        amountOfRegisters.push(msg.sender);\n        currentJackpotInWei += 1;\n        lastRegisterTime = now + amountOfRegisters.length;\n        uint256 randomIndex = uint256(keccak256(amountOfRegisters, lastRegisterTime)) % amountOfRegisters.length;\n        ourLastJackpotWinner = amountOfRegisters[randomIndex];\n        if (ourLastJackpotWinner != address(0x0)) {\n            ourLastWinner = ourLastJackpotWinner;\n            ourLastJackpotWinner.transfer(currentJackpotInWei);\n            currentJackpotInWei = 0;\n            emit JackPot(\"JackPot is hit!\");\n        } else {\n            ourLastWinner.transfer(currentJackpotInWei);\n            currentJackpotInWei = 0;\n            emit WeHaveAWinner(\"We have a Winner!\");\n        }\n    } else {\n        msg.sender.transfer(msg.value);\n        emit Failed(\"Failed: already joined! Send back received ether...\");\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "ourLastJackpotWinner()",
+  "currentJackpotInWei()",
+  "ourLastWinner()"
+ ],
+ "n_functions": 2,
+ "seconds": 25.7,
+ "n_calls": 3
+}

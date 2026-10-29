@@ -1,0 +1,213 @@
+{
+ "id": "b7_contract_1079",
+ "skeleton": "```solidity\npragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC20BasicInterface {\n    function totalSupply() public view returns (uint256);\n    function balanceOf(address who) public view returns (uint256);\n    function transfer(address to, uint256 value) public returns (bool);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract BurnableToken is StandardTokenInterface {\n    using SafeMath for uint256;\n\n    string public constant NAME = \"Burnable Token\";\n    string public constant SYMBOL = \"BURN\";\n    uint8 public constant DECIMALS = 8;\n    uint256 public constant INITIAL_SUPPLY = 10000 * (10 ** uint256(DECIMALS));\n\n    mapping (address => bool) public minted;\n\n    modifier canMint() {\n        require(!minted[msg.sender]);\n        _;\n    }\n\n    constructor() public {\n        totalSupply_ = INITIAL_SUPPLY;\n        balances[msg.sender] = INITIAL_SUPPLY;\n        minted[msg.sender] = true;\n        emit Transfer(address(0), msg.sender, INITIAL_SUPPLY);\n    }\n\n    function burn(uint256 _value) public {\n        require(_value > 0);\n\n        address burner = msg.sender;\n        totalSupply_ = totalSupply_.sub(_value);\n        balances[burner] = balances[burner].sub(_value);\n        emit Transfer(burner, address(0), _value);\n    }\n}\n\ncontract StandardTokenInterface is ERC20BasicInterface, OwnableInterface, PausableInterface {\n    using SafeMath for uint256;\n    using Roles for Roles.Role;\n\n    mapping (address => uint256) balances;\n    mapping (address => mapping (address => uint256)) internal allowed;\n    uint256 public totalSupply_;\n    Roles.Role private controllers;\n\n    event Approval(\n        address indexed owner,\n        address indexed spender,\n        uint256 value\n    );\n    event Mint(address indexed to, uint256 amount);\n    event MintFinished();\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    event Pause();\n    event Unpause();\n\n    modifier onlyControllers() {\n        require(isController(msg.sender));\n        _;\n    }\n\n    modifier canMint() {\n        require(!paused());\n        _;\n    }\n\n    modifier hasMintPermission() {\n        require(msg.sender == owner() || isController(msg.sender));\n        _;\n    }\n\n    modifier canPause() {\n        require(msg.sender == owner() || isController(msg.sender));\n        _;\n    }\n\n    modifier canUnpause() {\n        require(msg.sender == owner() || isController(msg.sender));\n        _;\n    }\n\n    function totalSupply() public view returns (uint256) {\n        return totalSupply_;\n    }\n\n    function balanceOf(address _owner) public view returns (uint256) {\n        return balances[_owner];\n    }\n\n    function transfer(address _to, uint256 _value) public whenNotPaused returns (bool) {\n        return super.transfer(_to, _value);\n    }\n\n    function transferFrom(address _from, address _to, uint256 _value) public whenNotPaused returns (bool) {\n        return super.transferFrom(_from, _to, _value);\n    }\n\n    function approve(address _spender, uint256 _value) public whenNotPaused returns (bool) {\n        return super.approve(_spender, _value);\n    }\n\n    function increaseApproval(\n        address _spender,\n        uint256 _addedValue\n    )\n    public\n    whenNotPaused\n    returns (bool success)\n    {\n        return super.increaseApproval(_spender, _addedValue);\n    }\n\n    function decreaseApproval(\n        address _spender,\n        uint256 _subtractedValue\n    )\n    public\n    whenNotPaused\n    returns (bool success)\n    {\n        return super.decreaseApproval(_spender, _subtractedValue);\n    }\n\n    function mint(address _to, uint256 _amount) hasMintPermission canMint public returns (bool) {\n        totalSupply_ = totalSupply_.add(_amount);\n        balances[_to] = balances[_to].add(_amount);\n        emit Mint(_to, _amount);\n        emit Transfer(address(0), _to, _amount);\n        return true;\n    }\n\n    function finishMinting() onlyOwner canMint public returns (bool) {\n        emit MintFinished();\n        return true;\n    }\n\n    function pause() onlyOwner canPause public returns (bool) {\n        return super.pause();\n    }\n\n    function unpause() onlyOwner canUnpause public returns (bool) {\n        return super.unpause();\n    }\n\n    function addController(address _controller) onlyOwner public {\n        controllers.add(_controller);\n    }\n\n    function removeController(address _controller) onlyOwner public {\n        controllers.remove(_controller);\n    }\n\n    function isController(address _addr) view public returns (bool) {\n        return controllers.has(_addr);\n    }\n}\n\ncontract OwnableInterface {\n    address public owner;\n    address public newOwner;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier onlyNewOwner() {\n        require(msg.sender == newOwner);\n        _;\n    }\n    function changeOwner(address _newOwner) onlyOwner public {\n        newOwner = _newOwner;\n    }\n    function acceptOwnership() onlyNewOwner public {\n        emit OwnershipTransferred(owner, newOwner);\n        owner = newOwner;\n        newOwner = address(0);\n    }\n}\n\ncontract PausableInterface {\n    bool public paused;\n    event Pause();\n    event Unpause();\n    modifier whenNotPaused() {\n        require(!paused);\n        _;\n    }\n    modifier whenPaused() {\n        require(paused);\n        _;\n    }\n    function pause() onlyOwner whenNotPaused public {\n        paused = true;\n        emit Pause();\n    }\n    function unpause() onlyOwner whenPaused public {\n        paused = false;\n        emit Unpause();\n    }\n}\n\ncontract BurnableTokenContract {\n    using SafeMath for uint256;\n    address public owner;\n    bool public paused\n",
+ "functions": [
+  {
+   "sig": "name()",
+   "sigs": [
+    "name()"
+   ],
+   "ok": true,
+   "solidity": "function name() public view returns (string) {\n    return \"Education\";\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public whenNotPaused returns (bool) {\n    return super.approve(_spender, _value);\n}\n"
+  },
+  {
+   "sig": "totalSupply()",
+   "sigs": [
+    "totalSupply()"
+   ],
+   "ok": true,
+   "solidity": "function totalSupply() public view returns (uint256) {\n    return StandardTokenInterface(totalSupply_).totalSupply();\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(\n    address _from,\n    address _to,\n    uint256 _value\n)\npublic\nwhenNotPaused\nreturns (bool)\n{\n    return super.transferFrom(_from, _to, _value);\n}\n"
+  },
+  {
+   "sig": "decimals()",
+   "sigs": [
+    "decimals()"
+   ],
+   "ok": true,
+   "solidity": "function decimals() public view returns (uint8) {\n    return 8;\n}\n"
+  },
+  {
+   "sig": "unpause()",
+   "sigs": [
+    "unpause()"
+   ],
+   "ok": true,
+   "solidity": "function unpause() onlyOwner public {\n    paused = false;\n}\n"
+  },
+  {
+   "sig": "burn(uint256)",
+   "sigs": [
+    "burn(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burn(uint256 _value) public whenNotPaused {\n    super.burn(_value);\n}\n"
+  },
+  {
+   "sig": "finalize()",
+   "sigs": [
+    "finalize()"
+   ],
+   "ok": true,
+   "solidity": "function finalize() onlyOwner public {\n    paused = true;\n}\n"
+  },
+  {
+   "sig": "motd()",
+   "sigs": [
+    "motd()"
+   ],
+   "ok": true,
+   "solidity": "function motd() public view returns (string) {\n    return messageOfTheDay;\n}\n"
+  },
+  {
+   "sig": "setMotd(string)",
+   "sigs": [
+    "setMotd(string)"
+   ],
+   "ok": true,
+   "solidity": "function setMotd(string _motd) public {\n    require(msg.sender == owner);\n    MotdInterface(motd).setMotd(_motd);\n}\n"
+  },
+  {
+   "sig": "decreaseApproval(address,uint256)",
+   "sigs": [
+    "decreaseApproval(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function decreaseApproval(\n    address _spender,\n    uint _subtractedValue\n)\npublic\nwhenNotPaused\nreturns (bool success)\n{\n    return super.decreaseApproval(_spender, _subtractedValue);\n}\n"
+  },
+  {
+   "sig": "claimTokens(address,address)",
+   "sigs": [
+    "claimTokens(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function claimTokens(ERC20BasicInterface _token, address _to) onlyOwner public returns (bool) {\n    uint256 balance = _token.balanceOf(this);\n    return _token.transfer(_to, balance);\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public view returns (uint256) {\n    return StandardTokenInterface(balance).balanceOf(_owner);\n}\n"
+  },
+  {
+   "sig": "acceptOwnership()",
+   "sigs": [
+    "acceptOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function acceptOwnership() public onlyNewOwner {\n    owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "pause()",
+   "sigs": [
+    "pause()"
+   ],
+   "ok": true,
+   "solidity": "function pause() onlyOwner public {\n    paused = true;\n}\n"
+  },
+  {
+   "sig": "controllerApprove(address,address,uint256)",
+   "sigs": [
+    "controllerApprove(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function controllerApprove(address _spender, address _who, uint256 _value) public {\n    emit Approval(_who, _spender, _value);\n}\n"
+  },
+  {
+   "sig": "setController(address)",
+   "sigs": [
+    "setController(address)"
+   ],
+   "ok": true,
+   "solidity": "function setController(address _controller) public onlyOwner {\n    require(!paused);\n    StandardTokenInterface(controller).removeController(owner);\n    controller = _controller;\n}\n"
+  },
+  {
+   "sig": "symbol()",
+   "sigs": [
+    "symbol()"
+   ],
+   "ok": true,
+   "solidity": "function symbol() public view returns (string) {\n    return \"EDU\";\n}\n"
+  },
+  {
+   "sig": "controllerTransfer(address,address,uint256)",
+   "sigs": [
+    "controllerTransfer(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function controllerTransfer(address _to, address _token, uint256 _amount) public {\n    assert(_token == address(this));\n    emit Transfer(_token, _to, _amount);\n}\n"
+  },
+  {
+   "sig": "changeOwner(address)",
+   "sigs": [
+    "changeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeOwner(address _newOwner) onlyOwner public {\n    owner = _newOwner;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public whenNotPaused returns (bool) {\n    return super.transfer(_to, _value);\n}\n"
+  },
+  {
+   "sig": "finalized()",
+   "sigs": [
+    "finalized()"
+   ],
+   "ok": true,
+   "solidity": "function finalized() public view returns (bool) {\n    return !paused;\n}\n"
+  },
+  {
+   "sig": "increaseApproval(address,uint256)",
+   "sigs": [
+    "increaseApproval(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function increaseApproval(\n    address _spender,\n    uint _addedValue\n)\npublic\nwhenNotPaused\nreturns (bool success)\n{\n    return super.increaseApproval(_spender, _addedValue);\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) public view returns (uint256) {\n    return StandardTokenInterface(allowed[_owner][_spender]);\n}\n"
+  },
+  {
+   "sig": "controller()",
+   "sigs": [
+    "controller()"
+   ],
+   "ok": true,
+   "solidity": "function controller() public view returns (OwnableInterface) {\n    return OwnableInterface(controller_);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "paused()",
+  "owner()"
+ ],
+ "n_functions": 25,
+ "seconds": 102.9,
+ "n_calls": 26
+}

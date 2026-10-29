@@ -1,0 +1,73 @@
+{
+ "id": "b05_contract_088",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract InviteContract {\n    address public owner;\n    bool public isLock;\n    uint256 private _inviteId;\n    mapping(bytes32 => address) public m_nameToAddr;\n    mapping(address => uint256) public m_addrToName;\n    address public oldInviteAddr;\n    event OwnershipTransferred(\n      address indexed previousOwner,\n      address indexed newOwner\n    );\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "GetNameByAddr(address)",
+   "sigs": [
+    "GetNameByAddr(address)"
+   ],
+   "ok": true,
+   "solidity": "function GetNameByAddr(address addr) public view returns (bytes32){\n  if(m_addrToName[addr] != 0){\n    return m_addrToName[addr];\n  }else{\n    return m_nameToAddr[addr];\n  }\n}\n"
+  },
+  {
+   "sig": "createInviteName(bytes32)",
+   "sigs": [
+    "createInviteName(bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function createInviteName(bytes32 name) external payable {\n\n    require(isLock == false, \"contract currtent is lock status\");\n    require(msg.sender != address(0x0), \"addr must is not contract\");\n\n    require(tx.origin == msg.sender, \"msg.sender must equal tx.origin\");\n\n    require(msg.value == _inviteId);\n\n    require(checkUp(msg.sender, name) == 0, \"current name has been used on name\");\n\n    m_nameToAddr[name] = msg.sender;\n    m_addrToName[msg.sender] = _inviteId;\n\n    emit OwnershipTransferred(address(0), msg.sender);\n}\n"
+  },
+  {
+   "sig": "updateLock(bool)",
+   "sigs": [
+    "updateLock(bool)"
+   ],
+   "ok": true,
+   "solidity": "function updateLock(bool _newStatus) external onlyOwner {\n  require(isLock != _newStatus, \" updateLock new status == old status\");\n  isLock = _newStatus;\n}\n"
+  },
+  {
+   "sig": "GetAddressByName(bytes32)",
+   "sigs": [
+    "GetAddressByName(bytes32)"
+   ],
+   "ok": true,
+   "solidity": "contract InviteRegistry {\n    bytes32 public standard;\n    bytes32 public name;\n    bytes32 public symbol;\n    uint256 public totalSupply;\n    uint8 public decimals;\n    bool public allowTransactions;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    function transfer(address _to, uint256 _value)public returns (bool success);\n    function approveAndCall(address _spender, uint256 _value, bytes _extraData) public returns (bool success);\n    function approve(address _spender, uint256 _value) public returns (bool success);\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool success);\n}\n\nfunction GetAddressByName(bytes32 _name) public view returns (address){\n    if(m_nameToAddr[_name] != address(0)){\n        return m_nameToAddr[_name];\n    }else{\n        return InviteRegistry(oldInviteAddr).GetAddressByName(_name);\n    }\n}\n"
+  },
+  {
+   "sig": "checkUp(address,bytes32)",
+   "sigs": [
+    "checkUp(address,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "interface IInvite {\n  function createInviteName(bytes32 name) external payable returns(uint256 inviteId);\n}\n\nfunction checkUp(address addr, bytes32 name) public view returns(uint256){\n  if(m_nameToAddr[name] == address(0)){\n    return 1;\n  }else if(m_addrToName[addr] == 0){\n    return 2;\n  }else{\n    uint256 ret = IInvite(oldInviteAddr).checkUp.value(0)(name, addr);\n    if(ret != 0){\n      return ret;\n    }\n  }\n  return 0;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n  if (newOwner != address(0)) {\n    owner = newOwner;\n  }\n}\n"
+  },
+  {
+   "sig": "transferToOwner()",
+   "sigs": [
+    "transferToOwner()"
+   ],
+   "ok": true,
+   "solidity": "function transferToOwner() external onlyOwner {\n    require(msg.sender.code.length == 0, \"addr must is not contract\");\n    require(tx.origin == msg.sender, \"msg.sender must eq tx.origin\");\n\n    uint256 balance = this.balance;\n    owner.transfer(balance);\n\n    emit TransferBalance(balance);\n}\n\nevent TransferBalance(uint256 amount);\n"
+  }
+ ],
+ "getters_skipped": [
+  "owner()",
+  "oldInviteAddr()",
+  "m_nameToAddr(bytes32)",
+  "m_addrToName(address)",
+  "fallback()",
+  "isLock()"
+ ],
+ "n_functions": 7,
+ "seconds": 45.8,
+ "n_calls": 8
+}

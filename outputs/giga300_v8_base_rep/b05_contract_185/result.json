@@ -1,0 +1,76 @@
+{
+ "id": "b05_contract_185",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract E93TokenInterface {\n    function getRate() constant returns (uint);\n}\n\ncontract E93Crowdsale {\n    uint public totalSupply;\n    uint public maxSupply;\n    bool public optionsSet;\n    address public owner;\n    string public name = \"Ethereum93\";\n    string public symbol = \"ETH93\";\n    uint8 public decimals = 18;\n    uint public RATE = 1000000000000000000;\n    bool public open = false;\n    E93TokenInterface public e93Contract;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    event Transfer(address indexed from, address indexed to, uint value);\n    event Approval(address indexed _owner, address indexed _spender, uint _value);\n    modifier onlyOwner()\n    {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier isOpen()\n    {\n        require(open);\n        _;\n    }\n    modifier isClosed()\n    {\n        require(!open);\n        _;\n    }\n    modifier validAddress(address _address)\n    {\n        require(_address != 0x0);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)+setE93ContractAddress(address)",
+   "sigs": [
+    "approve(address,uint256)",
+    "setE93ContractAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value)\nreturns (bool success)\n{\n    allowance[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n    return true;\n}\n\nfunction setE93ContractAddress(address newE93ContractAddress)\nonlyOwner\npublic\n{\n    e93Contract = E93TokenInterface(newE93ContractAddress);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) returns (bool success)\n{\n    require(allowance[_from][msg.sender] >= _value && balanceOf[_from] >= _value && _value > 0);\n\n    balanceOf[_from] = safeSub(balanceOf[_from], _value);\n    balanceOf[_to] = safeAdd(balanceOf[_to], _value);\n    allowance[_from][msg.sender] = safeSub(allowance[_from][msg.sender], _value);\n\n    Transfer(_from, _to, _value);\n\n    return true;\n}\n\nfunction safeSub(uint a, uint b) internal returns (uint) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction safeAdd(uint a, uint b) internal returns (uint) {\n    uint c = a + b;\n    assert(c>=a && c>=b);\n    return c;\n}\n"
+  },
+  {
+   "sig": "withdraw()+close()+topup()+contractBalance()",
+   "sigs": [
+    "withdraw()",
+    "close()",
+    "topup()",
+    "contractBalance()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw()\n{\n    uint amount = safeMul(this.balance, balanceOf[msg.sender]) / maxSupply;\n    totalSupply = safeSub(totalSupply, balanceOf[msg.sender]);\n    balanceOf[msg.sender] = 0;\n    msg.sender.transfer(amount);\n}\n\nfunction safeMul(uint a, uint b) internal returns (uint)\n{\n    uint c = a * b;\n    assert(a == 0 || c / a == b);\n    return c;\n}\n\nfunction safeSub(uint a, uint b) internal returns (uint)\n{\n    assert(b <= a);\n    return a - b;\n}\n\nfunction close()\nonlyOwner\n{\n    open = false;\n}\n\nfunction topup()\n{\n\n}\n\nfunction contractBalance() constant returns (uint)\n{\n    return this.balance;\n}\n"
+  },
+  {
+   "sig": "start(uint256,uint256)+transfer(address,uint256)",
+   "sigs": [
+    "start(uint256,uint256)",
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function start(uint _maxSupply, uint _rate) onlyOwner\n{\n    if(optionsSet == false)\n    {\n        maxSupply = _maxSupply;\n        RATE = _rate;\n        optionsSet = true;\n    }\n\n    open = true;\n}\n\nfunction transfer(address _to, uint256 _value) returns (bool success)\n{\n      if (balanceOf[msg.sender] < _value || _value <= 0) throw;\n      balanceOf[msg.sender] = SafeMath.safeSub(balanceOf[msg.sender], _value);\n      balanceOf[_to] = SafeMath.safeAdd(balanceOf[_to], _value);\n      Transfer(msg.sender, _to, _value);\n      return true;\n}\n\nfunction safeSub(uint a, uint b) internal returns (uint) {\n  assert(b <= a);\n  return a - b;\n}\n\nfunction safeAdd(uint a, uint b) internal returns (uint) {\n  uint c = a + b;\n  assert(c>=a && c>=b);\n  return c;\n}\n\nfunction assert(bool assertion) internal {\n  if (!assertion) {\n    throw;\n  }\n}\n"
+  },
+  {
+   "sig": "checkPayout()",
+   "sigs": [
+    "checkPayout()"
+   ],
+   "ok": true,
+   "solidity": "function checkPayout() constant returns (uint payoutAmount)\n{\n    return safeDiv(safeMul(this.balance, balanceOf[msg.sender]), maxSupply);\n}\n\nfunction safeDiv(uint a, uint b) internal returns (uint)\n{\n    assert(b > 0);\n    uint c = a / b;\n    assert(a == b * c + a % b);\n    return c;\n}\n\nfunction safeMul(uint a, uint b) internal returns (uint)\n{\n    uint c = a * b;\n    assert(a == 0 || c / a == b);\n    return c;\n}\n"
+  },
+  {
+   "sig": "createTokens()",
+   "sigs": [
+    "createTokens()"
+   ],
+   "ok": true,
+   "solidity": "function createTokens()\npayable\nisOpen()\n{\n    uint tokens = safeMul(msg.value, RATE);\n\n    if ((safeAdd(totalSupply, tokens)) > maxSupply)\n    {\n\n        tokens = safeSub(maxSupply, totalSupply);\n        balanceOf[msg.sender] = safeAdd(balanceOf[msg.sender], safeSub(tokens, msg.value));\n        totalSupply = maxSupply;\n        msg.sender.transfer(safeDiv(safeSub(tokens, msg.value), RATE));\n\n        owner.transfer(safeDiv(safeSub(safeMul(tokens, RATE), msg.value), RATE));\n    } else\n    {\n        totalSupply = safeAdd(totalSupply, tokens);\n        balanceOf[msg.sender] = safeAdd(balanceOf[msg.sender], tokens);\n        owner.transfer(msg.value);\n    }\n}\n\nfunction safeMul(uint a, uint b) internal returns (uint) {\n    uint c = a * b;\n    assert(a == 0 || c / a == b);\n    return c;\n}\n\nfunction safeAdd(uint a, uint b) internal returns (uint) {\n    uint c = a + b;\n    assert(c>=a && c>=b);\n    return c;\n}\n\nfunction safeSub(uint a, uint b) internal returns (uint) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction safeDiv(uint a, uint b) internal returns (uint) {\n    assert(b != 0);\n    return a / b;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "e93Contract()",
+  "decimals()",
+  "optionsSet()",
+  "RATE()",
+  "balanceOf(address)",
+  "owner()",
+  "symbol()",
+  "maxSupply()",
+  "allowance(address,address)",
+  "open()"
+ ],
+ "n_functions": 11,
+ "seconds": 60.2,
+ "n_calls": 7
+}

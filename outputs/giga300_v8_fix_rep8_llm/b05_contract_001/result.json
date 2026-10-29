@@ -1,0 +1,85 @@
+{
+ "id": "b05_contract_001",
+ "skeleton": "```solidity\npragma solidity ^0.5.1;\n\ncontract Resolver is Ownable {\n\n    event NewAddr(bytes32 indexed node, address a);\n    event NewContenthash(bytes32 indexed node, bytes contenthash);\n\n    mapping(bytes32=>address) public addr;\n    mapping(bytes32=>bytes) public contenthash;\n\n    constructor() public {}\n\n    function setAddr(bytes32 node, address _addr) external onlyOwner {\n        addr[node] = _addr;\n        emit NewAddr(node, _addr);\n    }\n\n    function setContenthash(bytes32 node, bytes memory _contenthash) external onlyOwner {\n        contenthash[node] = _contenthash;\n        emit NewContenthash(node, _contenthash);\n    }\n}\n\ncontract ENS {\n    mapping (bytes32=>mapping (address=>bool)) public authorisations;\n    mapping (bytes32=>address) public owners;\n    mapping (bytes32=>int16) public ttl;\n    mapping (bytes32=>int16) public subnodeCount;\n    mapping (bytes32=>uint64) public expiryTimes;\n    bytes32 public rootNode;\n    event AuthorisationChanged(bytes32 indexed node, address indexed owner, bool authorised);\n    event NewOwner(bytes32 indexed node, bytes32 labelName, address owner);\n    event Transfer(bytes32 indexed node, address owner);\n    event ExpirySet(bytes32 indexed node, uint64 expiry);\n    event NewTTL(bytes32 indexed node, uint64 ttl);\n    event SubnodeCreated(bytes32 indexed node, bytes32 indexed label, address creator, address owner);\n    modifier authorised(bytes32 node) {\n        if (!(\n            msg.sender == owners[node] || (\n                authorisations[node][msg.sender] && owners[node] != address(0)\n            )\n        )) revert();\n        _;\n    }\n}\n\nlibrary SafeERC20 {\n    using SafeMath for uint256;\n    using Address for address;\n\n    function safeTransfer(IERC20 token, address to, uint256 value) internal {\n        callOptionalReturn(token, abi.encodeWithSelector(token.transfer.selector, to, value));\n    }\n\n    function safeTransferFrom(IERC20 token, address from, address to, uint256 value) internal {\n        callOptionalReturn(token, abi.encodeWithSelector(token.transferFrom.selector, from, to, value));\n    }\n\n    function safeApprove(IERC20 token, address spender, uint256 value) internal {\n\n        require((value == 0) || (token.allowance(address(this), spender) == 0),\n            \"SafeERC20: approve from non-zero to non-zero allowance\"\n        );\n        callOptionalReturn(token, abi.encodeWithSelector(token.approve.selector, spender, value));\n    }\n\n    function safeIncreaseAllowance(IERC20 token, address spender, uint256 value) internal {\n        uint256 newAllowance = token.allowance(address(this), spender).add(value);\n        callOptionalReturn(token, abi.encodeWithSelector(token.approve.selector, spender, newAllowance));\n    }\n\n    function safeDecreaseAllowance(IERC20 token, address spender, uint256 value) internal {\n        uint256 newAllowance = token.allowance(address(this), spender).sub(value);\n        callOptionalReturn(token, abi.encodeWithSelector(token.approve.selector, spender, newAllowance));\n    }\n\n    function callOptionalReturn(IERC20 token, bytes memory data) private {\n\n        require(address(token).isContract(), \"SafeERC20: call to non-contract\");\n\n        (bool success, bytes memory returndata) = address(token).call(data);\n        require(success, \"SafeERC20: low-level call failed\");\n\n        if (returndata.length > 0) {\n\n            require(abi.decode(returndata, (bool)), \"SafeERC20: ERC20 operation did not succeed\");\n        }\n    }\n}\n\nlibrary SafeMath {\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        require(c >= a, \"SafeMath: addition overflow\");\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b <= a, \"SafeMath: subtraction overflow\");\n        uint256 c = a - b;\n\n        return c;\n    }\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        if (a == 0) {\n            return 0;\n        }\n\n        uint256 c = a * b;\n        require(c / a == b, \"SafeMath: multiplication overflow\");\n\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        require(b > 0, \"SafeMath: division by zero\");\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function mod(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b != 0, \"SafeMath: modulo by zero\");\n        return a % b;\n    }\n}\n\nlibrary Address {\n\n    function isContract(address account) internal view returns (bool) {\n\n        uint256 size;\n\n        assembly { size := extcodesize(account) }\n        return size > 0;\n    }\n}\n\ninterface IERC20 {\n\n    function totalSupply() external view returns (uint256);\n\n    function balanceOf(address account) external view returns (uint256);\n\n    function transfer(address recipient, uint256 amount) external returns (bool);\n\n    function allowance(address owner, address spender) external view returns (uint256);\n\n    function approve(address spender, uint256 amount) external returns (bool);\n\n    function transferFrom(address sender, address recipient, uint256 amount) external returns (bool);\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract NameRegistrar {\n    ENS public theENS;\n    Resolver public defaultResolver;\n    bytes32 public myRootNode;\n    address public beneficiary;\n    uint public namefee;\n    uint public namekeyfee;\n    uint public topicfee;\n    event SweepEtherEvent(address indexed receiver, uint amount);\n    event SweepTokenEvent(address indexed tokenAddress, address indexed receiver, uint amount);\n    event RegisterLabelEvent(string label, address indexed owner);\n    event RegisterTopicEvent(string topic, address indexed owner);\n    event ChangeBeneficiaryEvent(address indexed oldBeneficiary, address indexed newBeneficiary);\n    event SetResolverEvent(address indexed resolver);\n    event SetNameFeeEvent(uint fee);\n    event SetNameKeyFeeEvent(uint fee);\n    event SetTopicFeeEvent(uint fee);\n    modifier onlyBeneficiary() {\n        require(msg.sender == beneficiary, \"only Beneficiary can do this\");\n        _;\n   \n",
+ "functions": [
+  {
+   "sig": "sweepToken(address)+setNameKeyFee(uint256)",
+   "sigs": [
+    "sweepToken(address)",
+    "setNameKeyFee(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function sweepToken(address tokenAddress) external onlyBeneficiary {\n    IERC20 token = IERC20(tokenAddress);\n    uint balance = token.balanceOf(address(this));\n\n    token.transfer(beneficiary, balance);\n    emit SweepTokenEvent(tokenAddress, beneficiary, balance);\n}\n\nfunction setNameKeyFee(uint _namekeyfee) external onlyBeneficiary {\n    namekeyfee = _namekeyfee;\n    emit SetNameKeyFeeEvent(_namekeyfee);\n}\n"
+  },
+  {
+   "sig": "changeDomainOwner(address)",
+   "sigs": [
+    "changeDomainOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeDomainOwner(address _newowner) public onlyBeneficiary {\n    theENS.setSubnodeOwner(myRootNode, keccak256(abi.encodePacked(\"eth\")), _newowner);\n}\n"
+  },
+  {
+   "sig": "registerLabelAndKey(string,bytes32,bytes32,address)",
+   "sigs": [
+    "registerLabelAndKey(string,bytes32,bytes32,address)"
+   ],
+   "ok": true,
+   "solidity": "function registerLabelAndKey(string calldata label, bytes32 secret, bytes32 key, address owner) payable external {\n    require(msg.value >= namekeyfee);\n    bytes32 labelHash = keccak256(bytes(label));\n\n    bytes32 node = makeNode(myRootNode, labelHash);\n    address currentOwner = theENS.owners(node);\n    if(currentOwner != address(0) && currentOwner != msg.sender) revert();\n\n    theENS.setSubnodeOwner(myRootNode, labelHash, address(this));\n    theENS.setOwner(node, owner);\n\n    emit RegisterLabelEvent(label, owner);\n}\n\nfunction makeNode(bytes32 rootNode, bytes32 label) internal pure returns (bytes32) {\n    return keccak256(abi.encodePacked(rootNode, label));\n}\n"
+  },
+  {
+   "sig": "theENS()+beneficiary()",
+   "sigs": [
+    "theENS()",
+    "beneficiary()"
+   ],
+   "ok": true,
+   "solidity": "function theENS() public view returns (ENS) {\n    return theENS;\n}\n\nfunction beneficiary() public view returns (address payable) {\n    return address(uint160(beneficiary));\n}\n"
+  },
+  {
+   "sig": "registerTopic(string,address)",
+   "sigs": [
+    "registerTopic(string,address)"
+   ],
+   "ok": true,
+   "solidity": "function registerTopic(string calldata topic, address owner) payable external {\n    require(msg.value >= topicfee);\n    bytes32 labelHash = makeHash(topic);\n    theENS.setSubnodeOwner(myRootNode, labelHash, address(this));\n\n    emit RegisterTopicEvent(topic, owner);\n}\n\nfunction makeHash(string memory _label) internal pure returns (bytes32 hash) {\n    return keccak256(abi.encodePacked(_label));\n}\n"
+  },
+  {
+   "sig": "setResolver(address)+namekeyfee()+namefee()+defaultResolver()+sweepEther()+setNameFee(uint256)+setTopicFee(uint256)+topicfee()",
+   "sigs": [
+    "setResolver(address)",
+    "namekeyfee()",
+    "namefee()",
+    "defaultResolver()",
+    "sweepEther()",
+    "setNameFee(uint256)",
+    "setTopicFee(uint256)",
+    "topicfee()"
+   ],
+   "ok": true,
+   "solidity": "function setResolver(Resolver _resolver) public onlyBeneficiary {\n    defaultResolver = _resolver;\n}\n\nfunction namekeyfee() public view returns (uint) {\n    return namekeyfee;\n}\n\nfunction namefee() public view returns (uint) {\n    return namefee;\n}\n\nfunction defaultResolver() public view returns (address) {\n    return address(defaultResolver);\n}\n\nfunction sweepEther() public payable onlyBeneficiary {\n    beneficiary.call.value(address(this).balance)();\n}\n\nfunction setNameFee(uint _namefee) public onlyBeneficiary {\n    namefee = _namefee;\n}\n\nfunction setTopicFee(uint _topicfee) public onlyBeneficiary {\n    topicfee = _topicfee;\n}\n\nfunction topicfee() public view returns (uint) {\n    return topicfee;\n}\n"
+  },
+  {
+   "sig": "registerLabel(string,address)",
+   "sigs": [
+    "registerLabel(string,address)"
+   ],
+   "ok": true,
+   "solidity": "function registerLabel(string calldata label, address owner) external payable {\n    bytes32 labelHash = keccak256(bytes(label));\n\n    require(msg.value >= namefee);\n\n    bytes32 node = makeNode(myRootNode, labelHash);\n    theENS.setSubnodeOwner(myRootNode, labelHash, address(this));\n\n    theENS.setOwner(node, owner);\n    theENS.setExpiryTime(node, uint64(now + 1 years));\n    theENS.setTTL(node, 0);\n    theENS.setAuthorisation(node, owner, true);\n\n    emit RegisterLabelEvent(label, owner);\n}\n\nfunction makeNode(bytes32 rootNode, bytes32 label) internal pure returns (bytes32) {\n    return keccak256(abi.encodePacked(rootNode, label));\n}\n"
+  },
+  {
+   "sig": "changeBeneficiary(address)+myRootNode()+fallback()",
+   "sigs": [
+    "changeBeneficiary(address)",
+    "myRootNode()",
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function changeBeneficiary(address _newBeneficiary) public onlyBeneficiary {\n    beneficiary = _newBeneficiary;\n    emit ChangeBeneficiaryEvent(beneficiary, _newBeneficiary);\n}\n\nfunction myRootNode() public view returns (bytes32) {\n    return myRootNode;\n}\n\nfunction () external payable {}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 19,
+ "seconds": 102.5,
+ "n_calls": 9
+}

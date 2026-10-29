@@ -1,0 +1,29 @@
+{
+ "id": "b05_contract_156",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract DepositContract {\n    mapping (address => uint256) public showDeposit;\n    mapping (address => uint256) public showLastChange;\n    uint256 constant percentForAll = 100;\n    address creator;\n    address owner_1;\n    address owner_2;\n    event DepositIn(\n        address indexed _from,\n        uint256 _value\n    );\n    event WithdrawalOut(\n        address indexed _to,\n        uint256 _value\n    );\n}\n",
+ "functions": [
+  {
+   "sig": "showUnpayedPercent(address)",
+   "sigs": [
+    "showUnpayedPercent(address)"
+   ],
+   "ok": true,
+   "solidity": "function showUnpayedPercent(address _sender) public view returns(uint256){\n    return ((showDeposit[_sender] * getPercent(_sender)) / 10000) * (block.number - showLastChange[_sender]) / 5900;\n}\n\nfunction getPercent(address _sender) internal view returns(uint256){\n    if(showDeposit[_sender] >= 1 ether && showDeposit[_sender] < 10 ether){\n        if(showDeposit[_sender] >= 5 ether && showDeposit[_sender] < 15 ether){\n            if(showDeposit[_sender] >= 10 ether && showDeposit[_sender] < 30 ether){\n                if(showDeposit[_sender] >= 20 ether){\n                    return(500);\n                }\n                else{\n                    return(400);\n                }\n            }\n            else{\n                return(300);\n            }\n        }\n        else{\n            return(250);\n        }\n    }\n    else{\n        return(300);\n    }\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n\n    require((msg.value >= showDeposit[msg.sender] && msg.value != 0), \"Min Amount for investing is 0.01 Ether.\");\n\n    uint256 value = msg.value;\n\n    creator.transfer(value / 10);\n    owner_1.transfer(value / 100);\n    owner_2.transfer(value / 100);\n\n    if(showDeposit[msg.sender] != 0){\n        uint256 amount = showDeposit[msg.sender] * showUnpayedPercent(msg.sender) / percentForAll;\n        msg.sender.transfer(amount);\n        emit WithdrawalOut(msg.sender, amount);\n    }\n\n    showLastChange[msg.sender] = block.number;\n    showDeposit[msg.sender] += value;\n\n    if(value > 0){\n        emit DepositIn(msg.sender, value);\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "showLastChange(address)",
+  "showDeposit(address)"
+ ],
+ "n_functions": 2,
+ "seconds": 23.2,
+ "n_calls": 3
+}

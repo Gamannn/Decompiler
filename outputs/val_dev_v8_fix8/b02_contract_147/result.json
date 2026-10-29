@@ -1,0 +1,46 @@
+{
+ "id": "b02_contract_147",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract DSAuthority {\n    function canCall(\n        address src, address dst, bytes4 sig\n    ) public view returns (bool);\n}\n\ncontract DSProxy {\n    DSAuthority  public  authority;\n    address      public  owner;\n    address      public  resolver;\n    event  AuthorisedCall(\n        address src,\n        address dst,\n        bytes4 sig,\n        bytes data\n    );\n    modifier auth {\n        require(isAuthorized(msg.sender, msg.sig));\n        _;\n    }\n    modifier loggedAuth {\n        require(isAuthorized(msg.sender, msg.sig));\n        emit AuthorisedCall(msg.sender, msg.sender, msg.sig, msg.data);\n        _;\n    }\n    modifier logged {\n        emit AuthorisedCall(msg.sender, msg.sender, msg.sig, msg.data);\n        _;\n    }\n    function isAuthorized(address src, bytes4 sig) internal view returns (bool) {\n        if (src == owner) {\n            return true;\n        } else if (authority == DSAuthority(0)) {\n            return false;\n        } else {\n            return authority.canCall(src, this, sig);\n        }\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setOwner(address)",
+   "sigs": [
+    "setOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function setOwner(address owner_)\n    public\n    loggedAuth\n{\n    owner = owner_;\n    emit LogSetOwner(owner);\n}\n\nevent LogSetOwner(address indexed owner);\n"
+  },
+  {
+   "sig": "setResolver(address)",
+   "sigs": [
+    "setResolver(address)"
+   ],
+   "ok": true,
+   "solidity": "function setResolver(address res) public loggedAuth {\n    resolver = res;\n}\n"
+  },
+  {
+   "sig": "setAuthority(address)",
+   "sigs": [
+    "setAuthority(address)"
+   ],
+   "ok": true,
+   "solidity": "function setAuthority(DSAuthority authority_)\n    public\n    loggedAuth\n{\n    authority = authority_;\n    emit LogSetAuthority(authority);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "contract Resolver {\n\n    function resolve(bytes32 name) public view returns (address);\n\n    function delegatecallResolve(bytes32 name, bytes calldata data) external payable returns (bytes32 result);\n}\n\nfunction () external payable {\n    if (msg.data.length == 0) revert();\n    address target = Resolver(resolver).resolve(keccak256(abi.encodePacked(msg.data)));\n    assembly {\n        let ptr := mload(0x40)\n        calldatacopy(ptr, 0, calldatasize)\n        let result := delegatecall(gas, target, ptr, calldatasize, 0, 0)\n        let size := returndatasize\n        returndatacopy(ptr, 0, size)\n\n        switch result\n        case 0 { revert(ptr, size) }\n        default { return(ptr, size) }\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "resolver()",
+  "owner()",
+  "authority()"
+ ],
+ "n_functions": 4,
+ "seconds": 24.7,
+ "n_calls": 5
+}

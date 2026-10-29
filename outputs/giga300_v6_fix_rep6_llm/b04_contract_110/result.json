@@ -1,0 +1,53 @@
+{
+ "id": "b04_contract_110",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract Payout {\n    address miner;\n    uint targetAmount;\n    uint payment;\n    uint finalBlock;\n    address public getMiner;\n    uint public getTarget;\n    event PayoutEvent(address indexed _miner, uint _targetAmount, uint _payment);\n    modifier onlyOwner { if (msg.sender == miner) _ }\n}\n",
+ "functions": [
+  {
+   "sig": "payout()",
+   "sigs": [
+    "payout()"
+   ],
+   "ok": true,
+   "solidity": "function payout() {\n\n\tif (block.number < getTarget()) return;\n\n\tuint amount = getBalance();\n\n\tif (block.number >= getTarget() + 10000) {\n\n\t\tminer.transfer(amount / 2);\n\n\t\tpayment /= 2;\n\n\t\ttargetAmount = 0;\n\t\tfinalBlock = block.number - 10000;\n\t\tgetTarget = block.number + 10000;\n\n\t\tPayoutEvent(getMiner, getTargetAmount(), payment);\n\t\tPayoutEvent(miner, getTargetAmount(), payment);\n\t\treturn;\n\t}\n\n\tuint minerShare = amount / 8;\n\n\tgetMiner.transfer(minerShare);\n\n\tminer.transfer(amount / 2);\n\n\tPayoutEvent(getMiner, getTargetAmount(), payment);\n\tPayoutEvent(miner, getTargetAmount(), payment);\n\n\ttargetAmount = amount / 64;\n}\n\nfunction getBalance() constant returns(uint) {\n\treturn this.balance - msg.value;\n}\n"
+  },
+  {
+   "sig": "getTargetAmount()",
+   "sigs": [
+    "getTargetAmount()"
+   ],
+   "ok": true,
+   "solidity": "function getTargetAmount() constant returns(uint) { return targetAmount; }\n"
+  },
+  {
+   "sig": "getPayment()",
+   "sigs": [
+    "getPayment()"
+   ],
+   "ok": true,
+   "solidity": "function getPayment() constant returns(uint){\n\treturn balanceOf() / 4 * 3;\n}\n\nfunction balanceOf() internal constant returns(uint){\n\treturn this.balance - msg.value;\n}\n"
+  },
+  {
+   "sig": "getFinalBlock()",
+   "sigs": [
+    "getFinalBlock()"
+   ],
+   "ok": true,
+   "solidity": "function getFinalBlock() constant returns(uint) { return payment; }\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable external {\n\n\tif(msg.sender != tx.origin) return;\n\n\tcheck();\n\n\tuint amount = getTargetAmount();\n\tvar total = this.balance / 4 + this.balance / 2;\n\n\tPayoutEvent(msg.sender, amount, msg.value);\n\n\tif(amount < targetAmount) {\n\t\ttargetAmount = amount;\n\t\tgetMiner = msg.sender;\n\t\tpayment = msg.value;\n\t\tfinalBlock = block.number - 10000;\n\t\tif(finalBlock > block.number + 10000) finalBlock = block.number + 10000;\n\t\tPayoutEvent(getMiner, targetAmount, payment);\n\t\tPayoutEvent(targetAmount, payment);\n\t}\n}\n\nfunction check() internal {\n\tif(block.number >= getFinalBlock()) {\n\t\tmining();\n\t}\n}\n\nfunction mining() internal {\n\tuint amount = getTargetAmount();\n\tuint value = safeDiv(this.balance - msg.value, 4);\n\tuint fee = safeDiv(value, 2);\n\taddress miner = getMiner;\n\n\tif(!miner.send(fee)) throw;\n\tif(!miner.send(value)) throw;\n\n\tPayoutEvent(miner, amount, value);\n\n\ttargetAmount = amount;\n\tgetMiner = 0x0;\n\tfinalBlock = block.number - 10000;\n\tif(finalBlock > block.number + 10000) finalBlock = block.number + 10000;\n\tPayoutEvent(getMiner, targetAmount, payment);\n\tPayoutEvent(targetAmount, payment);\n}\n\nfunction safeDiv(uint a, uint b) internal returns (uint) {\n\tassert(b > 0);\n\tuint c = a / b;\n\tassert(a == b * c + a % b);\n\treturn c;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "getMiner()",
+  "getTarget()"
+ ],
+ "n_functions": 5,
+ "seconds": 33.7,
+ "n_calls": 6
+}

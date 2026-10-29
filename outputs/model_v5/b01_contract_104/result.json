@@ -1,0 +1,156 @@
+{
+ "id": "b01_contract_104",
+ "skeleton": "```solidity\npragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 _a, uint256 _b) internal pure returns (uint256 c) {\n        if (_a == 0) {\n            return 0;\n        }\n\n        c = _a * _b;\n        assert(c / _a == _b);\n        return c;\n    }\n\n    function div(uint256 _a, uint256 _b) internal pure returns (uint256) {\n        return _a / _b;\n    }\n\n    function sub(uint256 _a, uint256 _b) internal pure returns (uint256) {\n        assert(_b <= _a);\n        return _a - _b;\n    }\n\n    function add(uint256 _a, uint256 _b) internal pure returns (uint256 c) {\n        c = _a + _b;\n        assert(c >= _a);\n        return c;\n    }\n}\n\ncontract IERC20 is ERC20Basic {\n    function allowance(address _owner, address _spender) public view returns (uint256);\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool);\n    function approve(address _spender, uint256 _value) public returns (bool);\n    event Approval(\n        address indexed owner,\n        address indexed spender,\n        uint256 value\n    );\n}\n\ncontract ERC20Basic {\n    function totalSupply() public view returns (uint256);\n    function balanceOf(address _who) public view returns (uint256);\n    function transfer(address _to, uint256 _value) public returns (bool);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ninterface BrokerVerifierInterface {\n    function getTraderBrokerAddress(address _trader) external view returns (address);\n    function getBrokerTraderCount(address _broker) external view returns (uint256);\n    function getBrokerTotalDeposits(address _broker) external view returns (uint256);\n    function getBrokerDeposit(address _broker, uint256 _index) external view returns (address);\n    function getBrokerTraderDeposit(address _broker, address _trader) external view returns (uint256);\n    function getBrokerPendingWithdrawal(address _broker, address _trader) external view returns (uint256);\n    function setPendingWithdrawal(address _trader, uint256 _amount) external payable;\n    function removePendingWithdrawal(address _trader) external;\n    function getPendingWithdrawal(address _trader) external view returns (uint256);\n    function getPendingWithdrawalSignal(address _trader) external view returns (bytes memory);\n    function setPendingWithdrawalSignal(address _trader, bytes calldata _signal) external;\n    function removePendingWithdrawalSignal(address _trader) external;\n    function getPendingWithdrawalSignalExpirationTime(address _trader) external view returns (uint256);\n    function getBrokerPendingWithdrawalSignal(address _broker, uint256 _index) external view returns (address);\n    function getBrokerPendingWithdrawalAmount(address _broker, address _trader) external view returns (uint256);\n    function getBrokerPendingWithdrawalSignal(address _broker, address _trader) external view returns (bytes memory);\n    function removeExpiredPendingWithdrawals() external;\n}\n\ninterface SettlementInterface {\n    function getTraderPosition(address _trader) external view returns (\n        address ethWallet,\n        address escrowToken,\n        uint256 openTime,\n        uint256 closeTime,\n        int256 margin,\n        int256 unrealizedPnl,\n        bool isBuy\n    );\n\n    function getPositionMargin(address _escrowToken, address _marginToken) external view returns (uint256);\n\n    function getEscrowAllowance(address _trader, address _escrowToken) external view returns (uint256);\n\n    function settlePosition(address _trader, address _marginToken, address _receiver) external;\n\n    function settlePositionsForBrokers(address[] calldata _brokers) external;\n\n    function createEscrow(\n        address _trader,\n        address _marginToken,\n        address _receiver,\n        bool _isBuy,\n        uint256 _openTime,\n        uint256 _size,\n        uint256 _leverage\n    ) external payable returns (address);\n\n    function createEscrowsBulk(\n        address[] calldata _traders,\n        address _marginToken,\n        address[] calldata _receivers,\n        bool[] calldata _isBuys,\n        uint256[] calldata _opensTimes,\n        uint256[] calldata _sizes,\n        uint256[] calldata _leverages\n    ) external payable returns (address[] memory);\n\n    function cancelEscrow(address _escrow) external;\n\n    function cancelEscrows(address[] calldata _escrows) external;\n\n    function claimOpenPosition(address _trader, address _marginToken) external payable;\n\n    function claimClosePosition(address _trader, address _marginToken) external payable;\n\n    function claimLiquidationFees(address _trader, address _marginToken) external payable;\n\n    function getEscrowDetails(address _escrow) external view returns (\n        address receiver,\n        address marginToken,\n        uint256 openTime,\n        uint256 closeTime,\n        int256 margin,\n        int256 realizedPnl,\n        bool isBuy,\n        bool isClosed\n    );\n\n    function getEscrowState(address _escrow) external view returns (bool closed, bool claimedByOwner, bool claimedByReceiver);\n\n    function getEscrowValue(address _escrow) external view returns (int256 value);\n\n    function getEscrowCollateralization(address _escrow) external view returns (int256 collateralization);\n\n    function getEscrowRemainingMarginRequirement(address _escrow) external view returns (uint256 remainingMarginRequirement);\n\n    function getEscrowUnrealizedPnl(address _escrow) external view returns (int256 unrealizedPnl);\n\n    function getEscrowCumulativeRealizedPnl(address _escrow) external view returns (int256 cumulativeRealizedPnl);\n\n    function getEscrowCumulativeGasUsed(address _escrow) external view returns (uint256 cumulativeGasUsed);\n\n    function getEscrowLastClaimTimestamp(address _escrow) external view returns (uint256 lastClaimTimestamp);\n\n    function getEscrowIsBuy(address _escrow) external view returns (bool isBuy);\n\n    function getEscrowSize(address _escrow) external view returns (uint256 size);\n\n    function getEscrowLeverage(address _escrow) external view returns (uint256 leverage);\n\n    function getEscrowMarginToken(address _escrow) external view returns (address marginToken);\n\n    function getEscrowReceiver(address _escrow)\n",
+ "functions": [
+  {
+   "sig": "updateRenExSettlementContract(address)",
+   "sigs": [
+    "updateRenExSettlementContract(address)"
+   ],
+   "ok": true,
+   "solidity": "function updateRenExSettlementContract(address _newSettlementContract) external {\n    require(msg.sender == owner);\n    emit SettlementContractUpdated(address(settlementContract), _newSettlementContract);\n    settlementContract = SettlementInterface(_newSettlementContract);\n}\n"
+  },
+  {
+   "sig": "rewardVaultContract()",
+   "sigs": [
+    "rewardVaultContract()"
+   ],
+   "ok": true,
+   "solidity": "function rewardVaultContract() public view returns (address) {\n    return _rewardVaultContract;\n}\n"
+  },
+  {
+   "sig": "withdraw(address,uint256,bytes)",
+   "sigs": [
+    "withdraw(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(\n    address _trader,\n    uint256 _amount,\n    bytes calldata _signal\n) external {\n    address broker = msg.sender;\n    require(int256(_amount) > 0, \"invalid signal\");\n    require(brokerVerifierContract().removePendingWithdrawalSignal(msg.sender));\n    processWithdrawal(_trader, _amount, broker, _signal);\n    if (_signal.length == 32 && abi.decode(_signal, (address)) == address(0xdeadDEADdeadDEADDeadDEADdeadDEADdead)) {\n        broker.transfer(_amount);\n    } else {\n        transferBalanceWithFee(broker, msg.sender, _signal, _amount, 0, address(0x0));\n    }\n}\n\nfunction processWithdrawal(\n    address _trader,\n    uint256 _amount,\n    address _sender,\n    bytes memory _signal\n) private {\n    require(traderBalances(_trader, _sender) != 0, \"not signed\");\n    require(now - traderWithdrawalSignals(_trader, _sender) > SIGNAL_DELAY(), \"signal time remaining\");\n\n    traderBalances[_trader][_sender] = 0;\n}\n"
+  },
+  {
+   "sig": "transferBalanceWithFee(address,address,address,uint256,uint256,address)",
+   "sigs": [
+    "transferBalanceWithFee(address,address,address,uint256,uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function transferBalanceWithFee(\n    address _token,\n    address _from,\n    address _to,\n    uint256 _feeAmount,\n    uint256 _transferAmount,\n    address _feeRecipient\n) external onlyOwner {\n    require(_transferAmount <= traderBalances[_from][_token], \"insufficient funds for fee\");\n\n    if (_token == ETHEREUM()) {\n        _transferAmount.add(_feeAmount).safeTransfer(_to, _feeRecipient);\n    } else {\n        IERC20(_token).transfer(_to, _transferAmount.add(_feeAmount));\n    }\n\n    if (_transferAmount > 0) {\n        traderBalances[_from][_token] = traderBalances[_from][_token].sub(_transferAmount.add(_feeAmount));\n    }\n}\n"
+  },
+  {
+   "sig": "deposit(address,uint256)",
+   "sigs": [
+    "deposit(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function deposit(address _token, uint256 _value) external payable {\n    address msgSender = msg.sender;\n\n    if (_token == ETHEREUM()) {\n        require(msg.value == _value, \"invalid value parameter ax x value\");\n    } else {\n        require(msg.value == 0, \"unexpected ether transfer\");\n\n        transferBalanceWithFee(_token, msgSender, address(this), _value, 0, address(0));\n    }\n\n    _deposit(_token, msgSender, _value);\n}\n\nfunction _deposit(address _token, address _sender, uint256 _value) private {\n    balances[_token][_sender] = balances[_token][_sender].add(_value);\n\n    emit Deposit(_token, _sender, _value);\n}\n"
+  },
+  {
+   "sig": "updateBrokerVerifierContract(address)",
+   "sigs": [
+    "updateBrokerVerifierContract(address)"
+   ],
+   "ok": true,
+   "solidity": "function updateBrokerVerifierContract(address _newContract) external {\n    require(msg.sender == owner);\n    emit BrokerVerifierContractUpdated(VERSION(), _newContract);\n    brokerVerifierContract_ = BrokerVerifierInterface(_newContract);\n}\n"
+  },
+  {
+   "sig": "renounceOwnership()",
+   "sigs": [
+    "renounceOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function renounceOwnership() public onlyOwner {\n    emit OwnershipRenounced(owner);\n    owner = address(0);\n}\n"
+  },
+  {
+   "sig": "owner()",
+   "sigs": [
+    "owner()"
+   ],
+   "ok": true,
+   "solidity": "function owner() public view returns (address) {\n    return _owner;\n}\n"
+  },
+  {
+   "sig": "signalBackupWithdraw(address)",
+   "sigs": [
+    "signalBackupWithdraw(address)"
+   ],
+   "ok": true,
+   "solidity": "function signalBackupWithdraw(address _trader) external {\n    traderWithdrawalSignals[msg.sender][_trader] = block.timestamp;\n}\n"
+  },
+  {
+   "sig": "traderBalances(address,address)",
+   "sigs": [
+    "traderBalances(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function traderBalances(address _trader, address _marginToken) public view returns (uint256) {\n    return balances[_trader][_marginToken];\n}\n"
+  },
+  {
+   "sig": "SIGNAL_DELAY()",
+   "sigs": [
+    "SIGNAL_DELAY()"
+   ],
+   "ok": true,
+   "solidity": "function SIGNAL_DELAY() public pure returns (uint256) {\n    return 1 days;\n}\n"
+  },
+  {
+   "sig": "updateRewardVaultContract(address)",
+   "sigs": [
+    "updateRewardVaultContract(address)"
+   ],
+   "ok": true,
+   "solidity": "function updateRewardVaultContract(address _newContract) external {\n    require(msg.sender == owner);\n    emit RewardVaultContractUpdated(_newContract);\n    rewardVaultContract = _newContract;\n}\n"
+  },
+  {
+   "sig": "settlementContract()",
+   "sigs": [
+    "settlementContract()"
+   ],
+   "ok": true,
+   "solidity": "function settlementContract() public view returns (address) {\n    return _settlementContract;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address _newOwner) public {\n    require(msg.sender == owner);\n    emit OwnershipTransferred(owner, _newOwner);\n    owner = _newOwner;\n}\n"
+  },
+  {
+   "sig": "ETHEREUM()",
+   "sigs": [
+    "ETHEREUM()"
+   ],
+   "ok": true,
+   "solidity": "function ETHEREUM() public pure returns (address) {\n    return 0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;\n}\n"
+  },
+  {
+   "sig": "traderWithdrawalSignals(address,address)",
+   "sigs": [
+    "traderWithdrawalSignals(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function traderWithdrawalSignals(address _trader, address _marginToken) external view returns (bytes memory) {\n    return withdrawalSignals[_trader][_marginToken];\n}\n"
+  },
+  {
+   "sig": "VERSION()",
+   "sigs": [
+    "VERSION()"
+   ],
+   "ok": true,
+   "solidity": "function VERSION() public view returns (string memory version) {\n    return _VERSION;\n}\n"
+  },
+  {
+   "sig": "brokerVerifierContract()",
+   "sigs": [
+    "brokerVerifierContract()"
+   ],
+   "ok": true,
+   "solidity": "function brokerVerifierContract() public view returns (BrokerVerifierInterface) {\n    return BrokerVerifierInterface(brokerVerifierContractAddress_);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()"
+ ],
+ "n_functions": 18,
+ "seconds": 100.5,
+ "n_calls": 19
+}

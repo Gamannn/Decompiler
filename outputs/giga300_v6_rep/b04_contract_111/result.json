@@ -1,0 +1,179 @@
+{
+ "id": "b04_contract_111",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract ERC20BasicInterface {\n    uint256 public totalSupply;\n    function balanceOf(address who) public constant returns (uint256);\n    function transfer(address to, uint256 value) public returns (bool);\n}\n\ncontract TokenSale {\n    address public owner1;\n    address public pendingOwner1;\n    address public owner2;\n    address public pendingOwner2;\n    mapping (address => bool) public ownerMap;\n    address[] public ownerHistory;\n    bool public paused = false;\n    uint256 public balance1;\n    uint256 public balance2;\n    ERC20BasicInterface public token;\n    uint256 public minPaymentWei;\n    uint256 public tokensPerWei;\n    uint256 public maxCapTokens;\n    uint256 public totalTokensSold;\n    uint256 public totalWeiReceived;\n    mapping (address => bool) public isBuyer;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    event Pause();\n    event Resume();\n    modifier onlyOwner1() {\n        require(msg.sender == owner1 || msg.sender == pendingOwner1);\n        _;\n    }\n    modifier onlyOwner2() {\n        require(msg.sender == owner2 || msg.sender == pendingOwner2);\n        _;\n    }\n    modifier whenNotPaused() {\n      require(!paused);\n      _;\n    }\n    modifier whenPaused() {\n      require(paused);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable external {\n    buyTokens(msg.sender, msg.value);\n}\n\nfunction buyTokens(address beneficiary, uint256 weiAmount) internal whenNotPaused {\n\n    require(weiAmount >= minPaymentWei);\n\n    uint256 tokens = weiToTokens(weiAmount);\n\n    require(totalTokensSold.add(tokens) <= maxCapTokens);\n\n    require(token.transfer(beneficiary, tokens));\n\n    totalTokensSold = safeAdd(totalTokensSold, tokens);\n    totalWeiReceived = safeAdd(totalWeiReceived, weiAmount - weiAmount / 2);\n    isBuyer[beneficiary] = true;\n\n    SellEvent(weiAmount);\n\n    balance1 = safeAdd(balance1, weiAmount / 2);\n    balance2 = safeSub(balance2, weiAmount - weiAmount / 2);\n}\n\nfunction safeAdd(uint256 x, uint256 y) pure internal returns (uint256 z) {\n    assert((z = x + y) >= x);\n}\n\nfunction safeSub(uint256 x, uint256 y) pure internal returns (uint256 z) {\n    assert((z = x - y) <= x);\n}\n"
+  },
+  {
+   "sig": "resume()",
+   "sigs": [
+    "resume()"
+   ],
+   "ok": true,
+   "solidity": "function resume() public onlyOwner1 whenPaused {\n    paused = false;\n}\n"
+  },
+  {
+   "sig": "isSuperOwner(address)",
+   "sigs": [
+    "isSuperOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function isSuperOwner(address addr) public view returns (bool) {\n    return (addr == owner1 || addr == owner2);\n}\n"
+  },
+  {
+   "sig": "setToken(address)",
+   "sigs": [
+    "setToken(address)"
+   ],
+   "ok": true,
+   "solidity": "function setToken(ERC20BasicInterface _token) external onlyOwner1 {\n    require(_token != address(0));\n    require(token != _token);\n\n    OwnershipTransferred(token, _token);\n    token = _token;\n}\n"
+  },
+  {
+   "sig": "removeOwner(address)",
+   "sigs": [
+    "removeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function removeOwner(address _owner) external onlyOwner1 {\n    require(ownerMap[_owner]);\n    delete ownerMap[_owner];\n    OwnershipTransferred(_owner, address(0));\n}\n"
+  },
+  {
+   "sig": "isOwner(address)",
+   "sigs": [
+    "isOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function isOwner(address addr) public view returns (bool) {\n    return super.isOwner(addr) || ownerMap[addr];\n}\n"
+  },
+  {
+   "sig": "ownerHistoryCount()",
+   "sigs": [
+    "ownerHistoryCount()"
+   ],
+   "ok": true,
+   "solidity": "function ownerHistoryCount() public view returns (uint256 count) {\n    return ownerHistory.length;\n}\n"
+  },
+  {
+   "sig": "claimOwnership1()",
+   "sigs": [
+    "claimOwnership1()"
+   ],
+   "ok": true,
+   "solidity": "function claimOwnership1() public {\n    require(msg.sender == pendingOwner1);\n\n    address oldOwner = owner1;\n    owner1 = pendingOwner1;\n    delete pendingOwner1;\n\n    OwnershipTransferred(oldOwner, owner1);\n}\n"
+  },
+  {
+   "sig": "withdraw2(address)",
+   "sigs": [
+    "withdraw2(address)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw2(address beneficiary) external onlyOwner2 {\n    if (balance2 > 0) {\n        beneficiary.transfer(balance2);\n    }\n}\n"
+  },
+  {
+   "sig": "weiToTokens(uint256)",
+   "sigs": [
+    "weiToTokens(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function weiToTokens(uint256 amountInWei) public view returns (uint256) {\n    return safeMul(amountInWei, tokensPerWei);\n}\n\nfunction safeMul(uint256 a, uint256 b) internal pure returns (uint256) {\n  uint256 c = a * b;\n  assert(a == 0 || c / a == b);\n  return c;\n}\n"
+  },
+  {
+   "sig": "setTokenPrice(uint256)",
+   "sigs": [
+    "setTokenPrice(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setTokenPrice(uint256 price) external onlyOwner1 {\n    require(price > 0);\n    tokensPerWei = price;\n}\n"
+  },
+  {
+   "sig": "addOwner(address)",
+   "sigs": [
+    "addOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function addOwner(address _newOwner) external onlyOwner1 {\n    require(_newOwner != address(0));\n    require(ownerMap[_newOwner] == false);\n\n    ownerMap[_newOwner] = true;\n    ownerHistory.push(_newOwner);\n    OwnershipTransferred(ownerHistory[ownerHistory.length - 2], _newOwner);\n}\n"
+  },
+  {
+   "sig": "setMaxCapTokens(uint256)",
+   "sigs": [
+    "setMaxCapTokens(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setMaxCapTokens(uint256 _maxCapTokens) external onlyOwner1 {\n    require(_maxCapTokens > 0);\n\n    MaxCapTokensSet(maxCapTokens, _maxCapTokens);\n    maxCapTokens = _maxCapTokens;\n}\n"
+  },
+  {
+   "sig": "pause()",
+   "sigs": [
+    "pause()"
+   ],
+   "ok": true,
+   "solidity": "function pause() public onlyOwner1 {\n    paused = true;\n}\n"
+  },
+  {
+   "sig": "claimOwnership2()",
+   "sigs": [
+    "claimOwnership2()"
+   ],
+   "ok": true,
+   "solidity": "function claimOwnership2() public {\n    require(msg.sender == pendingOwner2);\n\n    owner2 = pendingOwner2;\n    delete pendingOwner2;\n}\n"
+  },
+  {
+   "sig": "transferOwnership2(address)",
+   "sigs": [
+    "transferOwnership2(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership2(address newPendingOwner2) public onlyOwner2 {\n    pendingOwner2 = newPendingOwner2;\n}\n"
+  },
+  {
+   "sig": "transferOwnership1(address)",
+   "sigs": [
+    "transferOwnership1(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership1(address newPendingOwner1) public onlyOwner1 {\n    pendingOwner1 = newPendingOwner1;\n}\n"
+  },
+  {
+   "sig": "withdraw1(address)",
+   "sigs": [
+    "withdraw1(address)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw1(address beneficiary) external onlyOwner1 {\n    if (balance1 > 0) {\n        beneficiary.transfer(balance1);\n    }\n}\n"
+  },
+  {
+   "sig": "sellTokensForEth(address,uint256)",
+   "sigs": [
+    "sellTokensForEth(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function sellTokensForEth(address buyer, uint256 amount) external whenNotPaused {\n\n    require(amount >= minPaymentWei);\n\n    uint256 tokens = weiToTokens(amount);\n\n    require(totalTokensSold.add(tokens) <= maxCapTokens);\n\n    require(token.transferFrom(buyer, this, tokens));\n\n    totalTokensSold = safeAdd(totalTokensSold, tokens);\n    totalWeiReceived = safeAdd(totalWeiReceived, amount - (amount / 2));\n    isBuyer[buyer] = true;\n\n    SellEvent(buyer, amount);\n\n    balance1 = safeAdd(balance1, amount / 2);\n    balance2 = safeSub(balance2, amount - (amount / 2));\n}\n\nfunction safeAdd(uint256 x, uint256 y) pure internal returns(uint256) {\n    uint256 z = x + y;\n    assert(z >= x);\n    return z;\n}\n\nfunction safeSub(uint256 x, uint256 y) pure internal returns(uint256) {\n    assert(x >= y);\n    uint256 z = x - y;\n    return z;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "tokensPerWei()",
+  "isBuyer(address)",
+  "balance2()",
+  "ownerHistory(uint256)",
+  "owner2()",
+  "paused()",
+  "totalTokensSold()",
+  "owner1()",
+  "minPaymentWei()",
+  "ownerMap(address)",
+  "totalWeiReceived()",
+  "pendingOwner2()",
+  "pendingOwner1()",
+  "maxCapTokens()",
+  "balance1()",
+  "token()"
+ ],
+ "n_functions": 19,
+ "seconds": 82.0,
+ "n_calls": 20
+}

@@ -1,0 +1,64 @@
+{
+ "id": "b7_contract_1136",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC20BasicInterface {\n    function totalSupply() public view returns (uint256);\n\n    function balanceOf(address who) public view returns (uint256);\n\n    function transfer(address to, uint256 value) public returns (bool);\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract Sale {\n    using SafeMath for uint256;\n    address public owner;\n    ERC20BasicInterface tokenContract;\n    address saleTokenAddress;\n    address saleOwnerAddress;\n    mapping (address => bool) public registered;\n    mapping (address => uint256) public contributed;\n    uint256 public baseEthCapPerAddress = 0.001 ether;\n    uint256 public constant TIME_PERIOD_IN_SEC = 1 days;\n    bytes32 public getOrderHash;\n    bytes32 public getOrderMakerTokenAmount;\n    bytes32 public getOrderTakerTokenAmount;\n    address private orderSigner;\n    address private takerTokenAddress;\n    address private makerTokenAddress;\n    address private feeRecipient;\n    uint256 private takerTokenDecimalsMultiplier;\n    uint256 private makerTokenDecimalsMultiplier;\n    uint256 private takerTokenAmount;\n    uint256 private makerTokenAmount;\n    uint256 private startTimeInSec;\n    uint256 private endTimeInSec;\n    bool public isSaleInitialized = false;\n    bool public isSaleFinished = false;\n    uint256 private ethRaised;\n    uint256 private tokensSold;\n    uint256 private tokensToSell;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    event OrderFilledEvent(\n      address _taker,\n      uint256 _takerTokenAmount,\n      uint256 _makerTokenAmount,\n      uint256 _ethReceived\n    );\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "initializeSale(address[5],uint256[6],uint8,bytes32,bytes32,uint256,uint256)",
+   "sigs": [
+    "initializeSale(address[5],uint256[6],uint8,bytes32,bytes32,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function initializeSale(\n  address[5] _addresses,\n  uint256[6] _values,\n  uint8 _v,\n  bytes32 _r,\n  bytes32 _s,\n  uint256 _startTimeInSec,\n  uint256 _endTimeInSec\n) external onlyOwner {\n\n  require(_startTimeInSec > now && _startTimeInSec < _endTimeInSec);\n\n  require(isValidSignature(orderSigner, getOrderHash(), _v, _r, _s));\n\n  require(registered[_addresses[0]] && registered[_addresses[1]] && registered[_addresses[2]] && registered[_addresses[3]] && registered[_addresses[4]]);\n\n  require(tokenContract.transferFrom(_addresses[0], _addresses[1], _values[0]));\n\n  require(tokenContract.approve(this, _values[1]));\n\n  require(tokenContract.transferFrom(_addresses[2], _addresses[3], _values[2]));\n\n  require(tokenContract.approve(this, _values[3]));\n\n  require(tokenContract.transferFrom(_addresses[4], _addresses[5], _values[4]));\n\n  require(tokenContract.approve(this, _values[5]));\n\n  takerTokenAddress = _addresses[0];\n  makerTokenAddress = _addresses[2];\n\n  takerTokenDecimalsMultiplier = 10 ** ERC20BasicInterface(takerTokenAddress).decimals();\n  makerTokenDecimalsMultiplier = 10 ** ERC20BasicInterface(makerTokenAddress).decimals();\n\n  takerTokenAmount = _values[0].mul(takerTokenDecimalsMultiplier);\n  makerTokenAmount = _values[2].mul(makerTokenDecimalsMultiplier);\n\n  startTimeInSec = _startTimeInSec;\n  endTimeInSec = _endTimeInSec;\n\n  isSaleInitialized = true;\n}\n"
+  },
+  {
+   "sig": "changeRegistrationStatuses(address[],bool)",
+   "sigs": [
+    "changeRegistrationStatuses(address[],bool)"
+   ],
+   "ok": true,
+   "solidity": "function changeRegistrationStatuses(address[] addresses, bool status) external onlyOwner {\n    require(!isSaleInitialized);\n    for (uint i = 0; i < addresses.length; i++) {\n        changeRegistrationStatus(addresses[i], status);\n    }\n}\n"
+  },
+  {
+   "sig": "getEthCapPerAddress()",
+   "sigs": [
+    "getEthCapPerAddress()"
+   ],
+   "ok": true,
+   "solidity": "function getEthCapPerAddress() public view returns (uint256) {\n  if(now >= endTimeInSec || endTimeInSec == 0) {\n    return 0;\n  } else {\n    uint256 timeLeft = endTimeInSec.sub(now).div(TIME_PERIOD_IN_SEC);\n    return baseEthCapPerAddress.mul(2 ** timeLeft);\n  }\n}\n"
+  },
+  {
+   "sig": "isValidSignature(address,bytes32,uint8,bytes32,bytes32)+startTimeInSec()+fillOrderWithEth()",
+   "sigs": [
+    "isValidSignature(address,bytes32,uint8,bytes32,bytes32)",
+    "startTimeInSec()",
+    "fillOrderWithEth()"
+   ],
+   "ok": true,
+   "solidity": "function isValidSignature(\n  address _signer,\n  bytes32 _orderHash,\n  uint8 _v,\n  bytes32 _r,\n  bytes32 _s\n)\npublic view returns(bool)\n{\n  bytes32 hash = keccak256(_orderHash);\n  return ecrecover(hash, _v, _r, _s) == _signer;\n}\n\nfunction startTimeInSec() public view returns (uint256) {\n  return startTimeInSec;\n}\n\nfunction fillOrderWithEth() external payable {\n  require(isValidSignature(orderSigner, getOrderHash, msg.v, msg.r, msg.s));\n  require(now > startTimeInSec && now < endTimeInSec);\n  require(contributed[msg.sender] < baseEthCapPerAddress || registered[msg.sender]);\n  require(tokensToSell > 0);\n\n  uint256 ethValue = msg.value;\n  uint256 tokensToSend = ethValue.mul(takerTokenAmount).div(1 ether);\n\n  require(tokensToSend <= tokensToSell);\n\n  tokensToSell = tokensToSell.sub(tokensToSend);\n  tokensSold = tokensSold.add(tokensToSend);\n  ethRaised = ethRaised.add(ethValue);\n  contributed[msg.sender] = contributed[msg.sender].add(ethValue);\n\n  require(tokenContract.transferFrom(saleOwnerAddress, msg.sender, tokensToSend));\n\n  OrderFilledEvent(msg.sender, tokensToSend, makerTokenAmount, ethValue);\n}\n"
+  },
+  {
+   "sig": "changeRegistrationStatus(address,bool)+transferOwnership(address)",
+   "sigs": [
+    "changeRegistrationStatus(address,bool)",
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeRegistrationStatus(address _address, bool _status) external onlyOwner {\n  if (!isSaleInitialized) {\n    registered[_address] = _status;\n  } else {\n    revert();\n  }\n}\n\nfunction transferOwnership(address newOwner) public onlyOwner {\n    require(newOwner != address(0));\n    OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "getOrderTakerTokenAmount()",
+  "isSaleFinished()",
+  "owner()",
+  "getOrderHash()",
+  "contributed(address)",
+  "registered(address)",
+  "baseEthCapPerAddress()",
+  "getOrderMakerTokenAmount()",
+  "TIME_PERIOD_IN_SEC()",
+  "isSaleInitialized()"
+ ],
+ "n_functions": 8,
+ "seconds": 55.8,
+ "n_calls": 6
+}

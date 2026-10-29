@@ -1,0 +1,88 @@
+{
+ "id": "b02_contract_062",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract Swap {\n    string constant public VERSION = '0.3.1';\n    address public owner;\n    uint8 public status;\n    mapping (address => bool) oracles;\n    bytes2 constant public ASSET_TYPE = 0x0000;\n    mapping (bytes32 => uint32) private swapIdToIndex;\n    uint32 private swapCount;\n    event LogCreate(\n        address indexed _buyer,\n        address indexed _seller,\n        address indexed _oracle,\n        bytes _assetType,\n        bytes32 _swapId,\n        uint8 _status,\n        bytes32 _secretHash,\n        bytes32 _paymentDetails\n    );\n    event LogRelease(\n        address indexed _buyer,\n        address indexed _seller,\n        address indexed _oracle,\n        bytes _assetType,\n        bytes32 _swapId,\n        uint8 _status,\n        bytes32 _secretHash,\n        bytes32 _paymentDetails\n    );\n    event LogClaim(\n        address indexed _buyer,\n        address indexed _seller,\n        address indexed _oracle,\n        bytes _assetType,\n        bytes32 _swapId,\n        uint8 _status,\n        bytes32 _secretHash,\n        bytes32 _paymentDetails\n    );\n    event LogReturnFunds(\n        address indexed _buyer,\n        address indexed _seller,\n        address indexed _oracle,\n        bytes _assetType,\n        bytes32 _swapId,\n        uint8 _status,\n        bytes32 _secretHash,\n        bytes32 _paymentDetails\n    );\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier onlyOracle {\n        require(oracles[msg.sender]);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "create(address,bytes,bytes32,uint8,bytes32,bytes32)",
+   "sigs": [
+    "create(address,bytes,bytes32,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function create(\n    address _buyer,\n    bytes _assetType,\n    bytes32 _swapId,\n    uint8 _status,\n    bytes32 _secretHash,\n    bytes32 _paymentDetails\n)\n    returns (bool success)\n{\n    require(status >= 3 && status < 7, \"invalid current status\");\n    require(oracles[msg.sender], \"invalid oracle address\");\n\n    bytes32 secret = sha3(_buyer, msg.sender, _assetType, _swapId);\n\n    validateSecret(secret, _secretHash);\n\n    bytes32 assetTypeHash = keccak256(_assetType);\n    require(assetTypeHash == ASSET_TYPE, \"invalid asset type\");\n\n    uint32 index = swapCount++;\n    swapIdToIndex[_swapId] = index;\n    LogCreate(_buyer, msg.sender, msg.sender, _assetType, _swapId, _status, _secretHash, _paymentDetails);\n    return true;\n}\n\nfunction validateSecret(bytes32 _secret, bytes32 _secretHash) private {\n    require(sha3(_secret) == _secretHash, \"invalid secret\");\n}\n\nfunction keccak256(bytes b) private pure returns (bytes32) {\n    return keccak256(b);\n}\n"
+  },
+  {
+   "sig": "setStatus(uint8)",
+   "sigs": [
+    "setStatus(uint8)"
+   ],
+   "ok": true,
+   "solidity": "function setStatus(uint8 _newStatus) onlyOwner {\n    LogSetStatus(status, _newStatus);\n    status = _newStatus;\n}\n\nfunction LogSetStatus(uint8 oldStatus, uint8 newStatus) constant returns (string);\n"
+  },
+  {
+   "sig": "revokeOracle(address)",
+   "sigs": [
+    "revokeOracle(address)"
+   ],
+   "ok": true,
+   "solidity": "function revokeOracle(address _oldOracle) onlyOwner {\n    delete oracles[_oldOracle];\n}\n"
+  },
+  {
+   "sig": "setBuyer(address,address,address,bytes,bytes32)",
+   "sigs": [
+    "setBuyer(address,address,address,bytes,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function setBuyer(\n    address _buyer,\n    address _seller,\n    address _oracle,\n    bytes _assetType,\n    bytes32 _swapId\n)\n    public\n{\n    require(status >= 3, \"invalid current status\");\n    require(_buyer != msg.sender, \"only the seller can call this\");\n\n    bytes32 secretHash = sha3(_buyer, _seller, _oracle, _assetType, _swapId);\n\n    validateSecret(secretHash, _buyer);\n    validateSwapId(secretHash, _swapId);\n\n    swapIdToIndex[secretHash] = 0;\n    swapIdToIndex[_swapId] = 1;\n\n    LogSetBuyer(_buyer, _seller, _oracle, _assetType, _swapId);\n}\n\nfunction validateSecret(bytes32 _secretHash, address _buyer) private {\n    require(swapIdToIndex[_secretHash] == 1, \"swap already claimed or invalid\");\n}\n\nfunction validateSwapId(bytes32 _secretHash, bytes32 _swapId) private {\n    require(swapIdToIndex[_swapId] == 0, \"swap already exists\");\n}\n"
+  },
+  {
+   "sig": "getSwapStatus(address,address,address,bytes,bytes32)",
+   "sigs": [
+    "getSwapStatus(address,address,address,bytes,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function getSwapStatus(\n    address _buyer,\n    address _seller,\n    address _oracle,\n    bytes _assetType,\n    bytes32 _swapId\n)\n    returns (uint8)\n{\n    bytes32 key = sha3(_buyer, _seller, _oracle, _assetType, _swapId);\n\n    return swapIdToIndex[key];\n}\n"
+  },
+  {
+   "sig": "release(address,address,address,bytes,bytes32)",
+   "sigs": [
+    "release(address,address,address,bytes,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function release(\n    address _buyer,\n    address _seller,\n    address _oracle,\n    bytes _assetType,\n    bytes32 _swapId\n)\n    public\n{\n    require(status >= 2 && status < 5, \"invalid current status\");\n    require(\n        msg.sender == _buyer || msg.sender == _seller || oracles[msg.sender],\n        \"only buyer, seller or oracle can call this\"\n    );\n\n    bytes32 secretHash = keccak256(_buyer, _seller, _oracle, _assetType, _swapId);\n\n    validate(secretHash);\n\n    if (msg.sender == _buyer) {\n        LogRelease(_buyer, _seller, _oracle, _assetType, _swapId, status, secretHash, \"\");\n    } else {\n        LogRelease(_buyer, _seller, _oracle, _assetType, _swapId, status, secretHash, \"\");\n    }\n\n    delete swapIdToIndex[_swapId];\n}\n\nfunction validate(bytes32 _secretHash) private {\n\n    require(swapIdToIndex[_secretHash] <= swapCount, \"swap uncalled or invalid\");\n\n    swapIdToIndex[_secretHash] = 0;\n}\n"
+  },
+  {
+   "sig": "returnFunds(address,address,address,bytes,bytes32)",
+   "sigs": [
+    "returnFunds(address,address,address,bytes,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function returnFunds(\n    address _buyer,\n    address _seller,\n    address _oracle,\n    bytes _assetType,\n    bytes32 _swapId\n)\n    public\n{\n    require(status >= 1 && status < 4);\n    require(_buyer == msg.sender || _seller == msg.sender || oracles[msg.sender]);\n\n    bytes32 hash = sha3(_buyer, _seller, _oracle, _assetType, _swapId);\n\n    checkSwap(hash);\n\n    delete swapIdToIndex[hash];\n\n    if (_buyer == msg.sender) {\n        LogReturnFunds(_buyer, _seller, _oracle, _assetType, _swapId, status, _secretHash, _paymentDetails);\n    } else {\n        LogReturnFunds(_buyer, _seller, _oracle, _assetType, _swapId, status, _secretHash, _paymentDetails);\n    }\n}\n\nfunction checkSwap(bytes32 _hash)\n    internal\n{\n\n    require(swapIdToIndex[_hash] > 1000000 &&\n            now > swapIdToIndex[_hash] &&\n            status == 1);\n\n    revert('swap not expired or invalid');\n}\n"
+  },
+  {
+   "sig": "approveOracle(address)",
+   "sigs": [
+    "approveOracle(address)"
+   ],
+   "ok": true,
+   "solidity": "function approveOracle(address _oracle) external onlyOwner {\n    oracles[_oracle] = true;\n}\n"
+  },
+  {
+   "sig": "claim(address,address,address,bytes,bytes32,uint8,bytes32,bytes32)",
+   "sigs": [
+    "claim(address,address,address,bytes,bytes32,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function claim(\n    address _buyer,\n    address _seller,\n    address _oracle,\n    bytes _assetType,\n    bytes32 _swapId,\n    uint8 _status,\n    bytes32 _secretHash,\n    bytes32 _paymentDetails\n)\n    external\n{\n    require(status >= 3 && status < 3, \"invalid current status\");\n    require((msg.sender == _oracle) || (oracles[msg.sender] && msg.sender != _oracle), \"only the oracle can call this\");\n\n    bytes32 secret = keccak256(_assetType, _swapId, _secretHash);\n\n    uint32 index = swapIdToIndex[_swapId];\n    if (index == 0) {\n        _create(_buyer, _seller, _oracle, _assetType, _swapId, _status, _secretHash, _paymentDetails);\n        index = swapIdToIndex[_swapId];\n    } else {\n        _validate(index, _buyer, _seller, _assetType, _swapId, _status, _secretHash, _paymentDetails);\n    }\n\n    swapIdToIndex[_swapId] = 0;\n    LogClaim(_buyer, _seller, _oracle, _assetType, _swapId, _status, _secretHash, _paymentDetails);\n}\n\nfunction _create(\n    address _buyer,\n    address _seller,\n    address _oracle,\n    bytes _assetType,\n    bytes32 _swapId,\n    uint8 _status,\n    bytes32 _secretHash,\n    bytes32 _paymentDetails\n)\n    internal\n{\n    require(status == 3, \"swap already claimed or invalid\");\n    swapIdToIndex[_swapId] = ++swapCount;\n    LogCreate(_buyer, _seller, _oracle, _assetType, _swapId, _status, _secretHash, _paymentDetails);\n}\n\nfunction _validate(\n    uint32 _index,\n    address _buyer,\n    address _seller,\n    bytes _assetType,\n    bytes32 _swapId,\n    uint8 _status,\n    bytes32 _secretHash,\n    bytes32 _paymentDetails\n)\n    internal\n{\n    require(status == 3, \"swap already expired\");\n    require(swapIdToIndex[_swapId] == _index, \"swap already expired\");\n    LogRelease(_buyer, _seller, _oracle, _assetType, _swapId, _status, _secretHash, _paymentDetails);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "status()",
+  "ASSET_TYPE()",
+  "owner()",
+  "fallback()",
+  "VERSION()"
+ ],
+ "n_functions": 9,
+ "seconds": 108.1,
+ "n_calls": 10
+}

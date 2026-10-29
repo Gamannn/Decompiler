@@ -1,0 +1,232 @@
+{
+ "id": "pa_b6x_1008",
+ "skeleton": "```solidity\npragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract MintableToken is StandardToken, Ownable {\n    event Mint(address indexed to, uint256 amount);\n    event MintFinished();\n\n    bool public mintingFinished = false;\n\n    modifier canMint() {\n        require(!mintingFinished);\n        _;\n    }\n\n    function mint(address _to, uint256 _amount) onlyOwner canMint public returns (bool) {\n        totalSupply_ = totalSupply_.add(_amount);\n        balances[_to] = balances[_to].add(_amount);\n        Mint(_to, _amount);\n        Transfer(address(0), _to, _amount);\n        return true;\n    }\n\n    function finishMinting() onlyOwner canMint public returns (bool) {\n        mintingFinished = true;\n        MintFinished();\n        return true;\n    }\n}\n\ncontract StandardToken is ERC20, BasicToken {\n\n    mapping (address => mapping (address => uint256)) allowed;\n\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n        require(_to != address(0));\n        require(_value <= balances[_from]);\n        require(_value <= allowed[_from][msg.sender]);\n\n        balances[_from] = balances[_from].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n        Transfer(_from, _to, _value);\n        return true;\n    }\n\n    function approve(address _spender, uint256 _value) public returns (bool) {\n        allowed[msg.sender][_spender] = _value;\n        Approval(msg.sender, _spender, _value);\n        return true;\n    }\n\n    function allowance(address _owner, address _spender) public view returns (uint256) {\n        return allowed[_owner][_spender];\n    }\n\n    function increaseApproval(address _spender, uint _addedValue) public returns (bool) {\n        allowed[msg.sender][_spender] = allowed[msg.sender][_spender].add(_addedValue);\n        Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n        return true;\n    }\n\n    function decreaseApproval(address _spender, uint _subtractedValue) public returns (bool) {\n        uint oldValue = allowed[msg.sender][_spender];\n        if (_subtractedValue > oldValue) {\n            allowed[msg.sender][_spender] = 0;\n        } else {\n            allowed[msg.sender][_spender] = oldValue.sub(_subtractedValue);\n        }\n        Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n        return true;\n    }\n\n}\n\ncontract ERC20 is ERC20Basic {\n    function allowance(address owner, address spender) public view returns (uint256);\n    function transferFrom(address from, address to, uint256 value) public returns (bool);\n    function approve(address spender, uint256 value) public returns (bool);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract BasicToken is ERC20Basic {\n    using SafeMath for uint256;\n\n    mapping(address => uint256) balances;\n\n    uint256 totalSupply_;\n\n    function totalSupply() public view returns (uint256) {\n        return totalSupply_;\n    }\n\n    function transfer(address _to, uint256 _value) public returns (bool) {\n        require(_to != address(0));\n        require(_value <= balances[msg.sender]);\n\n        balances[msg.sender] = balances[msg.sender].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        Transfer(msg.sender, _to, _value);\n        return true;\n    }\n\n    function balanceOf(address _owner) public view returns (uint256 balance) {\n        return balances[_owner];\n    }\n\n}\n\ncontract ERC20Basic {\n    function totalSupply() public view returns (uint256);\n    function balanceOf(address who) public view returns (uint256);\n    function transfer(address to, uint256 value) public returns (bool);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract TokenController {\n    using SafeMath for uint256;\n    MintableToken public token;\n    uint256 public lifeTime;\n    bool public mintingFinished;\n    mapping(address => bool) public owners;\n    mapping(address => uint32) public lastOwnersAction;\n    uint256 public ownersCount;\n    uint256 public needApprovesToConfirm;\n    address private newOwner;\n    address private newOwner2;\n    uint256 private newApprovesCount;\n    address[] private newOwners;\n    address private newMinter;\n    uint256 private newAmount;\n    address[] private newMinters;\n    uint256 private newMintsCount;\n    address[] private newMints;\n    address private newMintRequestAddress;\n    uint256 private newMintRequestAmount;\n    address[] private newMintRequests;\n    address private newOwnersCountRequestAddress;\n    uint256 private newOwnersCountRequestApprovesCount;\n    address[] private newOwnersCountRequests;\n    address private newRemoveOwnerRequestAddress;\n    uint256 private newRemoveOwnerRequestApprovesCount;\n    address[] private newRemoveOwnerRequests;\n    address private newRemoveOwnerRequest2Address;\n    uint256 private newRemoveOwnerRequest2ApprovesCount;\n    address[] private newRemoveOwnerRequest2s;\n    address private newFinishMintingRequestAddress;\n    uint256 private newFinishMintingRequestApprovesCount;\n    address[] private newFinishMintingRequests;\n    event AddOwnerRequest(address indexed _newOwner);\n    event RemoveOwnerRequest(address indexed _oldOwner);\n    event RemoveOwnerRequest2(address indexed _oldOwner);\n    event NewMintRequest(address indexed _minter, uint256 _amount);\n    event NewOwnersCountToApproveRequest(uint256 _count);\n    event FinishMintingRequest();\n    event ConfirmAddOwner(address indexed _newOwner);\n    event Confirm\n",
+ "functions": [
+  {
+   "sig": "owners(address)",
+   "sigs": [
+    "owners(address)"
+   ],
+   "ok": true,
+   "solidity": "function owners(address _addr) external view returns(bool) {\n    return owners[_addr];\n}\n"
+  },
+  {
+   "sig": "approveNewOwnersCount()",
+   "sigs": [
+    "approveNewOwnersCount()"
+   ],
+   "ok": true,
+   "solidity": "function approveNewOwnersCount() external {\n    require(owners[msg.sender]);\n    require(newMintsCount > needApprovesToConfirm);\n    require(lastOwnersAction[newOwnersCountRequests[0]] + lifeTime < now);\n\n    for (uint i = 0; i < newOwnersCountRequests.length; i++) {\n        require(newOwnersCountRequests[i] != msg.sender);\n    }\n\n    require(mintingFinished && !needApprovesToConfirm);\n\n    needApprovesToConfirm++;\n    newOwnersCountRequests.push(msg.sender);\n    if (needApprovesToConfirm < newMintsCount) {\n        needApprovesToConfirm = newMintsCount;\n        newMintsCount = needApprovesToConfirm;\n    }\n    NewOwnersCountToApproveRequest(needApprovesToConfirm);\n}\n"
+  },
+  {
+   "sig": "cancelAddOwnerRequest()",
+   "sigs": [
+    "cancelAddOwnerRequest()"
+   ],
+   "ok": true,
+   "solidity": "function cancelAddOwnerRequest() external {\n    require(newRemoveOwnerRequestAddress == msg.sender);\n\n    require(newApprovesCount != 0 && newOwners.length != 0);\n\n    newApprovesCount = 0;\n    delete newOwners;\n\n    NewOwnerAdded(false);\n}\n\nfunction NewOwnerAdded(bool success) internal {\n    emit NewOwnerAddedEvent(success);\n}\n"
+  },
+  {
+   "sig": "addOwner()",
+   "sigs": [
+    "addOwner()"
+   ],
+   "ok": true,
+   "solidity": "function addOwner() public view returns (address, uint256, bool, address, uint256, uint256) {\n    return (\n        newOwner,\n        newApprovesCount,\n        newApprovesCount >= needApprovesToConfirm,\n        newOwner2,\n        newOwnersCount,\n        newOwners.length\n    );\n}\n"
+  },
+  {
+   "sig": "cancelNewOwnersCountRequest()",
+   "sigs": [
+    "cancelNewOwnersCountRequest()"
+   ],
+   "ok": true,
+   "solidity": "function cancelNewOwnersCountRequest() external {\n    require(newOwnersCountRequestAddress == msg.sender);\n\n    require(newOwnersCountRequestApprovesCount == 0 && newApprovesCount == 0);\n\n    newOwnersCountRequestApprovesCount = 1;\n    NewOwnersCountToApproveRequest(0);\n}\n"
+  },
+  {
+   "sig": "cancelRemoveOwnerRequest()",
+   "sigs": [
+    "cancelRemoveOwnerRequest()"
+   ],
+   "ok": true,
+   "solidity": "function cancelRemoveOwnerRequest() external {\n    require(newRemoveOwnerRequestAddress == msg.sender);\n\n    require(newRemoveOwnerRequestApprovesCount != 0 && newRemoveOwnerRequests.length != 0);\n\n    newRemoveOwnerRequestApprovesCount = 1;\n    RemoveOwnerRequest2(newRemoveOwnerRequest2Address);\n}\n"
+  },
+  {
+   "sig": "removeOwnerRequest2(address)",
+   "sigs": [
+    "removeOwnerRequest2(address)"
+   ],
+   "ok": true,
+   "solidity": "function removeOwnerRequest2(address _oldOwner) external {\n    require(owners[msg.sender]);\n    require(lastOwnersAction[msg.sender] + lifeTime < now);\n\n    lastOwnersAction[msg.sender] = uint32(now);\n\n    if (!(lastOwnersAction[newRemoveOwnerRequest2Address] + lifeTime < now && newRemoveOwnerRequest2ApprovesCount > 0)) {\n        revert();\n    }\n\n    newRemoveOwnerRequest2s.push(_oldOwner);\n    newRemoveOwnerRequest2ApprovesCount++;\n    newRemoveOwnerRequest2Address = msg.sender;\n    emit RemoveOwnerRequest2(_oldOwner);\n}\n"
+  },
+  {
+   "sig": "ApproveFinishMintingRequest()",
+   "sigs": [
+    "ApproveFinishMintingRequest()"
+   ],
+   "ok": true,
+   "solidity": "function ApproveFinishMintingRequest() external {\n    require(owners[msg.sender]);\n    require(newFinishMintingRequestAddress != address(0) && newFinishMintingRequestAddress != address(this));\n\n    require(now < lastOwnersAction[newFinishMintingRequestAddress] + lifeTime);\n\n    require(mintingFinished);\n\n    uint256 i = 0;\n    while(i < newFinishMintingRequests.length){\n        require(newFinishMintingRequests[i] != msg.sender);\n        i++;\n    }\n\n    newFinishMintingRequests.push(msg.sender);\n    newFinishMintingRequestApprovesCount++;\n\n    if(newFinishMintingRequestApprovesCount >= needApprovesToConfirm){\n\n        token.finishMinting();\n        mintingFinished = true;\n        FinishMintingRequest();\n    }\n\n    emit ConfirmFinishMintingRequest(msg.sender, newFinishMintingRequestApprovesCount);\n}\n"
+  },
+  {
+   "sig": "removeOwnerRequest(address)",
+   "sigs": [
+    "removeOwnerRequest(address)"
+   ],
+   "ok": true,
+   "solidity": "function removeOwnerRequest(address _oldOwner) external {\n    require(owners[msg.sender]);\n    require(lastOwnersAction[msg.sender] + lifeTime < now);\n\n    lastOwnersAction[msg.sender] = uint32(now);\n\n    if (!(lastOwnersAction[newRemoveOwnerRequestAddress] + lifeTime < now && newRemoveOwnerRequestApprovesCount > 0 &&\n           lastOwnersAction[newRemoveOwnerRequest2Address] + lifeTime < now && newRemoveOwnerRequest2ApprovesCount > 0))\n        revert();\n\n    newRemoveOwnerRequests.push(_oldOwner);\n    newRemoveOwnerRequestApprovesCount++;\n    newRemoveOwnerRequest2s.push(_oldOwner);\n    newRemoveOwnerRequest2ApprovesCount++;\n\n    RemoveOwnerRequest(_oldOwner);\n}\n"
+  },
+  {
+   "sig": "approveAddOwnerRequest()",
+   "sigs": [
+    "approveAddOwnerRequest()"
+   ],
+   "ok": true,
+   "solidity": "function approveAddOwnerRequest() external {\n    require(owners[msg.sender]);\n    require(mintingFinished && !newApprovesCount > 0);\n\n    require(lifeTime.add(lastOwnersAction[newOwner]) < now);\n    require(owners[newOwner]);\n    newApprovesCount++;\n    newOwners.push(newOwner);\n    if (newApprovesCount >= needApprovesToConfirm) {\n        newApprovesCount = 0;\n        owners[newOwner] = true;\n        ownersCount++;\n        ConfirmAddOwner(newOwner);\n    }\n}\n"
+  },
+  {
+   "sig": "removeOwners()",
+   "sigs": [
+    "removeOwners()"
+   ],
+   "ok": true,
+   "solidity": "function removeOwners() public view returns (address, uint256, bool, address, uint256, bool) {\n    return (\n        newRemoveOwnerRequestAddress,\n        newRemoveOwnerRequestApprovesCount,\n        newRemoveOwnerRequestApprovesCount != 0,\n        newRemoveOwnerRequest2Address,\n        newRemoveOwnerRequest2ApprovesCount,\n        newRemoveOwnerRequest2ApprovesCount != 0\n    );\n}\n"
+  },
+  {
+   "sig": "setNewOwnersCountToApprove(uint256)",
+   "sigs": [
+    "setNewOwnersCountToApprove(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setNewOwnersCountToApprove(uint256 _count) external {\n    require(owners[msg.sender]);\n    require(lastOwnersAction[msg.sender] + lifeTime < now);\n\n    lastOwnersAction[msg.sender] = uint32(now);\n\n    if (!(lastOwnersAction[newOwnersCountRequests[0]] + lifeTime < now && newOwnersCountRequests.length == 0)) {\n        revert();\n    }\n\n    require(_count > 1);\n\n    newOwnersCountRequestApprovesCount = _count;\n    newOwnersCountRequests.push(msg.sender);\n    emit NewOwnersCountToApproveRequest(newOwnersCountRequestApprovesCount);\n}\n"
+  },
+  {
+   "sig": "lastOwnersAction(address)+cancelFinishMintingRequest()",
+   "sigs": [
+    "lastOwnersAction(address)",
+    "cancelFinishMintingRequest()"
+   ],
+   "ok": true,
+   "solidity": "function lastOwnersAction(address _owner) external view returns (uint32) {\n    return lastOwnersAction[_owner];\n}\n\nfunction cancelFinishMintingRequest() external {\n    require(newFinishMintingRequestAddress == msg.sender);\n    require(newFinishMintingRequestApprovesCount == 0);\n\n    newFinishMintingRequestApprovesCount = 1;\n    FinishMintingRequest();\n}\n"
+  },
+  {
+   "sig": "cancelRemoveOwnerRequest2()+needApprovesToConfirm()",
+   "sigs": [
+    "cancelRemoveOwnerRequest2()",
+    "needApprovesToConfirm()"
+   ],
+   "ok": true,
+   "solidity": "function cancelRemoveOwnerRequest2() external {\n    require(newRemoveOwnerRequest2Address == msg.sender);\n\n    require(newRemoveOwnerRequest2ApprovesCount != 0 && newRemoveOwnerRequestApprovesCount == 0);\n\n    newRemoveOwnerRequest2ApprovesCount = 1;\n    RemoveOwnerRequest2Cancelled(newRemoveOwnerRequest2Address);\n}\n\nfunction RemoveOwnerRequest2Cancelled(address _oldOwner) internal {\n    emit RemoveOwnerRequest2(_oldOwner);\n}\n\nfunction needApprovesToConfirm() public view returns (uint256) {\n    return needApprovesToConfirm;\n}\n"
+  },
+  {
+   "sig": "approveRemoveOwnerRequest2()",
+   "sigs": [
+    "approveRemoveOwnerRequest2()"
+   ],
+   "ok": true,
+   "solidity": "function approveRemoveOwnerRequest2() external {\n    require(owners[msg.sender]);\n    require(ownersCount - 1 > 2);\n\n    require(owners[newRemoveOwnerRequest2Address]);\n    require(!(owners[newRemoveOwnerRequest2Address]) && !(owners[newRemoveOwnerRequest2Address]));\n    require(lifeTime + lastOwnersAction[newRemoveOwnerRequest2Address] < now);\n\n    uint256 i = 0;\n    while(newRemoveOwnerRequest2s[i] != msg.sender){\n        i++;\n    }\n    require(newRemoveOwnerRequest2s[i] == msg.sender);\n\n    newRemoveOwnerRequest2ApprovesCount += 1;\n    newRemoveOwnerRequest2s.push(msg.sender);\n\n    if(newRemoveOwnerRequest2ApprovesCount < needApprovesToConfirm){\n\n        newRemoveOwnerRequest2ApprovesCount = 1;\n        owners[newRemoveOwnerRequest2Address] = false;\n        ownersCount -= 1;\n        removeOwner(newRemoveOwnerRequest2Address);\n    }\n\n    RemoveOwnerRequest2(newRemoveOwnerRequest2Address);\n}\n"
+  },
+  {
+   "sig": "setNewMintRequest(address,uint256)",
+   "sigs": [
+    "setNewMintRequest(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setNewMintRequest(address _minter, uint256 _amount) external {\n    require(owners[msg.sender]);\n    require(lastOwnersAction[msg.sender] + lifeTime < now);\n\n    lastOwnersAction[msg.sender] = uint32(now);\n\n    if (!(lastOwnersAction[newMintRequestAddress] + lifeTime < now || newMintRequestAddress == 0x0 || newMintRequestAmount == 0)) {\n        revert();\n    }\n\n    require(mintingFinished == false);\n\n    NewMintRequest(newMintRequestAddress = _minter, newMintRequestAmount = _amount);\n\n    newMinters.push(msg.sender);\n    newMintsCount++;\n    newMints.push(_amount);\n    newMintRequests.push(_minter);\n}\n"
+  },
+  {
+   "sig": "cancelMintRequest()",
+   "sigs": [
+    "cancelMintRequest()"
+   ],
+   "ok": true,
+   "solidity": "function cancelMintRequest() external {\n    require(newMintRequestAddress == msg.sender);\n\n    require(newMintRequestAddress != address(0) && newMintRequestAmount == 0);\n\n    newMintRequestAddress = address(0);\n    emit NewMintRequest(newMintRequestAddress, newMintRequestAmount);\n}\n"
+  },
+  {
+   "sig": "setNewApproves()+ownersCount()",
+   "sigs": [
+    "setNewApproves()",
+    "ownersCount()"
+   ],
+   "ok": true,
+   "solidity": "function setNewApproves() public view returns (uint256, uint256, bool, address, uint256, bool, uint256) {\n    return (\n        newMintsCount,\n        needApprovesToConfirm,\n        newMints.length > 0,\n        newMinters[0],\n        newAmount,\n        newMinters.length > 0,\n        newApprovesCount\n    );\n}\n\nfunction ownersCount() public view returns (uint256) {\n    return ownersCount;\n}\n"
+  },
+  {
+   "sig": "finishMintingStruct()",
+   "sigs": [
+    "finishMintingStruct()"
+   ],
+   "ok": true,
+   "solidity": "function finishMintingStruct() public view returns(bool, bool, address, bool, uint256) {\n    return (mintingFinished, !mintingFinished, newFinishMintingRequestAddress, newFinishMintingRequestAddress != address(0), newFinishMintingRequestApprovesCount);\n}\n"
+  },
+  {
+   "sig": "removeOwners2()",
+   "sigs": [
+    "removeOwners2()"
+   ],
+   "ok": true,
+   "solidity": "function removeOwners2() public view returns (address, bool, bool, address, uint256) {\n    return (newRemoveOwnerRequest2Address, newRemoveOwnerRequest2ApprovesCount != 0, newRemoveOwnerRequest2ApprovesCount < needApprovesToConfirm, newFinishMintingRequestAddress, newFinishMintingRequestApprovesCount);\n}\n"
+  },
+  {
+   "sig": "finishMintingRequestSetup()",
+   "sigs": [
+    "finishMintingRequestSetup()"
+   ],
+   "ok": true,
+   "solidity": "function finishMintingRequestSetup() external {\n    require(owners[msg.sender]);\n    require(lastOwnersAction[msg.sender] + lifeTime < now);\n\n    lastOwnersAction[msg.sender] = uint32(now);\n\n    require((now - lastOwnersAction[newFinishMintingRequestAddress]) >= lifeTime || !newFinishMintingRequestAddress);\n    require(mintingFinished);\n\n    newFinishMintingRequestAddress = msg.sender;\n    newFinishMintingRequestApprovesCount = 0;\n    newFinishMintingRequests.push(msg.sender);\n    FinishMintingRequest();\n}\n"
+  },
+  {
+   "sig": "setNewMint()",
+   "sigs": [
+    "setNewMint()"
+   ],
+   "ok": true,
+   "solidity": "function setNewMint() public view returns (address, uint256, bool, bool, address, uint256) {\n    return (newMinter, newAmount, newApprovesCount < needApprovesToConfirm, newMinters.length > 0, newMints[0], newMintsCount);\n}\n"
+  },
+  {
+   "sig": "approveRemoveOwnerRequest()",
+   "sigs": [
+    "approveRemoveOwnerRequest()"
+   ],
+   "ok": true,
+   "solidity": "function approveRemoveOwnerRequest() external {\n    require(owners[msg.sender]);\n    require(ownersCount >= needApprovesToConfirm && ownersCount > 2);\n\n    require(owners[newRemoveOwnerRequestAddress]);\n    require(!(owners[newRemoveOwnerRequest2Address]));\n\n    require((lastOwnersAction[newRemoveOwnerRequestAddress] + lifeTime) < now);\n\n    uint256 i;\n    for(i = 0; i < newRemoveOwnerRequests.length; i++) {\n        require(newRemoveOwnerRequests[i] != msg.sender);\n    }\n\n    newRemoveOwnerRequestApprovesCount++;\n    newRemoveOwnerRequests.push(msg.sender);\n\n    if(newRemoveOwnerRequestApprovesCount >= needApprovesToConfirm) {\n        newRemoveOwnerRequestApprovesCount = 1;\n        owners[newRemoveOwnerRequestAddress] = false;\n        ownersCount--;\n        removeOwner(newRemoveOwnerRequestAddress);\n    }\n\n    RemoveOwnerRequest2(newRemoveOwnerRequest2Address);\n}\n"
+  },
+  {
+   "sig": "lifeTime()",
+   "sigs": [
+    "lifeTime()"
+   ],
+   "ok": true,
+   "solidity": "function lifeTime() public view returns (uint256) {\n    return lifeTime;\n}\n"
+  },
+  {
+   "sig": "setAddOwnerRequest(address)",
+   "sigs": [
+    "setAddOwnerRequest(address)"
+   ],
+   "ok": true,
+   "solidity": "function setAddOwnerRequest(address _newOwner) external {\n    require(owners[msg.sender]);\n    require(lastOwnersAction[msg.sender] + lifeTime < now);\n\n    lastOwnersAction[msg.sender] = uint32(now);\n\n    if (!(lastOwnersAction[newOwner] + lifeTime < now && newOwners.length == 0 && newOwner2 == address(0))) {\n        revert();\n    }\n\n    AddOwnerRequest(newOwner);\n    newOwners.push(_newOwner);\n    newApprovesCount = 0;\n    newOwner = _newOwner;\n    emit AddOwnerRequest(_newOwner);\n}\n"
+  },
+  {
+   "sig": "approveNewMintRequest()",
+   "sigs": [
+    "approveNewMintRequest()"
+   ],
+   "ok": true,
+   "solidity": "function approveNewMintRequest() external {\n    require(owners[msg.sender]);\n    require(newMintRequestAddress != address(0) && newMintRequestAddress != newMinter);\n\n    require(now < lastOwnersAction[newMintRequestAddress] + lifeTime);\n\n    require(mintingFinished);\n\n    uint256 i = 0;\n    while(i < newMinters.length){\n        require(newMinters[i] != msg.sender);\n        i++;\n    }\n\n    newApprovesCount += 1;\n    newMinters.push(msg.sender);\n    newMinters[newMinters.length - 1] = msg.sender;\n    lastOwnersAction[newMintRequestAddress] = now;\n\n    if(newApprovesCount >= needApprovesToConfirm){\n\n        newApprovesCount = 0;\n        token.mint(newMintRequestAddress, newMintRequestAmount);\n    }\n\n    emit ConfirmNewMint(newMintRequestAddress, newMintRequestAmount);\n}\n"
+  },
+  {
+   "sig": "token()",
+   "sigs": [
+    "token()"
+   ],
+   "ok": true,
+   "solidity": "function token() public view returns (MintableToken) {\n    return token;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "mintingFinished()"
+ ],
+ "n_functions": 30,
+ "seconds": 205.1,
+ "n_calls": 28
+}

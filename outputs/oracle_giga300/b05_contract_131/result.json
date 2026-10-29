@@ -1,0 +1,39 @@
+{
+ "id": "b05_contract_131",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract EthertipGateway {\n    mapping(uint=>uint) public used;\n    mapping(uint=>address) public users;\n    address public validator;\n    uint public tipToEther = 0.0001 ether;\n    event Withdraw(address indexed owner, uint value);\n    event Deposit(address indexed from, uint value);\n}\n",
+ "functions": [
+  {
+   "sig": "withdraw(uint256,uint256,bytes)",
+   "sigs": [
+    "withdraw(uint256,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(uint _id, uint _value, bytes _sig) public {\n    bytes32 dataHash = keccak256(validator, _id, _value);\n    bytes32 prefixedHash = keccak256(\"\\x19Ethereum Signed Message:\\n32\", dataHash);\n    address recovered = getRecoveredAddress(_sig, prefixedHash);\n    require(validator == recovered);\n    require(users[_id] == msg.sender);\n    require(used[_id] < _value);\n\n    uint _transfer = (_value - used[_id]) * tipToEther;\n\n    used[_id] = _value;\n    msg.sender.transfer(_transfer);\n    emit Withdraw(msg.sender, _transfer);\n}\n\nfunction getRecoveredAddress(bytes sig, bytes32 dataHash)\n    internal\n    pure\n    returns (address addr)\n{\n    bytes32 ra;\n    bytes32 sa;\n    uint8 va;\n\n    if (sig.length != 65) {\n      return (0);\n    }\n\n    assembly {\n      ra := mload(add(sig, 32))\n      sa := mload(add(sig, 64))\n      va := byte(0, mload(add(sig, 96)))\n    }\n\n    if (va < 27) {\n      va += 27;\n    }\n\n    address recoveredAddress = ecrecover(dataHash, va, ra, sa);\n\n    return (recoveredAddress);\n}\n"
+  },
+  {
+   "sig": "register(uint256,address)",
+   "sigs": [
+    "register(uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function register(uint _id, address _address) public {\n    require(msg.sender == validator);\n    users[_id] = _address;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () public payable {\n    emit Deposit(msg.sender, msg.value);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "tipToEther()",
+  "users(uint256)",
+  "validator()",
+  "used(uint256)"
+ ],
+ "n_functions": 3,
+ "seconds": 0.0,
+ "n_calls": 3
+}

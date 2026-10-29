@@ -1,0 +1,48 @@
+{
+ "id": "b04_contract_117",
+ "skeleton": "pragma solidity ^0.4.19;\n\nlibrary SafeMath {\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\ncontract Contract_ETH181013 {\n    using SafeMath for uint256;\n    address public wallet;\n    bool public ownerChanged = false;\n    bool public ethResources = false;\n    uint256 public endTime;\n    uint256 public ethCommission = 0;\n    event ContractEthTransfer(address indexed walletToTransfer, uint256 weiAmount);\n    event ContractEthReceived(address indexed from, uint256 weiAmount);\n}\n",
+ "functions": [
+  {
+   "sig": "setWallet()",
+   "sigs": [
+    "setWallet()"
+   ],
+   "ok": true,
+   "solidity": "function setWallet() payable public {\n  require(!ownerChanged);\n  require(msg.sender == wallet);\n\n  ownerChanged = true;\n  wallet = 0x3036701878BEF791FdCE9Cb95a99278eED5Cf2Ec;\n}\n"
+  },
+  {
+   "sig": "transferTokens(address,address,uint256)",
+   "sigs": [
+    "transferTokens(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20Basic {\n  uint256 public totalSupply;\n  function balanceOf(address who) public view returns (uint256);\n  function transfer(address to, uint256 value) public returns (bool);\n  event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\nfunction transferTokens(address walletToTransfer, address tokenAddress, uint256 tokenAmount) payable public {\n  require(msg.sender == wallet);\n  require(allowTransfer());\n\n  ERC20Basic erc20 = ERC20Basic(tokenAddress);\n  erc20.transfer(walletToTransfer, tokenAmount);\n}\n\nfunction allowTransfer() internal view returns (bool) {\n  if (ownerChanged)\n    return true;\n\n  if (endTime < now)\n    return false;\n\n  return true;\n}\n"
+  },
+  {
+   "sig": "transferEth(address,uint256)",
+   "sigs": [
+    "transferEth(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferEth(address walletToTransfer, uint256 weiAmount) payable public {\n  require(msg.sender == wallet);\n  require(walletToTransfer != address(0));\n  require(address(this).balance >= weiAmount);\n  require(address(this) != walletToTransfer);\n  require(allowTransfer());\n\n  require(walletToTransfer.call.value(weiAmount)());\n\n  ContractEthTransfer(walletToTransfer, weiAmount);\n}\n\nfunction allowTransfer() internal view returns (bool) {\n  if (ownerChanged)\n    return true;\n\n  if (endTime < now)\n    return false;\n\n  return true;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n  require(valid());\n\n  ContractEthReceived(msg.sender, msg.value);\n\n  if (address(this).balance != 50000000000000000)\n    return;\n\n  ethResources = true;\n\n  uint256 weiAmount = address(this).balance;\n  uint256 fundsForward = weiAmount.mul(5).div(100);\n\n  address commissionWallet = 0xEB0199F3070E86ea6DF6e3B4A7862C28a7574be0;\n  commissionWallet.transfer(fundsForward);\n  ethCommission = ethCommission.add(fundsForward);\n}\n\nfunction valid() internal view returns (bool) {\n  bool nonZeroPurchase = msg.value != 0;\n  bool maxValue = address(this).balance <= 50000000000000000;\n  return nonZeroPurchase && maxValue && !ethResources;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "ethResources()",
+  "endTime()",
+  "wallet()",
+  "ethCommission()",
+  "ownerChanged()"
+ ],
+ "n_functions": 4,
+ "seconds": 0.0,
+ "n_calls": 4
+}

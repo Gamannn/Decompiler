@@ -1,0 +1,234 @@
+{
+ "id": "b01_contract_043",
+ "skeleton": "```solidity\npragma solidity ^0.4.18;\n\ncontract EtherToken {\n    uint256 constant MAX_UINT256 = 2**256 - 1;\n    uint256 constant MIN_TX_AMOUNT = 1 finney;\n    uint256 constant MIN_FIRST_TIER = 1 ether;\n    uint256 constant MAX_FIRST_TIER = 10 ether;\n    uint256 constant MIN_SECOND_TIER = 10 ether + 1 wei;\n    uint256 constant MAX_SECOND_TIER = 100 ether;\n    uint256 constant MIN_THIRD_TIER = 100 ether + 1 wei;\n    uint256 constant MAX_THIRD_TIER = 1000 ether;\n    uint256 constant MIN_FOURTH_TIER = 1000 ether + 1 wei;\n    uint256 constant MAX_FOURTH_TIER = 10000 ether;\n    uint256 constant MIN_FIFTH_TIER = 10000 ether + 1 wei;\n    uint256 constant MAX_FIFTH_TIER = 100000 ether;\n    uint256 constant MIN_SIXTH_TIER = 100000 ether + 1 wei;\n    uint256 constant MAX_SIXTH_TIER = 1000000 ether;\n    uint256 constant MIN_SEVENTH_TIER = 1000000 ether + 1 wei;\n    uint256 constant MAX_SEVENTH_TIER = 10000000 ether;\n    uint256 constant MIN_EIGHTH_TIER = 10000000 ether + 1 wei;\n    uint256 constant MAX_EIGHTH_TIER = 100000000 ether;\n    uint256 constant MIN_NINTH_TIER = 100000000 ether + 1 wei;\n    uint256 constant MAX_NINTH_TIER = 1000000000 ether;\n    uint256 constant MIN_TENTH_TIER = 1000000000 ether + 1 wei;\n    uint256 constant MAX_TENTH_TIER = 10000000000 ether;\n    uint256 constant MIN_ELEVENTH_TIER = 10000000000 ether + 1 wei;\n    uint256 constant MAX_ELEVENTH_TIER = 100000000000 ether;\n    uint256 constant MIN_TWELFTH_TIER = 100000000000 ether + 1 wei;\n    uint256 constant MAX_TWELFTH_TIER = 1000000000000 ether;\n    uint256 constant MIN_THIRTEENTH_TIER = 1000000000000 ether + 1 wei;\n    uint256 constant MAX_THIRTEENTH_TIER = 10000000000000 ether;\n    uint256 constant MIN_FOURTEENTH_TIER = 10000000000000 ether + 1 wei;\n    uint256 constant MAX_FOURTEENTH_TIER = 100000000000000 ether;\n    uint256 constant MIN_FIFTEENTH_TIER = 100000000000000 ether + 1 wei;\n    uint256 constant MAX_FIFTEENTH_TIER = 1000000000000000 ether;\n    uint256 constant MIN_SIXTEENTH_TIER = 1000000000000000 ether + 1 wei;\n    uint256 constant MAX_SIXTEENTH_TIER = 10000000000000000 ether;\n    uint256 constant MIN_SEVENTEENTH_TIER = 10000000000000000 ether + 1 wei;\n    uint256 constant MAX_SEVENTEENTH_TIER = 100000000000000000 ether;\n    uint256 constant MIN_EIGHTEENTH_TIER = 100000000000000000 ether + 1 wei;\n    uint256 constant MAX_EIGHTEENTH_TIER = 1000000000000000000 ether;\n    uint256 constant MIN_NINETEENTH_TIER = 1000000000000000000 ether + 1 wei;\n    uint256 constant MAX_NINETEENTH_TIER = 10000000000000000000 ether;\n    uint256 constant MIN_TWENTIETH_TIER = 10000000000000000000 ether + 1 wei;\n    uint256 constant MAX_TWENTIETH_TIER = 100000000000000000000 ether;\n    uint256 constant MIN_TWENTYFIRST_TIER = 100000000000000000000 ether + 1 wei;\n    uint256 constant MAX_TWENTYFIRST_TIER = 1000000000000000000000 ether;\n    uint256 constant MIN_TWENTYSECOND_TIER = 1000000000000000000000 ether + 1 wei;\n    uint256 constant MAX_TWENTYSECOND_TIER = 10000000000000000000000 ether;\n    uint256 constant MIN_TWENTYTHIRD_TIER = 10000000000000000000000 ether + 1 wei;\n    uint256 constant MAX_TWENTYTHIRD_TIER = 100000000000000000000000 ether;\n    uint256 constant MIN_TWENTYFOURTH_T\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n\n    require(msg.sender != address(0) && tier() != 10 && !paused() && !stopped());\n\n    _payForTokens(msg.sender, msg.value);\n}\n\nfunction _payForTokens(address _customerAddress, uint256 _submitted) internal returns(uint256) {\n\n    uint256 feesPaid = 0;\n\n    uint256 amountLeftToSubmit = _submitted;\n\n    uint256 amountLeftToIssue = _submitted + submitted();\n\n    if(amountLeftToIssue > totalSupply()) {\n\n        amountLeftToSubmit -= (amountLeftToIssue - totalSupply()) - 1;\n\n        _customerAddress.transfer(_submitted - amountLeftToSubmit);\n\n    }\n\n    submitted() += amountLeftToSubmit;\n\n    uint256 tokensIssued = calculateTokens(amountLeftToSubmit, false);\n\n    balances[_customerAddress] += tokensIssued;\n\n    issued() += tokensIssued;\n\n    Transfer(this, _customerAddress, tokensIssued);\n\n    Transfer(this, this, tokensIssued);\n\n    return tokensIssued;\n}\n\nfunction paused() internal view returns(bool) { return status == Status.Paused; }\n\nfunction stopped() internal view returns(bool) { return status == Status.Stopped; }\n\nfunction calculateTokens(uint256 _ether, bool _includeFees) internal view returns(uint256) {\n\n    if(tier() == 10) return _ether * 750000000000000;\n\n    uint256 _tier = tier();\n\n    uint256 _feesPaid = 0;\n\n    uint256 _tokensIssued = 0;\n\n    while(_ether > 0 && _tier < tiers.length) {\n\n        uint256 _remainingTierAmount = tiers[_tier] - leftInTier();\n\n        uint256 _remainingTierTokens = calculateTokensAtCurrentPrice(_remainingTierAmount, true);\n\n        if(_ether >= _remainingTierAmount) {\n\n            _ether -= _remainingTierAmount;\n\n            _tokensIssued += _remainingTierTokens;\n\n            _feesPaid += (_remainingTierAmount - _remainingTierTokens) * fees[_tier];\n\n            _tier++;\n\n        } else {\n\n            uint256 _partialTierTokens = calculateTokensAtCurrentPrice(_ether, true);\n\n            _tokensIssued += _partialTierTokens;\n\n            _feesPaid += (_ether - _partialTierTokens) * fees[_tier];\n\n            break;\n\n        }\n    }\n\n    if(_includeFees) return _tokensIssued + _feesPaid;\n\n    return _tokensIssued;\n}\n\nfunction calculateTokensAtCurrentPrice(uint256 _value, bool _includeFees) internal view returns(uint256) {\n\n    if(tier() == 10) return _value * 750000000000000;\n\n    uint256 _feesPaid = 0;\n\n    uint256 _tokensIssued = 0;\n\n    uint256 _remainingValue = _value;\n\n    uint256 _tier = tier();\n\n    while(_remainingValue > 0 && _tier < tiers.length) {\n\n        uint256 _remainingTierAmount = tiers[_tier] - leftInTier();\n\n        if(_remainingValue >= _remainingTierAmount) {\n\n            _remainingValue -= _remainingTierAmount;\n\n            _tokensIssued += _remainingTierAmount * prices[_tier];\n\n            _feesPaid += (_remainingTierAmount - (_remainingTierAmount * prices[_tier])) * fees[_tier];\n\n            _tier++;\n\n        } else {\n\n            uint256 _partialTierTokens = _remainingValue * prices[_tier];\n\n            _tokensIssued += _partialTierTokens;\n\n            _feesPaid += (_remainingValue - _partialTierTokens) * fees[_tier];\n\n            break;\n\n        }\n    }\n\n    if(_includeFees) return _tokensIssued + _feesPaid;\n\n    return _tokensIssued;\n}\n"
+  },
+  {
+   "sig": "name()",
+   "sigs": [
+    "name()"
+   ],
+   "ok": true,
+   "solidity": "function name() public view returns (string _name) {\n    return tokenName;\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool success) {\n\n    allowances[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "tier()",
+   "sigs": [
+    "tier()"
+   ],
+   "ok": true,
+   "solidity": "function tier() public view returns(uint256 _tier) {\n    return tier;\n}\n"
+  },
+  {
+   "sig": "totalSupply()",
+   "sigs": [
+    "totalSupply()"
+   ],
+   "ok": true,
+   "solidity": "function totalSupply() external view returns (uint256);\n"
+  },
+  {
+   "sig": "restart()",
+   "sigs": [
+    "restart()"
+   ],
+   "ok": true,
+   "solidity": "function restart() external {\n\n    require(extended() && now >= endTime());\n\n    feesPerEth = this.balance * 2000 / 10000;\n\n    _payFees();\n\n    _restart();\n}\n\nfunction _payFees() internal {\n\n    _updateState();\n\n    uint256 feesToPay = (submitted() - _feesPaid()) * 1530 / 10000;\n\n    _feesPaid_ += feesToPay;\n\n    _feesCollected = 0;\n    _feesPaid = 0;\n\n    if(feesToPay > 0) {\n\n        address devAddress = dev();\n        assert(devAddress.send(feesToPay / 3));\n\n        address foundationAddress = foundation();\n        assert(foundationAddress.send(feesToPay / 3));\n\n        address ownerAddress = owner();\n        assert(ownerAddress.send(feesToPay / 3));\n    }\n}\n\nfunction _updateState() internal {\n\n    _currentTier = nextTier();\n\n    _startTime = endTime() + 1 days;\n\n    _endTime = _startTime + 1 weeks;\n\n    _firstBlock = block.number;\n\n    _lastBlock = _firstBlock + 1 weeks;\n\n    _feesPaid = 0;\n}\n\nfunction _restart() internal {\n\n    _feesPaid_ = 0;\n\n    _feesCollected = 0;\n\n    _feesPaid = 0;\n\n    _feesPerEth = 0;\n\n    _totalSubmitted = 0;\n\n    emit Restart(_startTime, _endTime, _firstBlock);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n\n    uint256 allowance = allowed[_from][msg.sender];\n    require(balances[_from] >= _value && allowance >= _value);\n    balances[_to] += _value;\n    balances[_from] -= _value;\n    if (allowance < MAX_UINT256) {\n        allowed[_from][msg.sender] -= _value;\n    }\n    Transfer(_from, _to, _value);\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "balanceMinusFeesOutstanding()",
+   "sigs": [
+    "balanceMinusFeesOutstanding()"
+   ],
+   "ok": true,
+   "solidity": "function balanceMinusFeesOutstanding() public view returns(uint256) {\n    return this.balance - (feesOutstanding + ((submitted - feesOutstanding) * 1530 / 10000));\n}\n"
+  },
+  {
+   "sig": "decimals()",
+   "sigs": [
+    "decimals()"
+   ],
+   "ok": true,
+   "solidity": "function decimals() public view returns (uint8 _decimals) {\n    return 18;\n}\n"
+  },
+  {
+   "sig": "endTime()",
+   "sigs": [
+    "endTime()"
+   ],
+   "ok": true,
+   "solidity": "function endTime() public view returns (uint256) { return endTime_; }\n"
+  },
+  {
+   "sig": "foundation()",
+   "sigs": [
+    "foundation()"
+   ],
+   "ok": true,
+   "solidity": "function foundation() public view returns (address _foundation) {\n    return FoundationAddress;\n}\n"
+  },
+  {
+   "sig": "payFees()",
+   "sigs": [
+    "payFees()"
+   ],
+   "ok": true,
+   "solidity": "```solidity\nfunction payFees()\n    public\n{\n\n    _updateState();\n\n    uint256 feesToPay = (submitted() - _feesPaid) * 1530 / 10000;\n\n    _feesPaid += feesToPay;\n    _feesCollected = 0;\n    _feesPending = 0;\n\n    if(feesToPay > 0)\n    {\n\n        address devAddress = dev();\n        require(devAddress.send(feesToPay / 3));\n        address foundationAddress = foundation();\n        require(foundationAddress.send(feesToPay / 3));\n        address ownerAddress = owner();\n        require(ownerAddress.send(feesToPay / 3));\n\n    }\n\n}\n\nfunction _updateState()\n    internal\n{\n    if(now >= endTime())\n    {\n\n        if(extended() && now < endTime() + 1 weeks)\n        {\n\n            _extend();\n\n        }\n        else\n        {\n\n            _restart();\n\n        }\n\n    }\n    else\n    {\n\n        if(leftInTier() == 0)\n        {\n\n            _advance();\n\n        }\n\n    }\n\n}\n\nfunction _extend()\n    internal\n{\n    uint256 newEndTime = endTime() + 1 weeks;\n\n    _setEndTime(newEndTime);\n\n    emit Extended(newEndTime);\n}\n\nfunction _restart()\n    internal\n{\n    _initState();\n\n    emit Restarted();\n}\n\nfunction _advance()\n    internal\n{\n    _clearState();\n\n    emit Advanced(tier());\n}\n\nfunction _updateState()\n    internal\n{\n    if(now >= endTime())\n    {\n\n        if(extended() && now < endTime() + 1 weeks)\n        {\n\n            _extend();\n\n        }\n        else\n        {\n\n            _restart();\n\n        }\n\n    }\n    else\n    {\n\n        if(leftInTier() == 0)\n        {\n\n            _advance();\n\n        }\n\n    }\n\n}\n\nfunction _extend()\n    internal\n{\n    uint256 newEndTime = endTime() + 1 weeks;\n\n    _setEndTime(newEndTime);\n\n    emit Extended(newEndTime);\n}\n\nfunction _restart()\n    internal\n{\n    _initState();\n\n    emit Restarted();\n}\n\nfunction _advance()\n    internal\n{\n    _clearState();\n\n    emit Advanced(tier());\n}\n\nfunction _initState()\n    internal\n{\n    _setSubmitted(0);\n    _setFeesPaid(0);\n    _setFeesCollected(0);\n    _setFeesPending(0);\n    _setTier(1);\n    _setEndTime(startTime() + 1 weeks);\n}\n\nfunction _clearState()\n    internal\n{\n    _setSubmitted(0);\n    _setFeesPaid(0);\n    _setFeesCollected(0);\n    _setFeesPending(0);\n    _setTier(_tier() + 1);\n    _setEndTime(endTime() + 1 weeks);\n}\n\nfunction _updateState()\n    internal\n{\n    if(now >= endTime())\n    {\n\n        if(extended() && now < endTime() + 1 weeks)\n        {\n\n            _extend();\n\n        }\n        else\n        {\n\n            _restart();\n\n        }\n\n    }\n    else\n    {\n\n        if(leftInTier() == 0)\n        {\n\n            _advance();\n\n        }\n\n    }\n\n}\n\nfunction _extend()\n    internal\n{\n    uint256 newEndTime = endTime() + 1 weeks;\n\n    _setEndTime(newEndTime);\n\n    emit Extended(newEndTime);\n}\n\nfunction _restart()\n    internal\n{\n    _initState();\n\n    emit Restarted();\n}\n\nfunction _advance()\n    internal\n{\n    _clearState();\n\n    emit Advanced(tier());\n}\n\nfunction _initState()\n    internal\n{\n    _setSubmitted(0);\n    _setFeesPaid(0);\n    _setFeesCollected(0);\n    _setFeesPending(0);\n    _setTier(1);\n    _setEndTime(startTime() + 1 weeks);\n}\n\nfunction _clearState()\n    internal\n{\n    _setSubmitted(0);\n    _setFeesPaid(0);\n    _setFeesCollected(0);\n    _setFeesPending(0);\n    _setTier(_tier() + 1);\n    _setEndTime(endTime() + 1 weeks);\n}\n\nfunction _setEndTime(uint256 time)\n    internal\n{\n    endTime_ = time;\n}\n\nfunction _setSubmitted(uint256 amount)\n    internal\n{\n    submitted_ = amount;\n}\n\nfunction _setFeesPaid(uint256 amount)\n    internal\n{\n    _feesPaid = amount;\n}\n\nfunction _setFeesCollected(uint256 amount)\n    internal\n{\n    _feesCollected = amount;\n}\n\nfunction _setFeesPending(uint256 amount)\n    internal\n{\n    _feesPending = amount;\n}\n\nfunction _setTier(uint256 tier)\n    internal\n{\n    _tier = tier;\n}\n\nfunction _\n"
+  },
+  {
+   "sig": "wait()",
+   "sigs": [
+    "wait()"
+   ],
+   "ok": true,
+   "solidity": "function wait()\n    public\n    view\n    returns(bool)\n{\n    return !extended();\n}\n"
+  },
+  {
+   "sig": "changeFoundation(address)",
+   "sigs": [
+    "changeFoundation(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeFoundation(address _receiver) external {\n    require(msg.sender == dev());\n    foundation() = _receiver;\n}\n"
+  },
+  {
+   "sig": "extended()",
+   "sigs": [
+    "extended()"
+   ],
+   "ok": true,
+   "solidity": "function extended() public view returns(bool) { return extended_; }\n"
+  },
+  {
+   "sig": "submitted()",
+   "sigs": [
+    "submitted()"
+   ],
+   "ok": true,
+   "solidity": "function submitted() public view returns(uint256) { return _submitted; }\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public view returns (uint256 balance) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "swap()",
+   "sigs": [
+    "swap()"
+   ],
+   "ok": true,
+   "solidity": "function swap()\n    public\n    view\n    returns(bool)\n{\n    return extended();\n}\n"
+  },
+  {
+   "sig": "changeDev(address)",
+   "sigs": [
+    "changeDev(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeDev(address _dev) external {\n    require(msg.sender == dev);\n    dev = _dev;\n}\n"
+  },
+  {
+   "sig": "owner()",
+   "sigs": [
+    "owner()"
+   ],
+   "ok": true,
+   "solidity": "function owner() public view returns (address) {\n    return _owner;\n}\n"
+  },
+  {
+   "sig": "dev()",
+   "sigs": [
+    "dev()"
+   ],
+   "ok": true,
+   "solidity": "function dev() public view returns (address _dev) {\n    return devAddress;\n}\n"
+  },
+  {
+   "sig": "symbol()",
+   "sigs": [
+    "symbol()"
+   ],
+   "ok": true,
+   "solidity": "function symbol() public view returns (string _symbol) {\n    return tokenSymbol;\n}\n"
+  },
+  {
+   "sig": "changeOwner(address)",
+   "sigs": [
+    "changeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeOwner(address _newOwner) external {\n    require(msg.sender == owner);\n    owner = _newOwner;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _amount) external returns (bool success) {\n\n    require(balances[msg.sender] >= _amount);\n\n    checkState();\n\n    if (_to == address(this)) {\n\n        require(state != State.Closed);\n        balances[msg.sender] -= _amount;\n        submitted += _amount;\n\n        uint256 etherValue = submitted * 1530 / 10000;\n        feesCollected = etherValue;\n        submitted -= etherValue;\n\n        uint256 etherToSend = this.balance - feesCollected;\n        etherToSend /= submitted;\n\n        assert(etherToSend <= this.balance);\n\n        msg.sender.transfer(etherToSend);\n    } else {\n\n        balances[msg.sender] -= _amount;\n        balances[_to] += _amount;\n        Transfer(msg.sender, _to, _amount);\n        msg.sender.transfer(_amount * 1 ether / 1 ether);\n    }\n\n    return true;\n}\n\nfunction checkState() internal {\n\n    if (now < endTime && state != State.Closed && state != State.Extended) {\n\n        if (leftInTier() == 0) {\n\n            state = State.Extended;\n            endTime = startTime + EXTENDED_TIME;\n            Extended(endTime);\n        } else if (tier == 10) {\n\n            state = State.Extended;\n            endTime = startTime + EXTENDED_TIME;\n            Extended(endTime);\n        } else {\n\n            endTime = startTime + TIME_IN_EACH_TIER;\n            state = State.Waiting;\n            Waiting();\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "currentTier()",
+   "sigs": [
+    "currentTier()"
+   ],
+   "ok": true,
+   "solidity": "function currentTier()\n    public\n    view\n    returns(uint256)\n{\n    if(tier() == 10){\n        return 10;\n    } else {\n        return tier() + 1;\n    }\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) public view returns (uint256 remaining) {\n    return allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "leftInTier()",
+   "sigs": [
+    "leftInTier()"
+   ],
+   "ok": true,
+   "solidity": "function leftInTier()\n    public\n    view\n    returns(uint256)\n{\n    if(tier() == 10) return 0;\n    else return tiers[tier()] - submitted();\n}\n"
+  },
+  {
+   "sig": "payRate()",
+   "sigs": [
+    "payRate()"
+   ],
+   "ok": true,
+   "solidity": "function payRate() public view returns(uint256) { return payRate_; }\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 28,
+ "seconds": 227.6,
+ "n_calls": 29
+}

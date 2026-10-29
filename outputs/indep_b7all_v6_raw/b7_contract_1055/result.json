@@ -1,0 +1,231 @@
+{
+ "id": "b7_contract_1055",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract TradingMarketInterface {\n    uint constant public GEN0_NO = 24;\n    address public owner;\n    uint16 public totalModerators;\n    mapping (address => bool) public moderators;\n    bool public isMaintaining;\n    DataContractInterface public dataContract;\n    BattleContractInterface public battleContract;\n    TradingMonDataContractInterface public tradingMonDataContract;\n    MonsterNFTInterface public monsterNFTContract;\n    mapping (uint32 => Gen0ConfigStruct) public gen0Config;\n    uint16 public tradingFeePercentage;\n    uint public totalSellingMonsters;\n    uint public totalBorrowingMonsters;\n    event AddModeratorEvent(address indexed _newModerator);\n    event RemoveModeratorEvent(address indexed _oldModerator);\n    event ChangeOwnerEvent(address indexed _newOwner);\n    event UpdateMaintainingEvent(bool _isMaintaining);\n    event SetContractEvent(\n        address _dataContract,\n        address _battleContract,\n        address _tradingMonDataContract,\n        address _monsterNFTContract\n    );\n    event PlaceSellOrderEvent(\n        uint indexed _objId,\n        uint indexed _tokenId,\n        uint indexed _classId,\n        uint _price,\n        uint _amount,\n        uint _timestamp,\n        address _owner\n    );\n    event RemoveSellOrderEvent(\n        uint indexed _objId,\n        uint indexed _tokenId,\n        uint indexed _classId,\n        uint _price,\n        uint _amount,\n        uint _timestamp,\n        address _owner\n    );\n    event BorrowMonsterEvent(\n        uint indexed _objId,\n        uint indexed _tokenId,\n        uint indexed _classId,\n        uint _duration,\n        uint _timestamp,\n        address _borrower,\n        address _lender\n    );\n    event ReturnMonsterEvent(\n        uint indexed _objId,\n        uint indexed _tokenId,\n        uint indexed _classId,\n        uint _timestamp,\n        address _borrower,\n        address _lender\n    );\n    event OfferBorrowingEvent(\n        uint indexed _objId,\n        uint indexed _tokenId,\n        uint indexed _classId,\n        uint _duration,\n        uint _timestamp,\n        address _lender\n    );\n    event RemoveBorrowingOfferEvent(\n        uint indexed _objId,\n        uint indexed _tokenId,\n        uint indexed _classId,\n        uint _duration,\n        uint _timestamp,\n        address _lender\n    );\n    event BuyMonsterEvent(\n        uint indexed _objId,\n        uint indexed _tokenId,\n        uint indexed _classId,\n        uint _price,\n        uint _amount,\n        uint _timestamp,\n        address _buyer,\n        address _seller\n    );\n    event WithdrawEtherEvent(address indexed _to, uint _value);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier onlyModerator() {\n        require(moderators[msg.sender]);\n        _;\n    }\n    modifier whenNotMaintain() {\n        require(!isMaintaining);\n        _;\n    }\n    modifier whenIsMaintain() {\n        require(isMaintaining);\n        _;\n    }\n    struct Gen0ConfigStruct {\n        uint32 price;\n        uint32 bp;\n        uint32 maxAmount;\n        uint32 minAmount;\n    }\n    struct SellingItemStruct {\n        uint objId;\n        uint tokenId;\n        uint classId;\n        uint price;\n        uint amount;\n        uint timestamp;\n        address owner;\n    }\n    struct LendingItemStruct {\n        uint objId;\n        uint tokenId;\n        uint classId;\n        uint duration;\n        uint timestamp;\n        address borrower;\n        address lender;\n    }\n    struct BorrowingItemStruct {\n        uint objId;\n        uint tokenId;\n        uint classId;\n        uint duration;\n        uint timestamp;\n        address borrower;\n        address lender;\n    }\n    struct TradingInfoStruct {\n        uint objId;\n        uint tokenId;\n        uint classId;\n        uint price;\n        uint amount;\n        uint timestamp;\n        address buyer;\n        address seller;\n    }\n    struct ObjInfoWithBPStruct {\n        uint64 objId;\n        uint32 bp;\n        uint32 classId;\n        uint32 rarity;\n        uint32 gender;\n        uint32 skin;\n    }\n    struct SellOrderStruct {\n        uint objId;\n        uint tokenId;\n        uint classId;\n        uint price;\n        uint amount;\n        uint timestamp;\n        address owner;\n    }\n    struct BorrowingOfferStruct {\n        uint objId;\n        uint tokenId;\n        uint classId;\n        uint duration;\n        uint timestamp;\n        address lender;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "removeSellOrder(uint256)",
+   "sigs": [
+    "removeSellOrder(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function removeSellOrder(uint _objId) external whenNotMaintain {\n    SellOrderStruct memory sellOrder = dataContract.getSellOrder(_objId);\n\n    require(msg.sender == sellOrder.owner);\n\n    battleContract.removeSellOrder(_objId);\n\n    emit RemoveSellOrderEvent(\n        sellOrder.objId,\n        sellOrder.tokenId,\n        sellOrder.classId,\n        sellOrder.price,\n        sellOrder.amount,\n        sellOrder.timestamp,\n        sellOrder.owner\n    );\n}\n"
+  },
+  {
+   "sig": "getSellingItemByObjId(uint64)",
+   "sigs": [
+    "getSellingItemByObjId(uint64)"
+   ],
+   "ok": true,
+   "solidity": "function getSellingItemByObjId(uint64 _objId) external view returns (\n    uint objId,\n    uint tokenId,\n    uint classId,\n    uint price,\n    uint amount,\n    uint timestamp,\n    address owner\n) {\n    (objId, tokenId, classId, price, amount, timestamp, owner) = battleContract.getSellingItem(_objId);\n\n    if (amount > 0) {\n        (objId, tokenId, classId, price, amount, timestamp, owner) = getObjInfoWithBp(objId);\n    } else {\n        objId = 0;\n        tokenId = 0;\n        classId = 0;\n        price = 0;\n        amount = 0;\n        timestamp = 0;\n        owner = address(0);\n    }\n}\n"
+  },
+  {
+   "sig": "getTotalBorrowingMonsters()",
+   "sigs": [
+    "getTotalBorrowingMonsters()"
+   ],
+   "ok": true,
+   "solidity": "function getTotalBorrowingMonsters()\n    external\n    view\n    returns (uint)\n{\n    return battleContract.getTotalBorrowingMonsters();\n}\n"
+  },
+  {
+   "sig": "offerBorrowingItem(uint256,uint256,uint256)",
+   "sigs": [
+    "offerBorrowingItem(uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function offerBorrowingItem(\n    uint _objId,\n    uint _duration,\n    uint _classId\n) external whenNotMaintain {\n\n    require(monsterNFTContract.isApprovedForAll(msg.sender, address(battleContract)));\n\n    BorrowingOfferStruct memory _borrowingOffer = battleContract.getBorrowingOffer(_objId);\n\n    require(_borrowingOffer.lender != msg.sender);\n\n    require(!battleContract.isInBattle(_objId));\n\n    battleContract.offerBorrowingItem(\n        _objId,\n        msg.sender,\n        _duration,\n        _classId,\n        0,\n        0\n    );\n\n    emit OfferBorrowingEvent(\n        _objId,\n        _duration,\n        _classId,\n        _duration,\n        now,\n        msg.sender\n    );\n}\n"
+  },
+  {
+   "sig": "removeBorrowingOfferItem(uint256)",
+   "sigs": [
+    "removeBorrowingOfferItem(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function removeBorrowingOfferItem(uint _objId) external whenNotMaintain {\n\n    address lender = battleContract.getBorrowingOfferLender(_objId);\n\n    require(lender != msg.sender || battleContract.isBorrowingOfferExist(_objId));\n\n    battleContract.removeBorrowingOffer(_objId);\n\n    emit RemoveBorrowingOfferEvent(_objId, 0, 0, 0, now, msg.sender);\n}\n"
+  },
+  {
+   "sig": "UpdateMaintaining(bool)",
+   "sigs": [
+    "UpdateMaintaining(bool)"
+   ],
+   "ok": true,
+   "solidity": "function UpdateMaintaining(bool _isMaintaining) external onlyOwner {\n    isMaintaining = _isMaintaining;\n}\n"
+  },
+  {
+   "sig": "getBackLendingItem(uint64)",
+   "sigs": [
+    "getBackLendingItem(uint64)"
+   ],
+   "ok": true,
+   "solidity": "function getBackLendingItem(uint64 _objId) external whenNotMaintain {\n    BorrowingItem memory lendingItem = tradingMonDataContract.getBorrowingItem(_objId);\n\n    require(lendingItem.lender != address(0));\n    require(lendingItem.borrower != address(0));\n    require(block.timestamp > lendingItem.timestamp);\n    require(lendingItem.borrower == msg.sender);\n\n    battleContract.removeBorrowingItem(_objId);\n    monsterNFTContract.transferFrom(this, lendingItem.lender, _objId);\n    emit ReturnMonsterEvent(_objId, lendingItem.tokenId, lendingItem.classId, block.timestamp, msg.sender, lendingItem.lender);\n}\n"
+  },
+  {
+   "sig": "getBorrowingItemByObjId(uint64)",
+   "sigs": [
+    "getBorrowingItemByObjId(uint64)"
+   ],
+   "ok": true,
+   "solidity": "function getBorrowingItemByObjId(uint64 _objId) external view returns (\n    uint64 objId,\n    uint32 classId,\n    uint32 duration,\n    uint timestamp,\n    address borrower,\n    address lender\n) {\n    return battleContract.getBorrowingItem(_objId);\n}\n"
+  },
+  {
+   "sig": "withdrawEther(address,uint256)",
+   "sigs": [
+    "withdrawEther(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawEther(address _to, uint _value) external onlyModerator {\n    require(_value <= this.balance);\n    _to.transfer(_value);\n}\n"
+  },
+  {
+   "sig": "setContract(address,address,address,address)",
+   "sigs": [
+    "setContract(address,address,address,address)"
+   ],
+   "ok": true,
+   "solidity": "function setContract(\n    address _dataContract,\n    address _battleContract,\n    address _tradingMonDataContract,\n    address _monsterNFTContract\n) external {\n    require(owner == msg.sender || moderators[msg.sender] == true);\n\n    dataContract = DataContractInterface(_dataContract);\n    battleContract = BattleContractInterface(_battleContract);\n    tradingMonDataContract = TradingMonDataContractInterface(_tradingMonDataContract);\n    monsterNFTContract = MonsterNFTInterface(_monsterNFTContract);\n}\n"
+  },
+  {
+   "sig": "setOriginalPriceGen0()",
+   "sigs": [
+    "setOriginalPriceGen0()"
+   ],
+   "ok": false,
+   "solidity": "// decompilation failed for setOriginalPriceGen0(): OutOfMemoryError\n"
+  },
+  {
+   "sig": "isOnTrading(uint256)",
+   "sigs": [
+    "isOnTrading(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function isOnTrading(uint _tokenId) external view returns (bool) {\n    return battleContract.isOnTrading(_tokenId);\n}\n"
+  },
+  {
+   "sig": "AddModerator(address)",
+   "sigs": [
+    "AddModerator(address)"
+   ],
+   "ok": true,
+   "solidity": "function AddModerator(address _newModerator) external onlyOwner {\n    if (!moderators[_newModerator]) {\n        moderators[_newModerator] = true;\n        totalModerators += 1;\n    }\n}\n"
+  },
+  {
+   "sig": "getSellingItem(uint256)",
+   "sigs": [
+    "getSellingItem(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getSellingItem(uint _index) external view returns (\n    uint objId,\n    uint tokenId,\n    uint classId,\n    uint price,\n    uint amount,\n    uint timestamp,\n    address owner\n) {\n    return tradingMonDataContract.getSellingItem(_index);\n}\n"
+  },
+  {
+   "sig": "getTotalSellingMonsters()",
+   "sigs": [
+    "getTotalSellingMonsters()"
+   ],
+   "ok": true,
+   "solidity": "function getTotalSellingMonsters()\n    external\n    view\n    returns (uint)\n{\n    return totalSellingMonsters;\n}\n"
+  },
+  {
+   "sig": "updateConfig(uint16)",
+   "sigs": [
+    "updateConfig(uint16)"
+   ],
+   "ok": true,
+   "solidity": "function updateConfig(uint16 _config) external onlyOwnerOrModerator {\n    tradingFeePercentage = _config;\n}\n\nfunction onlyOwnerOrModerator() private view {\n    require(owner == msg.sender || moderators[msg.sender] == true);\n}\n"
+  },
+  {
+   "sig": "placeSellOrder(uint256,uint256)",
+   "sigs": [
+    "placeSellOrder(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function placeSellOrder(uint _objId, uint _amount) external whenNotMaintain() {\n\n    require(_amount != 0);\n\n    require(battleContract.isMonsterExist(_objId));\n\n    require(dataContract.getObjInfo(_objId).rarity > 0);\n\n    require(monsterNFTContract.ownerOf(_objId) == msg.sender);\n\n    SellOrderStruct memory sellOrder = SellOrderStruct({\n        objId: _objId,\n        tokenId: dataContract.getObjInfo(_objId).tokenId,\n        classId: dataContract.getObjInfo(_objId).classId,\n        price: gen0Config[dataContract.getObjInfo(_objId).bp].price * _amount / 10000,\n        amount: _amount,\n        timestamp: now,\n        owner: msg.sender\n    });\n\n    battleContract.removeSellOrder(_objId);\n\n    emit PlaceSellOrderEvent(\n        sellOrder.objId,\n        sellOrder.tokenId,\n        sellOrder.classId,\n        sellOrder.price,\n        sellOrder.amount,\n        sellOrder.timestamp,\n        sellOrder.owner\n    );\n\n}\n"
+  },
+  {
+   "sig": "getLendingItemInfo(address,uint256)",
+   "sigs": [
+    "getLendingItemInfo(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getLendingItemInfo(address _lender, uint _tokenId) external view returns (\n    uint objId,\n    uint classId,\n    uint duration,\n    uint timestamp,\n    address borrower,\n    address lender,\n    bool isExist\n) {\n    return battleContract.getLendingItemInfo(_lender, _tokenId);\n}\n"
+  },
+  {
+   "sig": "RemoveModerator(address)",
+   "sigs": [
+    "RemoveModerator(address)"
+   ],
+   "ok": true,
+   "solidity": "function RemoveModerator(address _moderator) external onlyOwner {\n    if (moderators[_moderator] == true) {\n        delete moderators[_moderator];\n        totalModerators -= 1;\n    }\n}\n"
+  },
+  {
+   "sig": "getLendingItemLength(address)",
+   "sigs": [
+    "getLendingItemLength(address)"
+   ],
+   "ok": true,
+   "solidity": "function getLendingItemLength(address _owner) external view returns (uint) {\n    return battleContract.getLendingItemLength(_owner);\n}\n"
+  },
+  {
+   "sig": "getTradingInfo(uint256)",
+   "sigs": [
+    "getTradingInfo(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getTradingInfo(uint _index) external view returns (\n    uint objId,\n    uint tokenId,\n    uint classId,\n    uint price,\n    uint amount,\n    uint timestamp,\n    address buyer,\n    address seller\n) {\n    return battleContract.getTradingInfo(_index);\n}\n"
+  },
+  {
+   "sig": "buyItem(uint256)",
+   "sigs": [
+    "buyItem(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function buyItem(uint _objId) external payable whenNotMaintain {\n\n    TradingMonDataContractInterface.TradingMonData memory _tmData = tradingMonDataContract.getTradingMonData(_objId);\n\n    require(msg.value == _tmData.price && msg.sender != _tmData.owner);\n\n    uint _commission = _tmData.price * tradingFeePercentage / 100;\n\n    battleContract.removeSellOrder(_objId);\n\n    battleContract.addBorrowingOffer(_objId, _tmData.tokenId, _tmData.classId, 0, now, msg.sender);\n\n    battleContract.removeBorrowingOffer(_objId);\n\n    battleContract.buyMonster(_objId, msg.sender, _tmData.owner);\n\n    if (_tmData.price >= _commission) {\n        _tmData.owner.transfer(_tmData.price - _commission);\n    }\n\n    emit BuyMonsterEvent(_objId, _tmData.tokenId, _tmData.classId, _tmData.price, 1, now, msg.sender, _tmData.owner);\n}\n"
+  },
+  {
+   "sig": "borrowItem(uint256)",
+   "sigs": [
+    "borrowItem(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function borrowItem(uint _objId) external payable whenNotMaintain {\n\n    BorrowingOfferStruct memory lendingOffer = tradingMonDataContract.getBorrowingOffer(_objId);\n\n    require(lendingOffer.lender != address(0));\n    require(lendingOffer.duration == 1);\n    require(lendingOffer.owner != msg.sender);\n    require(lendingOffer.price == msg.value);\n\n    BorrowingItemStruct memory borrowingItem = BorrowingItemStruct({\n        objId: lendingOffer.objId,\n        tokenId: lendingOffer.tokenId,\n        classId: lendingOffer.classId,\n        duration: lendingOffer.duration,\n        timestamp: lendingOffer.timestamp + now,\n        borrower: msg.sender,\n        lender: lendingOffer.lender\n    });\n\n    battleContract.addBorrowing(borrowingItem);\n\n    battleContract.removeBorrowingOffer(_objId);\n\n    battleContract.setBorrowing(borrowingItem);\n\n    emit BorrowMonsterEvent(\n        _objId,\n        borrowingItem.tokenId,\n        borrowingItem.classId,\n        borrowingItem.duration,\n        borrowingItem.timestamp,\n        msg.sender,\n        lendingOffer.lender\n    );\n\n    uint fee = (lendingOffer.price * tradingFeePercentage) / 100;\n\n    if (fee >= lendingOffer.price) {\n        fee = lendingOffer.price - fee;\n    }\n\n    msg.sender.transfer(fee);\n\n    battleContract.addBorrowingRecord(_objId, msg.sender, lendingOffer.lender);\n}\n"
+  },
+  {
+   "sig": "ChangeOwner(address)",
+   "sigs": [
+    "ChangeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function ChangeOwner(address _newOwner) external onlyOwner {\n    if (_newOwner != address(0)) {\n        owner = _newOwner;\n    }\n}\n"
+  },
+  {
+   "sig": "getObjInfoWithBp(uint64)",
+   "sigs": [
+    "getObjInfoWithBp(uint64)"
+   ],
+   "ok": true,
+   "solidity": "function getObjInfoWithBp(uint64 _objId) external view returns (\n    uint64 objId,\n    uint32 bp,\n    uint32 classId,\n    uint32 rarity,\n    uint32 gender,\n    uint32 skin\n) {\n    ObjInfoWithBPStruct memory result = dataContract.getObjInfoWithBp(_objId);\n\n    return (\n        result.objId,\n        result.bp,\n        result.classId,\n        result.rarity,\n        result.gender,\n        result.skin\n    );\n}\n"
+  },
+  {
+   "sig": "getBorrowingItem(uint256)",
+   "sigs": [
+    "getBorrowingItem(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getBorrowingItem(uint _index) external view returns (\n    uint objId,\n    uint tokenId,\n    uint classId,\n    uint duration,\n    uint timestamp,\n    address borrower,\n    address lender,\n    bool exist\n) {\n    return battleContract.getBorrowingItem(_index);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "dataContract()",
+  "gen0Config(uint32)",
+  "moderators(address)",
+  "monsterNFTContract()",
+  "battleContract()",
+  "totalModerators()",
+  "GEN0_NO()",
+  "tradingMonDataContract()",
+  "owner()",
+  "tradingFeePercentage()",
+  "isMaintaining()"
+ ],
+ "n_functions": 26,
+ "seconds": 224.0,
+ "n_calls": 27
+}

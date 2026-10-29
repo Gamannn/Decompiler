@@ -1,0 +1,137 @@
+{
+ "id": "b05_contract_058",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC20 is Ownable {\n    using SafeMath for uint256;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    uint256 public totalSupply;\n    mapping(address => uint256) balances;\n    mapping(address => mapping(address => uint256)) allowed;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    function balanceOf(address _owner) public view returns (uint256 balance);\n    function transfer(address _to, uint256 _value) public returns (bool success);\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool success);\n    function approve(address _spender, uint256 _value) public returns (bool success);\n    function allowance(address _owner, address _spender) public view returns (uint256 remaining);\n}\n\ncontract PreIco {\n    using SafeMath for uint256;\n    address public owner;\n    State public state = State.PREICO;\n    bool public pausePreSale = false;\n    bool public pauseSale = false;\n    mapping(address => uint256) balances;\n    mapping(address => uint256) soldTokens;\n    ERC20 public token;\n    uint256 public startIco;\n    uint256 public startPreICO;\n    uint256 public period;\n    uint256 public collectedCent;\n    uint256 public soldTokens;\n    uint256 public rateCent = 1000000000000000000;\n    uint256 public ICOTokenHardCap = 1000000000000000000000000000;\n    uint256 public preICOTokenHardCap = 250000000000000000000000000;\n    OracleInterface public oracle;\n    address companyAddress;\n    enum State { PREICO, ICO, FINISHICO, FINISHPREICO, PAUSEPREICO, PAUSETOKENS, PAUSESALE, FINISHSALE }\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n    modifier atState(State _state) {\n        require(state == _state);\n        _;\n    }\n    modifier atLeastState(State _state) {\n        require(state >= _state);\n        _;\n    }\n    modifier whenNotPaused() {\n      require(!pausePreSale && !pauseSale);\n      _;\n    }\n    modifier whenPaused() {\n      require(pausePreSale || pauseSale);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    buyTokens();\n}\n"
+  },
+  {
+   "sig": "setPriceUSD(uint256)",
+   "sigs": [
+    "setPriceUSD(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setPriceUSD(uint256 _priceUSD) external {\n    require((msg.sender == oracle) || (msg.sender == owner));\n    rateCent = _priceUSD;\n}\n"
+  },
+  {
+   "sig": "finishPreIco()",
+   "sigs": [
+    "finishPreIco()"
+   ],
+   "ok": true,
+   "solidity": "function finishPreIco() external onlyOwner atState(State.PREICO) {\n    companyAddress.transfer(this.balance);\n}\n"
+  },
+  {
+   "sig": "changeOracle(address)",
+   "sigs": [
+    "changeOracle(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeOracle(OracleInterface _oracle) external onlyOwner {\n    require(_oracle != address(0));\n    oracle = _oracle;\n}\n"
+  },
+  {
+   "sig": "startCompanySell()",
+   "sigs": [
+    "startCompanySell()"
+   ],
+   "ok": true,
+   "solidity": "function startCompanySell() external onlyOwner atState(State.FINISHPREICO) {\n    setState(State.PAUSETOKENS);\n}\n\nfunction setState(State _state) internal {\n    require(_state > State.FINISHPREICO);\n    state = _state;\n    emit StateChanged(state, _state);\n}\n"
+  },
+  {
+   "sig": "finishMinting()",
+   "sigs": [
+    "finishMinting()"
+   ],
+   "ok": true,
+   "solidity": "function finishMinting() external onlyOwner {\n    token.finishMinting();\n}\n"
+  },
+  {
+   "sig": "startICO()",
+   "sigs": [
+    "startICO()"
+   ],
+   "ok": true,
+   "solidity": "function startICO() public atState(State.PREICO) returns (uint256) {\n    startIco = now;\n}\n"
+  },
+  {
+   "sig": "priceUSD()",
+   "sigs": [
+    "priceUSD()"
+   ],
+   "ok": true,
+   "solidity": "function priceUSD() public view returns (uint256) {\n    return oracle.price();\n}\n"
+  },
+  {
+   "sig": "getDouble()",
+   "sigs": [
+    "getDouble()"
+   ],
+   "ok": true,
+   "solidity": "function getDouble() external atState(State.FINISHPREICO) {\n    require(state == State.FINISHPREICO);\n\n    if(state == State.FINISHPREICO){\n        uint256 tokens = soldTokens[msg.sender];\n        soldTokens[msg.sender] = 0;\n        token.transfer(msg.sender, tokens);\n        balances[msg.sender] += tokens;\n        state = State.PAUSEPREICO;\n    }\n}\n"
+  },
+  {
+   "sig": "usdSale(address,uint256)",
+   "sigs": [
+    "usdSale(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function usdSale(address _investor, uint256 _amount) external onlyOwner {\n    uint256 tokens = _amount.mul(100);\n\n    collectedCent += tokens;\n\n    token.transfer(_investor, tokens);\n}\n"
+  },
+  {
+   "sig": "finishICO()",
+   "sigs": [
+    "finishICO()"
+   ],
+   "ok": true,
+   "solidity": "function finishICO() external onlyOwner atState(State.FINISHICO) {\n    finish();\n    companyAddress.transfer(this.balance);\n}\n\nfunction finish() internal {\n    state = State.FINISHICO;\n    emit OwnershipTransferred(owner, address(0));\n}\n"
+  },
+  {
+   "sig": "startPreIco(uint256,uint256)",
+   "sigs": [
+    "startPreIco(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function startPreIco(uint256 _startPreICO, uint256 _period) external onlyOwner {\n    require(_startPreICO > 0);\n    require(state == State.PREICO || state == State.FINISHPREICO);\n    startPreICO = _startPreICO;\n    startIco = startPreICO;\n    period = _period;\n    soldTokens = preICOTokenHardCap.mul(rateCent);\n    setState(State.PREICO);\n}\n\nfunction setState(State _state) internal {\n    require(_state > State.PREICO);\n    require(state == State.PREICO || state == State.FINISHPREICO);\n    state = _state;\n    emit StateChanged(state);\n}\n"
+  },
+  {
+   "sig": "mintTokens()",
+   "sigs": [
+    "mintTokens()"
+   ],
+   "ok": true,
+   "solidity": "function mintTokens() external payable {\n    require((state == State.PREICO || state == State.ICO));\n    require(now < startIco.add(period).add(1 days) || now < startPreICO.add(period).add(1 days));\n\n    uint256 tokens = getDouble();\n    require(tokens >= 1);\n\n    uint256 weiAmount = msg.value;\n    uint256 bonus = tokens.mul(weiAmount).div(1 ether);\n    uint256 finalTokens = tokens.sub(bonus);\n\n    require(finalTokens.add(collectedCent) <= ICOTokenHardCap);\n\n    require(bonus.add(finalTokens) <= tokens);\n\n    msg.sender.transfer(weiAmount.sub(bonus));\n\n    token.transfer(msg.sender, finalTokens);\n\n    collectedCent += finalTokens;\n    soldTokens += finalTokens;\n\n    soldTokens[msg.sender] += finalTokens;\n\n    state = State.FINISHPREICO;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n  require(newOwner != address(0));\n  owner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "rateCent()",
+  "ICOTokenHardCap()",
+  "pausePreSale()",
+  "pauseSale()",
+  "soldTokens()",
+  "oracle()",
+  "owner()",
+  "preICOTokenHardCap()",
+  "startIco(uint256,uint256)",
+  "collectedCent()",
+  "startPreICO()",
+  "state()",
+  "period()",
+  "token()"
+ ],
+ "n_functions": 14,
+ "seconds": 97.3,
+ "n_calls": 15
+}

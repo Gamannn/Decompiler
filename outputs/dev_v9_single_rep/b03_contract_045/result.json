@@ -1,0 +1,29 @@
+{
+ "id": "b03_contract_045",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract EtherBank {\n    address owner;\n    Charge public charge;\n    LastBonus public lastBonus;\n    struct Charge {\n        uint256 etherPrice;\n        uint256 minAmount;\n        uint256 maxAmount;\n        uint256 interestRate;\n    }\n    struct LastBonus {\n        address player;\n        uint256 timestamp;\n        uint256 amount;\n    }\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "doFishing(uint256)",
+   "sigs": [
+    "doFishing(uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction doFishing(uint256 mode) public payable {\n    require(mode == 1 && msg.value == 0.001 ether ||\n           mode == 2 && msg.value == 0.01 ether ||\n           mode == 3 && msg.value == 0.1 ether,\n           \"error eth amount\");\n\n    uint256 fishPrice = SafeMath.div(msg.value, 20);\n\n    lastBonus.player.transfer(fishPrice);\n    (uint256 payout, uint256 bonus) = calcPayout(msg.value, mode);\n    uint256 contractBalance = this.balance;\n\n    uint256 withdrawAmount = 0;\n    if (payout + 0.0001 ether > contractBalance) {\n        withdrawAmount = contractBalance > 0.0001 ether ? contractBalance - 0.0001 ether : 0;\n    } else if (withdrawAmount > 0) {\n        withdrawAmount = payout;\n    }\n\n    if (withdrawAmount > 0) {\n        owner = msg.sender;\n        charge = withdrawAmount;\n        msg.sender.transfer(withdrawAmount);\n    }\n\n    emit PlayerGotBonus(\n        msg.sender,\n        withdrawAmount,\n        payout\n    );\n}\n\nfunction calcPayout(uint256 value, uint256 mode) internal view returns (uint256, uint256) {\n    uint256 payout = 0;\n    uint256 bonus = 0;\n\n    if (mode == 1) {\n        payout = SafeMath.mul(value, 1000);\n        bonus = SafeMath.mul(value, 100);\n    } else if (mode == 2) {\n        payout = SafeMath.mul(value, 100);\n        bonus = SafeMath.mul(value, 10);\n    } else if (mode == 3) {\n        payout = SafeMath.mul(value, 10);\n        bonus = SafeMath.mul(value, 1);\n    }\n\n    return (payout, bonus);\n}\n\nevent PlayerGotBonus(address indexed player, uint256 amount, uint256 payout);\n"
+  },
+  {
+   "sig": "getLastBonus()",
+   "sigs": [
+    "getLastBonus()"
+   ],
+   "ok": true,
+   "solidity": "function getLastBonus()\npublic\nview\nreturns(address, uint256)\n{\n    return (lastBonus.player, lastBonus.amount);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "charge()"
+ ],
+ "n_functions": 2,
+ "seconds": 27.5,
+ "n_calls": 3
+}

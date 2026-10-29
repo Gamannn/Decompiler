@@ -1,0 +1,82 @@
+{
+ "id": "b05_contract_023",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ReferralProgram {\n    using SafeMath for uint256;\n    mapping(address => uint256) private investments;\n    mapping(address => uint256) private withdrawals;\n    mapping(address => uint256) private referrer;\n    mapping(address => uint256) public checkInvestments;\n    uint256 public minimum = 1 ether;\n    uint256 public step = 1 days;\n    address public ownerWallet;\n    address public owner;\n    address public bounty;\n    address public bountyManager;\n    event Invest(address investor, uint256 amount);\n    event Withdraw(address investor, uint256 amount);\n    modifier isHuman() {\n        address _addr = msg.sender;\n        require(\n            tx.origin == _addr,\n            \"Sorry humans only\"\n        );\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "checkReferral(address)",
+   "sigs": [
+    "checkReferral(address)"
+   ],
+   "ok": true,
+   "solidity": "function checkReferral(address _investor) public view returns (uint256) {\n    return referrer[_investor];\n}\n"
+  },
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() public isHuman returns(bool){\n    require(checkInvestments[msg.sender] > 0);\n    uint256 interestRate = getBalance(msg.sender);\n    if(interestRate < this.balance){\n        if(interestRate > 0){\n            withdrawals[msg.sender] = withdrawals[msg.sender].add(interestRate);\n            msg.sender.transfer(interestRate);\n            emit Withdraw(msg.sender, interestRate);\n        }else{\n            return false;\n        }\n    }else{\n        return false;\n    }\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address,address)",
+   "sigs": [
+    "transferOwnership(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwnerWallet, address newOwner) public {\n    require(msg.sender == owner);\n    require(newOwner != address(0));\n\n    emit OwnershipTransferred(ownerWallet, newOwnerWallet);\n    ownerWallet = newOwnerWallet;\n    owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "checkWithdrawals(address)",
+   "sigs": [
+    "checkWithdrawals(address)"
+   ],
+   "ok": true,
+   "solidity": "function checkWithdrawals(address _investor) public view returns (uint256) {\n    return withdrawals[_investor];\n}\n"
+  },
+  {
+   "sig": "checkBalance()",
+   "sigs": [
+    "checkBalance()"
+   ],
+   "ok": true,
+   "solidity": "function checkBalance() public view returns (uint256) {\n    return getBalance(msg.sender);\n}\n"
+  },
+  {
+   "sig": "updateReferral(address,uint256)",
+   "sigs": [
+    "updateReferral(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function updateReferral(address _referral, uint256 _amount) public {\n    require(msg.sender == bountyManager);\n    referrer[_referral] = referrer[_referral].add(_amount);\n}\n"
+  },
+  {
+   "sig": "getBalance(address)",
+   "sigs": [
+    "getBalance(address)"
+   ],
+   "ok": true,
+   "solidity": "function getBalance(address _investor) public view returns (uint256) {\n    uint256 minutesCount = now.sub(investments[_investor]).div(1 minutes);\n    uint256 percent = minimum.mul(minutesCount).div(step);\n    uint256 different = percent.sub(checkInvestments[_investor]);\n    uint256 balance = different.add(withdrawals[_investor]);\n\n    return balance;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable isHuman {\n    require(msg.value >= minimum);\n\n    if (investments[msg.sender] > 0 && checkBalance()) {\n        withdrawals[msg.sender] = investments[msg.sender].add(msg.value);\n        investments[msg.sender] = 0;\n        emit Withdraw(msg.sender, investments[msg.sender]);\n    }\n\n    investments[msg.sender] = investments[msg.sender].add(msg.value);\n    timestamp[msg.sender] = now;\n\n    ownerWallet.transfer(msg.value.div(20));\n    bounty.transfer(msg.value.div(20));\n\n    emit Invest(msg.sender, msg.value);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "minimum()",
+  "checkInvestments(address)",
+  "owner()",
+  "ownerWallet()",
+  "bounty()",
+  "bountyManager()",
+  "step()"
+ ],
+ "n_functions": 8,
+ "seconds": 48.6,
+ "n_calls": 9
+}

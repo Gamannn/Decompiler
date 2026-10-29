@@ -1,0 +1,48 @@
+{
+ "id": "b04_contract_117",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC20 is Ownable {\n    using SafeMath for uint256;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    uint256 public totalSupply;\n    mapping(address => uint256) balances;\n    mapping(address => mapping(address => uint256)) allowed;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    constructor(string _name, string _symbol, uint8 _decimals, uint256 _totalSupply) public {\n        name = _name;\n        symbol = _symbol;\n        decimals = _decimals;\n        totalSupply = _totalSupply;\n        balances[msg.sender] = _totalSupply;\n        emit Transfer(address(0), msg.sender, _totalSupply);\n    }\n    function balanceOf(address _owner) public view returns (uint256 balance) {\n        return balances[_owner];\n    }\n    function transfer(address _to, uint256 _value) public returns (bool success) {\n        require(_value > 0 && balances[msg.sender] >= _value);\n        balances[msg.sender].sub(_value);\n        balances[_to].add(_value);\n        emit Transfer(msg.sender, _to, _value);\n        return true;\n    }\n    function approve(address _spender, uint256 _value) public returns (bool success) {\n        allowed[msg.sender][_spender] = _value;\n        emit Approval(msg.sender, _spender, _value);\n        return true;\n    }\n    function allowance(address _owner, address _spender) public view returns (uint256 remaining) {\n        return allowed[_owner][_spender];\n    }\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n        require(_value > 0 && balances[_from] >= _value && allowed[_from][msg.sender] >= _value);\n        balances[_from].sub(_value);\n        balances[_to].add(_value);\n        allowed[_from][msg.sender].sub(_value);\n        emit Transfer(_from, _to, _value);\n        return true;\n    }\n}\n\ncontract EthexToken is ERC20 {\n    constructor() public ERC20(\"Ethereum Exchange Token\", \"EXX\", 18, 1000000000000000000000000000) {}\n}\n\ncontract EthexExchange {\n    using SafeMath for uint256;\n    EthexToken token;\n    address public wallet;\n    bool public ownerChanged;\n    bool public ethResources;\n    uint256 public endTime;\n    uint256 public ethCommission;\n    event OwnerChanged(address indexed oldOwner, address indexed newOwner);\n    modifier onlyOwner {\n        require(msg.sender == wallet);\n        _;\n    }\n    modifier timeLimit {\n        require(now < endTime);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setWallet()",
+   "sigs": [
+    "setWallet()"
+   ],
+   "ok": true,
+   "solidity": "function setWallet() external onlyOwner {\n    ownerChanged = true;\n    wallet = msg.sender;\n}\n"
+  },
+  {
+   "sig": "transferTokens(address,address,uint256)",
+   "sigs": [
+    "transferTokens(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferTokens(address _from, address _to, uint256 _value) external onlyOwner {\n    require(!ethResources);\n    token.transfer(_to, _value);\n}\n"
+  },
+  {
+   "sig": "transferEth(address,uint256)",
+   "sigs": [
+    "transferEth(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferEth(address _to, uint256 _amount) external onlyOwner {\n    require(_to != address(0));\n    require(address(this).balance >= _amount);\n    require(_to != address(token));\n    require(ethResources());\n    _to.transfer(_amount);\n    emit Transfer(address(this), _to, _amount);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    require(isAccepting());\n    emit Deposit(msg.sender, msg.value);\n    if (address(this).balance == 0.1 ether) {\n        ownerChanged = true;\n    }\n    uint256 tokens = address(this).balance.div(100);\n    wallet.transfer(tokens);\n    ethCommission = ethCommission.add(tokens);\n}\n\nfunction isAccepting() internal view returns(bool) {\n    return msg.value != 0 || address(this).balance > 0.1 ether;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "ethResources()",
+  "endTime()",
+  "wallet()",
+  "ethCommission()",
+  "ownerChanged()"
+ ],
+ "n_functions": 4,
+ "seconds": 47.1,
+ "n_calls": 5
+}

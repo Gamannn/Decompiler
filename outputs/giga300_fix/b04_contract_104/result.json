@@ -1,0 +1,138 @@
+{
+ "id": "b04_contract_104",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract HON {\n    string public constant symbol = \"HON\";\n    string public constant name = \"HON\";\n    uint8 public constant decimals = 18;\n    uint256 public totalSupply = 0;\n    uint256 public fundingStartBlock;\n    uint256 public blackFridayEndBlock;\n    uint256 public fundingEndBlock;\n    bool public funding = false;\n    bool public refundstate = false;\n    bool public migratestate = false;\n    address public hon1ninja;\n    address public hon2backup;\n    address public migrationMaster;\n    uint256 public constant tokenCreationRate = 1000;\n    uint256 public constant tokenCreationCap = 1000000000 * tokenCreationRate;\n    uint256 public constant token18KstepCAP = 18000000 * tokenCreationRate;\n    uint256 public constant tokenXstepCAP = 20000000 * tokenCreationRate;\n    uint256 public constant tokenSEEDcap = 20000000 * tokenCreationRate;\n    uint256 public constant tokenCreationMinConversion = 100000000000000000;\n    uint256 public constant oneday = 86400;\n    uint256 public constant onehour = 3600;\n    uint256 public constant oneweek = 604800;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => uint256) public balanceOfSeed;\n    uint256 public totalMigrated;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    modifier canPartiallySend() {\n        require(msg.sender == hon1ninja || msg.sender == hon2backup);\n        _;\n    }\n    modifier canFinalize() {\n        require(msg.sender == hon1ninja || msg.sender == hon2backup || msg.sender == migrationMaster);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {\n\n    if(funding){\n        createHONtokens(msg.sender);\n    }\n\n}\n"
+  },
+  {
+   "sig": "name()",
+   "sigs": [
+    "name()"
+   ],
+   "ok": true,
+   "solidity": "function name() public pure returns (string) {\n    return \"preICO for HumansOnline.Network ETH\";\n}\n"
+  },
+  {
+   "sig": "preICOregulations()",
+   "sigs": [
+    "preICOregulations()"
+   ],
+   "ok": true,
+   "solidity": "function preICOregulations() public view returns (string) {\n\n    return \"PreICO regulations:\\r\\n\\r\\n1. The minimum amount of tokens that can be purchased is 0.1 ETH.\\r\\n2. The maximum amount of tokens that can be purchased is 20 million tokens per wallet.\\r\\n3. The maximum amount of tokens that can be purchased is 20 million tokens per day.\\r\\n4. The maximum amount of tokens that can be purchased is 20 million tokens per hour.\\r\\n5. The maximum amount of tokens that can be purchased is 20 million tokens per week.\\r\\n6. The maximum amount of tokens that can be purchased is 20 million tokens in total.\";\n}\n"
+  },
+  {
+   "sig": "Partial8Send()",
+   "sigs": [
+    "Partial8Send()"
+   ],
+   "ok": true,
+   "solidity": "function Partial8Send() public canPartiallySend {\n\n    hon1ninja.transfer(this.balance - 1 ether);\n}\n"
+  },
+  {
+   "sig": "migrate(uint256)",
+   "sigs": [
+    "migrate(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function migrate(uint256 _value) public {\n\n    require(!funding);\n\n    require(_value != 0);\n\n    require(_value <= balanceOf[msg.sender]);\n\n    balanceOf[msg.sender] -= _value;\n    funding -= _value;\n    totalMigrated += _value;\n}\n"
+  },
+  {
+   "sig": "finalize()",
+   "sigs": [
+    "finalize()"
+   ],
+   "ok": true,
+   "solidity": "function finalize() canFinalize public {\n\n    if((msg.sender != hon1ninja) && (msg.sender != hon2backup) && (msg.sender != migrationMaster)) revert();\n\n    funding = false;\n\n    if(!migrationMaster.send(this.balance)) revert();\n    int256 traBalance = this.balance - 1 ether;\n    totalSupply += (traBalance * 1 ether / tokenCreationRate);\n    balanceOf[migrationMaster] += (traBalance * 1 ether / tokenCreationRate);\n\n    Transfer(0, migrationMaster, (traBalance * 1 ether / tokenCreationRate));\n}\n"
+  },
+  {
+   "sig": "refundTRA()",
+   "sigs": [
+    "refundTRA()"
+   ],
+   "ok": true,
+   "solidity": "function refundTRA() public {\n\n    require(funding);\n\n    if(balanceOf[msg.sender] != 0 && balanceOfSeed[msg.sender] == 0){\n        revert();\n    }\n\n    uint256 traValue = balanceOf[msg.sender];\n    balanceOf[msg.sender] = 0;\n    totalSupply -= traValue;\n\n    uint256 traRefund = traValue / 1000;\n    Transfer(msg.sender, this, traRefund);\n    msg.sender.transfer(traRefund);\n}\n"
+  },
+  {
+   "sig": "turnmigrate()",
+   "sigs": [
+    "turnmigrate()"
+   ],
+   "ok": true,
+   "solidity": "function turnmigrate() public {\n    require(msg.sender == migrationMaster);\n    migratestate = true;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool success) {\n    if ((msg.sender != hon1ninja && msg.sender != hon2backup) && block.number < fundingEndBlock + 1 weeks){\n        revert();\n    }\n\n    if (balanceOf[msg.sender] >= _value && _value > 0) {\n        balanceOf[msg.sender] -= _value;\n        balanceOf[_to] += _value;\n        Transfer(msg.sender, _to, _value);\n        return true;\n    } else { return false; }\n}\n"
+  },
+  {
+   "sig": "Partial8Transfer()",
+   "sigs": [
+    "Partial8Transfer()"
+   ],
+   "ok": true,
+   "solidity": "function Partial8Send() public {\n\n    if((this.balance - 100000000000000000000)>0){\n        hon1ninja.transfer(this.balance - 100000000000000000000);\n    }\n\n}\n"
+  },
+  {
+   "sig": "turnrefund()",
+   "sigs": [
+    "turnrefund()"
+   ],
+   "ok": true,
+   "solidity": "function turnrefund() public canFinalize {\n    refundstate = true;\n}\n"
+  },
+  {
+   "sig": "createHONtokens(address)",
+   "sigs": [
+    "createHONtokens(address)"
+   ],
+   "ok": true,
+   "solidity": "```solidity\nfunction createHONtokens(address beneficiary) payable public {\n\n    require(funding);\n\n    require(block.number >= fundingStartBlock);\n\n    require(block.number <= blackFridayEndBlock);\n\n    require(msg.value != 0);\n\n    require(msg.value <= tokenCreationMinConversion - balanceOf[msg.sender]);\n\n    fundingEndBlock = block.number;\n\n    if (balanceOf[msg.sender] < 100000000000000000){\n        fundingEndBlock += 3;\n    }\n\n    uint256 tokens = msg.value * tokenCreationRate;\n\n    if (totalSupply < 10000000000000000000){\n        fundingEndBlock += 1;\n    }\n\n    if (totalSupply > 10000000000000000000 && totalSupply <= 15000000000000000000){\n        fundingEndBlock -= 1;\n    }\n\n    if (totalSupply > 15000000000000000000 && totalSupply <= 20000000000000000000){\n        fundingEndBlock -= 1;\n    }\n\n    if (totalSupply > 20000000000000000000 && totalSupply <= 25000000000000000000){\n        fundingEndBlock -= 1;\n    }\n\n    if (totalSupply > 25000000000000000000 && totalSupply <= 30000000000000000000){\n        fundingEndBlock -= 1;\n    }\n\n    if (totalSupply > 30000000000000000000 && totalSupply <= 35000000000000000000){\n        fundingEndBlock -= 1;\n    }\n\n    if (totalSupply > 35000000000000000000 && totalSupply <= 40000000000000000000){\n        fundingEndBlock -= 1;\n    }\n\n    if (totalSupply > 40000000000000000000 && totalSupply <= 45000000000000000000){\n        fundingEndBlock -= 1;\n    }\n\n    if (totalSupply > 45000000000000000000 && totalSupply <= 50000000000000000000){\n        fundingEndBlock -= 1;\n    }\n\n    if (totalSupply > 50000000000000000000 && totalSupply <= 55000000000000000000){\n        fundingEndBlock -= 1;\n    }\n\n    if (totalSupply > 55000000000000000000 && totalSupply <= 60000000000000000000){\n        fundingEndBlock -= 1;\n    }\n\n    if (totalSupply > 60000000000000000000 && totalSupply <= 65000000000000000000){\n        fundingEndBlock -= 1;\n    }\n\n    if (totalSupply > 65000000000000000000 && totalSupply <= 70000000000000000000){\n        fundingEndBlock -= 1;\n    }\n\n    if (totalSupply > 70000000000000000000 && totalSupply <= 75000000000000000000){\n        fundingEndBlock -= 1;\n    }\n\n    if (totalSupply > 75000000000000000000 && totalSupply <= 800000000000\n"
+  },
+  {
+   "sig": "finalizebackup()",
+   "sigs": [
+    "finalizebackup()"
+   ],
+   "ok": true,
+   "solidity": "function finalizebackup() public {\n\n    require(block.number > fundingEndBlock + 2*oneday);\n\n    funding = false;\n    hon1ninja.transfer(this.balance);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "totalSupply()",
+  "decimals()",
+  "tokenCreationMinConversion()",
+  "oneday()",
+  "onehour()",
+  "hon1ninja()",
+  "blackFridayEndBlock()",
+  "migrationMaster()",
+  "tokenCreationCap()",
+  "balanceOf(address)",
+  "token18KstepCAP()",
+  "fundingEndBlock()",
+  "totalMigrated()",
+  "symbol()",
+  "tokenXstepCAP()",
+  "oneweek()",
+  "hon2backup()",
+  "funding()",
+  "tokenCreationRate()",
+  "tokenSEEDcap()",
+  "fundingStartBlock()",
+  "refundstate()",
+  "migratestate()"
+ ],
+ "n_functions": 13,
+ "seconds": 107.3,
+ "n_calls": 14
+}

@@ -1,0 +1,46 @@
+{
+ "id": "pd_wormhole_berachain_0x69696969",
+ "skeleton": "pragma solidity ^0.8.0;\n\nlibrary SafeMath {\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        return a + b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        return a - b;\n    }\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        return a * b;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function mod(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a % b;\n    }\n}\n\ncontract Wperead {\n    using SafeMath for uint256;\n    string public constant name = \"Wappeded Beer\";\n    string public constant symbol = \"WBERA\";\n    uint8 public constant decimals = 18;\n    bytes32 public constant DOMAIN_SEPARATOR = keccak256(\n        abi.encode(\n            keccak256(\"EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)\"),\n            keccak256(bytes(name)),\n            keccak256(bytes(\"1\")),\n            block.chainid,\n            address(this)\n        )\n    );\n    uint256 public totalSupply;\n    mapping(address => uint256) public balanceOf;\n    mapping(address => mapping(address => uint256)) public allowance;\n    mapping(address => uint256) public nonces;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event Deposit(address indexed dst, uint256 amount);\n    event Withdrawal(address indexed src, uint256 amount);\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)+transferFrom(address,address,uint256)+withdraw(uint256)",
+   "sigs": [
+    "approve(address,uint256)",
+    "transferFrom(address,address,uint256)",
+    "withdraw(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address spender, uint256 value) external returns (bool) {\n    allowance[msg.sender][spender] = value;\n    emit Approval(msg.sender, spender, value);\n    return true;\n}\n\nfunction transferFrom(address src, address dst, uint256 wad) external returns (bool) {\n    require(balanceOf[src] >= wad, \"insufficient funds\");\n    balanceOf[src] -= wad;\n    require(allowance[src][dst] >= wad, \"insufficient allowance\");\n    allowance[src][dst] -= wad;\n    balanceOf[dst] += wad;\n    emit Transfer(src, dst, wad);\n    return true;\n}\n\nfunction withdraw(uint256 wad) external {\n    _withdraw(msg.sender, wad);\n}\n\nfunction _withdraw(address dst, uint256 wad) internal {\n    require(balanceOf[dst] >= wad, \"insufficient funds\");\n    balanceOf[dst] -= wad;\n    totalSupply -= wad;\n    emit Transfer(dst, address(0), wad);\n    payable(dst).transfer(wad);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)+deposit()",
+   "sigs": [
+    "transfer(address,uint256)",
+    "deposit()"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address to, uint256 value) external returns (bool);\n\nfunction deposit() payable external {\n    _deposit(msg.sender, msg.value);\n}\n\nfunction _deposit(address sender, uint256 amount) private {\n    totalSupply += amount;\n    balanceOf[sender] += amount;\n    emit Deposit(sender, amount);\n}\n"
+  },
+  {
+   "sig": "permit(address,address,uint256,uint256,uint8,bytes32,bytes32)",
+   "sigs": [
+    "permit(address,address,uint256,uint256,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function permit(\n    address owner,\n    address spender,\n    uint256 value,\n    uint256 deadline,\n    uint8 v,\n    bytes32 r,\n    bytes32 s\n) external override {\n\n    require(deadline >= block.timestamp, \"Wrapped Beer\");\n    bytes32 digest = keccak256(\n        abi.encodePacked(\n            \"\\x19\\x01\",\n            DOMAIN_SEPARATOR,\n            keccak256(abi.encode(owner, spender, value, nonces[owner]++, deadline))\n        )\n    );\n\n    address recoveredAddress = ecrecover(digest, v, r, s);\n\n    require(recoveredAddress != address(0));\n    require(recoveredAddress == owner);\n\n    allowance[owner][spender] += value;\n    emit Approval(owner, spender, value);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "totalSupply()",
+  "decimals()",
+  "DOMAIN_SEPARATOR()",
+  "balanceOf(address)",
+  "nonces(address)",
+  "symbol()",
+  "allowance(address,address)",
+  "name()"
+ ],
+ "n_functions": 6,
+ "seconds": 32.9,
+ "n_calls": 4
+}

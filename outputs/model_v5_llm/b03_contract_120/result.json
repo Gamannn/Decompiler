@@ -1,0 +1,131 @@
+{
+ "id": "b03_contract_120",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 _a, uint256 _b) internal pure returns (uint256 c) {\n        if (_a == 0) {\n            return 0;\n        }\n\n        c = _a * _b;\n        assert(c / _a == _b);\n        return c;\n    }\n\n    function div(uint256 _a, uint256 _b) internal pure returns (uint256) {\n        return _a / _b;\n    }\n\n    function sub(uint256 _a, uint256 _b) internal pure returns (uint256) {\n        assert(_b <= _a);\n        return _a - _b;\n    }\n\n    function add(uint256 _a, uint256 _b) internal pure returns (uint256 c) {\n        c = _a + _b;\n        assert(c >= _a);\n        return c;\n    }\n}\n\ncontract Presale {\n    using SafeMath for uint256;\n    State public currentState = State.PRESALE;\n    uint256 public totalSupply = 0;\n    address public escrow;\n    address public tokenManager;\n    address public crowdsaleManager;\n    uint256 constant public TOKEN_SUPPLY_LIMIT = 300000000 ether;\n    uint256 constant public PRICE = 1700 wei;\n    uint256 constant public decimals = 18;\n    enum State { PRESALE, ICO, PAUSED, ENDED }\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n    event Burn(address indexed burner, uint256 value);\n    modifier onlyCrowdsaleManager() {\n        require(msg.sender == crowdsaleManager);\n        _;\n    }\n    modifier isCurrentState(State _state) {\n        require(currentState == _state);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "name()",
+   "sigs": [
+    "name()"
+   ],
+   "ok": true,
+   "solidity": "function name() public pure returns (string _name) {\n    return \"SqurEx Private Round SQEX Token\";\n}\n"
+  },
+  {
+   "sig": "getCurrentState()",
+   "sigs": [
+    "getCurrentState()"
+   ],
+   "ok": true,
+   "solidity": "function getCurrentState() external view returns (State) {\n    return currentState;\n}\n"
+  },
+  {
+   "sig": "setCrowdsaleManager(address)",
+   "sigs": [
+    "setCrowdsaleManager(address)"
+   ],
+   "ok": true,
+   "solidity": "function setCrowdsaleManager(address _crowdsaleManager) external onlyTokenManager isCurrentState(State.PAUSED) {\n    crowdsaleManager = _crowdsaleManager;\n}\n"
+  },
+  {
+   "sig": "getCrowdsaleManager()",
+   "sigs": [
+    "getCrowdsaleManager()"
+   ],
+   "ok": true,
+   "solidity": "function getCrowdsaleManager() external view returns (address) {\n    return crowdsaleManager;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) external view returns (uint256) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "withdrawEther()",
+   "sigs": [
+    "withdrawEther()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawEther() external {\n    require(msg.sender == tokenManager);\n\n    if (address(this).balance > 0) {\n        escrow.transfer(address(this).balance);\n    }\n}\n"
+  },
+  {
+   "sig": "setTokenManager(address)",
+   "sigs": [
+    "setTokenManager(address)"
+   ],
+   "ok": true,
+   "solidity": "function setTokenManager(address _tokenManager) external onlyCrowdsaleManager {\n    tokenManager = _tokenManager;\n}\n"
+  },
+  {
+   "sig": "symbol()",
+   "sigs": [
+    "symbol()"
+   ],
+   "ok": true,
+   "solidity": "function symbol() external pure returns (string _symbol) {\n    return \"SQEX\";\n}\n"
+  },
+  {
+   "sig": "getPrice()",
+   "sigs": [
+    "getPrice()"
+   ],
+   "ok": true,
+   "solidity": "function getPrice() external view returns (uint256 price) {\n    return PRICE;\n}\n"
+  },
+  {
+   "sig": "setPresaleState(uint8)",
+   "sigs": [
+    "setPresaleState(uint8)"
+   ],
+   "ok": true,
+   "solidity": "function setPresaleState(State newState) external onlyCrowdsaleManager {\n    require(newState > State.PRESALE && newState <= State.ENDED);\n\n    if (currentState == State.PRESALE) {\n        require(newState == State.ICO || newState == State.PAUSED);\n    } else if (currentState == State.ICO) {\n        require(newState == State.PAUSED || newState == State.ENDED);\n    } else if (currentState == State.PAUSED) {\n        require(newState == State.ICO || newState == State.ENDED);\n    } else if (currentState == State.ENDED) {\n        require(totalSupply == 0);\n    }\n\n    currentState = newState;\n    emit StateChange(newState);\n}\n\nfunction getStateName(State _state) view internal returns (string) {\n    if (_state == State.PRESALE) {\n        return \"PRESALE\";\n    } else if (_state == State.ICO) {\n        return \"ICO\";\n    } else if (_state == State.PAUSED) {\n        return \"PAUSED\";\n    } else if (_state == State.ENDED) {\n        return \"ENDED\";\n    }\n}\n\nevent StateChange(State state);\n"
+  },
+  {
+   "sig": "getTokenManager()",
+   "sigs": [
+    "getTokenManager()"
+   ],
+   "ok": true,
+   "solidity": "function getTokenManager() external view returns (address) {\n    return tokenManager;\n}\n"
+  },
+  {
+   "sig": "burnTokens(address)",
+   "sigs": [
+    "burnTokens(address)"
+   ],
+   "ok": true,
+   "solidity": "function burnTokens(address _burner) external onlyCrowdsaleManager isCurrentState(State.PAUSED) {\n    uint256 tokensToBurn = balances[_burner];\n    require(tokensToBurn != 0);\n\n    balances[_burner] = 0;\n    totalSupply -= tokensToBurn;\n\n    emit Burn(_burner, tokensToBurn);\n\n    if (totalSupply == 0) {\n        currentState = State.ENDED;\n        emit Ended();\n    }\n}\n"
+  },
+  {
+   "sig": "getTotalSupply()",
+   "sigs": [
+    "getTotalSupply()"
+   ],
+   "ok": true,
+   "solidity": "function getTotalSupply() external view returns (uint256) {\n    return totalSupply;\n}\n"
+  },
+  {
+   "sig": "buyTokens(address)",
+   "sigs": [
+    "buyTokens(address)"
+   ],
+   "ok": true,
+   "solidity": "function buyTokens(address _beneficiary) payable public isCurrentState(State.PRESALE) {\n    require(msg.value != 0);\n\n    uint256 tokensToBuy = msg.value.mul(PRICE);\n    require(totalSupply.add(tokensToBuy) <= TOKEN_SUPPLY_LIMIT);\n\n    balances[_beneficiary] += tokensToBuy;\n    totalSupply += tokensToBuy;\n    emit Transfer(this, _beneficiary, tokensToBuy);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "currentState()",
+  "totalSupply()",
+  "TOKEN_SUPPLY_LIMIT()",
+  "tokenManager()",
+  "decimals()",
+  "crowdsaleManager()",
+  "PRICE()",
+  "escrow()"
+ ],
+ "n_functions": 14,
+ "seconds": 49.4,
+ "n_calls": 15
+}

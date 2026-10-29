@@ -1,0 +1,80 @@
+{
+ "id": "b05_contract_060",
+ "skeleton": "pragma solidity ^0.4.23;\n\ncontract OpenAndWinEtherPotGame {\n    address public owner;\n    uint private latestBlockNumber;\n    bytes32 private cumulativeHash;\n    address[] private bets;\n    mapping(address => uint256) winners;\n    uint256 ownerShare = 10;\n    uint256 winnerShare = 90;\n    bool splitAllowed = true;\n    uint256 public gameRunCounter = 0;\n    uint256 incremental = 1;\n    uint256 public minEntriesRequiredPerGame = 3;\n    uint256 playerCount = 0;\n    uint256 public potSize;\n    bool autoDistributeWinning = true;\n    bool autoWithdrawWinner = true;\n    bool isRunning = true;\n    uint256 public minEntryInWei = (1/100) * 1e18;\n    event betPlaced(address thePersonWhoBet, uint moneyInWei, uint blockNumber );\n    event betStarted(address thePersonWhoBet, uint moneyInWei );\n    event betAccepted(address thePersonWhoBet, uint moneyInWei, uint blockNumber );\n    event betNotPlaced(address thePersonWhoBet, uint moneyInWei, uint blockNumber );\n    event startWinnerDraw(uint256 randomInt, address winner, uint blockNumber , uint256 amountWonByThisWinner );\n    event amountWonByOwner(address ownerWithdrawer,  uint256 amount);\n    event amountWonByWinner(address winnerWithdrawer,  uint256 amount);\n    event startWithDraw(address withdrawer,  uint256 amount);\n    event successWithDraw(address withdrawer,  uint256 amount);\n    event rollbackWithDraw(address withdrawer,  uint256 amount);\n    event showParticipants(address[] thePersons);\n    event showBetNumber(uint256 betNumber, address better);\n    event calledConstructor(uint block, address owner);\n    event successDrawWinner(bool successFlag );\n    event notReadyDrawWinner(bool errorFlag );\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "_onlyAdmin_Destroy()",
+   "sigs": [
+    "_onlyAdmin_Destroy()"
+   ],
+   "ok": true,
+   "solidity": "function _onlyAdmin_Destroy() onlyOwner public {\n\tuint256 potAmount =  potSize;\n\towner.transfer(potAmount);\n\tselfdestruct(owner);\n}\n"
+  },
+  {
+   "sig": "_onlyAdmin_SetMinEntriesRequiredPerGame(uint256)",
+   "sigs": [
+    "_onlyAdmin_SetMinEntriesRequiredPerGame(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function _onlyAdmin_SetMinEntriesRequiredPerGame(uint256 entries) public onlyOwner returns (bool) {\n\n    minEntriesRequiredPerGame = entries;\n    return true;\n}\n"
+  },
+  {
+   "sig": "_onlyAdmin_ToggleGame()",
+   "sigs": [
+    "_onlyAdmin_ToggleGame()"
+   ],
+   "ok": true,
+   "solidity": "function _onlyAdmin_ToggleGame() public onlyOwner returns (bool) {\n\n    if( isRunning == false ) {\nisRunning = true;\n }else {\nisRunning = false;\n }\n\n    return isRunning;\n }\n"
+  },
+  {
+   "sig": "_onlyAdmin_GetGameInformation()",
+   "sigs": [
+    "_onlyAdmin_GetGameInformation()"
+   ],
+   "ok": true,
+   "solidity": "function _onlyAdmin_GetGameInformation() public onlyOwner returns (address[]) {\n   emit showParticipants(bets);\nreturn bets;\n}\n"
+  },
+  {
+   "sig": "getNumberOfBets()",
+   "sigs": [
+    "getNumberOfBets()"
+   ],
+   "ok": true,
+   "solidity": "function getNumberOfBets() public view returns (uint256) {\n    return bets.length;\n}\n"
+  },
+  {
+   "sig": "_onlyAdmin_setMinBetAmountInWei(uint256)",
+   "sigs": [
+    "_onlyAdmin_setMinBetAmountInWei(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function _onlyAdmin_setMinBetAmountInWei(uint256 amount) public onlyOwner returns (bool) {\n\n    minEntryInWei = amount ;\n    return true;\n}\n"
+  },
+  {
+   "sig": "placeBet()",
+   "sigs": [
+    "placeBet()"
+   ],
+   "ok": true,
+   "solidity": "function placeBet() public payable returns (bool) {\n\nif( isRunning == true ) {\n\n\tuint _wei = msg.value;\n\n\temit betStarted(msg.sender , msg.value);\n\n\tassert(_wei >= minEntryInWei);\n\tcumulativeHash = keccak256(abi.encodePacked(blockhash(latestBlockNumber), cumulativeHash));\n\n\temit betPlaced(msg.sender , msg.value , block.number);\n\n\tlatestBlockNumber = block.number;\n\tbets.push(msg.sender);\n\n\temit betAccepted(msg.sender , msg.value , block.number);\n\n\tpotSize = potSize + msg.value;\n}else {\n\n\temit betNotPlaced(msg.sender , msg.value , block.number);\n}\n\nif( autoWithdrawWinner == true ) {\n\n\tif( bets.length >= minEntriesRequiredPerGame ) {\n\t\tbool successDrawWinnerFlag = drawAutoWinner();\n\t\temit successDrawWinner(successDrawWinnerFlag);\n\t\tgameRunCounter = gameRunCounter + incremental;\n\t}else {\n\t    emit notReadyDrawWinner(false);\n\t}\n}\n      return true;\n  }\n\nfunction drawAutoWinner() private returns (bool) {\n\nbool boolSuccessFlag = false;\n\nassert( bets.length >= minEntriesRequiredPerGame );\n\nlatestBlockNumber = block.number;\n\nbytes32 _finalHash = keccak256(abi.encodePacked(blockhash(latestBlockNumber-1), cumulativeHash));\n\nuint256 _randomInt = uint256(_finalHash) % bets.length;\n\naddress _winner = bets[_randomInt];\n\nuint256 amountWon = potSize ;\n\nuint256 ownerAmt = amountWon * ownerShare /100 ;\n\nuint256 winnerAmt = amountWon * winnerShare / 100 ;\n\nif( splitAllowed == true ) {\n\n    emit startWinnerDraw(_randomInt, _winner, latestBlockNumber , winnerAmt );\n\twinners[_winner] = winnerAmt;\n\towner.transfer(ownerAmt);\n\temit amountWonByOwner(owner, ownerAmt);\n\n\tif( autoDistributeWinning == true ) {\n\n\t\twinners[_winner] = 0;\n\n\t\tif( _winner.send(winnerAmt)) {\n\t\t   emit successWithDraw(_winner, winnerAmt);\n\t\t   emit amountWonByWinner(_winner, winnerAmt);\n\n\t\t}\n\t\telse {\n\t\t  winners[_winner] = winnerAmt;\n\t\t  emit rollbackWithDraw(_winner, winnerAmt);\n\n\t\t}\n\t}\n\n} else {\n\n    emit startWinnerDraw(_randomInt, _winner, latestBlockNumber , amountWon );\n\twinners[_winner] = amountWon;\n\n\tif( autoDistributeWinning == true ) {\n\n\t\twinners[_winner] = 0;\n\n\t\tif( _winner.send(amountWon)) {\n\t\t   emit successWithDraw(_winner, amountWon);\n\t\t   emit amountWonByWinner(_winner, amountWon);\n\t\t}\n\t\telse {\n\t\t  winners[_winner] = amountWon;\n\t\t  emit rollbackWithDraw(_winner, amountWon);\n\t\t}\n\t}\n}\n\n      cumulativeHash = bytes32(0);\n      delete bets;\n\npotSize = 0;\n\nboolSuccessFlag = true;\n\n      return boolSuccessFlag;\n  }\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () public payable {\n\n  if( isRunning == true ) {\n\n\tuint _wei = msg.value;\n\n\temit betStarted(msg.sender , msg.value);\n\n\tassert(_wei >= minEntryInWei);\n\tcumulativeHash = keccak256(abi.encodePacked(blockhash(latestBlockNumber), cumulativeHash));\n\n\temit betPlaced(msg.sender , msg.value , block.number);\n\n\tlatestBlockNumber = block.number;\n\tbets.push(msg.sender);\n\n\temit betAccepted(msg.sender , msg.value , block.number);\n\n\tpotSize = potSize + msg.value;\n}else {\n\n\temit betNotPlaced(msg.sender , msg.value , block.number);\n}\n\nif( autoWithdrawWinner == true ) {\n\n\tif( bets.length >= minEntriesRequiredPerGame ) {\n\t\tbool successDrawWinnerFlag = drawAutoWinner();\n\t\temit successDrawWinner(successDrawWinnerFlag);\n\t\tgameRunCounter = gameRunCounter + incremental;\n\t}else {\n\t    emit notReadyDrawWinner(false);\n\t}\n}\n\n  }\n\nfunction drawAutoWinner() private returns (bool) {\n\nbool boolSuccessFlag = false;\n\nassert( bets.length >= minEntriesRequiredPerGame );\n\nlatestBlockNumber = block.number;\n\nbytes32 _finalHash = keccak256(abi.encodePacked(blockhash(latestBlockNumber-1), cumulativeHash));\n\nuint256 _randomInt = uint256(_finalHash) % bets.length;\n\naddress _winner = bets[_randomInt];\n\nuint256 amountWon = potSize ;\n\nuint256 ownerAmt = amountWon * ownerShare /100 ;\n\nuint256 winnerAmt = amountWon * winnerShare / 100 ;\n\nif( splitAllowed == true ) {\n\n    emit startWinnerDraw(_randomInt, _winner, latestBlockNumber , winnerAmt );\n\twinners[_winner] = winnerAmt;\n\towner.transfer(ownerAmt);\n\temit amountWonByOwner(owner, ownerAmt);\n\n\tif( autoDistributeWinning == true ) {\n\n\t\twinners[_winner] = 0;\n\n\t\tif( _winner.send(winnerAmt)) {\n\t\t   emit successWithDraw(_winner, winnerAmt);\n\t\t   emit amountWonByWinner(_winner, winnerAmt);\n\n\t\t}\n\t\telse {\n\t\t  winners[_winner] = winnerAmt;\n\t\t  emit rollbackWithDraw(_winner, winnerAmt);\n\n\t\t}\n\t}\n\n} else {\n\n    emit startWinnerDraw(_randomInt, _winner, latestBlockNumber , amountWon );\n\twinners[_winner] = amountWon;\n\n\tif( autoDistributeWinning == true ) {\n\n\t\twinners[_winner] = 0;\n\n\t\tif( _winner.send(amountWon)) {\n\t\t   emit successWithDraw(_winner, amountWon);\n\t\t   emit amountWonByWinner(_winner, amountWon);\n\t\t}\n\t\telse {\n\t\t  winners[_winner] = amountWon;\n\t\t  emit rollbackWithDraw(_winner, amountWon);\n\t\t}\n\t}\n}\n\n      cumulativeHash = bytes32(0);\n      delete bets;\n\npotSize = 0;\n\nboolSuccessFlag = true;\n\n      return boolSuccessFlag;\n  }\n"
+  }
+ ],
+ "getters_skipped": [
+  "minEntryInWei()",
+  "minEntriesRequiredPerGame()",
+  "potSize()",
+  "owner()",
+  "gameRunCounter()"
+ ],
+ "n_functions": 8,
+ "seconds": 0.0,
+ "n_calls": 8
+}

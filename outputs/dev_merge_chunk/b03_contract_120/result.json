@@ -1,0 +1,75 @@
+{
+ "id": "b03_contract_120",
+ "skeleton": "```solidity\npragma solidity ^0.4.11;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal constant returns (uint256) {\n        uint256 c = a * b;\n        assert(a == 0 || c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal constant returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal constant returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal constant returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract TokenManager is Ownable {\n    using SafeMath for uint256;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    uint256 public totalSupply;\n    uint256 public maxTotalSupply;\n    mapping(address => uint256) balances;\n    mapping (address => mapping (address => uint256)) allowed;\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n\n    function TokenManager(string _name, string _symbol, uint8 _decimals, uint256 _totalSupply, uint256 _maxTotalSupply) {\n        name = _name;\n        symbol = _symbol;\n        decimals = _decimals;\n        totalSupply = _totalSupply;\n        maxTotalSupply = _maxTotalSupply;\n        balances[msg.sender] = totalSupply;\n    }\n\n    function transfer(address _to, uint256 _value) returns (bool success) {\n        require(_to != address(0));\n        require(_value > 0 && balances[msg.sender] >= _value);\n        balances[msg.sender] = balances[msg.sender].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        Transfer(msg.sender, _to, _value);\n        return true;\n    }\n\n    function transferFrom(address _from, address _to, uint256 _value) returns (bool success) {\n        require(_to != address(0));\n        require(_value > 0 && balances[_from] >= _value && allowed[_from][msg.sender] >= _value);\n        balances[_from] = balances[_from].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n        Transfer(_from, _to, _value);\n        return true;\n    }\n\n    function approve(address _spender, uint256 _value) returns (bool success) {\n        allowed[msg.sender][_spender] = _value;\n        Approval(msg.sender, _spender, _value);\n        return true;\n    }\n\n    function allowance(address _owner, address _spender) constant returns (uint256 remaining) {\n        return allowed[_owner][_spender];\n    }\n\n    function balanceOf(address _owner) constant returns (uint256 balance) {\n        return balances[_owner];\n    }\n\n    function mint(address _to, uint256 _amount) onlyOwner returns (bool) {\n        require(maxTotalSupply >= totalSupply.add(_amount));\n        totalSupply = totalSupply.add(_amount);\n        balances[_to] = balances[_to].add(_amount);\n        Transfer(0x0, _to, _amount);\n        return true;\n    }\n\n    function burn(address _from, uint256 _amount) onlyOwner returns (bool) {\n        require(totalSupply >= _amount);\n        totalSupply = totalSupply.sub(_amount);\n        balances[_from] = balances[_from].sub(_amount);\n        Transfer(_from, 0x0, _amount);\n        return true;\n    }\n}\n\ncontract Escrow {\n    using SafeMath for uint256;\n    address owner;\n    bool initialized;\n    uint256 amountDeposited;\n    uint256 amountRefunded;\n    uint256 amountReleased;\n    mapping(address => uint256) deposits;\n    enum State {Active, Refunded, Released}\n    State state;\n    event Deposit(address indexed sender, uint256 value);\n    event Withdrawal(address indexed receiver, uint256 value);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier atState(State _state) {\n        require(state == _state);\n        _;\n    }\n    modifier notAtState(State _state) {\n        require(state != _state);\n        _;\n    }\n    function Escrow(address _owner) {\n        owner = _owner;\n    }\n    function deposit() payable {\n        require(!initialized);\n        deposits[msg.sender] = deposits[msg.sender].add(msg.value);\n        amountDeposited = amountDeposited.add(msg.value);\n        Deposit(msg.sender, msg.value);\n    }\n    function releaseFunds() onlyOwner atState(State.Active) {\n        require(amountReleased < amountDeposited);\n        amountReleased = amountReleased.add(deposits[msg.sender]);\n        amountRefunded = amountRefunded.add(deposits[msg.sender]);\n        deposits[msg.sender] = 0;\n        Withdrawal(msg.sender, deposits[msg.sender]);\n        if (amountReleased == amountDeposited) {\n            state = State.Released;\n        }\n    }\n    function refundFunds() onlyOwner atState(State.Active) {\n        require(amountRefunded < amountDeposited);\n        amountRefunded = amountRefunded.add(deposits[msg.sender]);\n        amountReleased = amountReleased.add(deposits[msg.sender]);\n        deposits[msg.sender] = 0;\n        Withdrawal(msg.sender, deposits[msg.sender]);\n        if (amountRefunded == amountDeposited) {\n            state = State.Refunded;\n        }\n    }\n}\n\ncontract Presale {\n    using SafeMath for uint256;\n    uint8 public constant PRE_SALE_STATE = 1;\n    uint8 public constant ICO_STATE = 2;\n    uint8 public constant CLOSED_STATE = 3;\n    uint8 public currentState;\n    uint256 public totalSupply;\n    uint256 public constant TOKEN_SUPPLY_LIMIT = 1000000000 * 1 ether;\n    uint256 public constant PRICE = 1700;\n    uint256 public constant DECIMALS = 18;\n    address public escrow;\n    TokenManager public tokenManager;\n    address public crowdsaleManager;\n    mapping(address => uint256) public balanceOf;\n    event CrowdsaleStarted();\n    event CrowdsaleClosed();\n    event TokensBought(address indexed buyer, uint256 tokens);\n    event TokensBurnt(address indexed burner, uint256 tokens);\n    modifier onlyCrowdsale\n",
+ "functions": [
+  {
+   "sig": "name()+currentState()+TOKEN_SUPPLY_LIMIT()+tokenManager()+crowdsaleManager()+getCurrentState()",
+   "sigs": [
+    "name()",
+    "currentState()",
+    "TOKEN_SUPPLY_LIMIT()",
+    "tokenManager()",
+    "crowdsaleManager()",
+    "getCurrentState()"
+   ],
+   "ok": true,
+   "solidity": "function name() constant returns (string) {\n    return \"Squra Exchange Pre Sale Round SQEX Token\";\n}\n\nfunction currentState() constant returns (uint8) {\n    return currentState;\n}\n\nfunction TOKEN_SUPPLY_LIMIT() constant returns (uint256) {\n    return TOKEN_SUPPLY_LIMIT;\n}\n\nfunction tokenManager() constant returns (TokenManager) {\n    return tokenManager;\n}\n\nfunction crowdsaleManager() constant returns (address) {\n    return crowdsaleManager;\n}\n\nfunction getCurrentState() constant returns (uint8) {\n    return currentState;\n}\n"
+  },
+  {
+   "sig": "setCrowdsaleManager(address)+getCrowdsaleManager()+balanceOf(address)+withdrawEther()+setTokenManager(address)",
+   "sigs": [
+    "setCrowdsaleManager(address)",
+    "getCrowdsaleManager()",
+    "balanceOf(address)",
+    "withdrawEther()",
+    "setTokenManager(address)"
+   ],
+   "ok": true,
+   "solidity": "function setCrowdsaleManager(address _crowdsaleManager) external {\n    require(msg.sender == crowdsaleManager);\n    require(currentState <= CLOSED_STATE);\n    crowdsaleManager = _crowdsaleManager;\n}\n\nfunction getCrowdsaleManager() constant returns (address) {\n    return crowdsaleManager;\n}\n\nfunction balanceOf(address _owner) constant returns (uint256) {\n    return balanceOf[_owner];\n}\n\nfunction withdrawEther() external {\n    require(msg.sender == crowdsaleManager);\n    if (this.balance > 0) {\n        escrow.call({value: this.balance});\n    }\n}\n\nfunction setTokenManager(TokenManager _tokenManager) external {\n    require(msg.sender == crowdsaleManager);\n    tokenManager = _tokenManager;\n}\n"
+  },
+  {
+   "sig": "PRICE()+symbol()+getPrice()",
+   "sigs": [
+    "PRICE()",
+    "symbol()",
+    "getPrice()"
+   ],
+   "ok": true,
+   "solidity": "function PRICE() constant returns (uint256 price) {\n    return PRICE;\n}\n\nfunction symbol() constant returns (string _symbol) {\n    return \"SQEX\";\n}\n\nfunction getPrice() constant returns (uint256 price) {\n    return PRICE;\n}\n"
+  },
+  {
+   "sig": "setPresaleState(uint8)",
+   "sigs": [
+    "setPresaleState(uint8)"
+   ],
+   "ok": true,
+   "solidity": "function setPresaleState(uint8 _newState) external {\n    require(msg.sender == crowdsaleManager);\n    require(currentState == 0 && (_newState == PRE_SALE_STATE || _newState == ICO_STATE) ||\n            currentState == PRE_SALE_STATE && (_newState == ICO_STATE || _newState == CLOSED_STATE) ||\n            currentState == ICO_STATE && _newState == CLOSED_STATE);\n    require(tokenManager != address(0));\n\n    currentState = _newState;\n    CrowdsaleStarted();\n}\n"
+  },
+  {
+   "sig": "getTokenManager()+burnTokens(address)+getTotalSupply()+escrow()",
+   "sigs": [
+    "getTokenManager()",
+    "burnTokens(address)",
+    "getTotalSupply()",
+    "escrow()"
+   ],
+   "ok": true,
+   "solidity": "function getTokenManager() external constant returns (TokenManager) {\n    return tokenManager;\n}\n\nfunction burnTokens(address _burner) external {\n    require(msg.sender == crowdsaleManager);\n    require(currentState == CLOSED_STATE);\n    uint256 tokensToBurn = balanceOf[_burner];\n    require(tokensToBurn != 0);\n    balanceOf[_burner] = 0;\n    totalSupply -= tokensToBurn;\n    TokensBurnt(_burner, tokensToBurn);\n    if (totalSupply == 0) {\n        currentState = PRE_SALE_STATE;\n        CrowdsaleClosed();\n    }\n}\n\nfunction getTotalSupply() external constant returns (uint256) {\n    return totalSupply;\n}\n\nfunction escrow() external constant returns (Escrow) {\n    return Escrow(escrow);\n}\n"
+  },
+  {
+   "sig": "buyTokens(address)",
+   "sigs": [
+    "buyTokens(address)"
+   ],
+   "ok": true,
+   "solidity": "function buyTokens(address beneficiary) payable {\n    require(currentState == PRE_SALE_STATE);\n    require(msg.value != 0);\n    uint256 amount = msg.value.mul(PRICE).mul(DECIMALS);\n    require(totalSupply.add(amount) <= TOKEN_SUPPLY_LIMIT);\n    balanceOf[beneficiary] += amount;\n    totalSupply += amount;\n    TokensBought(beneficiary, amount);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "totalSupply()",
+  "decimals()"
+ ],
+ "n_functions": 20,
+ "seconds": 82.3,
+ "n_calls": 7
+}

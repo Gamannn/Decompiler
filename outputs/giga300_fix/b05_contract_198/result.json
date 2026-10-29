@@ -1,0 +1,202 @@
+{
+ "id": "b05_contract_198",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract CoinFlip {\n    address private owner;\n    address private houseAddress;\n    address private lastKicker;\n    address private airDroper;\n    uint256 private currentValue;\n    address private targetBlock;\n    address private sundownGraceTargetBlock;\n    uint256 private numberOfBlocksPerKick;\n    bool private isGameActive;\n    uint256 private currentBlockNumber;\n    uint256 private getBlocksLeftInCurrentKick;\n    uint256 private getCostToKick;\n    uint256 private getTargetBlockNumber;\n    uint256 private getNumberOfBlocksPerKick;\n    mapping (address => uint256) shares;\n    event OwnershipTransferred(\n      address indexed previousOwner,\n      address indexed newOwner\n    );\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "isGameActive()",
+   "sigs": [
+    "isGameActive()"
+   ],
+   "ok": true,
+   "solidity": "function isGameActive()\npublic view returns(bool){\n  return(currentBlockNumber < numberOfBlocksPerKick);\n}\n"
+  },
+  {
+   "sig": "getCurrentValue()",
+   "sigs": [
+    "getCurrentValue()"
+   ],
+   "ok": true,
+   "solidity": "function getCurrentValue()\npublic view returns (uint256) {\n\n  if(isGameActive()){\n\n    return currentValue;\n  }else{\n    return 0;\n  }\n\n}\n"
+  },
+  {
+   "sig": "sundown()",
+   "sigs": [
+    "sundown()"
+   ],
+   "ok": true,
+   "solidity": "function sundown() external {\n  require(msg.sender == lastKicker && !isGameActive());\n  isGameActive = true;\n  currentBlockNumber = block.number + 100000;\n}\n"
+  },
+  {
+   "sig": "changeHouseAddress(address)",
+   "sigs": [
+    "changeHouseAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeHouseAddress(address _newHouseAddress) external {\n  require(msg.sender == lastKicker);\n  owner = _newHouseAddress;\n}\n"
+  },
+  {
+   "sig": "getTargetBlockNumber()",
+   "sigs": [
+    "getTargetBlockNumber()"
+   ],
+   "ok": true,
+   "solidity": "function getTargetBlockNumber()\npublic view returns (uint256) {\n  return getTargetBlockNumber;\n}\n"
+  },
+  {
+   "sig": "getLastKicker()",
+   "sigs": [
+    "getLastKicker()"
+   ],
+   "ok": true,
+   "solidity": "function getLastKicker()\npublic view returns (address){\n  if(isGameActive()){\n    return lastKicker;\n  }else{\n    return address(0);\n  }\n}\n"
+  },
+  {
+   "sig": "changeAirDroper(address)",
+   "sigs": [
+    "changeAirDroper(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeAirDroper(address _newAirDroper) external {\n    require(msg.sender == lastKicker);\n    airDroper = _newAirDroper;\n}\n"
+  },
+  {
+   "sig": "getGameIndex()",
+   "sigs": [
+    "getGameIndex()"
+   ],
+   "ok": true,
+   "solidity": "function getGameIndex()\npublic view returns (uint256) {\n  return getTargetBlockNumber;\n}\n"
+  },
+  {
+   "sig": "clear()",
+   "sigs": [
+    "clear()"
+   ],
+   "ok": true,
+   "solidity": "function clear() external {\n\n  if(isGameActive && currentBlockNumber != 0 && currentBlockNumber < block.number){\n    owner.transfer(address(this).balance);\n  }\n\n}\n"
+  },
+  {
+   "sig": "changeGameParameters(uint256,uint256)",
+   "sigs": [
+    "changeGameParameters(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changeGameParameters( uint256 _numberOfBlocksPerKick, uint256 _getCostToKick ) external onlyOwner {\n  numberOfBlocksPerKick = _numberOfBlocksPerKick;\n  getCostToKick = _getCostToKick;\n}\n"
+  },
+  {
+   "sig": "getCurrentBlockNumber()",
+   "sigs": [
+    "getCurrentBlockNumber()"
+   ],
+   "ok": true,
+   "solidity": "function getCurrentBlockNumber()\npublic view returns (uint256) {\n  return block.number;\n}\n"
+  },
+  {
+   "sig": "getSundownGraceTargetBlock()",
+   "sigs": [
+    "getSundownGraceTargetBlock()"
+   ],
+   "ok": true,
+   "solidity": "function getSundownGraceTargetBlock()\npublic view returns (address) {\n  return sundownGraceTargetBlock;\n}\n"
+  },
+  {
+   "sig": "getBlocksLeftInCurrentKick()",
+   "sigs": [
+    "getBlocksLeftInCurrentKick()"
+   ],
+   "ok": true,
+   "solidity": "function getBlocksLeftInCurrentKick()\npublic view returns (uint256) {\n\n  if(numberOfBlocksPerKick < block.number){\n    return 0;\n  }else{\n    return numberOfBlocksPerKick - block.number;\n  }\n\n}\n"
+  },
+  {
+   "sig": "kickTheCoin()",
+   "sigs": [
+    "kickTheCoin()"
+   ],
+   "ok": true,
+   "solidity": "function kickTheCoin()\npublic\npayable\n{\n\trequire(isGameActive);\n\n\trequire(msg.value == getCostToKick);\n\n\tif(hasWinner())\n\t{\n\n\t\tpullShares();\n\t\tclear();\n\n\t}\n\n\tcurrentValue += msg.value;\n\tkickTheCoinHelper();\n\tlastKicker = msg.sender;\n\tgetTargetBlockNumber = block.number + numberOfBlocksPerKick;\n\temit KickTheCoinEvent(currentValue, lastKicker, getTargetBlockNumber, getNumberOfBlocksPerKick);\n}\n\nfunction kickTheCoinHelper()\ninternal\n{\n\tuint256 valueToSend = currentValue / 100;\n\taddress winner = targetBlock;\n\tshares[winner] += valueToSend;\n\tif(valueToSend > 0)\n\t{\n\t\temit WinnerSharePulled(winner, valueToSend);\n\t}\n}\n"
+  },
+  {
+   "sig": "withdrawShares()",
+   "sigs": [
+    "withdrawShares()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawShares() external {\n\n  if(hasWinner()){\n\n    pullShares(lastKicker);\n\n    clear();\n\n  } else {\n\n    pullShares(msg.sender);\n\n  }\n\n}\n"
+  },
+  {
+   "sig": "checkShares(address)",
+   "sigs": [
+    "checkShares(address)"
+   ],
+   "ok": true,
+   "solidity": "function checkShares(address _address) public view returns (uint256) {\n  return shares[_address];\n}\n"
+  },
+  {
+   "sig": "hasWinner()",
+   "sigs": [
+    "hasWinner()"
+   ],
+   "ok": true,
+   "solidity": "function hasWinner()\npublic\nview\nreturns(bool)\n{\n  if(getNumberOfBlocksPerKick > 0){\n    return gameIsSundown();\n  }else{\n    return false;\n  }\n}\n"
+  },
+  {
+   "sig": "getCostToKick()",
+   "sigs": [
+    "getCostToKick()"
+   ],
+   "ok": true,
+   "solidity": "function getCostToKick()\npublic view returns (uint256) {\n  return getCostToKick;\n}\n"
+  },
+  {
+   "sig": "changeOwner(address)",
+   "sigs": [
+    "changeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeOwner(address newOwner) external onlyOwner {\n  owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "gameIsSundown()",
+   "sigs": [
+    "gameIsSundown()"
+   ],
+   "ok": true,
+   "solidity": "function gameIsSundown()\npublic\nview\nreturns(bool)\n{\nreturn isGameActive;\n}\n"
+  },
+  {
+   "sig": "airDrop(address)",
+   "sigs": [
+    "airDrop(address)"
+   ],
+   "ok": true,
+   "solidity": "function airDrop(address _to) external payable {\n    require(msg.sender == airDroper);\n\n    _to.transfer(1);\n\n    if(msg.value > 1){\n        msg.sender.transfer(msg.value - 1);\n    }\n}\n"
+  },
+  {
+   "sig": "getNumberOfBlocksPerKick()",
+   "sigs": [
+    "getNumberOfBlocksPerKick()"
+   ],
+   "ok": true,
+   "solidity": "function getNumberOfBlocksPerKick()\npublic view returns (uint256) {\n  return getNumberOfBlocksPerKick;\n}\n"
+  },
+  {
+   "sig": "pullShares(address)",
+   "sigs": [
+    "pullShares(address)"
+   ],
+   "ok": true,
+   "solidity": "function pullShares(address _address) external {\n\n  if(shares[_address] == 0){\n    return;\n  }\n\n  uint256 shareAmount = shares[_address];\n  shares[_address] = 0;\n  _address.transfer(shareAmount);\n\n  emit onSharePulled(_address, shareAmount);\n}\n\nevent onSharePulled(address indexed _address, uint256 amount);\n"
+  },
+  {
+   "sig": "sunrise()",
+   "sigs": [
+    "sunrise()"
+   ],
+   "ok": true,
+   "solidity": "function sunrise()\npublic {\n\n  require(msg.sender == lastKicker && !isGameActive());\n  isGameActive = false;\n  currentBlockNumber = 0;\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 24,
+ "seconds": 75.9,
+ "n_calls": 25
+}

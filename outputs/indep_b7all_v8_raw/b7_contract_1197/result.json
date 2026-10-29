@@ -1,0 +1,199 @@
+{
+ "id": "b7_contract_1197",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract ERC20 is ERC20Basic {\n    function allowance(address owner, address spender) constant returns (uint256);\n    function transferFrom(address from, address to, uint256 value) returns (bool);\n    function approve(address spender, uint256 value) returns (bool);\n}\n\ncontract ERC20Basic {\n    uint256 public totalSupply;\n    function balanceOf(address who) constant returns (uint256);\n    function transfer(address to, uint256 value) returns (bool);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract ET2Token is ERC20 {\n\n    address public getLatestVersion;\n    address public getPendingVersion;\n    uint public getPendingVersionTimestamp;\n    mapping (address => bool) versionWhitelist;\n    mapping (address => address) versionMap;\n    modifier onlyWhitelistedVersions { if (!versionWhitelist[msg.sender]) throw; _ }\n    modifier onlyOwner { if (msg.sender != getLatestVersion) throw; _ }\n\n    function setGetLatestVersion(address newAddress) onlyOwner external {\n        getLatestVersion = newAddress;\n    }\n\n    function setGetPendingVersion(address newAddress) onlyOwner external {\n        getPendingVersion = newAddress;\n    }\n\n    function setPendingVersionTimestamp(uint timestamp) onlyOwner external {\n        getPendingVersionTimestamp = timestamp;\n    }\n\n    function whitelistVersion(address versionContract) onlyOwner external {\n        versionWhitelist[versionContract] = true;\n    }\n\n    function mapVersion(address user, address versionContract) onlyWhitelistedVersions external {\n        versionMap[user] = versionContract;\n    }\n\n    function getVersionFor(address user) constant returns (address) {\n        return versionMap[user];\n    }\n\n    function getLatestVersion() constant returns (ET2Token) {\n        return ET2Token(getLatestVersion);\n    }\n\n    function getPendingVersion() constant returns (ET2Token) {\n        return ET2Token(getPendingVersion);\n    }\n\n    function proposeUpgrade(address newImplementation) onlyOwner external {\n        getPendingVersion = newImplementation;\n    }\n\n    function commitUpgrade() onlyOwner external {\n        getLatestVersion = getPendingVersion;\n        delete getPendingVersion;\n    }\n\n    function purgeUpgrade() onlyOwner external {\n        delete getPendingVersion;\n    }\n\n    function init(address _et2, string _name, string _symbol) onlyOwner external {\n        if (_et2 != 0 && this.balance > 0) throw;\n        et2 = ERC20(_et2);\n\n        name = _name;\n        symbol = _symbol;\n        totalSupply = 0;\n        decimals = 18;\n    }\n\n    function balanceOf(address _owner) constant returns (uint256 balance) {\n        return getLatestVersion().balanceOf(_owner);\n    }\n\n    function transfer(address _to, uint256 _value) returns (bool success) {\n        return getLatestVersion().transfer(_to, _value);\n    }\n\n    function transferFrom(address _from, address _to, uint256 _value) returns (bool success) {\n        return getLatestVersion().transferFrom(_from, _to, _value);\n    }\n\n    function approve(address _spender, uint256 _value) returns (bool success) {\n        return getLatestVersion().approve(_spender, _value);\n    }\n\n    function allowance(address _owner, address _spender) constant returns (uint256 remaining) {\n        return getLatestVersion().allowance(_owner, _spender);\n    }\n\n    function transferWithReference(address _to, uint256 _value, string _reference) returns (bool success) {\n        return getLatestVersion().transferWithReference(_to, _value, _reference);\n    }\n\n    function transferFromWithReference(address _from, address _to, uint256 _value, string _reference) returns (bool success) {\n        return getLatestVersion().transferFromWithReference(_from, _to, _value, _reference);\n    }\n\n    function transferToICAP(bytes32 _icap, uint256 _value) returns (bool success) {\n        return getLatestVersion().transferToICAP(_icap, _value);\n    }\n\n    function transferToICAPWithReference(bytes32 _icap, uint256 _value, string _reference) returns (bool success) {\n        return getLatestVersion().transferToICAPWithReference(_icap, _value, _reference);\n    }\n\n    function transferFromToICAP(address _from, bytes32 _icap, uint256 _value) returns (bool success) {\n        return getLatestVersion().transferFromToICAP(_from, _icap, _value);\n    }\n\n    function transferFromToICAPWithReference(address _from, bytes32 _icap, uint256 _value, string _reference) returns (bool success) {\n        return getLatestVersion().transferFromToICAPWithReference(_from, _icap, _value, _reference);\n    }\n\n    function _forwardTransferFromWithReference(address _from, address _to, uint256 _value, string _reference, address _icapPrefix) private returns (bool success) {\n        return getLatestVersion().transferFromWithReference(_from, _to, _value, _reference);\n    }\n\n    function _forwardTransferFromToICAPWithReference(address _from, bytes32 _icap, uint256 _value, string _reference, address _icapPrefix) private returns (bool success) {\n        return getLatestVersion().transferFromToICAPWithReference(_from, _icap, _value, _reference);\n    }\n\n    function _forwardApprove(address _spender, uint256 _value, address _tokenHolder) private returns (bool success) {\n        return getLatestVersion().approve(_spender, _value);\n    }\n\n    function recoverTokens(ERC20 token, uint amount) onlyOwner external {\n        token.transfer(msg.sender, amount);\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "multiAsset()+name()",
+   "sigs": [
+    "multiAsset()",
+    "name()"
+   ],
+   "ok": true,
+   "solidity": "function multiAsset() constant returns (ERC20) {\n    return et2;\n}\n\nfunction name() constant returns (string) {\n    return name;\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)+commitUpgrade()",
+   "sigs": [
+    "approve(address,uint256)",
+    "commitUpgrade()"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) returns (bool success) {\n    return _forwardApprove(_spender, _value, msg.sender);\n}\n\nfunction commitUpgrade() returns (bool success) {\n    if (getPendingVersion == 0) return false;\n    if (now <= getPendingVersionTimestamp + 14 days) return false;\n\n    getLatestVersion = getPendingVersion;\n    delete getPendingVersion;\n    delete getPendingVersionTimestamp;\n    return true;\n}\n"
+  },
+  {
+   "sig": "_forwardTransferFromWithReference(address,address,uint256,string,address)",
+   "sigs": [
+    "_forwardTransferFromWithReference(address,address,uint256,string,address)"
+   ],
+   "ok": true,
+   "solidity": "function _forwardTransferFromWithReference(address _from, address _to, uint256 _value, string _reference, address _icapPrefix) private returns (bool success) {\n    return getLatestVersion().transferFromWithReference(_from, _to, _value, _reference);\n}\n"
+  },
+  {
+   "sig": "emitApprove(address,address,uint256)",
+   "sigs": [
+    "emitApprove(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function emitApprove(address _owner, address _spender, uint256 _amount) onlyOwner external {\n    Approval(_owner, _spender, _amount);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) returns (bool success) {\n    return _forwardTransferFrom(_from, _to, _value);\n}\n\nfunction _forwardTransferFrom(address _from, address _to, uint256 _value) private returns (bool success) {\n    return getLatestVersion().transferFrom(_from, _to, _value);\n}\n"
+  },
+  {
+   "sig": "emitTransfer(address,address,uint256)+recoverTokens(uint256)",
+   "sigs": [
+    "emitTransfer(address,address,uint256)",
+    "recoverTokens(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function emitTransfer(address _from, address _to, uint256 _amount) onlyOwner external {\n    Transfer(_from, _to, _amount);\n}\n\nfunction recoverTokens(uint amount) onlyOwner returns (bool success) {\n    return et2.transfer(msg.sender, amount);\n}\n"
+  },
+  {
+   "sig": "decimals()+etoken2()+purgeUpgrade()+optIn()",
+   "sigs": [
+    "decimals()",
+    "etoken2()",
+    "purgeUpgrade()",
+    "optIn()"
+   ],
+   "ok": true,
+   "solidity": "function decimals() constant returns (uint8) {\n    return getLatestVersion().decimals();\n}\n\nfunction etoken2() constant returns (address) {\n    return et2;\n}\n\nfunction purgeUpgrade() returns (bool) {\n    if (getLatestVersion().isWhitelisted(msg.sender)) {\n        if (getPendingVersion() == 0) return false;\n        else {\n            delete getPendingVersion;\n            getPendingVersionTimestamp = 0;\n            return true;\n        }\n    } else {\n        return false;\n    }\n}\n\nfunction optIn() returns (bool) {\n    versionMap[msg.sender] = 0;\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFromWithReference(address,address,uint256,string)",
+   "sigs": [
+    "transferFromWithReference(address,address,uint256,string)"
+   ],
+   "ok": true,
+   "solidity": "function transferFromWithReference(address _from, address _to, uint256 _value, string _reference) returns (bool success) {\n    return getLatestVersion().transferFromWithReference(_from, _to, _value, _reference);\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) constant returns (uint256 balance) {\n    return getLatestVersion().balanceOf(_owner);\n}\n"
+  },
+  {
+   "sig": "transferToICAP(bytes32,uint256)",
+   "sigs": [
+    "transferToICAP(bytes32,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferToICAP(bytes32 _icap, uint256 _amount) returns (bool success) {\n    return _forwardTransferFromWithReference(this, _icap, _amount, \"\");\n}\n"
+  },
+  {
+   "sig": "transferToICAPWithReference(bytes32,uint256,string)",
+   "sigs": [
+    "transferToICAPWithReference(bytes32,uint256,string)"
+   ],
+   "ok": true,
+   "solidity": "function transferToICAPWithReference(bytes32 _icap, uint256 _value, string _reference) returns (bool success) {\n    return _forwardTransferFromToICAPWithReference(this, _icap, _value, _reference, getICAPPrefix());\n}\n\nfunction getICAPPrefix() constant returns (address) {\n    return getLatestVersion();\n}\n"
+  },
+  {
+   "sig": "_forwardApprove(address,uint256,address)",
+   "sigs": [
+    "_forwardApprove(address,uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function _forwardApprove(address _spender, uint256 _value, address _tokenHolder) private returns (bool success) {\n    return getLatestVersion().approve(_spender, _value);\n}\n"
+  },
+  {
+   "sig": "symbol()",
+   "sigs": [
+    "symbol()"
+   ],
+   "ok": true,
+   "solidity": "function symbol() constant returns (string) {\n    return symbol;\n}\n"
+  },
+  {
+   "sig": "_forwardTransferFromToICAPWithReference(address,bytes32,uint256,string,address)",
+   "sigs": [
+    "_forwardTransferFromToICAPWithReference(address,bytes32,uint256,string,address)"
+   ],
+   "ok": true,
+   "solidity": "function _forwardTransferFromToICAPWithReference(address _from, bytes32 _icap, uint256 _value, string _reference, address _icapPrefix) returns (bool success) {\n    return getLatestVersion().transferFromToICAPWithReference(_from, _icap, _value, _reference);\n}\n"
+  },
+  {
+   "sig": "transferFromToICAPWithReference(address,bytes32,uint256,string)",
+   "sigs": [
+    "transferFromToICAPWithReference(address,bytes32,uint256,string)"
+   ],
+   "ok": true,
+   "solidity": "function transferFromToICAPWithReference(address _from, bytes32 _icap, uint256 _value, string _reference) returns (bool success) {\n    return getLatestVersion().transferFromToICAPWithReference(_from, _icap, _value, _reference);\n}\n"
+  },
+  {
+   "sig": "transferFromToICAP(address,bytes32,uint256)",
+   "sigs": [
+    "transferFromToICAP(address,bytes32,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFromToICAP(address _from, bytes32 _icap, uint256 _value) returns (bool success) {\n    return _forwardTransferFromToICAP(_from, _icap, _value, \"\", 0x0);\n}\n"
+  },
+  {
+   "sig": "etoken2Symbol()",
+   "sigs": [
+    "etoken2Symbol()"
+   ],
+   "ok": true,
+   "solidity": "function etoken2Symbol() constant returns (string) {\n    return symbol;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) returns (bool success) {\n    return _forwardTransferFromWithReference(msg.sender, _to, _value, \"\");\n}\n"
+  },
+  {
+   "sig": "transferWithReference(address,uint256,string)",
+   "sigs": [
+    "transferWithReference(address,uint256,string)"
+   ],
+   "ok": true,
+   "solidity": "function transferWithReference(address _to, uint256 _value, string _reference) returns (bool success) {\n    return getLatestVersion().transferWithReference(_to, _value, _reference);\n}\n"
+  },
+  {
+   "sig": "init(address,string,string)",
+   "sigs": [
+    "init(address,string,string)"
+   ],
+   "ok": true,
+   "solidity": "function init(address _et2, string _name, string _symbol) returns (bool success) {\n    if (et2 != 0) return false;\n\n    et2 = ERC20(_et2);\n    totalSupply = safeDiv(balanceOf(this), 1 ether);\n    name = _name;\n    symbol = _symbol;\n    return true;\n}\n\nfunction safeDiv(uint a, uint b) internal returns (uint) {\n    assert(b > 0);\n    uint c = a / b;\n    assert(a == b * c + a % b);\n    return c;\n}\n"
+  },
+  {
+   "sig": "proposeUpgrade(address)+optOut()",
+   "sigs": [
+    "proposeUpgrade(address)",
+    "optOut()"
+   ],
+   "ok": true,
+   "solidity": "function proposeUpgrade(address newImplementation) returns (bool success) {\n    if (getLatestVersion().versionWhitelist(msg.sender) == false || getPendingVersion() != 0) return false;\n    if (newImplementation == 0) return false;\n    else if (getLatestVersion() == 0) {\n        getLatestVersion = newImplementation;\n    } else {\n        getPendingVersion = newImplementation;\n        getPendingVersionTimestamp = now;\n        OptInEvent(newImplementation);\n    }\n    return true;\n}\n\nfunction optOut() returns (bool success) {\n    if (versionMap[msg.sender] != 0) return false;\n    versionMap[msg.sender] = getLatestVersion();\n    return true;\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)+getVersionFor(address)",
+   "sigs": [
+    "allowance(address,address)",
+    "getVersionFor(address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) constant returns (uint256 remaining) {\n    return getLatestVersion().allowance(_owner, _spender);\n}\n\nfunction getVersionFor(address user) constant returns (address) {\n    return versionMap[user] == 0 ? et2 : versionMap[user];\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "getLatestVersion()",
+  "totalSupply()",
+  "getPendingVersionTimestamp()",
+  "getPendingVersion()"
+ ],
+ "n_functions": 30,
+ "seconds": 126.9,
+ "n_calls": 23
+}

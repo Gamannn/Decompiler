@@ -1,0 +1,117 @@
+{
+ "id": "b05_contract_095",
+ "skeleton": "pragma solidity ^0.4.13;\n\nlibrary SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\ncontract CryptoScams {\n    using SafeMath for uint256;\n    address public owner;\n    uint256[] private scams;\n    mapping (uint256 => uint256) private startingPriceOfScam;\n    mapping (uint256 => uint256) private priceOfScam;\n    mapping (uint256 => address) private ownerOfScam;\n    mapping (uint256 => string) private nameOfScam;\n    uint256 cutPercent = 5;\n    event Bought (uint256 indexed _scamId, address indexed _owner, uint256 _price);\n    event Sold (uint256 indexed _scamId, address indexed _owner, uint256 _price);\n    modifier onlyOwner() {\n      require(owner == msg.sender);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "listScam(uint256,string,uint256)",
+   "sigs": [
+    "listScam(uint256,string,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function listScam (uint256 _scamId, string _name, uint256 _price) onlyOwner() public {\n  require(_price > 0);\n  require(priceOfScam[_scamId] == 0);\n  require(ownerOfScam[_scamId] == address(0));\n  ownerOfScam[_scamId] = owner;\n  priceOfScam[_scamId] = _price;\n  startingPriceOfScam[_scamId] = _price;\n  nameOfScam[_scamId] = _name;\n  scams.push(_scamId);\n}\n"
+  },
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw () onlyOwner() public {\n  owner.transfer(this.balance);\n}\n"
+  },
+  {
+   "sig": "nextPriceOf(uint256)",
+   "sigs": [
+    "nextPriceOf(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function nextPriceOf (uint256 _scamId) public view returns (uint256 _nextPrice) {\n  return calculateNextPrice(priceOf(_scamId));\n}\n"
+  },
+  {
+   "sig": "setCut(uint256)",
+   "sigs": [
+    "setCut(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setCut (uint256 _n) onlyOwner() public {\n require(_n >= 0 && _n <= 10);\n  cutPercent = _n;\n}\n"
+  },
+  {
+   "sig": "startingPriceOf(uint256)",
+   "sigs": [
+    "startingPriceOf(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function startingPriceOf (uint256 _scamId) public view returns (uint256 _startingPrice) {\n  return startingPriceOfScam[_scamId];\n}\n"
+  },
+  {
+   "sig": "priceOf(uint256)",
+   "sigs": [
+    "priceOf(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function priceOf (uint256 _scamId) public view returns (uint256 _price) {\n  return priceOfScam[_scamId];\n}\n"
+  },
+  {
+   "sig": "getOwner(uint256)",
+   "sigs": [
+    "getOwner(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getOwner (uint256 _scamId) public view returns (address _owner) {\n  return ownerOfScam[_scamId];\n}\n"
+  },
+  {
+   "sig": "buy(uint256)",
+   "sigs": [
+    "buy(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function buy (uint256 _scamId) payable public {\n  require(!isContract(msg.sender));\n  require(priceOf(_scamId) > 0);\n  require(getOwner(_scamId) != address(0));\n  require(msg.value == priceOf(_scamId));\n  require(getOwner(_scamId) != msg.sender);\n  address previousOwner = getOwner(_scamId);\n  address newOwner = msg.sender;\n  uint256 price = priceOf(_scamId);\n  ownerOfScam[_scamId] = newOwner;\n  priceOfScam[_scamId] = nextPriceOf(_scamId);\n  Bought(_scamId, newOwner, price);\n  Sold(_scamId, previousOwner, price);\n  uint256 cutAmount = price.mul(cutPercent).div(100);\n  previousOwner.transfer(price - cutAmount);\n}\n\nfunction isContract(address addr) internal view returns (bool) {\n  uint size;\n  assembly { size := extcodesize(addr) }\n  return size > 0;\n}\n"
+  },
+  {
+   "sig": "calculateNextPrice(uint256)",
+   "sigs": [
+    "calculateNextPrice(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function calculateNextPrice (uint256 _currentPrice) public pure returns (uint256 _newPrice) {\n return _currentPrice.mul(125).div(100);\n}\n"
+  },
+  {
+   "sig": "allScamsForSale()",
+   "sigs": [
+    "allScamsForSale()"
+   ],
+   "ok": true,
+   "solidity": "function allScamsForSale () public view returns (uint256[] _scams) {\n  return scams;\n}\n"
+  },
+  {
+   "sig": "getScam(uint256)",
+   "sigs": [
+    "getScam(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getScam(uint256 _scamId) public view returns (address _owner, uint256 _price, string _name) {\n  _owner = ownerOfScam[_scamId];\n  _price = priceOfScam[_scamId];\n  _name = nameOfScam[_scamId];\n}\n"
+  },
+  {
+   "sig": "setOwner(address)",
+   "sigs": [
+    "setOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function setOwner (address _owner) onlyOwner() public {\n  owner = _owner;\n}\n"
+  },
+  {
+   "sig": "getNumberOfScams()",
+   "sigs": [
+    "getNumberOfScams()"
+   ],
+   "ok": true,
+   "solidity": "function getNumberOfScams () public view returns (uint256 _n) {\n  return scams.length;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "owner()",
+  "fallback()"
+ ],
+ "n_functions": 13,
+ "seconds": 0.0,
+ "n_calls": 13
+}

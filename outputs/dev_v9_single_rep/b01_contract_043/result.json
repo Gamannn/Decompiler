@@ -1,0 +1,123 @@
+{
+ "id": "b01_contract_043",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract Aeon {\n    uint256 constant private MAX_UINT256 =\n    0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF;\n    uint256 K = 10000;\n    uint256 _initial_supply = 100000000000000000000000000;\n    uint256[] rates = [\n        10000,\n        9000,\n        8000,\n        7000,\n        6000,\n        5000,\n        4000,\n        3000,\n        2000,\n        1000,\n        500,\n        250,\n        125,\n        60,\n        30,\n        15,\n        7,\n        4,\n        2,\n        1];\n    uint256[] limits = [\n        100000000000000000000000000,\n        90000000000000000000000000,\n        80000000000000000000000000,\n        70000000000000000000000000,\n        60000000000000000000000000,\n        50000000000000000000000000,\n        40000000000000000000000000,\n        30000000000000000000000000,\n        20000000000000000000000000,\n        10000000000000000000000000,\n        5000000000000000000000000,\n        2500000000000000000000000,\n        1250000000000000000000000,\n        600000000000000000000000,\n        300000000000000000000000,\n        150000000000000000000000,\n        70000000000000000000000,\n        4000000000000000000000,\n        200000000000000000000,\n        10000000000000000000];\n    uint256 public submitted = 0;\n    uint256 public tier = 0;\n    string public name = \"Aeon\";\n    uint8 public decimals = 18;\n    string public symbol = \"AON\";\n    bool public swap = false;\n    bool public wait = true;\n    bool public extended = false;\n    uint256 public endTime;\n    uint256 _circulating_supply = 0;\n    uint256 _locked_in_tier = 0;\n    uint256 public balanceMinusFeesOutstanding = 0;\n    uint256 public payRate = 0;\n    uint256 _fees = 0;\n    uint256 _dev_fees = 0;\n    address public foundation = 0xA0E6B1C000000000000000000000000000000000;\n    address public owner = 0xA0E6B1C000000000000000000000000000000000;\n    address public dev = 0xA0E6B1C000000000000000000000000000000000;\n    mapping (address => uint256) public balanceOf;\n    mapping (address =>\n    mapping (address => uint256)) public allowance;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(\n    address indexed owner,\n    address indexed spender,\n    uint256 value);\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {\n\n    require(msg.sender != address(0) && tier != 10 && swap == false && wait == false);\n\n    uint256 issued = issueTokens(msg.sender, msg.value);\n    balanceMinusFeesOutstanding += issued;\n    submitted += msg.value;\n    emit Issue(msg.sender, issued);\n    emit Transfer(this, msg.sender, issued);\n}\n\nfunction issueTokens(address _to, uint256 _value) internal returns (uint256) {\n\n    if (tier == 10) {\n        return _value * K / 10000000;\n    }\n\n    uint256 tokens = 0;\n    uint256 sent = submitted + _value;\n\n    if (sent > _initial_supply) {\n        tokens = sent - _initial_supply - 1;\n        _value -= tokens;\n    }\n    submitted = sent;\n    tokens += calculateTokens(_value, submitted - tokens);\n    balanceOf[_to] += tokens;\n    tier += 1;\n    return tokens;\n}\n\nfunction calculateTokens(uint256 _value, uint256 _submitted) internal returns (uint256) {\n\n    if (tier == 10) {\n        return _value * K / 10000000;\n    }\n\n    uint256 tokens = 0;\n\n    if (_submitted > limits[tier]) {\n        uint256 remaining = _submitted - limits[tier];\n        tokens = (_value - remaining) * rates[tier] ;\n        tier += 1;\n        tokens += calculateTokens(remaining, _submitted - remaining);\n    } else {\n        tokens = _value * rates[tier];\n    }\n    return tokens;\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address spender, uint256 value)\npublic returns (bool success) {\n    allowance[msg.sender][spender] = value;\n    emit Approval(msg.sender, spender, value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "totalSupply()",
+   "sigs": [
+    "totalSupply()"
+   ],
+   "ok": true,
+   "solidity": "function totalSupply() public view returns (uint256 supply) {\n    return _initial_supply;\n}\n"
+  },
+  {
+   "sig": "restart()",
+   "sigs": [
+    "restart()"
+   ],
+   "ok": true,
+   "solidity": "function restart() public {\n    require(swap && now >= endTime);\n\n    balanceMinusFeesOutstanding = ((this.balance * 2000) / 10000);\n\n    payFees();\n\n    _start();\n}\n\nfunction _start() internal {\n\n    swap = false;\n    wait = false;\n    extended = false;\n\n    endTime = now + 366 days;\n    submitted += endTime - now;\n    tier = 0;\n    _circulating_supply = 0;\n    balanceMinusFeesOutstanding = 0;\n    _fees = 0;\n    _dev_fees = 0;\n\n    payRate = 0;\n    submitted = 0;\n    _initial_supply = 0;\n\n    emit Restart(endTime, submitted, tier);\n}\n\nfunction emit Restart(uint256 endTime, uint256 submitted, uint256 tier) internal;\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value)\npublic returns (bool success) {\n\n    uint256 allowance_from_msgSender = allowance[_from][msg.sender];\n\n    require(balanceOf[_from] >= _value && allowance_from_msgSender >= _value);\n\n    balanceOf[_to] += _value;\n    balanceOf[_from] -= _value;\n    if (allowance_from_msgSender < MAX_UINT256) {\n        allowance[_from][msg.sender] -= _value;\n    }\n\n    emit Transfer(_from, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "payFees()",
+   "sigs": [
+    "payFees()"
+   ],
+   "ok": true,
+   "solidity": "function payFees() public {\n\n_payout();\n\nuint256 feesToPay = _fees - _dev_fees;\n\npayRate += feesToPay * K / 15000;\n\n_fees = 0;\n_dev_fees = 0;\n\nif (payRate > 0) {\n    foundation.transfer(payRate / 3);\n    owner.transfer(payRate / 3);\n    dev.transfer(payRate / 3);\n}\n}\n\nfunction _payout() private\n\n{\n\nrequire (now >= endTime || swap);\n\nif (swap && !wait) {\n\n    require (balanceMinusFeesOutstanding >= limits[limits.length - 1]);\n\n    payRate = 0;\n\n    return;\n}\n\nif (submitted < limits[tier]) {\n\n    if (msg.sender == foundation) {\n\n        submitted += msg.value * rates[tier] * K /\n        limits[tier];\n\n    } else {\n\n        submitted += msg.value * rates[tier] * K /\n        limits[tier] - msg.value * K / limits[tier];\n\n        _fees += msg.value * K / limits[tier];\n    }\n\n} else {\n\n    if (tier < rates.length - 1) {\n\n        if (msg.sender == foundation) {\n\n            submitted -= limits[tier] -\n            limits[tier - 1];\n\n            submitted += msg.value * rates[tier + 1] * K /\n            limits[tier + 1];\n\n        } else {\n\n            submitted -= limits[tier] -\n            limits[tier - 1] - msg.value;\n\n            _fees += msg.value;\n\n            balanceMinusFeesOutstanding -= msg.value;\n\n        }\n\n        tier++;\n\n    } else {\n\n        revert();\n    }\n}\n\nif (submitted >= limits[tier]) {\n\n    endTime = now + 1 weeks;\n}\n}\n"
+  },
+  {
+   "sig": "changeFoundation(address)",
+   "sigs": [
+    "changeFoundation(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeFoundation(address addr) public {\n    require(msg.sender == foundation);\n    foundation = addr;\n}\n"
+  },
+  {
+   "sig": "changeDev(address)",
+   "sigs": [
+    "changeDev(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeDev(address newDev) public {\n    require(msg.sender == dev);\n    dev = newDev;\n}\n"
+  },
+  {
+   "sig": "changeOwner(address)",
+   "sigs": [
+    "changeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeOwner(address newOwner) public {\n    require(owner == msg.sender);\n    owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool success) {\n\n    require(balanceOf[msg.sender] >= _value);\n\n    checkState();\n\n    if (_to == address(this)) {\n\n        require(!swap);\n\n        if (payRate == 0) {\n            payFees();\n        }\n\n        uint256 amount_receiving = _value * payRate;\n\n        balanceOf[msg.sender] -= _value;\n        submitted -= _value;\n\n        msg.sender.transfer(amount_receiving);\n\n    } else {\n\n        balanceOf[msg.sender] -= _value;\n        balanceOf[_to] += _value;\n        emit Transfer(msg.sender, _to, _value);\n    }\n    return true;\n}\n\nfunction checkState() private {\n\n    if (now < endTime) {\n        if (swap && wait) {\n            if (extended) {\n                wait = false;\n                endTime = startTime;\n                emit State(\"Extended\");\n            }\n        } else if (tier == 10) {\n            wait = true;\n            endTime = startTime;\n            emit State(\"Wait\");\n        } else {\n            endTime = startTime;\n            emit State(\"Next Tier\");\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "currentTier()",
+   "sigs": [
+    "currentTier()"
+   ],
+   "ok": true,
+   "solidity": "function currentTier() public view returns (uint256) {\n    if (tier == 10) {\n        return 10;\n    } else {\n        return tier + 1;\n    }\n}\n"
+  },
+  {
+   "sig": "leftInTier()",
+   "sigs": [
+    "leftInTier()"
+   ],
+   "ok": true,
+   "solidity": "function leftInTier() public view returns (uint256) {\n    if (tier == 10) {\n        return 0;\n    }\n    return limits[tier] - submitted;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "tier()",
+  "balanceMinusFeesOutstanding()",
+  "decimals()",
+  "endTime()",
+  "foundation()",
+  "wait()",
+  "extended()",
+  "submitted()",
+  "balanceOf(address)",
+  "swap()",
+  "owner()",
+  "dev()",
+  "symbol()",
+  "allowance(address,address)",
+  "payRate()"
+ ],
+ "n_functions": 12,
+ "seconds": 108.9,
+ "n_calls": 13
+}

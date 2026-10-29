@@ -1,0 +1,106 @@
+{
+ "id": "b03_contract_141",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract ERC20Interface {\n    function totalSupply() public constant returns (uint);\n    function balanceOf(address tokenOwner) public constant returns (uint balance);\n    function allowance(address tokenOwner, address spender) public constant returns (uint remaining);\n    function transfer(address to, uint tokens) public returns (bool success);\n    function approve(address spender, uint tokens) public returns (bool success);\n    function transferFrom(address from, address to, uint tokens) public returns (bool success);\n\n    event Transfer(address indexed from, address indexed to, uint tokens);\n    event Approval(address indexed tokenOwner, address indexed spender, uint tokens);\n}\n\ncontract ERC721Interface {\n\n    function ownerOf(uint256 _tokenId) external view returns (address owner);\n\n    function safeTransferFrom(\n        address _from,\n        address _to,\n        uint256 _tokenId\n    )\n        public;\n\n    function transferFrom(\n        address _from,\n        address _to,\n        uint256 _tokenId\n    )\n        public;\n}\n\ncontract EtherAndTokenExchange {\n    address private owner;\n    ERC20Interface private erc20Contract;\n    uint private spread;\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "withdrawBoth(uint256,uint256)",
+   "sigs": [
+    "withdrawBoth(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawBoth(uint etherAmount, uint tokenAmount) public onlyOwner {\n    uint currentBalance = address(this).balance;\n    uint currentTokenBalance = erc20Contract.balanceOf(address(this));\n\n    require(tokenAmount <= currentTokenBalance);\n    require(etherAmount <= currentBalance);\n\n    msg.sender.transfer(etherAmount);\n    erc20Contract.transfer(msg.sender, tokenAmount);\n}\n"
+  },
+  {
+   "sig": "depositBoth(uint256)",
+   "sigs": [
+    "depositBoth(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function depositBoth(uint amountInWei) public {\n    require(erc20Contract.allowance(msg.sender, this) >= amountInWei);\n\n    require(erc20Contract.transferFrom(msg.sender, this, amountInWei));\n}\n"
+  },
+  {
+   "sig": "limitSell(uint256,uint256)",
+   "sigs": [
+    "limitSell(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function limitSell(uint etherAmount, uint minTokenAmount) public {\n    require(erc20Contract.balanceOf(this) >= minTokenAmount);\n    uint ethOffer = calcSELLoffer(etherAmount);\n    require(ethOffer >= minTokenAmount);\n    require(ethOffer > 0);\n    require(erc20Contract.transfer(owner, ethOffer));\n    msg.sender.transfer(ethOffer);\n}\n"
+  },
+  {
+   "sig": "calcSELLoffer(uint256)",
+   "sigs": [
+    "calcSELLoffer(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function calcSELLoffer(uint etherAmount) public view returns (uint offerInTokens){\n    uint ethBalance = address(this).balance;\n    uint tokenBalance = erc20Contract.balanceOf(address(this));\n    require(ethBalance > 0 && tokenBalance > 0);\n    require((tokenBalance + etherAmount) >= tokenBalance);\n    uint numTokens = ((ethBalance * etherAmount) / (tokenBalance + etherAmount)) * 1000;\n    if(numTokens < 1000){ revert(); }\n    return (((numTokens * (1000 - spread)) / 1000));\n}\n"
+  },
+  {
+   "sig": "moveERC20Tokens(address,address,uint256)",
+   "sigs": [
+    "moveERC20Tokens(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function moveERC20Tokens(ERC20Interface _erc20Contract, address _toAddress, uint _amount) public {\n    require(_erc20Contract == erc20Contract);\n    require(_erc20Contract.transfer(_toAddress, _amount));\n}\n"
+  },
+  {
+   "sig": "setSpread(uint256)",
+   "sigs": [
+    "setSpread(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setSpread(uint newSpread) public onlyOwner {\n    require(newSpread <= 50);\n    spread = newSpread;\n}\n"
+  },
+  {
+   "sig": "limitBuy(uint256)",
+   "sigs": [
+    "limitBuy(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function limitBuy(uint amountInWei) public payable {\n    require(amountInWei > 0);\n    uint amountToPay = calcBUYoffer(msg.value, amountInWei);\n    require(amountToPay <= msg.value);\n    uint change = msg.value - amountToPay;\n    require(change < msg.value);\n    if (change > 0) {\n        msg.sender.transfer(change);\n    }\n\n    require(erc20Contract.transfer(msg.sender, amountInWei));\n}\n"
+  },
+  {
+   "sig": "moveERC721Tokens(address,address,uint256)",
+   "sigs": [
+    "moveERC721Tokens(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function moveERC721Tokens(ERC721Interface erc721Contract, address toAddress, uint tokenId) public {\n    require(msg.sender == address(erc20Contract));\n    erc721Contract.safeTransferFrom(this, toAddress, tokenId);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {}\n"
+  },
+  {
+   "sig": "calcBUYoffer(uint256,uint256)",
+   "sigs": [
+    "calcBUYoffer(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function calcBUYoffer(uint etherAmount, uint minTokenAmount) public view returns (uint) {\n    require(address(this).balance > etherAmount);\n\n    uint ethBalance = address(this).balance - etherAmount;\n    uint tokenBalance = erc20Contract.balanceOf(address(this));\n\n    require(ethBalance > 0 && tokenBalance > 0);\n\n    require(tokenBalance > minTokenAmount);\n\n    uint numTokens = ((ethBalance * 1000) / (tokenBalance - minTokenAmount)) * 1000;\n\n    require(numTokens >= tokenBalance - minTokenAmount);\n\n    return (numTokens - (numTokens * spread / 1000));\n}\n"
+  },
+  {
+   "sig": "setOwner(address)",
+   "sigs": [
+    "setOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function setOwner(address newOwner) public onlyOwner {\n    owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "moveEther(address,uint256)",
+   "sigs": [
+    "moveEther(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function moveEther(address _to, uint _amount) public onlyOwner {\n    require(_amount <= address(this).balance);\n    _to.transfer(_amount);\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 12,
+ "seconds": 50.3,
+ "n_calls": 13
+}

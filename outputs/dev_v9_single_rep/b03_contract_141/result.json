@@ -1,0 +1,106 @@
+{
+ "id": "b03_contract_141",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract Exchange {\n    address owner;\n    address tokenContractAddress;\n    uint spread;\n    event LimitBuyEvent(address indexed _buyer, uint _amount);\n    event LimitSellEvent(address indexed _seller, uint _amount);\n    modifier onlyBy(address _account)\n    {\n        require(msg.sender == _account);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "withdrawBoth(uint256,uint256)",
+   "sigs": [
+    "withdrawBoth(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20Interface\n{\n    function totalSupply() public constant returns (uint);\n    function balanceOf(address tokenOwner) public constant returns (uint balance);\n    function allowance(address tokenOwner, address spender) public constant returns (uint remaining);\n    function transfer(address to, uint tokens) public returns (bool success);\n    function approve(address spender, uint tokens) public returns (bool success);\n    function transferFrom(address from, address to, uint tokens) public returns (bool success);\n\n    event Transfer(address indexed from, address indexed to, uint tokens);\n    event Approval(address indexed tokenOwner, address indexed spender, uint tokens);\n}\n\ncontract ERC721Interface\n{\n    function totalSupply() public view returns (uint256 total);\n    function balanceOf(address _owner) public view returns (uint256 balance);\n    function ownerOf(uint256 _tokenId) external view returns (address owner);\n    function approve(address _to, uint256 _tokenId) public;\n    function transfer(address _to, uint256 _tokenId) public;\n    function transferFrom(address _from, address _to, uint256 _tokenId) public;\n\n    event Transfer(address from, address to, uint256 tokenId);\n    event Approval(address owner, address approved, uint256 tokenId);\n    event ApprovalForAll(address owner, address operator, bool approved);\n\n    function supportsInterface(bytes4 interfaceID) external view returns (bool);\n}\n\nfunction withdrawBoth(\n    uint _etherAmount,\n    uint _tokenAmount\n)\npublic\nonlyBy(tokenContractAddress)\n{\n    uint etherBalance = address(this).balance;\n    uint tokenBalance = ERC20Interface(tokenContractAddress).balanceOf(address(this));\n\n    require(_etherAmount <= etherBalance);\n    require(_tokenAmount <= tokenBalance);\n\n    msg.sender.transfer(_etherAmount);\n    ERC20Interface(tokenContractAddress).transfer(msg.sender, _tokenAmount);\n}\n"
+  },
+  {
+   "sig": "depositBoth(uint256)",
+   "sigs": [
+    "depositBoth(uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20Interface\n{\n    mapping (address => uint256) balances;\n    mapping (address => mapping (address => uint256)) allowed;\n\n    address owner;\n\n    function transfer(address _to, uint256 _value) public returns (bool success);\n    function approve(address _spender, uint256 _value) public returns (bool success);\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool success);\n\n    function balanceOf(address _owner) public constant returns (uint256 balance);\n    function allowance(address _owner, address _spender) public constant returns (uint256 remaining);\n\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n\n    function issueMoreTokens(address _to, uint256 _amount) public onlyBy(owner);\n}\n\nfunction depositBoth(uint amount)\npublic\n{\n    require(tokenContractAddress==msg.sender);\n    require(ERC20Interface(owner).balanceOf(this)>=amount);\n    require(ERC20Interface(tokenContractAddress).transferFrom(msg.sender, this, amount));\n}\n"
+  },
+  {
+   "sig": "limitSell(uint256,uint256)",
+   "sigs": [
+    "limitSell(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20TokenInterface {\n\n    function transferFrom(\n        address _from,\n        address _to,\n        uint256 _value\n    )\n        public\n        returns (bool success);\n\n    function balanceOf(address _owner)\n        public\n        constant\n        returns (uint256 balance);\n}\n\nfunction limitSell(uint _amount, uint _price)\npublic\n{\n    require(ERC20TokenInterface(tokenContractAddress).balanceOf(this)>=_amount);\n    uint ethAmount=calcSELLoffer(_amount);\n    require(ethAmount>=_price);\n    require(ethAmount>0);\n    require(ERC20TokenInterface(tokenContractAddress).transferFrom(msg.sender, this, _amount));\n    msg.sender.transfer(ethAmount);\n}\n"
+  },
+  {
+   "sig": "calcSELLoffer(uint256)",
+   "sigs": [
+    "calcSELLoffer(uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20Interface\n{\n    mapping (address => uint256) balances;\n    mapping (address => mapping (address => uint256)) allowed;\n\n    void();\n\n    function transfer(address _to, uint256 _value) public;\n    function balanceOf(address _owner) view public returns (uint256);\n}\n\nfunction calcSELLoffer(uint _amount)\npublic view\nreturns(uint)\n{\n\n    uint ethBalance = address(this).balance;\n    uint tokenSupply = ERC20Interface(tokenContractAddress).totalSupply();\n    require(ethBalance > 0 && tokenSupply > 0);\n\n    require(_amount + tokenSupply >= tokenSupply);\n\n    uint numerator = _amount * ethBalance;\n    uint denominator = tokenSupply + _amount;\n    uint amountBuying = numerator / denominator;\n\n    assert(amountBuying < (numerator * 1000) / denominator);\n\n    return ((amountBuying * (1000 - spread)) / 1000);\n}\n"
+  },
+  {
+   "sig": "moveERC20Tokens(address,address,uint256)",
+   "sigs": [
+    "moveERC20Tokens(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface ERC20TokenInterface\n{\n\n    function transfer(address receiver, uint amount);\n\n}\n\nfunction moveERC20Tokens(address _tokenContractAddress, address _to, uint _amount)\npublic\n{\n    require(_tokenContractAddress==tokenContractAddress);\n    ERC20TokenInterface erc20TokenContract = ERC20TokenInterface(_tokenContractAddress);\n    if (!erc20TokenContract.transfer(_to, _amount)) { revert; }\n}\n"
+  },
+  {
+   "sig": "setSpread(uint256)",
+   "sigs": [
+    "setSpread(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setSpread(uint _spread)\npublic\nonlyBy(tokenContractAddress)\n{\n    require(_spread <= 50);\n    spread = _spread;\n}\n"
+  },
+  {
+   "sig": "limitBuy(uint256)",
+   "sigs": [
+    "limitBuy(uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20TokenInterface {\n\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n\n    function totalSupply() public constant returns (uint);\n\n    function balanceOf(address _owner) public constant returns (uint);\n\n    function transfer(address _to, uint _value) public returns (bool);\n\n    function transferFrom(address _from, address _to, uint _value) public returns (bool);\n\n    function approve(address _spender, uint _value) public returns (bool);\n\n    function allowance(address _owner, address _spender) public constant returns (uint);\n}\n\nfunction limitBuy(\n    uint _amount\n)\npublic\npayable\n{\n    require(_amount > 0);\n    uint fee = calcBUYoffer(value, _amount);\n    require(fee <= value);\n    uint change = value - fee;\n    require(change < value);\n    if (change > 0){\n        msg.sender.transfer(change);\n    }\n\n    require(ERC20TokenInterface(tokenContractAddress).transfer(msg.sender, _amount));\n}\n"
+  },
+  {
+   "sig": "moveERC721Tokens(address,address,uint256)",
+   "sigs": [
+    "moveERC721Tokens(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface ERC721 {\n\n    function totalSupply() external view returns (uint256);\n\n    function balanceOf(address owner) external view returns (uint256 balance);\n\n    function ownerOf(uint256 tokenId) external view returns (address owner);\n\n    function approve(address to, uint256 tokenId) external;\n\n    function transferFrom(address from, address to, uint256 tokenId) external;\n\n    function safeTransferFrom(address from, address to, uint256 tokenId) external;\n\n    function transfer(address to, uint256 tokenId) external;\n\n    function safeTransferFrom(address from, address to, uint256 tokenId, bytes data) external;\n\n    event Transfer(\n      address indexed from,\n      address indexed to,\n      uint256 indexed tokenId\n    );\n\n    event Approval(\n      address indexed owner,\n      address indexed approved,\n      uint256 indexed tokenId\n    );\n\n    event ApprovalForAll(\n      address indexed owner,\n      address indexed operator,\n      bool approved\n    );\n}\n\nfunction moveERC721Tokens(address _from, address _to, uint256 _tokenId)\npublic\n{\n    ERC721 erc721Contract = ERC721(tokenContractAddress);\n    erc721Contract.transferFrom(_from, _to, _tokenId);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function()\npublic\npayable\n{\n\n}\n"
+  },
+  {
+   "sig": "calcBUYoffer(uint256,uint256)",
+   "sigs": [
+    "calcBUYoffer(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20Interface\n{\n    mapping (address => uint256) balances;\n    mapping (address => mapping (address => uint256)) allowed;\n\n    void();\n\n    function totalSupply() public constant returns (uint256 supply);\n\n    function balanceOf(address _owner) public constant returns (uint256 balance);\n\n    function transfer(address _to, uint256 _value) public returns (bool success);\n\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool success);\n\n    function approve(address _spender, uint256 _value) public returns (bool success);\n\n    function allowance(address _owner, address _spender) public constant returns (uint256 remaining);\n\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n}\n\nfunction calcBUYoffer(uint _amountToSpend, uint _currentPrice)\npublic view\nreturns(uint)\n{\n\n    require(this.balance > _amountToSpend);\n\n    uint ethRemainder = this.balance - _amountToSpend;\n    uint currentTokenBalance = ERC20Interface(tokenContractAddress).balanceOf(this);\n    require(ethRemainder > 0 && currentTokenBalance > 0);\n    require(currentTokenBalance <= _currentPrice);\n\n    uint amountBuying = (_amountToSpend * ethRemainder) / (currentTokenBalance - _amountToSpend);\n    require(amountBuying < 1 << 160);\n\n    return ((amountBuying * (1 << 10))/(1000 - spread));\n}\n"
+  },
+  {
+   "sig": "setOwner(address)",
+   "sigs": [
+    "setOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function setOwner(address newOwner)\npublic\nonlyBy(tokenContractAddress)\n{\n    tokenContractAddress = newOwner;\n}\n"
+  },
+  {
+   "sig": "moveEther(address,uint256)",
+   "sigs": [
+    "moveEther(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function moveEther(address _to, uint _amount)\npublic\nonlyBy(tokenContractAddress)\n{\n    require(_amount <= this.balance);\n    _to.transfer(_amount);\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 12,
+ "seconds": 83.9,
+ "n_calls": 13
+}

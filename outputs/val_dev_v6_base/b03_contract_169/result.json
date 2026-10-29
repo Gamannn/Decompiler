@@ -1,0 +1,75 @@
+{
+ "id": "b03_contract_169",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract Bitcratic {\n    string public name;\n    uint8 public decimals;\n    string public symbol;\n    address public _owner;\n    address public dev;\n    uint256 private initialSupply;\n    uint256 private payRate;\n    uint256 public tokens;\n    uint256 public _totalSupply;\n    mapping (address => uint256) public balanceOf;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    modifier onlyOwner{\n        require(msg.sender == _owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "updateTokenBalance(uint256)",
+   "sigs": [
+    "updateTokenBalance(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function updateTokenBalance(uint256 newTokens) public onlyOwner{\n    tokens = safeAdd(tokens,newTokens);\n}\n\nfunction safeAdd(uint256 a, uint256 b) internal pure returns (uint256 c){\n    c = a + b;\n    assert(c >= a);\n    return c;\n}\n"
+  },
+  {
+   "sig": "changeOwner(address)",
+   "sigs": [
+    "changeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeOwner(address newOwner) public onlyOwner{\n    _owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public {\n    require(balanceOf[msg.sender] >= _value);\n\n    bytes memory empty;\n    address sender = msg.sender;\n    balanceOf[sender] = safeSub(balanceOf[sender], _value);\n    balanceOf[_to] = safeAdd(balanceOf[_to], _value);\n    Transfer(sender, _to, _value, empty);\n}\n\nfunction safeSub(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    require(b <= a);\n    c = a - b;\n}\n\nfunction safeAdd(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    c = a + b;\n    require(c >= a);\n}\n\nfunction Transfer(address indexed from, address indexed to, uint256 value, bytes data) internal;\n"
+  },
+  {
+   "sig": "transfer(address,uint256,bytes)",
+   "sigs": [
+    "transfer(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "contract ContractReceiver {\n\n    struct TKN {\n        address sender;\n        uint value;\n        bytes data;\n        bytes4 sig;\n    }\n\n    function tokenFallback(address _from, uint _value, bytes _data) public {\n      TKN memory tkn;\n      tkn.sender = _from;\n      tkn.value = _value;\n      tkn.data = _data;\n      uint32 u = uint32(_data[3]) + (uint32(_data[2]) << 8) + (uint32(_data[1]) << 16) + (uint32(_data[0]) << 24);\n      tkn.sig = bytes4(u);\n\n    }\n}\n\nfunction transfer(address _to, uint256 _value, bytes _data) public {\n    require(balanceOf[msg.sender] >= _value);\n    balanceOf[msg.sender] = SafeMath.safeSub(balanceOf[msg.sender], _value);\n    balanceOf[_to] = SafeMath.safeAdd(balanceOf[_to], _value);\n    emit Transfer( msg.sender, _to, _value);\n    if(isContract(_to)) {\n        ContractReceiver receiver = ContractReceiver(_to);\n        receiver.tokenFallback(msg.sender, _value, _data);\n    }\n}\n\nfunction isContract(address _addr) private view returns(bool is_contract){\n    uint length;\n    assembly {\n\n        length := extcodesize(_addr)\n    }\n    return (length>0);\n}\n\nfunction safeSub(uint256 a, uint256 b) internal pure returns (uint256) {\n    safeAssert(a >= b);\n    return a - b;\n}\n\nfunction safeAdd(uint256 a, uint256 b) internal pure returns (uint256) {\n    safeAssert(b >= (a + b));\n    return a + b;\n}\n\nfunction safeAssert(bool assertion) internal pure {\n    if (!assertion) revert();\n}\n"
+  },
+  {
+   "sig": "safeWithdrawal(address,uint256)",
+   "sigs": [
+    "safeWithdrawal(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function safeWithdrawal(address target, uint256 amount) onlyOwner public {\n    uint256 weiAmount = amount * 1 ether;\n    require(weiAmount < this.balance);\n    target.transfer(weiAmount);\n}\n"
+  },
+  {
+   "sig": "changePayRate(uint256)",
+   "sigs": [
+    "changePayRate(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changePayRate(uint256 newPayRate) public onlyOwner{\n    require(newPayRate >= 0);\n    payRate = newPayRate;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {\n    updateTokenBalance(0);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "decimals()",
+  "_totalSupply()",
+  "balanceOf(address)",
+  "dev()",
+  "symbol()",
+  "tokens()",
+  "_owner()"
+ ],
+ "n_functions": 7,
+ "seconds": 43.0,
+ "n_calls": 8
+}

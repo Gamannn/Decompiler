@@ -1,0 +1,42 @@
+{
+ "id": "b05_contract_069",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract ERC20 is ERC20Basic {\n  function allowance(address owner, address spender) public view returns (uint256);\n  function transferFrom(address from, address to, uint256 value) public returns (bool);\n  function approve(address spender, uint256 value) public returns (bool);\n  event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract ERC20Basic {\n  function totalSupply() public view returns (uint256);\n  function balanceOf(address who) public view returns (uint256);\n  function transfer(address to, uint256 value) public returns (bool);\n  event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract Sale {\n    address public developer;\n    address public sale;\n    ERC20 public token;\n    bytes4 constant buySelector = bytes4(keccak256(\"buy()\"));\n    bytes4 constant buyWithFunctionSelector = bytes4(keccak256(\"buyWithFunction(bytes4)\"));\n    bytes4 constant buyWithAddressSelector = bytes4(keccak256(\"buyWithAddress(address)\"));\n    bytes4 constant buyWithAddressAndFunctionSelector = bytes4(keccak256(\"buyWithAddressAndFunction(address,bytes4)\"));\n    modifier onlySale { require(msg.sender == sale); _; }\n}\n",
+ "functions": [
+  {
+   "sig": "buy()+buyWithFunction(bytes4)+buyWithAddress(address)",
+   "sigs": [
+    "buy()",
+    "buyWithFunction(bytes4)",
+    "buyWithAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function buy() external payable {\n    require(msg.value == 0);\n    buyInternal();\n}\n\nfunction buyWithFunction(bytes4 func) external payable {\n    require(msg.value == 0);\n    buyWithFunctionInternal(func);\n}\n\nfunction buyWithAddress(address addr) external payable {\n    require(msg.value == 0);\n    require(developer == msg.sender);\n    require(addr != address(0));\n    buyWithAddressInternal(addr);\n}\n\nfunction buyInternal() internal onlySale {\n    sale.transfer(this.balance);\n}\n\nfunction buyWithFunctionInternal(bytes4 func) internal onlySale {\n    sale.call.value(this.balance)(func);\n}\n\nfunction buyWithAddressInternal(address addr) internal {\n    require(developer == msg.sender);\n    require(addr != address(0));\n    addr.transfer(this.balance);\n}\n"
+  },
+  {
+   "sig": "withdrawETH()+buyWithAddressAndFunction(address,bytes4)+set_addresses(address,address)",
+   "sigs": [
+    "withdrawETH()",
+    "buyWithAddressAndFunction(address,bytes4)",
+    "set_addresses(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawETH() external {\n  require(msg.sender == developer);\n  developer.transfer(this.balance);\n}\n"
+  },
+  {
+   "sig": "withdrawToken(address)",
+   "sigs": [
+    "withdrawToken(address)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawToken(address _token) external {\n  require(msg.sender == developer);\n\n  if (!ERC20(_token).transfer(developer, ERC20(_token).balanceOf(this))) revert();\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "developer()",
+  "token()",
+  "sale()"
+ ],
+ "n_functions": 7,
+ "seconds": 24.1,
+ "n_calls": 4
+}

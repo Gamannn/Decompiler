@@ -1,0 +1,61 @@
+{
+ "id": "b05_contract_121",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ExchangeToken is StandardToken, Ownable {\n    using SafeMath for uint256;\n    string public name = \"Exchange Token\";\n    string public symbol = \"EXC\";\n    uint256 public decimals = 18;\n    uint256 public INITIAL_SUPPLY = 100000000 * (10 ** uint256(decimals));\n    address ownerAddress;\n    function ExchangeToken(address _ownerAddress) public {\n        ownerAddress = _ownerAddress;\n        totalSupply_ = INITIAL_SUPPLY;\n        balances[ownerAddress] = INITIAL_SUPPLY;\n    }\n}\n\ncontract StandardToken is ERC20, BasicToken {\n\n    mapping (address => mapping (address => uint256)) allowed;\n\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n        require(_to != address(0));\n\n        var _allowance = allowed[_from][msg.sender];\n\n        balances[_from] = balances[_from].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        allowed[_from][msg.sender] = _allowance.sub(_value);\n        Transfer(_from, _to, _value);\n        return true;\n    }\n\n    function approve(address _spender, uint256 _value) public returns (bool) {\n        allowed[msg.sender][_spender] = _value;\n        Approval(msg.sender, _spender, _value);\n        return true;\n    }\n\n    function allowance(address _owner, address _spender) public view returns (uint256 remaining) {\n        return allowed[_owner][_spender];\n    }\n\n}\n\ncontract ERC20 is ERC20Basic {\n    function allowance(address owner, address spender) public view returns (uint256);\n    function transferFrom(address from, address to, uint256 value) public returns (bool);\n    function approve(address spender, uint256 value) public returns (bool);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract BasicToken is ERC20Basic {\n    using SafeMath for uint256;\n\n    mapping(address => uint256) balances;\n\n    function transfer(address _to, uint256 _value) public returns (bool) {\n        require(_to != address(0));\n\n        balances[msg.sender] = balances[msg.sender].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        Transfer(msg.sender, _to, _value);\n        return true;\n    }\n\n    function balanceOf(address _owner) public view returns (uint256 balance) {\n        return balances[_owner];\n    }\n\n}\n\ncontract ERC20Basic {\n    uint256 public totalSupply;\n    function balanceOf(address who) public view returns (uint256);\n    function transfer(address to, uint256 value) public returns (bool);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract Exchange {\n    using SafeMath for uint256;\n    address public admin;\n    uint256 public startTime;\n    uint256 public currentBalance;\n    uint256 public totalDistributed;\n    ExchangeToken public tokenReward;\n    address public creator;\n    address public ethWallet;\n    string public constant campaignUrl = \"https://www.exchange.com/campaign.html\";\n    uint256 public exchangeRate = 1000;\n    uint256 public version = 1;\n    modifier onlyAdmin(){\n        require(msg.sender==admin);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "ethWithdraw()",
+   "sigs": [
+    "ethWithdraw()"
+   ],
+   "ok": true,
+   "solidity": "function ethWithdraw() public onlyAdmin{\n    require(this.balance > 0);\n    uint256 amount = this.balance;\n    currentBalance = 0;\n    ethWallet.transfer(amount);\n    EthWithdraw(ethWallet, amount);\n}\n"
+  },
+  {
+   "sig": "transferAdminship(address)",
+   "sigs": [
+    "transferAdminship(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferAdminship(address newAdmin) public onlyAdmin{\n    require(newAdmin != address(0));\n    admin = newAdmin;\n    AdminTransferred(admin);\n}\n"
+  },
+  {
+   "sig": "tokenWithdraw(address)",
+   "sigs": [
+    "tokenWithdraw(address)"
+   ],
+   "ok": true,
+   "solidity": "function tokenWithdraw(address beneficiary) public onlyAdmin{\n    require(beneficiary!=address(0x0));\n    uint256 tokens = tokenReward.balanceOf(this);\n    require(tokens>0);\n\n    tokenReward.transfer(beneficiary,tokens);\n    Transfer(this,beneficiary,tokens);\n}\n"
+  },
+  {
+   "sig": "exchange()",
+   "sigs": [
+    "exchange()"
+   ],
+   "ok": true,
+   "solidity": "function exchange() payable public{\n\trequire(tokenReward.balanceOf(this)>0);\n\trequire(msg.value<=100 ether);\n\tuint256 tokens = msg.value.div(exchangeRate);\n\trequire(tokens>=tokenReward.balanceOf(this).div(currentBalance));\n\tcurrentBalance = currentBalance.add(msg.value);\n\ttotalDistributed = totalDistributed.add(tokens);\n\ttokenReward.transfer(msg.sender,tokens);\n\tExchange(msg.sender).exchangeTokens(tokens);\n\temit ExchangeTokensPurchased(msg.sender, tokens);\n}\n\nevent ExchangeTokensPurchased(\n    address indexed purchaser,\n    uint256 amount\n);\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public{\n    buy();\n}\n\nfunction buy() private{\n\n    require(tokenReward.balanceOf(this)>0);\n\n    require(msg.value<=1 ether);\n\n    uint256 tokens = msg.value.div(exchangeRate);\n\n    require(tokens>=tokenReward.balanceOf(this));\n\n    currentBalance = currentBalance.add(msg.value);\n\n    totalDistributed = totalDistributed.add(tokens);\n\n    tokenReward.transfer(msg.sender,tokens);\n\n    emit TransferTokensPurchased(msg.sender, tokens);\n}\n\nevent TransferTokensPurchased(\n    address indexed purchaser,\n    uint256 amount\n);\n"
+  }
+ ],
+ "getters_skipped": [
+  "ethWallet()",
+  "exchangeRate()",
+  "version()",
+  "tokenReward()",
+  "startTime()",
+  "currentBalance()",
+  "totalDistributed()",
+  "admin()",
+  "campaignUrl()",
+  "creator()"
+ ],
+ "n_functions": 5,
+ "seconds": 64.5,
+ "n_calls": 6
+}

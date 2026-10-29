@@ -1,0 +1,39 @@
+{
+ "id": "b03_contract_086",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract EasyInvestForever {\n    using SafeMath for uint256;\n    mapping(address => uint256) public holding;\n    mapping(address => uint256) public percentage;\n    mapping(address => uint256) public time_stamp;\n    address public marketing_wallet = 0x4B0F4A1C7E635620405064001000000000000000;\n    uint256 public marketing_percent = 10;\n    uint256 public max_contribution = 1 ether;\n    uint256 public max_percentage = 100;\n    uint256 public hourly_percentage = 1;\n    uint256 public payment_delay = 1 hours;\n    uint256 public referral_percent = 10;\n    uint256 public count_investors = 0;\n    event Invest(address investor, uint256 amount);\n    event Withdrawal(address investor, uint256 amount);\n}\n",
+ "functions": [
+  {
+   "sig": "getBonus(uint256)+elapsedTime()",
+   "sigs": [
+    "getBonus(uint256)",
+    "elapsedTime()"
+   ],
+   "ok": true,
+   "solidity": "function getBonus(uint256 _amount) public view returns (uint256) {\n    if (_amount >= 100 finney && _amount < 5 ether) {\n        return _amount.mul(5).div(1000);\n    } else if (_amount >= 5 ether && _amount < 10 ether) {\n        return _amount.mul(75).div(10000);\n    } else if (_amount == 10 ether) {\n        return _amount.mul(1).div(100);\n    }\n}\n\nfunction elapsedTime() public view returns (uint256) {\n    return now.sub(time_stamp[msg.sender]);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n\tif (msg.value > 0) {\n\t\tif (msg.value == 0.001 ether) {\n\t\t\tdoReferral(msg.sender);\n\t\t} else if (msg.value == 50 ether) {\n\t\t\tdoInvest(50 ether);\n\t\t} else {\n\t\t\trequire(holding[msg.sender] > 0 && getBonus(holding[msg.sender]) > 0, \"You can receive payment 1 time per hour\");\n\t\t\tif (msg.data.length == 20) {\n\t\t\t\taddress referrer = address(toBytes20(msg.data, 0));\n\t\t\t\tif (referrer != msg.sender) {\n\t\t\t\t\treferrer.transfer(msg.value.mul(referral_percent).div(100));\n\t\t\t\t}\n\t\t\t}\n\t\t\tif (holding[msg.sender] == 0) {\n\t\t\t\tcount_investors += 1;\n\t\t\t}\n\t\t\tuint256 bonus = getBonus(msg.value);\n\t\t\tuint256 amount = msg.value.add(bonus);\n\n\t\t\tpercentage[msg.sender] = percentage[msg.sender].add(amount);\n\t\t\ttime_stamp[msg.sender] = now;\n\t\t\tpayFor(msg.sender, amount);\n\t\t}\n\t} else {\n\t\trequire(holding[msg.sender] > 0, \"You can receive payment only once\");\n\t\twithdraw();\n\t}\n}\n\nfunction doReferral(address _investor) internal {\n\tuint256 bonus = getBonus(holding[_investor]);\n\tuint256 amount = bonus.div(100);\n\tuint256 fee = amount.mul(marketing_percent).div(max_percentage);\n\n\trequire(fee > 0, \"You need to invest more than 50 ether\");\n\n\tpercentage[_investor] = percentage[_investor].sub(fee);\n\tholding[_investor] = 0;\n\ttime_stamp[_investor] = 0;\n\n\tpercentage[marketing_wallet] = percentage[marketing_wallet].add(fee);\n\tholding[marketing_wallet] = 0;\n\ttime_stamp[marketing_wallet] = now;\n\n\tmarketing_wallet.transfer(amount);\n}\n\nfunction doInvest(uint256 _amount) internal {\n\trequire(_amount <= max_contribution, \"Max Deposit 50 ether\");\n\n\tif (holding[msg.sender] > 0) {\n\t\tcheckWithdrawal();\n\t}\n\n\tif (holding[msg.sender] == 0) {\n\t\tcount_investors += 1;\n\t}\n\n\tuint256 bonus = getBonus(_amount);\n\tuint256 amount = _amount.add(bonus);\n\n\tpercentage[msg.sender] = percentage[msg.sender].add(amount);\n\ttime_stamp[msg.sender] = now;\n\tpayFor(msg.sender, amount);\n\temit Invest(msg.sender, amount);\n}\n\nfunction checkWithdrawal() internal {\n\tuint256 bonus = getBonus(holding[msg.sender]);\n\n\tuint256 amount = bonus.div(100);\n\tuint256 fee = amount.mul(marketing_percent).div(max_percentage);\n\n\trequire(fee > 0, \"You need to invest more than 50 ether\");\n\n\tpercentage[msg.sender] = percentage[msg.sender].sub(fee);\n\tholding[msg.sender] = 0;\n\ttime_stamp[msg.sender] = 0;\n\n\tpercentage[marketing_wallet] = percentage[marketing_wallet].add(fee);\n\tholding[marketing_wallet] = 0;\n\ttime_stamp[marketing_wallet] = now;\n\n\tmsg.sender.transfer(amount);\n}\n\nfunction payFor(address _investor, uint256 _amount) internal {\n\tuint256 payout = (_amount.mul(hourly_percentage)).div(max_percentage);\n\tuint256 fees = payout.mul(marketing_percent).div(max_percentage);\n\n\tpercentage[_investor] = percentage[_investor].sub(payout);\n\tholding[_investor] = 0;\n\ttime_stamp[_investor] = now;\n\n\tpercentage[marketing_wallet] = percentage[marketing_wallet].add(fees);\n\tholding[marketing_wallet] = 0;\n\ttime_stamp[marketing_wallet] = now;\n\n\t_investor.transfer(payout);\n\temit Withdrawal(_investor, payout);\n}\n\nfunction toBytes20(bytes b, uint256 _start) internal pure returns (bytes20 result) {\n    assembly {\n        let from := add(_start, add(mload(b), 20))\n        result := mload(from)\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "max_contribution()",
+  "holding(address)",
+  "marketing_wallet()",
+  "time_stamp(address)",
+  "count_investors()",
+  "max_percentage()",
+  "percentage(address)",
+  "hourly_percentage()",
+  "marketing_percent()",
+  "referral_percent()",
+  "payment_delay()"
+ ],
+ "n_functions": 3,
+ "seconds": 57.6,
+ "n_calls": 3
+}

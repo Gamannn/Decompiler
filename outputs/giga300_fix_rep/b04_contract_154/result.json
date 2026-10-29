@@ -1,0 +1,61 @@
+{
+ "id": "b04_contract_154",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract DividendContract {\n    using SafeMath for uint256;\n    address constant private marketingAddress = 0x2DB7088799A5594a152C8DCF05976508E4EAa3E4;\n    mapping(address => uint256) private userDepositedWei;\n    mapping(address => uint256) private userWithdrewWei;\n    mapping(address => uint256) private userReferralsWei;\n    mapping(address => uint256) private userDividendsWei;\n    uint256 public totalDepositedWei;\n    uint256 public totalWithdrewWei;\n    event Deposit(address indexed _address, uint256 _amount);\n    event Withdraw(address indexed _address, uint256 _amount);\n    modifier isHuman() {\n        address _addr = msg.sender;\n        require(\n            !(_addr == tx.origin || _addr.balance < 0.1 ether),\n            \"sorry humans only\"\n        );\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "userDividendsWei(address)",
+   "sigs": [
+    "userDividendsWei(address)"
+   ],
+   "ok": true,
+   "solidity": "function userDividendsWei(address _address) public view returns (uint256) {\n    uint256 blocksCount = block.number.sub(userDividendsWei[_address]);\n    uint256 rate = userDepositedWei[_address].mul(1 ether).div(1000000000000000000).div(blocksCount);\n    return rate.mul(blocksCount);\n}\n"
+  },
+  {
+   "sig": "marketingAddress()",
+   "sigs": [
+    "marketingAddress()"
+   ],
+   "ok": true,
+   "solidity": "function marketingAddress() public view returns (address) {\n    return marketingAddress;\n}\n"
+  },
+  {
+   "sig": "userDepositedWei(address)",
+   "sigs": [
+    "userDepositedWei(address)"
+   ],
+   "ok": true,
+   "solidity": "function userDepositedWei(address _address) public view returns (uint256) {\n    return userDepositedWei[_address];\n}\n"
+  },
+  {
+   "sig": "userReferralsWei(address)",
+   "sigs": [
+    "userReferralsWei(address)"
+   ],
+   "ok": true,
+   "solidity": "function userReferralsWei(address _address) public view returns (uint256) {\n    return userReferralsWei[_address];\n}\n"
+  },
+  {
+   "sig": "userWithdrewWei(address)",
+   "sigs": [
+    "userWithdrewWei(address)"
+   ],
+   "ok": true,
+   "solidity": "function userWithdrewWei(address _address) public view returns (uint256) {\n    return userWithdrewWei[_address];\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {\n    deposit(msg.value);\n}\n\nfunction deposit(uint256 _depositAmount) private isHuman {\n    uint256 dividends = calculateDividendsWei(msg.sender);\n\n    uint256 referralBonus = dividends.mul(10).div(100);\n\n    marketingAddress.transfer(referralBonus);\n\n    if(userDepositedWei[msg.sender] == 0){\n        dividends += calculateDividendsWei(msg.sender);\n        userReferralsWei[msg.sender] = block.number;\n    }\n\n    dividends -= referralBonus;\n\n    msg.sender.transfer(dividends);\n\n    userDividendsWei[msg.sender] += dividends;\n\n    totalWithdrewWei += dividends;\n\n    emit Deposit(msg.sender, _depositAmount);\n\n    totalDepositedWei = totalDepositedWei.add(_depositAmount);\n}\n\nfunction calculateDividendsWei(address _address) private view returns(uint256){\n\n    uint256 secondsPassed = SafeMath.sub(block.number, userReferralsWei[_address]);\n\n    return secondsPassed.mul(userDividendsWei[_address]).div(1 days);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "totalWithdrewWei()",
+  "totalDepositedWei()"
+ ],
+ "n_functions": 6,
+ "seconds": 41.1,
+ "n_calls": 7
+}

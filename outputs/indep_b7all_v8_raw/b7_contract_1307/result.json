@@ -1,0 +1,48 @@
+{
+ "id": "b7_contract_1307",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract ERC20Token {\n    uint256 public totalSupply;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    string public name = \"Test Token\";\n    string public symbol = \"TOK\";\n    uint256 public decimals = 18;\n    address public owner;\n    bool public stopped = false;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n    modifier onlyPayloadSize(uint numwords) {\n        assert(msg.data.length == numwords * 32 + 4);\n        _;\n    }\n    modifier onlyOwner() {\n        require(owner == msg.sender);\n        _;\n    }\n    modifier stopInEmergency {\n        require(!stopped);\n        _;\n    }\n    modifier onlyInEmergency {\n        require(stopped);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "stop()+approve(address,uint256)+setOwner(address)",
+   "sigs": [
+    "stop()",
+    "approve(address,uint256)",
+    "setOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function stop() external onlyOwner {\n    stopped = true;\n}\n\nfunction approve(address _spender, uint256 _value) stopInEmergency public returns (bool success) {\n    allowance[msg.sender][_spender] = _value;\n    emit Approval(msg.sender, _spender, _value);\n    return true;\n}\n\nfunction setOwner(address newOwner) external onlyOwner {\n    owner = newOwner;\n    emit OwnerChanged(newOwner);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)+transfer(address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)",
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) stopInEmergency returns (bool success) {\n\n    require(balanceOf[_from] >= _value);\n\n    require(allowance[_from][msg.sender] >= _value);\n\n    allowance[_from][msg.sender] = safeSub(allowance[_from][msg.sender], _value);\n\n    balanceOf[_from] = safeSub(balanceOf[_from], _value);\n\n    balanceOf[_to] = safeAdd(balanceOf[_to], _value);\n\n    Transfer(_from, _to, _value);\n\n    return true;\n}\n\nfunction safeSub(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a - b;\n    assert(c <= a);\n    return c;\n}\n\nfunction safeAdd(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n}\n\nfunction transfer(address _to, uint256 _value) stopInEmergency returns (bool success) {\n\n    require(balanceOf[msg.sender] >= _value);\n\n    balanceOf[msg.sender] = safeSub(balanceOf[msg.sender], _value);\n\n    balanceOf[_to] = safeAdd(balanceOf[_to], _value);\n\n    Transfer(msg.sender, _to, _value);\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "mint(address,uint128)+start()",
+   "sigs": [
+    "mint(address,uint128)",
+    "start()"
+   ],
+   "ok": true,
+   "solidity": "function mint(address target, uint128 amount) external onlyOwner onlyInEmergency {\n    balanceOf[target] = safeAdd(balanceOf[target], amount);\n    totalSupply = safeAdd(totalSupply, amount);\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal pure returns (uint256 z) {\n    if (x > -y) revert();\n    return x + y;\n}\n\nfunction start() external onlyOwner onlyInEmergency {\n    stopped = false;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "totalSupply()",
+  "decimals()",
+  "balanceOf(address)",
+  "stopped()",
+  "owner()",
+  "symbol()",
+  "allowance(address,address)",
+  "fallback()",
+  "name()"
+ ],
+ "n_functions": 7,
+ "seconds": 27.3,
+ "n_calls": 4
+}

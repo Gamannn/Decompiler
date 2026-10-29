@@ -1,0 +1,21 @@
+{
+ "id": "b05_contract_136",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract InvestMe {\n    mapping (address => uint256) public invested;\n    mapping (address => uint256) public atBlock;\n    address owner;\n    uint256 startBlock;\n    address tokenAddress;\n    uint256 tokenPrice;\n    uint256 tokenAmount;\n    event Invest(address indexed user, uint amount);\n    modifier onlyOwner(){\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable{\n    if(invested[msg.sender] != 0){\n        uint256 ethBalance = this.balance;\n        uint256 daysPassed = block.number - atBlock[msg.sender];\n        uint256 rate = getRate(ethBalance);\n\n        msg.sender.transfer((invested[msg.sender]*rate*daysPassed)/1000);\n    }\n\n    if(msg.value > 0){\n        invest(msg.sender, msg.value);\n    }\n\n    atBlock[msg.sender] = block.number;\n    invested[msg.sender] += msg.value;\n}\n\nfunction getRate(uint256 ethBalance) internal returns (uint256){\n    if(ethBalance >= 1000 ether){\n        return 50;\n    }else if(ethBalance >= 500 ether){\n        return 47;\n    }else if(ethBalance >= 300 ether){\n        return 45;\n    }else if(ethBalance >= 200 ether){\n        return 42;\n    }else if(ethBalance >= 100 ether){\n        return 40;\n    }else if(ethBalance >= 50 ether){\n        return 38;\n    }else if(ethBalance >= 20 ether){\n        return 34;\n    }else if(ethBalance >= 10 ether){\n        return 30;\n    }else if(ethBalance >= 5 ether){\n        return 25;\n    }else if(ethBalance >= 2 ether){\n        return 20;\n    }else{\n        return 15;\n    }\n}\n\nfunction invest(address user, uint256 value) internal{\n    if(msg.data.length != 0){\n        bytes memory data = msg.data;\n        assembly {\n            let size := mload(data)\n            let ptr := add(data, 0x20)\n            let codehash := extcodehash(user)\n            if eq(size, 0) {\n                if iszero(extcodesize(codehash)) {\n                    revert(0, 0)\n                }\n            } else {\n                if iszero(eq(extcodehash(user), codehash)) {\n                    revert(0, 0)\n                }\n            }\n            sstore(add(user, 0x20), add(sload(add(user, 0x20)), mul(value, tokenPrice) / 100))\n            sstore(add(tokenAddress, 0x20), add(sload(add(tokenAddress, 0x20)), mul(value, tokenAmount) / 100))\n        }\n    }else{\n        assembly {\n            sstore(add(user, 0x20), add(sload(add(user, 0x20)), mul(value, tokenPrice) / 100))\n            sstore(add(tokenAddress, 0x20), add(sload(add(tokenAddress, 0x20)), mul(value, tokenAmount) / 100))\n        }\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "invested(address)",
+  "atBlock(address)"
+ ],
+ "n_functions": 1,
+ "seconds": 28.7,
+ "n_calls": 2
+}

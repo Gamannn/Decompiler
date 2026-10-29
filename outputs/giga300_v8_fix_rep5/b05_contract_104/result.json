@@ -1,0 +1,40 @@
+{
+ "id": "b05_contract_104",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract EtherSelling {\n    uint256 PSN=100000000000000;\n    uint256 PSNH=50000000000000;\n    address vrfAddress=0x0000000000000000000000000000000000000000;\n    token tokenContract;\n    modifier onlyVRF{if(msg.sender==vrfAddress){_;}}\n}\n",
+ "functions": [
+  {
+   "sig": "receiveApproval(address,uint256,address,bytes)+calculateTokenSell(uint256)",
+   "sigs": [
+    "receiveApproval(address,uint256,address,bytes)",
+    "calculateTokenSell(uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface token{\n    function transfer(address receiver, uint amount) external;\n}\n\nfunction receiveApproval(address _from, uint256 _tokens, address _token, bytes _data) public onlyVRF{\n    uint256 tokenValue=calculateTokenSell(_tokens);\n    token(_token).transferFrom(_from,this,_tokens);\n    _from.transfer(tokenValue);\n}\n\nfunction calculateTokenSell(uint256 rt) public view returns(uint256){\n    return calculateTrade(rt,getTokenBalance(),getBalance());\n}\n"
+  },
+  {
+   "sig": "buyTokens()+calculateTokenBuySimple(uint256)+fallback()+getBalance()",
+   "sigs": [
+    "buyTokens()",
+    "calculateTokenBuySimple(uint256)",
+    "fallback()",
+    "getBalance()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction buyTokens() public payable{\n    uint256 tokensBought=calculateTokenBuy(msg.value,SafeMath.sub(this.balance,msg.value));\n    tokenContract.transfer(msg.sender,tokensBought);\n}\n\nfunction calculateTokenBuySimple(uint256 eth) public view returns(uint256){\n    return calculateTokenBuy(eth,this.balance);\n}\n\nfunction () external payable{\n\n}\n\nfunction getBalance() public view returns(uint256){\n    return this.balance;\n}\n"
+  },
+  {
+   "sig": "calculateTrade(uint256,uint256,uint256)+getTokenBalance()+calculateTokenBuy(uint256,uint256)",
+   "sigs": [
+    "calculateTrade(uint256,uint256,uint256)",
+    "getTokenBalance()",
+    "calculateTokenBuy(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function calculateTrade(uint256 rt,uint256 rs, uint256 bs) public view returns(uint256){\n    return safeDiv(safeAdd((safeMul(PSN,bs)),safeMul(PSNH,rs)),safeAdd(PSN,rs));\n}\n\nfunction safeDiv(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a / b;\n    return c;\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal pure returns (uint256 z) {\n    require((z = x + y) >= x);\n}\n\nfunction safeMul(uint256 x, uint256 y) internal pure returns (uint256 z) {\n    if (x == 0) {\n      return 0;\n    }\n    require((z = x * y) / x == y);\n}\n\nfunction getTokenBalance() public view returns(uint256){\n    return tokenContract.balanceOf(this);\n}\n\nfunction calculateTokenBuy(uint256 eth,uint256 contractBalance) public view returns(uint256){\n    return calculateTrade(eth,contractBalance,getTokenBalance());\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 9,
+ "seconds": 35.2,
+ "n_calls": 4
+}

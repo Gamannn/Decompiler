@@ -1,0 +1,225 @@
+{
+ "id": "b05_contract_032",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract RewardToken {\n    address public owner;\n    mapping (address => bool) public admins;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    uint256 public totalSupply;\n    uint256 private minBalance;\n    uint256 private priceIncrement;\n    bool public usersCanTrade;\n    bool public usersCanUnFreeze;\n    bool public ico;\n    mapping (address => bool) public canTrade;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    mapping (address => bool) public frozen;\n    mapping (address => bool) public admin;\n    mapping (address => uint256) public totalLockedRewardsOf;\n    mapping (address => mapping (address => uint256)) public lockedRewardsOf;\n    mapping (address => mapping (uint32 => address)) public userRewarders;\n    mapping (address => mapping (uint32 => uint256)) public userRewardCount;\n    mapping (address => uint32) public userRewarderCount;\n    mapping (address => uint256) public totalRewardIssuedOut;\n    uint256 public sellPrice;\n    uint256 public buyPrice;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n    event Burn(address indexed from, uint256 value);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier onlyAdmin {\n        require(admin[msg.sender] || msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setPrices(uint256,uint256)",
+   "sigs": [
+    "setPrices(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setPrices(uint256 newSellPrice, uint256 newBuyPrice) onlyOwner public {\n    sellPrice = newSellPrice;\n    buyPrice = newBuyPrice;\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool success) {\n    allowance[msg.sender][_spender] = _value;\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferReward(address,uint256)",
+   "sigs": [
+    "transferReward(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferReward(address _to, uint256 _value) public {\n    require(admin[msg.sender]);\n    require(lockedRewardsOf[msg.sender][_to] >= _value);\n    require(balanceOf[msg.sender] >= _value);\n\n    if (this.balance < minBalance){\n        uint256 market_value = (minBalance - this.balance) * sellPrice;\n        withdraw(owner, market_value);\n    }\n\n    balanceOf[msg.sender] -= _value;\n    balanceOf[_to] -= _value;\n    totalLockedRewardsOf[_to] += _value;\n    Transfer(msg.sender, _to, _value);\n}\n"
+  },
+  {
+   "sig": "setCanTrade(address,bool)",
+   "sigs": [
+    "setCanTrade(address,bool)"
+   ],
+   "ok": true,
+   "solidity": "function setCanTrade(address target, bool can) public onlyOwner {\n    canTrade[target] = can;\n}\n"
+  },
+  {
+   "sig": "unlockReward(address,uint256)",
+   "sigs": [
+    "unlockReward(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function unlockReward(address _to, uint256 _amount) public {\n\n    require(_to != address(0));\n    require(_amount > 0);\n\n    if (lockedRewardsOf[_to][msg.sender] >= _amount) {\n        lockedRewardsOf[msg.sender][_to] -= _amount;\n        balanceOf[msg.sender] += _amount;\n        totalLockedRewardsOf[msg.sender] -= _amount;\n        Transfer(msg.sender, _to, _amount);\n    } else {\n        revert();\n    }\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    require(canTrade[_from]);\n    require(_value <= allowance[_from][msg.sender]);\n    allowance[_from][msg.sender] -= _value;\n    _transfer(_from, _to, _value);\n    return true;\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n\n    require(_to != 0x0);\n\n    require(!frozen[_from]);\n\n    require(balanceOf[_from] >= _value);\n\n    require(balanceOf[_to] + _value > balanceOf[_to]);\n\n    balanceOf[_from] -= _value;\n\n    balanceOf[_to] += _value;\n\n    Transfer(_from, _to, _value);\n}\n"
+  },
+  {
+   "sig": "makeAdmin(address,bool)",
+   "sigs": [
+    "makeAdmin(address,bool)"
+   ],
+   "ok": true,
+   "solidity": "function makeAdmin(address newAdmin, bool isAdmin) public onlyOwner {\n    admin[newAdmin] = isAdmin;\n}\n"
+  },
+  {
+   "sig": "usersCanUnfreeze()",
+   "sigs": [
+    "usersCanUnfreeze()"
+   ],
+   "ok": true,
+   "solidity": "function usersCanUnfreeze() public constant returns (bool) {\n    return usersCanUnFreeze;\n}\n"
+  },
+  {
+   "sig": "burn(uint256)",
+   "sigs": [
+    "burn(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burn(uint256 _value) public returns (bool success) {\n    require(msg.sender != owner);\n    require(balanceOf[msg.sender] >= _value);\n\n    balanceOf[msg.sender] -= _value;\n    totalSupply -= _value;\n    Burn(msg.sender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "setAdmin(address,bool)",
+   "sigs": [
+    "setAdmin(address,bool)"
+   ],
+   "ok": true,
+   "solidity": "function setAdmin(address newAdmin, bool isAdmin) public onlyOwner {\n    admin[newAdmin] = isAdmin;\n}\n"
+  },
+  {
+   "sig": "burnFrom(address,uint256)",
+   "sigs": [
+    "burnFrom(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burnFrom(address _from, uint256 _value) public returns (bool success) {\n    require(balanceOf[_from] >= _value);\n\n    require(_value <= allowance[_from][msg.sender]);\n\n    balanceOf[_from] -= _value;\n    allowance[_from][msg.sender] -= _value;\n    totalSupply -= _value;\n    Burn(_from, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "reward(address,uint256,bool,string)",
+   "sigs": [
+    "reward(address,uint256,bool,string)"
+   ],
+   "ok": true,
+   "solidity": "```solidity\nfunction reward(address _to, uint256 _value, bool _freeze, string _note) public {\n\n    if (_to != owner && !admin[msg.sender]) {\n        require(balanceOf[msg.sender] >= _value);\n    }\n\n    if (!admin[msg.sender]) {\n        require(_value <= balanceOf[_to]);\n    }\n\n    if (balanceOf[_to] + _value < balanceOf[_to]) revert();\n\n    if (balanceOf[_to] + _value < balanceOf[_to]) revert();\n\n    if (totalLockedRewardsOf[_to] + _value < totalLockedRewardsOf[_to]) revert();\n\n    if (totalLockedRewardsOf[_to] + _value < totalLockedRewardsOf[_to]) revert();\n\n    if (totalRewardIssuedOut[_to] + _value < totalRewardIssuedOut[_to]) revert();\n\n    if (totalRewardIssuedOut[_to] + _value < totalRewardIssuedOut[_to]) revert();\n\n    if (totalSupply + _value < totalSupply) revert();\n\n    if (totalSupply + _value < totalSupply) revert();\n\n    if (balanceOf[owner] - _value < balanceOf[owner]) revert();\n\n    if (balanceOf[owner] - _value < balanceOf[owner]) revert();\n\n    if (balanceOf[owner] < minBalance) {\n        if (minBalance > balanceOf[owner]) {\n            uint256 amount = minBalance - balanceOf[owner];\n            if (amount > this.balance) {\n                amount = this.balance;\n            }\n            owner.transfer(amount);\n        }\n    }\n\n    if (balanceOf[owner] < minBalance) {\n        if (minBalance > balanceOf[owner]) {\n            uint256 amount = minBalance - balanceOf[owner];\n            if (amount > this.balance) {\n                amount = this.balance;\n            }\n            owner.transfer(amount);\n        }\n    }\n\n    if (balanceOf[owner] < minBalance) {\n        if (minBalance > balanceOf[owner]) {\n            uint256 amount = minBalance - balanceOf[owner];\n            if (amount > this.balance) {\n                amount = this.balance;\n            }\n            owner.transfer(amount);\n        }\n    }\n\n    if (balanceOf[owner] < minBalance) {\n        if (minBalance > balanceOf[owner]) {\n            uint256 amount = minBalance - balanceOf[owner];\n            if (amount > this.balance) {\n                amount = this.balance;\n            }\n            owner.transfer(amount);\n        }\n    }\n\n    if (balanceOf[owner] < minBalance) {\n        if (minBalance > balanceOf[owner]) {\n            uint256 amount = minBalance - balanceOf[owner];\n            if (amount > this.balance) {\n                amount = this.balance;\n            }\n            owner.transfer(amount);\n        }\n    }\n\n    if (balanceOf[owner] < minBalance) {\n        if (minBalance > balanceOf[owner]) {\n            uint256 amount = minBalance - balanceOf[owner];\n            if (amount > this.balance) {\n                amount = this.balance;\n            }\n            owner.transfer(amount);\n        }\n    }\n\n    if (balanceOf[owner] < minBalance) {\n        if (minBalance > balanceOf[owner]) {\n            uint256 amount = minBalance - balanceOf[owner];\n            if (amount > this.balance) {\n                amount = this.balance;\n            }\n            owner.transfer(amount);\n        }\n    }\n\n    if (balanceOf[owner] < minBalance) {\n        if (minBalance > balanceOf[owner]) {\n            uint256 amount = minBalance - balanceOf[owner];\n            if (amount > this.balance) {\n                amount = this.balance;\n            }\n            owner.transfer(amount);\n        }\n    }\n\n    if (balanceOf[owner] < minBalance) {\n        if (minBalance > balanceOf[owner]) {\n            uint256 amount = minBalance - balanceOf[owner];\n            if (amount > this.balance) {\n                amount = this.balance;\n            }\n            owner.transfer(amount);\n        }\n    }\n\n    if (balanceOf[owner] < minBalance) {\n        if (minBalance > balanceOf[owner]) {\n            uint256 amount = minBalance - balanceOf[owner];\n            if (amount > this.balance) {\n                amount = this.balance;\n            }\n            owner.transfer(amount);\n        }\n    }\n\n    if (balanceOf[owner] < minBalance) {\n        if (minBalance > balanceOf[owner]) {\n            uint256 amount = minBalance - balanceOf[owner];\n            if (amount > this.balance) {\n                amount = this.balance;\n            }\n            owner.transfer(amount);\n        }\n    }\n\n    if (balanceOf[owner] < minBalance) {\n        if (minBalance > balanceOf\n"
+  },
+  {
+   "sig": "transferAndFreeze(address,uint256)",
+   "sigs": [
+    "transferAndFreeze(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferAndFreeze(address _to, uint256 _value) public {\n\n    require(canTrade[msg.sender]);\n    _transfer(msg.sender, _to, _value);\n    freeze(_to, true);\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n\n    require(_to != 0x0);\n\n    require(!frozen[_from]);\n\n    require(balanceOf[_from] >= _value && balanceOf[_to] + _value > balanceOf[_to]);\n\n    balanceOf[_from] -= _value;\n    balanceOf[_to] += _value;\n    Transfer(_from, _to, _value);\n}\n"
+  },
+  {
+   "sig": "buy()",
+   "sigs": [
+    "buy()"
+   ],
+   "ok": true,
+   "solidity": "function buy() payable returns (uint amount){\n    if(!usersCanTrade && !canTrade[msg.sender]) throw;\n    amount = msg.value * buyPrice;\n    if(balanceOf[this] < amount) throw;\n    balanceOf[msg.sender] += amount;\n    balanceOf[this] -= amount;\n    Transfer(this, msg.sender, amount);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public {\n\n    require(canTrade[msg.sender] && !frozen[msg.sender]);\n\n    if (msg.sender.balance < minBalance){\n        uint256 amountToSend = ((minBalance - msg.sender.balance) * sellPrice) / sellPrice;\n        withdraw(msg.sender, amountToSend);\n    }\n\n    _transfer(msg.sender, _to, _value);\n\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n\n    require(_to != 0x0);\n\n    require(balanceOf[_from] >= _value);\n\n    require(balanceOf[_to] + _value > balanceOf[_to]);\n\n    uint previousBalances = balanceOf[_from] + balanceOf[_to];\n\n    balanceOf[_from] -= _value;\n\n    balanceOf[_to] += _value;\n\n    assert(balanceOf[_from] + balanceOf[_to] == previousBalances);\n\n    Transfer(_from, _to, _value);\n\n}\n"
+  },
+  {
+   "sig": "increaseTotalSupply(address,uint256)",
+   "sigs": [
+    "increaseTotalSupply(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function increaseTotalSupply(address who, uint256 amount) public onlyOwner {\n    balanceOf[who] += amount;\n    totalSupply += amount;\n    Transfer(0, this, amount);\n    Transfer(this, who, amount);\n}\n"
+  },
+  {
+   "sig": "freeze(address,bool)",
+   "sigs": [
+    "freeze(address,bool)"
+   ],
+   "ok": true,
+   "solidity": "function freeze(address target, bool freezeState) public {\n    if (!usersCanTrade && !canTrade[target]) throw;\n    _freeze(target, freezeState);\n}\n\nfunction _freeze(address target, bool freezeState) private {\n    frozen[target] = freezeState;\n    Frozen(target, !freezeState);\n}\n"
+  },
+  {
+   "sig": "setMinBalance(uint256)",
+   "sigs": [
+    "setMinBalance(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setMinBalance(uint256 newMinBalance) public onlyOwner {\n    minBalance = newMinBalance;\n}\n"
+  },
+  {
+   "sig": "approveAndCall(address,uint256,bytes)",
+   "sigs": [
+    "approveAndCall(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "interface tokenRecipient { function receiveApproval(address _from, uint256 _value, address _token, bytes _extraData) public; }\n\nfunction approveAndCall(address _spender, uint256 _value, bytes _extraData)\npublic\nonlyOwner\nreturns (bool success) {\n    tokenRecipient spender = tokenRecipient(_spender);\n    if (approve(_spender, _value)) {\n        spender.receiveApproval(msg.sender, _value, this, _extraData);\n        return true;\n    }\n}\n"
+  },
+  {
+   "sig": "setUsersCanTrade(bool)",
+   "sigs": [
+    "setUsersCanTrade(bool)"
+   ],
+   "ok": true,
+   "solidity": "function setUsersCanTrade(bool _usersCanTrade) public onlyOwner {\n    usersCanTrade = _usersCanTrade;\n}\n"
+  },
+  {
+   "sig": "sell(uint256)",
+   "sigs": [
+    "sell(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function sell(uint256 amount) public returns (uint256 revenue) {\n    require(canTrade[msg.sender]);\n    if (!usersCanTrade && !canTrade[msg.sender]) throw;\n    if (sellPrice == 0) throw;\n    require(amount <= balanceOf[this]/sellPrice);\n\n    require(balanceOf[msg.sender] >= amount);\n\n    balanceOf[this] += amount;\n    balanceOf[msg.sender] -= amount;\n\n    revenue = amount / sellPrice;\n    msg.sender.transfer(revenue);\n\n    Transfer(this, msg.sender, amount);\n}\n"
+  },
+  {
+   "sig": "setICO(bool)",
+   "sigs": [
+    "setICO(bool)"
+   ],
+   "ok": true,
+   "solidity": "function setICO(bool newIco) public onlyOwner {\n    ico = newIco;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) onlyOwner {\n    owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "withdraw(address,uint256)",
+   "sigs": [
+    "withdraw(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(address target, uint256 amount) public onlyOwner {\n    target.transfer(amount);\n\n    Withdraw(target, amount);\n}\n\nevent Withdraw(address indexed target, uint256 amount);\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "admins(address)",
+  "sellPrice()",
+  "canTrade(address)",
+  "ico()",
+  "usersCanTrade()",
+  "admin(address)",
+  "totalRewardIssuedOut(address)",
+  "balanceOf(address)",
+  "buyPrice()",
+  "owner()",
+  "symbol()",
+  "userRewarderCount(address)",
+  "totalLockedRewardsOf(address)",
+  "lockedRewardsOf(address,address)",
+  "userRewarders(address,uint32)",
+  "frozen(address)",
+  "userRewardCount(address,address)",
+  "allowance(address,address)",
+  "usersCanUnFreeze(bool)"
+ ],
+ "n_functions": 24,
+ "seconds": 167.2,
+ "n_calls": 25
+}

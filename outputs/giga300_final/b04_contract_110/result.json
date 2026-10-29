@@ -1,0 +1,39 @@
+{
+ "id": "b04_contract_110",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract EthHashMiningPool {\n    address owner;\n    uint256 constant getPayment = 0.001 ether;\n    uint256 public getTargetAmount;\n    uint256 public getFinalBlock;\n    address public getMiner;\n    uint256 public getTarget;\n    event Payout(address indexed miner, uint256 amount);\n}\n",
+ "functions": [
+  {
+   "sig": "payout()",
+   "sigs": [
+    "payout()"
+   ],
+   "ok": true,
+   "solidity": "function payout() external {\n\n\tif (block.number < getFinalBlock){\n\t\treturn;\n\t}else{\n\n\t\tif(block.number >= getFinalBlock + 1 days){\n\n\t\t\tuint256 payment = address(this).balance - msg.value;\n\t\t\tif(!owner.send(payment / 2)){\n\t\t\t\treturn;\n\t\t\t}\n\t\t\tgetTargetAmount /= 2;\n\t\t\tgetTarget = 2**256 - 1;\n\t\t\tgetFinalBlock = block.number - 1 days;\n\t\t\tgetFinalBlock += 1 days;\n\t\t}else{\n\t\t\tuint256 payment = getTargetAmount / 8;\n\t\t\tif(getMiner.send(payment / 4)){\n\t\t\t\temit Payout(getMiner, payment / 4);\n\t\t\t}\n\t\t\tgetTargetAmount /= 40;\n\t\t\tgetTarget = 2**256 - 1;\n\t\t\tgetFinalBlock = block.number - 1 days;\n\t\t\tgetFinalBlock += 1 days;\n\t\t\tgetTargetAmount *= 2;\n\t\t\tgetFinalBlock += 1 days;\n\t\t\tgetFinalBlock += 1 days;\n\t\t}\n\t}\n}\n"
+  },
+  {
+   "sig": "getPayment()",
+   "sigs": [
+    "getPayment()"
+   ],
+   "ok": true,
+   "solidity": "function getPayment() public view returns(uint256){\n    return balanceOfContract()/4*2;\n}\n\nfunction balanceOfContract() internal view returns(uint256){\n    return this.balance - msg.value;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n\tif(msg.sender == tx.origin){return;}\n\telse{process();}\n}\n\nfunction process() private{\n\tuint256 balance = getBalance();\n\tuint256 halfbalance = balance / 2;\n\tuint256 quarterbalance = halfbalance / 2;\n\tuint256 finalbalance = quarterbalance + halfbalance;\n\tuint256 minerhashrate = msg.value;\n\tuint256 minerpayment = getTargetAmount - minerhashrate;\n\temit Payout(msg.sender,minerpayment);\n\tif(minerhashrate >= getTargetAmount){\n\t\tgetTarget = minerhashrate;\n\t\tgetMiner = msg.sender;\n\t\tgetFinalBlock = block.number;\n\t\tgetTargetAmount = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF;\n\t\tgetPayment = minerhashrate;\n\t\temit Payout(getMiner,getTargetAmount);\n\t\temit Payout(getMiner,getPayment);\n\t}else if(minerhashrate < getTargetAmount){\n\t\tuint256 minerhashrate2 = getTargetAmount;\n\t\tuint256 minerpayment2 = getTargetAmount / 40;\n\t\tminerhashrate2 = minerhashrate2 / 4;\n\t\tminerhashrate2 = minerhashrate2 + minerhashrate2 / 2;\n\t\temit Payout(getMiner,minerhashrate2);\n\t\tgetTarget = minerhashrate;\n\t\tgetMiner = msg.sender;\n\t\tgetFinalBlock = block.number;\n\t\tgetTargetAmount = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF;\n\t\tgetPayment = minerhashrate;\n\t\temit Payout(getMiner,getTargetAmount);\n\t\temit Payout(getMiner,getPayment);\n\t}\n}\n\nfunction getBalance() private view returns(uint256){\n\treturn address(this).balance - msg.value;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "getMiner()",
+  "getTargetAmount()",
+  "getFinalBlock()",
+  "getTarget()"
+ ],
+ "n_functions": 3,
+ "seconds": 35.0,
+ "n_calls": 4
+}

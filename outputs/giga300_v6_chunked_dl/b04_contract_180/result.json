@@ -1,0 +1,76 @@
+{
+ "id": "b04_contract_180",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract STT {\n    using SafeMath for uint256;\n    address public owner;\n    string constant public name = \"STT\";\n    string constant public symbol = \"STT\";\n    uint8 constant public decimals = 18;\n    uint256 constant public totalSupply = 100000000000000000000000000;\n    mapping(address => uint256) public balanceOf;\n    mapping(address => mapping(address => uint256)) public allowance;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address spender, uint256 value) public returns (bool success) {\n    allowance[msg.sender][spender] = value;\n    emit Approval(msg.sender, spender, value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface IERC223Receiver {\n    function tokenFallback(address _from, uint256 _value, bytes _data) external;\n}\n\nfunction transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    require(_value <= allowance[_from][msg.sender]);\n    allowance[_from][msg.sender] -= _value;\n    _transfer(_from, _to, _value);\n    return true;\n}\n\nfunction _transfer(address _from, address _to, uint256 _value) internal {\n    require(_to != address(0));\n    require(balanceOf[_from] >= _value);\n    require(balanceOf[_to].add(_value) > balanceOf[_to]);\n\n    balanceOf[_from] -= _value;\n    balanceOf[_to] += _value;\n    emit Transfer(_from, _to, _value);\n\n    if(isContract(_to)) {\n        IERC223Receiver receiver = IERC223Receiver(_to);\n        receiver.tokenFallback(_from, _value, \"\");\n    }\n}\n\nfunction isContract(address _addr) internal view returns (bool is_contract) {\n    uint length;\n    assembly {\n\n        length := extcodesize(_addr)\n    }\n    return (length>0);\n}\n"
+  },
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() external onlyOwner {\n    owner.transfer(address(this).balance);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface IERC223Receiver {\n    function tokenFallback(address _from, uint256 _value, bytes _data) external;\n}\n\nfunction transfer(address _to, uint256 _value) public returns (bool success) {\n    _transfer(msg.sender, _to, _value);\n    return true;\n}\n\nfunction _transfer(address _from, address _to, uint256 _value) internal {\n    require(_to != address(0));\n    require(balanceOf[_from] >= _value);\n    require(balanceOf[_to].add(_value) > balanceOf[_to]);\n\n    balanceOf[_from] -= _value;\n    balanceOf[_to] += _value;\n\n    emit Transfer(_from, _to, _value);\n\n    if(isContract(_to)) {\n        IERC223Receiver receiver = IERC223Receiver(_to);\n        receiver.tokenFallback(_from, _value, \"\");\n    }\n}\n\nfunction isContract(address _addr) internal view returns (bool) {\n    uint codeSize;\n    assembly {\n        codeSize := extcodesize(_addr)\n    }\n    return codeSize > 0;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256,bytes)",
+   "sigs": [
+    "transfer(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "interface IERC223Receiver {\n    function tokenFallback(address _from, uint256 _value, bytes _data) external;\n}\n\nfunction transfer(address _to, uint256 _value, bytes _data) public returns (bool success) {\n    require(_to != address(0));\n    require(balanceOf[msg.sender] >= _value);\n\n    bool isContract = isContract(_to);\n    balanceOf[msg.sender] -= _value;\n    balanceOf[_to] += _value;\n\n    if(isContract){\n        IERC223Receiver receiver = IERC223Receiver(_to);\n        receiver.tokenFallback(msg.sender, _value, _data);\n    }\n\n    emit Transfer(msg.sender, _to, _value);\n    return true;\n}\n\nfunction isContract(address _addr) private view returns (bool is_contract) {\n    uint length;\n    assembly {\n\n        length := extcodesize(_addr)\n    }\n    return (length > 0);\n}\n"
+  },
+  {
+   "sig": "tokenFallback(address,uint256,bytes)+transferOwnership(address)",
+   "sigs": [
+    "tokenFallback(address,uint256,bytes)",
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function tokenFallback(address, uint256, bytes) external {}\n"
+  },
+  {
+   "sig": "transferToken(address,address,uint256)+fallback()",
+   "sigs": [
+    "transferToken(address,address,uint256)",
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "interface ERC20Interface {\n    function transfer(address to, uint256 tokens) external returns (bool success);\n}\n\nfunction transferToken(address tokenAddress, address to, uint256 amount) external onlyOwner {\n    ERC20Interface(tokenAddress).transfer(to, amount);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "totalSupply()",
+  "decimals()",
+  "balanceOf(address)",
+  "owner()",
+  "symbol()",
+  "allowance(address,address)",
+  "name()"
+ ],
+ "n_functions": 9,
+ "seconds": 54.1,
+ "n_calls": 8
+}

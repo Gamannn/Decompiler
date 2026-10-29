@@ -1,0 +1,221 @@
+{
+ "id": "b7_contract_1320",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Duel {\n    using SafeMath for uint256;\n    address public owner;\n    address public newOwner;\n    address public defAgent;\n    mapping(address => bool) public Agents;\n    uint256 public fee;\n    uint256 public refGroupFee;\n    uint256 public refLevel1Fee;\n    uint256 public refLevel2Fee;\n    uint256 public max;\n    uint256 public min;\n    uint256 public start;\n    uint256 public period;\n    DuelItem[] private Duels;\n    mapping(int256 => address) public RefGroup;\n    mapping(address => address) public RefAddr;\n    mapping(address => uint256) public rewardGroup;\n    mapping(address => uint256) public rewardAddr;\n    mapping(uint256 => bool) public AlreadyReward;\n    event OwnershipTransferred(\n      address indexed previousOwner,\n      address indexed nextOwner\n    );\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n    modifier onlyAgents(){\n    \trequire(Agents[msg.sender] == true);\n    \t_;\n    }\n    struct DuelItem{\n    \taddress addr;\n    \tint256 group;\n    \tuint256 time;\n    \tbool isRespond;\n    \tbool isWin;\n    }\n    event CreateDuelEvent(address addr,int256 group,uint256 time);\n    event RespondDuelEvent(uint256 index);\n    event GetWinEvent(uint256 index);\n    event WithdrawEvent(address addr,uint256 amount);\n    event WithdrawRefGroupEvent(address addr,uint256 amount);\n    event WithdrawRefAddrEvent(address addr,uint256 amount);\n    event WithdrawRefBothEvent(address addr,uint256 amount);\n    event UpdateAgentEvent(address agent,bool status);\n    event SetFeeEvent(uint256 fee);\n    event SetRefGroupFeeEvent(uint256 fee);\n    event SetRefLevel1FeeEvent(uint256 fee);\n    event SetRefLevel2FeeEvent(uint256 fee);\n    event SetMaxEvent(uint256 max);\n    event SetMinEvent(uint256 min);\n    event SetPeriodEvent(uint256 period);\n    event SetStartEvent(uint256 start);\n    event SetDefAgentEvent(address agent);\n    event SetRefAddrEvent(address addr,address ref);\n    event SetRefGroupEvent(int256 group,address ref);\n    event TransferOwnershipEvent(address newOwner);\n    event AcceptOwnershipEvent();\n}\n",
+ "functions": [
+  {
+   "sig": "setPeriod(uint256)",
+   "sigs": [
+    "setPeriod(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setPeriod(uint256 _period) external onlyOwner{\n\tperiod = _period;\n\temit SetPeriodEvent(_period);\n}\n"
+  },
+  {
+   "sig": "setMax(uint256)",
+   "sigs": [
+    "setMax(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setMax(uint256 _max) external onlyOwner{\n\tmax = _max;\n\temit SetMaxEvent(_max);\n}\n"
+  },
+  {
+   "sig": "withdrawRefBoth()",
+   "sigs": [
+    "withdrawRefBoth()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawRefBoth() public returns(bool){\n\trequire(rewardGroup[msg.sender]>0 || rewardAddr[msg.sender]>0);\n\tuint256 amount = rewardGroup[msg.sender].add(rewardAddr[msg.sender]);\n\trewardGroup[msg.sender]=0;\n\trewardAddr[msg.sender]=0;\n\tmsg.sender.transfer(amount);\n\temit WithdrawRefBothEvent(msg.sender,amount);\n\treturn true;\n}\n"
+  },
+  {
+   "sig": "withdrawRefGroup()",
+   "sigs": [
+    "withdrawRefGroup()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawRefGroup() public returns(bool){\n\trequire(rewardGroup[msg.sender] > 0);\n\tuint256 amount = rewardGroup[msg.sender];\n\trewardGroup[msg.sender] = 0;\n\tmsg.sender.transfer(amount);\n\temit WithdrawRefGroupEvent(msg.sender,amount);\n\treturn true;\n}\n"
+  },
+  {
+   "sig": "setRefGroupFee(uint256)",
+   "sigs": [
+    "setRefGroupFee(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setRefGroupFee(uint256 _fee) external onlyOwner{\n\trefGroupFee = _fee;\n\temit SetRefGroupFeeEvent(_fee);\n}\n"
+  },
+  {
+   "sig": "setRefGroup(int256,address)",
+   "sigs": [
+    "setRefGroup(int256,address)"
+   ],
+   "ok": true,
+   "solidity": "function setRefGroup(int256 group,address ref) external onlyAgents{\n\tRefGroup[group] = ref;\n\temit SetRefGroupEvent(group,ref);\n}\n"
+  },
+  {
+   "sig": "DeleteDuel(uint256)",
+   "sigs": [
+    "DeleteDuel(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function DeleteDuel(uint256 index) external{\n\tDuelItem storage duelist = Duels[index];\n\trequire(duelist.addr == msg.sender);\n\trequire(duelist.isRespond == false);\n\tduelist.isRespond = true;\n\tuint256 reward = duelist.addr.balance.mul(fee).div(10000);\n\tif(now > start){\n\t\treward = reward.mul((now-start)/period+1);\n\t}\n\trewardGroup[1] = rewardGroup[1].add(reward);\n\tduelist.addr.transfer(reward.sub(rewardGroup[1]));\n\temit DeleteDuelEvent(index);\n}\n"
+  },
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() public onlyOwner returns(bool){\n\tif(now > start){\n\t\tuint256 len = Duels.length.sub(1).div(period);\n\t\tfor(uint i=1;i<=len;i++){\n\t\t\tif(!AlreadyReward[i]){\n\t\t\t\tAlreadyReward[i] = true;\n\t\t\t\tmsg.sender.transfer(rewardGroup[Duels[i].addr]);\n\t\t\t\temit GetWinEvent(i);\n\t\t\t\treturn true;\n\t\t\t}\n\t\t}\n\t}\n\treturn false;\n}\n"
+  },
+  {
+   "sig": "setMin(uint256)",
+   "sigs": [
+    "setMin(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setMin(uint256 _min) external onlyOwner{\n\tmin = _min;\n\temit SetMinEvent(_min);\n}\n"
+  },
+  {
+   "sig": "setFee(uint256)",
+   "sigs": [
+    "setFee(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setFee(uint256 _fee) external onlyOwner{\n\tfee = _fee;\n\temit SetFeeEvent(_fee);\n}\n"
+  },
+  {
+   "sig": "setRefLevel2Fee(uint256)",
+   "sigs": [
+    "setRefLevel2Fee(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setRefLevel2Fee(uint256 _fee) external onlyOwner{\n\trefLevel2Fee = _fee;\n\temit SetRefLevel2FeeEvent(_fee);\n}\n"
+  },
+  {
+   "sig": "acceptOwnership()",
+   "sigs": [
+    "acceptOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function acceptOwnership() public {\n  require(msg.sender == newOwner);\n  emit TransferOwnershipEvent(newOwner);\n  owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "Duels(uint256)",
+   "sigs": [
+    "Duels(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function Duels(uint256 index) public view returns(address addr,int256 group,uint256 time,bool isRespond,bool isWin){\n\treturn(Duels[index].addr,Duels[index].group,Duels[index].time,Duels[index].isRespond,Duels[index].isWin);\n}\n"
+  },
+  {
+   "sig": "CreateDuel(address)",
+   "sigs": [
+    "CreateDuel(address)"
+   ],
+   "ok": true,
+   "solidity": "function CreateDuel(address addr) payable public{\n\n\trequire(msg.value >= min && msg.value <= max);\n\n\tDuels.push(DuelItem({\n\t\taddr : msg.sender,\n\t\tgroup : int256(addr),\n\t\ttime : now,\n\t\tisRespond : false,\n\t\tisWin : false\n\t}));\n\n\temit CreateDuelEvent(msg.sender,int256(addr),now);\n}\n"
+  },
+  {
+   "sig": "GetWin(uint256)",
+   "sigs": [
+    "GetWin(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function GetWin(uint256 index) external {\n\trequire(Duels[index].isRespond == true && Duels[index].isWin == true);\n\trequire(block.timestamp > Duels[index].time.add(period));\n\trequire(AlreadyReward[index] == false);\n\n\tuint256 amount = rewardGroup[RefGroup[Duels[index].group]] + rewardAddr[RefAddr[Duels[index].addr]];\n\trewardGroup[RefGroup[Duels[index].group]] = 0;\n\trewardAddr[RefAddr[Duels[index].addr]] = 0;\n\tAlreadyReward[index] = true;\n\n\tmsg.sender.transfer(amount);\n\temit GetWinEvent(index);\n}\n"
+  },
+  {
+   "sig": "reward(uint256)",
+   "sigs": [
+    "reward(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function reward(uint256 index) public view returns(uint256){\n\treturn rewardGroup[Duels[index].addr];\n}\n"
+  },
+  {
+   "sig": "setRefLevel1Fee(uint256)",
+   "sigs": [
+    "setRefLevel1Fee(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setRefLevel1Fee(uint256 _fee) external onlyOwner{\n\trefLevel1Fee = _fee;\n\temit SetRefLevel1FeeEvent(_fee);\n}\n"
+  },
+  {
+   "sig": "setRefAddr(address,address)",
+   "sigs": [
+    "setRefAddr(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function setRefAddr(address addr,address ref) external onlyAgents{\n\tRefAddr[addr] = ref;\n\temit SetRefAddrEvent(addr,ref);\n}\n"
+  },
+  {
+   "sig": "RespondDuel(uint256)",
+   "sigs": [
+    "RespondDuel(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function RespondDuel(uint256 index) external payable{\n\n\trequire(Duels[index].isRespond != true);\n\n\trequire(msg.value == Duels[index].time);\n\n\trequire((msg.sender == Duels[index].addr) || (Duels[index].addr == address(0)));\n\n\tDuels[index].isRespond = true;\n\tDuels[index].addr = msg.sender;\n\tDuels[index].time = block.number;\n\n\temit RespondDuelEvent(index);\n}\n"
+  },
+  {
+   "sig": "withdrawRefAddr()",
+   "sigs": [
+    "withdrawRefAddr()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawRefAddr() public returns(bool){\n\trequire(rewardAddr[msg.sender] > 0);\n\tuint256 amount = rewardAddr[msg.sender];\n\trewardAddr[msg.sender] = 0;\n\tmsg.sender.transfer(amount);\n\temit WithdrawRefAddrEvent(msg.sender,amount);\n\treturn true;\n}\n"
+  },
+  {
+   "sig": "CreateDuel(address,int256)",
+   "sigs": [
+    "CreateDuel(address,int256)"
+   ],
+   "ok": true,
+   "solidity": "function CreateDuel(address addr,int256 group) payable public{\n\n\trequire(msg.value >= min && msg.value <= max);\n\n\trequire(RefAddr[addr] != address(0));\n\n\tDuels.push(DuelItem({\n\t\taddr : msg.sender,\n\t\tgroup : group,\n\t\ttime : now,\n\t\tisRespond : false,\n\t\tisWin : false\n\t}));\n\n\temit CreateDuelEvent(addr,group,msg.value);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address _newOwner) public onlyOwner {\n  _transferOwnership(_newOwner);\n}\n\nfunction _transferOwnership(address _newOwner) internal {\n  require(_newOwner != address(0));\n  emit OwnershipTransferred(owner, _newOwner);\n  newOwner = _newOwner;\n}\n"
+  },
+  {
+   "sig": "setStart(uint256)",
+   "sigs": [
+    "setStart(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setStart(uint256 _start) external onlyOwner{\n\tstart = _start;\n}\n"
+  },
+  {
+   "sig": "updateAgent(address,bool)",
+   "sigs": [
+    "updateAgent(address,bool)"
+   ],
+   "ok": true,
+   "solidity": "function updateAgent(address agent,bool status) external onlyOwner{\n\trequire(agent != address(0));\n\tAgents[agent] = status;\n\temit UpdateAgentEvent(agent,status);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "RefGroup(int256)",
+  "AlreadyReward(uint256)",
+  "refLevel1Fee()",
+  "rewardGroup(address)",
+  "rewardAddr(address)",
+  "max()",
+  "Agents(address)",
+  "owner()",
+  "refLevel2Fee()",
+  "defAgent()",
+  "refGroupFee()",
+  "RefAddr(address)",
+  "start()",
+  "newOwner()",
+  "fee()",
+  "period()",
+  "min()"
+ ],
+ "n_functions": 24,
+ "seconds": 93.4,
+ "n_calls": 25
+}

@@ -1,0 +1,47 @@
+{
+ "id": "b04_contract_142",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract MessageStore {\n    address public owner;\n    string private _message;\n    uint256 public priceInWei;\n    uint256 public constant maxLength = 100;\n    event OwnershipTransferred(\n      address indexed previousOwner,\n      address indexed newOwner\n    );\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "message()",
+   "sigs": [
+    "message()"
+   ],
+   "ok": true,
+   "solidity": "function message()\n  external\n  view\n  returns (string)\n{\n  return _message;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n  require(newOwner != address(0));\n  emit OwnershipTransferred(owner, newOwner);\n  owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "withdraw(address,uint256)",
+   "sigs": [
+    "withdraw(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(address payable recipient, uint256 amount) external onlyOwner {\n  require(address(this).balance >= amount);\n\n  require(recipient != address(0));\n\n  recipient.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "set(string)",
+   "sigs": [
+    "set(string)"
+   ],
+   "ok": true,
+   "solidity": "function set(string message) payable public {\n  require(msg.value >= priceInWei);\n  require(bytes(message).length <= maxLength);\n\n  priceInWei *= 2;\n  emit MessageStored(msg.sender, priceInWei, message);\n  setMessage(message);\n}\n\nfunction setMessage(string message) private {\n  assembly {\n    let len := mload(add(message, 32))\n    let ptr := add(message, 32)\n\n    if gt(len, sload(maxLength.slot)) {\n      sstore(maxLength.slot, len)\n    }\n\n    let dest := sload(_message.slot)\n\n    if lt(dest, len) {\n\n      dest := add(dest, 1)\n      sstore(_message.slot, dest)\n\n      loop:\n      if lt(ptr, add(message, add(32, mul(len, 2)))) {\n        sstore(dest, mload(ptr))\n        ptr := add(ptr, 32)\n        dest := add(dest, 1)\n        jump(loop)\n      }\n    } else {\n\n      let src := add(message, 32)\n      let end := add(src, mul(len, 2))\n\n      loop:\n      if lt(src, end) {\n        sstore(mload(src), mload(add(src, 32)))\n        src := add(src, 64)\n        jump(loop)\n      }\n    }\n  }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "maxLength()",
+  "fallback()",
+  "priceInWei()",
+  "owner()"
+ ],
+ "n_functions": 4,
+ "seconds": 23.1,
+ "n_calls": 5
+}

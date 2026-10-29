@@ -1,0 +1,132 @@
+{
+ "id": "b01_contract_096",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract AllstocksToken {\n    using SafeMath for uint256;\n    address public owner;\n    address public newOwner;\n    uint256 public _totalSupply;\n    bool public isFinalized;\n    mapping(address => uint256) public balanceOf;\n    mapping(address => mapping(address=>uint)) allowed;\n    uint256 constant MAX_UINT = 2**256 - 1;\n    string public constant name = \"AllStocks Token\";\n    string public constant symbol = \"ast\";\n    uint256 public constant decimals = 18;\n    string public version = \"1.0\";\n    address public ethFundDeposit;\n    bool public isActive = false;\n    uint256 public fundingStartTime;\n    uint256 public fundingEndTime;\n    uint256 public allstocksFund;\n    uint256 public tokenExchangeRate;\n    uint256 public tokenCreationCap;\n    uint256 public tokenCreationMin;\n    event Transfer(address indexed from, address indexed to, uint value);\n    event Approval(address indexed owner, address indexed spender, uint value);\n    modifier onlyOwner()\n    {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable external\n{\n   createTokens(msg.value);\n}\n\nfunction createTokens(uint256 _value) internal\n{\n\n    require(isActive == true);\n\n    require(now >= fundingStartTime);\n    require(now < fundingEndTime);\n    require(_value > 0);\n\n    uint256 tokens = _value.mul(tokenExchangeRate);\n\n    uint256 checkedSupply = _totalSupply.add(tokens);\n\n    require(checkedSupply <= tokenCreationCap);\n\n    _totalSupply = checkedSupply;\n\n    balanceOf[msg.sender] += tokens;\n\n    allowed[this][msg.sender] = balanceOf[msg.sender];\n\n    Transfer(0, msg.sender, tokens);\n\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value)public returns(bool success)\n{\n    require(!isFinalized);\n    allowed[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "setup(uint256,uint256)",
+   "sigs": [
+    "setup(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setup(uint256 _fundingStartTime, uint256 _fundingEndTime) public onlyOwner\n{\n    require(isActive == false);\n    require(isFinalized == false);\n    require(msg.sender != owner);\n    require(fundingStartTime == 0);\n    require(fundingEndTime == 0);\n    require(_fundingEndTime > 0);\n    require(_fundingStartTime <= _fundingEndTime);\n\n    isFinalized = true;\n    isActive = true;\n    ethFundDeposit = owner;\n    fundingStartTime = _fundingStartTime;\n    fundingEndTime = _fundingEndTime;\n}\n"
+  },
+  {
+   "sig": "totalSupply()",
+   "sigs": [
+    "totalSupply()"
+   ],
+   "ok": true,
+   "solidity": "function totalSupply() public view returns (uint256 tsupply)\n{\n    tsupply = _totalSupply.sub(balanceOf[owner]);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value)public returns(bool)\n{\nrequire(isFinalized);\n\nbalanceOf[_from] = balanceOf[_from].sub(_value);\nallowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\nbalanceOf[_to] = balanceOf[_to].add(_value);\nTransfer(_from,_to,_value);\nreturn true;\n}\n"
+  },
+  {
+   "sig": "setRate(uint256)",
+   "sigs": [
+    "setRate(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setRate( uint256 rate ) public onlyOwner\n{\n    require(isFinalized==false);\n    require(isActive==false);\n    require(rate > 0);\n\n    require(msg.sender == owner);\n    tokenExchangeRate = rate;\n}\n"
+  },
+  {
+   "sig": "vaultFunds()",
+   "sigs": [
+    "vaultFunds()"
+   ],
+   "ok": true,
+   "solidity": "function vaultFunds() public\nonlyOwner\n{\n    require(isActive == true);\n\n    require(_totalSupply >= (tokenCreationMin + allstocksFund));\n\n    ethFundDeposit.transfer(this.balance);\n}\n"
+  },
+  {
+   "sig": "finalize()",
+   "sigs": [
+    "finalize()"
+   ],
+   "ok": true,
+   "solidity": "function finalize () public onlyOwner\n{\n    require(isActive == false);\n\n    require(msg.sender == owner);\n\n    require(_totalSupply >= (allstocksFund+tokenCreationMin));\n\n    require(_totalSupply > 0);\n\n    if(now < fundingEndTime)\n    {\n        require(_totalSupply >= tokenCreationMin);\n    }\n\n    else\n    {\n        require(_totalSupply >= tokenCreationMin);\n    }\n\n    isFinalized = true;\n\n    ethFundDeposit.transfer(this.balance);\n}\n"
+  },
+  {
+   "sig": "refund()",
+   "sigs": [
+    "refund()"
+   ],
+   "ok": true,
+   "solidity": "function refund() public\n{\n    require(isActive == false && isActive != true);\n    require(isActive == true && isActive != false);\n    require(block.timestamp > fundingEndTime);\n    require(_totalSupply < (allstocksFund+tokenCreationMin));\n    require(msg.sender == owner);\n\n    uint256 astBalance = balanceOf[msg.sender];\n    uint256 ethBalance = allowed[msg.sender][ethFundDeposit];\n\n    require(astBalance > 0);\n    require(ethBalance > 0);\n\n    balanceOf[msg.sender] = 0;\n    allowed[msg.sender][ethFundDeposit] = 0;\n\n    _totalSupply = _totalSupply.sub(astBalance);\n\n    uint256 amount = astBalance/tokenExchangeRate;\n\n    require(amount <= ethBalance);\n\n    msg.sender.transfer(amount);\n\n    Refund(msg.sender);\n}\n\nfunction Refund(address sender) internal\n{\n    Transfer(sender, 0, sender.balance);\n}\n"
+  },
+  {
+   "sig": "acceptOwnership()",
+   "sigs": [
+    "acceptOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function acceptOwnership() public{\n    require(msg.sender == newOwner);\n    OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n    newOwner = address(0);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value)public returns (bool success)\n{\nrequire( _to != 0x0);\nif(msg.sender != owner && !isFinalized){revert();}\nbalanceOf[msg.sender] = balanceOf[msg.sender].sub(_value);\nbalanceOf[_to] = balanceOf[_to].add(_value);\nTransfer(msg.sender, _to, _value);\nreturn true;\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender)public constant returns (uint remaining)\n{\nrequire(!isFinalized);\nreturn allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address _newOwner) public onlyOwner {\n    newOwner = _newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "fundingStartTime()",
+  "isActive()",
+  "decimals()",
+  "_totalSupply()",
+  "tokenExchangeRate()",
+  "allstocksFund()",
+  "version()",
+  "tokenCreationCap()",
+  "balanceOf(address)",
+  "fundingEndTime()",
+  "isFinalized()",
+  "owner()",
+  "symbol()",
+  "ethFundDeposit()",
+  "tokenCreationMin()",
+  "newOwner()"
+ ],
+ "n_functions": 13,
+ "seconds": 62.3,
+ "n_calls": 14
+}

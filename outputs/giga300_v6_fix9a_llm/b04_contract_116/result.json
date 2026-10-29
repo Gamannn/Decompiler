@@ -1,0 +1,162 @@
+{
+ "id": "b04_contract_116",
+ "skeleton": "pragma solidity ^0.5.10;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        if (a == 0) {\n            return 0;\n        }\n\n        uint256 c = a * b;\n        require(c / a == b);\n\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        require(b > 0);\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b <= a);\n        uint256 c = a - b;\n\n        return c;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        require(c >= a);\n\n        return c;\n    }\n\n    function mod(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b != 0);\n        return a % b;\n    }\n}\n\ncontract ERC20 is IERC20 {\n    using SafeMath for uint256;\n\n    mapping (address => uint256) private _balances;\n\n    mapping (address => mapping (address => uint256)) private _allowed;\n\n    uint256 private _totalSupply;\n\n    function totalSupply() public view returns (uint256) {\n        return _totalSupply;\n    }\n\n    function balanceOf(address owner) public view returns (uint256) {\n        return _balances[owner];\n    }\n\n    function allowance(address owner, address spender) public view returns (uint256) {\n        return _allowed[owner][spender];\n    }\n\n    function transfer(address to, uint256 value) public returns (bool) {\n        _transfer(msg.sender, to, value);\n        return true;\n    }\n\n    function approve(address spender, uint256 value) public returns (bool) {\n        require(spender != address(0));\n\n        _allowed[msg.sender][spender] = value;\n        emit Approval(msg.sender, spender, value);\n        return true;\n    }\n\n    function transferFrom(address from, address to, uint256 value) public returns (bool) {\n        _allowance[from][msg.sender] = _allowed[from][msg.sender].sub(value);\n        _transfer(from, to, value);\n        emit Approval(from, msg.sender, _allowed[from][msg.sender]);\n        return true;\n    }\n\n    function increaseAllowance(address spender, uint256 addedValue) public returns (bool) {\n        require(spender != address(0));\n\n        _allowed[msg.sender][spender] = _allowed[msg.sender][spender].add(addedValue);\n        emit Approval(msg.sender, spender, _allowed[msg.sender][spender]);\n        return true;\n    }\n\n    function decreaseAllowance(address spender, uint256 subtractedValue) public returns (bool) {\n        require(spender != address(0));\n\n        _allowed[msg.sender][spender] = _allowed[msg.sender][spender].sub(subtractedValue);\n        emit Approval(msg.sender, spender, _allowed[msg.sender][spender]);\n        return true;\n    }\n\n    function _transfer(address from, address to, uint256 value) internal {\n        require(to != address(0));\n\n        _balances[from] = _balances[from].sub(value);\n        _balances[to] = _balances[to].add(value);\n        emit Transfer(from, to, value);\n    }\n\n    function _mint(address account, uint256 value) internal {\n        require(account != address(0));\n\n        _totalSupply = _totalSupply.add(value);\n        _balances[account] = _balances[account].add(value);\n        emit Transfer(address(0), account, value);\n    }\n\n    function _burn(address account, uint256 value) internal {\n        require(account != address(0));\n\n        _totalSupply = _totalSupply.sub(value);\n        _balances[account] = _balances[account].sub(value);\n        emit Transfer(account, address(0), value);\n    }\n\n    function _approve(address owner, address spender, uint256 value) internal {\n        require(spender != address(0));\n        require(owner != address(0));\n\n        _allowed[owner][spender] = value;\n        emit Approval(owner, spender, value);\n    }\n\n    function _burnFrom(address account, uint256 value) internal {\n        _allowance[account][msg.sender] = _allowed[account][msg.sender].sub(\n            value);\n        _burn(account, value);\n    }\n}\n\ninterface IERC20 {\n\n    function totalSupply() external view returns (uint256);\n\n    function balanceOf(address account) external view returns (uint256);\n\n    function transfer(address recipient, uint256 amount) external returns (bool);\n\n    function allowance(address owner, address spender) external view returns (uint256);\n\n    function approve(address spender, uint256 amount) external returns (bool);\n\n    function transferFrom(address sender, address recipient, uint256 amount) external returns (bool);\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract FloatTokenController {\n    using SafeMath for uint256;\n    address payable private _ensRegistry;\n    address private _controllerNode;\n    uint256 private _controllerNodeFee;\n    address private _tknContractAddress;\n    address private _cryptoFloat;\n    address private _tokenHolder;\n    address private _licenceDAO;\n    bool public tknContractAddressLocked = false;\n    bool public floatLocked = false;\n    bool public holderLocked = false;\n    bool public licenceDAOLocked = false;\n    uint256 public licenceAmountScaled = 0;\n    uint256 constant public MIN_AMOUNT_SCALE = 1;\n    uint256 constant public MAX_AMOUNT_SCALE = 1000;\n    event Load(address indexed user, uint256 amount);\n    event Claim(address indexed user, uint256 amount);\n    event UpdateLicenceAmountScaled(uint256 newScale);\n    event LockLicenceDAO();\n    event UnlockLicenceDAO();\n    event LockFloat();\n    event UnlockFloat();\n    event LockHolder();\n    event UnlockHolder();\n    event LockTKNContractAddress();\n    event UpdateLicenceDAO(address newLicenceDAO);\n    event UpdateHolder(address newHolder);\n    event UpdateFloat(address newFloat);\n    event UpdateLicenceAmount(uint256 newAmount);\n    event UpdateTKNContractAddress(address newContractAddress);\n    modifier onlyEnsRegistry() {\n        require(msg.sender == _ensRegistry);\n        _;\n    }\n    modifier onlyControllerNode() {\n        require(msg.sender == _controllerNode);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "lockTKNContractAddress()",
+   "sigs": [
+    "lockTKNContractAddress()"
+   ],
+   "ok": true,
+   "solidity": "function lockTKNContractAddress() external onlyControllerNode {\n    tknContractAddressLocked = true;\n}\n"
+  },
+  {
+   "sig": "updateTKNContractAddress(address)",
+   "sigs": [
+    "updateTKNContractAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function updateTKNContractAddress(address newContractAddress) external onlyEnsRegistry {\n    require(!tknContractAddressLocked, \"TKN is locked\");\n    _tknContractAddress = newContractAddress;\n    emit UpdateTKNContractAddress(newContractAddress);\n}\n"
+  },
+  {
+   "sig": "load(address,uint256)",
+   "sigs": [
+    "load(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function load(address user, uint256 amount) external payable {\n    if (_tknContractAddress == user) {\n        _load(user, amount);\n    } else {\n        uint256 scaledAmount = amount.mul(MAX_AMOUNT_SCALE).div(licenceAmountScaled + MAX_AMOUNT_SCALE);\n        assert(scaledAmount <= amount);\n        uint256 remainder = amount - scaledAmount;\n        if (user != address(0)) {\n            _load(user, remainder);\n            _load(_tokenHolder, scaledAmount);\n        } else {\n            require(msg.value == amount);\n            _tokenHolder.transfer(remainder);\n            _cryptoFloat.transfer(scaledAmount);\n        }\n    }\n}\n\nfunction _load(address user, uint256 amount) internal {\n    ERC20(_tknContractAddress).transferFrom(user, address(this), amount);\n    emit Load(user, amount);\n}\n"
+  },
+  {
+   "sig": "licenceDAO()",
+   "sigs": [
+    "licenceDAO()"
+   ],
+   "ok": true,
+   "solidity": "function licenceDAO() public view returns (address) {\n    return _licenceDAO;\n}\n"
+  },
+  {
+   "sig": "tokenHolder()",
+   "sigs": [
+    "tokenHolder()"
+   ],
+   "ok": true,
+   "solidity": "function tokenHolder() public view returns (address) {\n    return _tokenHolder;\n}\n"
+  },
+  {
+   "sig": "updateHolder(address)",
+   "sigs": [
+    "updateHolder(address)"
+   ],
+   "ok": true,
+   "solidity": "function updateHolder(address newHolder) external onlyEnsRegistry {\n    require(!holderLocked, \"holder contract is locked\");\n    _tokenHolder = newHolder;\n    emit UpdateHolder(newHolder);\n}\n"
+  },
+  {
+   "sig": "lockLicenceDAO()",
+   "sigs": [
+    "lockLicenceDAO()"
+   ],
+   "ok": true,
+   "solidity": "function lockLicenceDAO() external onlyControllerNode {\n    licenceDAOLocked = true;\n}\n"
+  },
+  {
+   "sig": "updateLicenceAmount(uint256)",
+   "sigs": [
+    "updateLicenceAmount(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function updateLicenceAmount(uint256 newAmount) external {\n    require(msg.sender == _controllerNode, \"the sender isn't the DAO\");\n\n    require(MIN_AMOUNT_SCALE <= newAmount && newAmount <= MAX_AMOUNT_SCALE, \"licence amount out of range\");\n    licenceAmountScaled = newAmount;\n    emit UpdateLicenceAmount(newAmount);\n}\n"
+  },
+  {
+   "sig": "ensRegistry()",
+   "sigs": [
+    "ensRegistry()"
+   ],
+   "ok": true,
+   "solidity": "function ensRegistry() public view returns (address) {\n    return _controllerNode;\n}\n"
+  },
+  {
+   "sig": "claim(address,address,uint256)",
+   "sigs": [
+    "claim(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function claim(address user, address receiver, uint256 amount) external onlyControllerNode {\n    _send(receiver, amount);\n    emit Claim(user, receiver, amount);\n}\n\nfunction _send(address payable receiver, uint256 amount) internal {\n    if (receiver == address(0)) {\n        receiver.transfer(amount);\n    } else {\n        ERC20(_tknContractAddress).transfer(receiver, amount);\n    }\n}\n"
+  },
+  {
+   "sig": "tknContractAddress()",
+   "sigs": [
+    "tknContractAddress()"
+   ],
+   "ok": true,
+   "solidity": "function tknContractAddress() public view returns (address) {\n    return _tknContractAddress;\n}\n"
+  },
+  {
+   "sig": "cryptoFloat()",
+   "sigs": [
+    "cryptoFloat()"
+   ],
+   "ok": true,
+   "solidity": "function cryptoFloat() public view returns (address) {\n    return _cryptoFloat;\n}\n"
+  },
+  {
+   "sig": "lockFloat()",
+   "sigs": [
+    "lockFloat()"
+   ],
+   "ok": true,
+   "solidity": "function lockFloat() external onlyControllerNode {\n    floatLocked = true;\n}\n"
+  },
+  {
+   "sig": "updateFloat(address)",
+   "sigs": [
+    "updateFloat(address)"
+   ],
+   "ok": true,
+   "solidity": "function updateFloat(address newFloat) external onlyEnsRegistry {\n    require(!floatLocked, \"float is locked\");\n    _cryptoFloat = newFloat;\n    emit UpdateFloat(newFloat);\n}\n"
+  },
+  {
+   "sig": "lockHolder()",
+   "sigs": [
+    "lockHolder()"
+   ],
+   "ok": true,
+   "solidity": "function lockHolder() external onlyControllerNode {\n    holderLocked = true;\n}\n"
+  },
+  {
+   "sig": "controllerNode()",
+   "sigs": [
+    "controllerNode()"
+   ],
+   "ok": true,
+   "solidity": "function controllerNode() public view returns (address) {\n    return _controllerNode;\n}\n"
+  },
+  {
+   "sig": "updateLicenceDAO(address)",
+   "sigs": [
+    "updateLicenceDAO(address)"
+   ],
+   "ok": true,
+   "solidity": "function updateLicenceDAO(address newLicenceDAO) external onlyEnsRegistry {\n    require(!licenceDAOLocked, \"DAO is locked\");\n    _licenceDAO = newLicenceDAO;\n    emit UpdateLicenceDAO(newLicenceDAO);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {}\n"
+  }
+ ],
+ "getters_skipped": [
+  "MIN_AMOUNT_SCALE()",
+  "tknContractAddressLocked()",
+  "floatLocked()",
+  "licenceAmountScaled()",
+  "MAX_AMOUNT_SCALE()",
+  "licenceDAOLocked()",
+  "holderLocked()"
+ ],
+ "n_functions": 18,
+ "seconds": 128.9,
+ "n_calls": 19
+}

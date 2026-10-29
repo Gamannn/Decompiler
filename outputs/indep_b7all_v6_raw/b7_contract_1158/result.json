@@ -1,0 +1,152 @@
+{
+ "id": "b7_contract_1158",
+ "skeleton": "pragma solidity ^0.4.11;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal constant returns (uint256) {\n        uint256 c = a * b;\n        assert(a == 0 || c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal constant returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal constant returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal constant returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract UpgradeAgent {\n    uint256 public originalSupply;\n    bool public frozen = false;\n    function UpgradeAgent( uint256 _originalSupply ) {\n        originalSupply = _originalSupply;\n    }\n    function isUpgradeAgent() public constant returns (bool) {\n        return true;\n    }\n    function upgradeFrom(address _from, uint256 _value) public;\n    function freezeTransfer() public;\n    function unfreezeTransfer() public;\n}\n\ncontract UpgradeMaster {\n    address public upgradeAgent;\n    bool public frozen = false;\n    function UpgradeMaster(address _upgradeAgent) {\n        upgradeAgent = _upgradeAgent;\n    }\n    function isUpgradeMaster() public constant returns (bool) {\n        return true;\n    }\n    function setUpgradeAgent(address agent) public;\n    function freezeTransfer() public;\n    function unfreezeTransfer() public;\n}\n\ncontract Token {\n    using SafeMath for uint256;\n    address public owner;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    uint256 public totalSupply;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    UpgradeMaster public upgradeMaster;\n    UpgradeAgent public upgradeAgent;\n    bool public isUpgradable = true;\n    uint256 public totalUpgraded;\n    bool public isTradable = true;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event Upgrade(address indexed _from, address indexed _to, uint256 _value);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) returns (bool success) {\n    require(isTradable);\n\n    return super.approve(_spender, _value);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) returns (bool success) {\n    require(isTradable);\n    return super.transferFrom(_from, _to, _value);\n}\n"
+  },
+  {
+   "sig": "forceUpgrade(address[])",
+   "sigs": [
+    "forceUpgrade(address[])"
+   ],
+   "ok": true,
+   "solidity": "function forceUpgrade(address[] _upgraders) external onlyOwner {\n    if (!isUpgradable) throw;\n    for (uint i = 0; i < _upgraders.length; i++) {\n        address upgrader = _upgraders[i];\n        uint256 amount = balanceOf[upgrader];\n        if (amount > 0) {\n            balanceOf[upgrader] = balanceOf[upgrader].sub(amount);\n            totalSupply = totalSupply.sub(amount);\n            totalUpgraded = totalUpgraded.add(amount);\n            if(!upgradeAgent.upgradeFrom(upgrader, amount)){\n                Upgrade(upgrader, upgradeAgent, amount);\n            }\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "decreaseApproval(address,uint256)",
+   "sigs": [
+    "decreaseApproval(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function decreaseApproval (address _spender, uint _subtractedValue)\n    returns (bool success) {\n    if (!isTradable) throw;\n    uint oldValue = allowance[msg.sender][_spender];\n    if (_subtractedValue > oldValue) {\n        allowance[msg.sender][_spender] = 0;\n    } else {\n        allowance[msg.sender][_spender] = oldValue.sub(_subtractedValue);\n    }\n    Approval(msg.sender, _spender, allowance[msg.sender][_spender]);\n    return true;\n}\n"
+  },
+  {
+   "sig": "changeTokenInformation(string,string)",
+   "sigs": [
+    "changeTokenInformation(string,string)"
+   ],
+   "ok": true,
+   "solidity": "function changeTokenInformation(string _name, string _symbol) onlyOwner {\n    name = _name;\n    symbol = _symbol;\n    ChangeTokenInformation(name, symbol);\n}\n\nfunction ChangeTokenInformation(string _name, string _symbol) constant returns (string, string) {}\n"
+  },
+  {
+   "sig": "transferToContract(address,uint256)",
+   "sigs": [
+    "transferToContract(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferToContract(address _to, uint256 _value) returns (bool success) {\n    require(isTradable);\n    require(_value > 0);\n\n    balanceOf[msg.sender] = balanceOf[msg.sender].sub(_value);\n    balanceOf[_to] = balanceOf[_to].add(_value);\n    if(!upgradeAgent.upgradeFrom(msg.sender, _value)) throw;\n    Transfer(msg.sender, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "freezeTransfer()",
+   "sigs": [
+    "freezeTransfer()"
+   ],
+   "ok": true,
+   "solidity": "function freezeTransfer() onlyOwner {\n    isTradable = false;\n    FreezeTransfer();\n}\n\nevent FreezeTransfer();\n"
+  },
+  {
+   "sig": "changeUpgradeAgent(address)",
+   "sigs": [
+    "changeUpgradeAgent(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeUpgradeAgent(address agent) onlyOwner {\n    require(totalUpgraded == 0);\n    upgradeAgent = UpgradeAgent(agent);\n\n    if(!upgradeAgent.isUpgradeAgent()) throw;\n    Upgrade(upgradeAgent);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) returns (bool success) {\n    require(isTradable);\n    return super.transfer(_to, _value);\n}\n"
+  },
+  {
+   "sig": "freezeUpgrade()",
+   "sigs": [
+    "freezeUpgrade()"
+   ],
+   "ok": true,
+   "solidity": "function freezeUpgrade() onlyOwner {\n    upgradeMaster.freezeTransfer();\n    FrozenUpgrade();\n}\n\nevent FrozenUpgrade();\n"
+  },
+  {
+   "sig": "unfreezeTransfer()",
+   "sigs": [
+    "unfreezeTransfer()"
+   ],
+   "ok": true,
+   "solidity": "function unfreezeTransfer() onlyOwner {\n    isTradable = true;\n    UnfreezeTransfer();\n}\n\nfunction UnfreezeTransfer() internal {\n    Transfer(this, msg.sender, balanceOf[this]);\n}\n"
+  },
+  {
+   "sig": "upgrade()",
+   "sigs": [
+    "upgrade()"
+   ],
+   "ok": true,
+   "solidity": "function upgrade() external {\n    require(upgradeAgent != 0x0);\n    uint256 value = balanceOf[msg.sender];\n    require(value > 0);\n\n    doUpgrade(msg.sender, value);\n}\n\nfunction doUpgrade(address _from, uint256 _value) private {\n    balanceOf[_from] = balanceOf[_from].sub(_value);\n    totalSupply = totalSupply.sub(_value);\n    totalUpgraded = totalUpgraded.add(_value);\n    if (!upgradeAgent.upgradeFrom(_from, _value)) {\n        Upgrade(_from, upgradeAgent, _value);\n        throw;\n    }\n}\n"
+  },
+  {
+   "sig": "increaseApproval(address,uint256)",
+   "sigs": [
+    "increaseApproval(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function increaseApproval (address _spender, uint _addedValue)\n    returns (bool success) {\n    require(isTradable);\n\n    return super.increaseApproval(_spender, _addedValue);\n}\n"
+  },
+  {
+   "sig": "changeUpgradeMaster(address)",
+   "sigs": [
+    "changeUpgradeMaster(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeUpgradeMaster(address master) onlyOwner {\n    require(master != 0x0);\n    upgradeMaster = UpgradeMaster(master);\n    Upgrade(upgradeMaster);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) onlyOwner {\n    require(newOwner != address(0));\n    OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "unfreezeUpgrade()",
+   "sigs": [
+    "unfreezeUpgrade()"
+   ],
+   "ok": true,
+   "solidity": "function unfreezeUpgrade() onlyOwner {\n    upgradeMaster.unfreezeTransfer();\n    FrozenUpgraded(false);\n}\n\nfunction FrozenUpgraded(bool _frozen) internal returns (bool) {\n    frozen = _frozen;\n    return frozen;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "isTradable()",
+  "isUpgradable()",
+  "upgradeAgent()",
+  "upgradeMaster()",
+  "balanceOf(address)",
+  "owner()",
+  "symbol()",
+  "totalUpgraded()",
+  "allowance(address,address)"
+ ],
+ "n_functions": 16,
+ "seconds": 69.3,
+ "n_calls": 17
+}

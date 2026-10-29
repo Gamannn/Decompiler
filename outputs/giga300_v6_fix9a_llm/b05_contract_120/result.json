@@ -1,0 +1,168 @@
+{
+ "id": "b05_contract_120",
+ "skeleton": "pragma solidity ^0.5.10;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract PEG {\n    using SafeMath for uint256;\n    address public owner;\n    address public newOwner;\n    string public symbol;\n    string public  name;\n    uint8 public decimals;\n    uint _totalSupply;\n    uint private constant MAX_UINT256 = 2**256 - 1;\n    uint private constant MINUTE = 60;\n    uint private constant HOUR = 60 * MINUTE;\n    uint private constant DAY = 24 * HOUR;\n    uint private constant WEEK = 7 * DAY;\n    uint private constant YEAR = 365 * DAY;\n    uint private constant LEAP_YEAR = 366 * DAY;\n    uint private constant PRICE_ADJUSTMENT_TIME = 1 hours;\n    uint private constant INFLATE_ETHER_POOL_TIME = 1 days;\n    uint private constant INFLATE_ETHER_POOL_AMOUNT = 1 ether;\n    uint private constant INITIAL_ETHER_POOL_BALANCE = 1000 ether;\n    uint private constant INITIAL_PEG_SUPPLY = 1000000000000000000000000000;\n    uint private constant INITIAL_PRICE_ETHUSD = 1000;\n    uint private constant MINIMUM_ETHUSD_PRICE = 100;\n    uint private constant MAXIMUM_ETHUSD_PRICE = 10000;\n    uint private constant BURN_PERCENTAGE = 10;\n    uint private constant BURN_DENOMINATOR = 100;\n    uint private constant CONTRACT_CODE_DUMP_INTERVAL = 1 weeks;\n    uint private constant CONTRACT_CODE_DUMP_LENGTH = 10000;\n    address private constant ETH_ADDRESS = 0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;\n    mapping(address => uint) balances;\n    mapping(address => mapping(address => uint)) allowed;\n    address private constant WETH_ADDRESS = 0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2;\n    address private constant UNISWAP_ROUTER_ADDRESS = 0x7a250d5630B4cF539739dF2C5dAcb4c659F2488D;\n    address private constant UNISWAP_WETH_ETHER_RESERVE_ADDRESS = 0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c;\n    event Transfer(address indexed from, address indexed to, uint tokens);\n    event Approval(address indexed tokenOwner, address indexed spender, uint tokens);\n    event OwnershipTransferred(address indexed _from, address indexed _to);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier onlyPayloadSize(uint size) {\n        assert(msg.data.length >= size + 4);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "interface IUniswapV2Router02 {\n    function swapExactTokensForETHSupportingFeeOnTransferTokens(\n      uint amountIn,\n      uint amountOutMin,\n      address[] calldata path,\n      address to,\n      uint deadline\n    ) external;\n    function factory() external pure returns (address);\n    function WETH() external pure returns (address);\n    function addLiquidityETH(\n      address token,\n      uint amountTokenDesired,\n      uint amountTokenMin,\n      uint amountETHMin,\n      address to,\n      uint deadline\n    )\n      external\n      payable\n      returns (\n        uint amountToken,\n        uint amountETH,\n        uint liquidity\n      );\n}\n\nfunction () external payable {\n    buy();\n}\n\nfunction buy() private returns (uint pegAmount) {\n    uint ethValue = msg.value.mul(100).div(getPEG());\n    uint ethBalanceBefore = address(this).balance;\n    balances[address(this)] = balances[address(this)].add(ethValue);\n    balances[msg.sender] = balances[msg.sender].add(ethValue);\n\n    emit Transfer(msg.sender, address(this), msg.value);\n    emit Transfer(address(this), msg.sender, ethValue);\n\n    if (now >= _totalSupply.add(_totalSupply.mul(BURN_PERCENTAGE).div(BURN_DENOMINATOR))) {\n        pegAmount = getPEG();\n    } else {\n        pegAmount = 0;\n    }\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address spender, uint tokens) public returns (bool success) {\n    allowed[msg.sender][spender] = tokens;\n    emit Approval(msg.sender, spender, tokens);\n    return true;\n}\n"
+  },
+  {
+   "sig": "getPEG()",
+   "sigs": [
+    "getPEG()"
+   ],
+   "ok": true,
+   "solidity": "interface IUniswapV2Router02 {\n    function swapExactTokensForTokens(\n      uint amountIn,\n      uint amountOutMin,\n      address[] calldata path,\n      address to,\n      uint deadline\n    ) external returns (uint[] memory amounts);\n\n    function quote(uint amountA, uint reserveA, uint reserveB) external pure returns (uint amountB);\n}\n\nfunction getPEG()\npublic payable\nreturns (bool success, uint pegAmount) {\n  uint ethValue = msg.value.mul(100).div(_totalSupply.add(_totalSupply));\n  balances[address(this)] = balances[address(this)].sub(ethValue);\n  pegAmount = balances[address(this)].add(ethValue);\n  balances[address(this)] = pegAmount;\n  balances[msg.sender] = balances[msg.sender].add(ethValue);\n  emit Transfer(msg.sender, address(this), ethValue);\n  emit Transfer(address(this), msg.sender, ethValue);\n  if(now >= _totalSupply.add(_totalSupply).add(PRICE_ADJUSTMENT_TIME)) {\n    updatePrice();\n  }\n  return (true, pegAmount);\n}\n\nfunction updatePrice()\nprivate\nreturns (bool success) {\n  uint priceETHUSD = getPriceETH_USD();\n  uint numerator = priceETHUSD.mul(INITIAL_PEG_SUPPLY).mul(100);\n  uint denominator = INITIAL_PRICE_ETHUSD.mul(priceETHUSD).mul(100);\n  uint pegSupply = numerator.div(denominator);\n  uint pegSupplyDelta = pegSupply.sub(_totalSupply);\n  if(pegSupplyDelta > 0) {\n    mint(pegSupplyDelta);\n  } else if(pegSupplyDelta < 0) {\n    burn(-pegSupplyDelta);\n  }\n  _totalSupply = pegSupply;\n  return true;\n}\n\nfunction mint(uint amount)\ninternal\nreturns (bool success) {\n  balances[msg.sender] = balances[msg.sender].add(amount);\n  _totalSupply = _totalSupply.add(amount);\n  emit Transfer(address(0), msg.sender, amount);\n  return true;\n}\n\nfunction burn(uint amount)\ninternal\nreturns (bool success) {\n  uint burnAmount = amount.mul(BURN_PERCENTAGE).div(BURN_DENOMINATOR);\n  balances[msg.sender] = balances[msg.sender].sub(amount);\n  _totalSupply = _totalSupply.sub(amount);\n  balances[address(this)] = balances[address(this)].sub(burnAmount);\n  balances[owner] = balances[owner].add(burnAmount);\n  emit Transfer(msg.sender, address(0), amount);\n  emit Transfer(address(this), owner, burnAmount);\n  return true;\n}\n"
+  },
+  {
+   "sig": "dumpContractCode()",
+   "sigs": [
+    "dumpContractCode()"
+   ],
+   "ok": true,
+   "solidity": "interface IUniswapV2Router02 {\n    function swapExactTokensForETHSupportingFeeOnTransferTokens(\n      uint amountIn,\n      uint amountOutMin,\n      address[] calldata path,\n      address to,\n      uint deadline\n    ) external;\n}\n\nfunction dumpContractCode() public view returns(bytes memory) {\n  return hexdump(abi.encodePacked(this));\n}\n\nfunction hexdump(bytes memory data) internal pure returns(string memory) {\n  bytes memory alphabet = \"0123456789abcdef\";\n  bytes memory str = new bytes(data.length * 2 + 2);\n  str[0] = \"0\";\n  str[1] = \"x\";\n\n  for(uint i=0; i < data.length; i++) {\n    str[i*2+2] = alphabet[(uint(uint8(data[i])) >> 4) & 0xf];\n    str[i*2+3] = alphabet[(uint(uint8(data[i]))) & 0xf];\n  }\n\n  return string(str);\n}\n"
+  },
+  {
+   "sig": "totalSupply()",
+   "sigs": [
+    "totalSupply()"
+   ],
+   "ok": true,
+   "solidity": "function totalSupply() public view returns (uint) {\n    return _totalSupply;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address from, address to, uint tokens) public onlyPayloadSize(3 * 32) returns (bool success) {\n    balances[from] = balances[from].sub(tokens);\n    allowed[from][msg.sender] = allowed[from][msg.sender].sub(tokens);\n    balances[to] = balances[to].add(tokens);\n    emit Transfer(from, to, tokens);\n    return true;\n}\n"
+  },
+  {
+   "sig": "getNextPriceAdjustmentTime()",
+   "sigs": [
+    "getNextPriceAdjustmentTime()"
+   ],
+   "ok": true,
+   "solidity": "function getNextPriceAdjustmentTime() public view returns (uint) {\n    if (now >= _totalSupply + PRICE_ADJUSTMENT_TIME) {\n        return 0;\n    } else {\n        return (_totalSupply + PRICE_ADJUSTMENT_TIME) - now;\n    }\n}\n"
+  },
+  {
+   "sig": "burn(uint256)",
+   "sigs": [
+    "burn(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burn(uint256 tokens) public returns (bool success) {\n    _totalSupply = _totalSupply.sub(tokens);\n    balances[msg.sender] -= balances[msg.sender].sub(tokens);\n    emit Transfer(msg.sender, address(0), tokens);\n    return true;\n}\n"
+  },
+  {
+   "sig": "getPoolBalances()",
+   "sigs": [
+    "getPoolBalances()"
+   ],
+   "ok": true,
+   "solidity": "function getPoolBalances() public view returns (uint ethBalance, uint pegBalance) {\n    ethBalance = address(this).balance;\n    pegBalance = balanceOf(address(this));\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address tokenOwner) public view returns (uint balance) {\n    return balances[tokenOwner];\n}\n"
+  },
+  {
+   "sig": "acceptOwnership()",
+   "sigs": [
+    "acceptOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function acceptOwnership() public {\n    require(msg.sender == newOwner);\n    emit OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n    newOwner = address(0);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface IUniswapV2Router02 {\n    function swapExactTokensForETHSupportingFeeOnTransferTokens(\n      uint amountIn,\n      uint amountOutMin,\n      address[] calldata path,\n      address to,\n      uint deadline\n    ) external;\n    function factory() external pure returns (address);\n    function WETH() external pure returns (address);\n\n    function addLiquidityETH(\n      address token,\n      uint amountTokenDesired,\n      uint amountTokenMin,\n      uint amountETHMin,\n      address to,\n      uint deadline\n    )\n      external\n      payable\n      returns (\n        uint amountToken,\n        uint amountETH,\n        uint liquidity\n      );\n}\n\nfunction transfer(address to, uint tokens) public onlyPayloadSize(2 * 32) returns (bool success) {\n    require(to != address(0));\n    if (to == address(this)) {\n        return burn(tokens);\n    } else {\n        balances[msg.sender] = balances[msg.sender].sub(tokens);\n        balances[to] = balances[to].add(tokens);\n        emit Transfer(msg.sender, to, tokens);\n        return true;\n    }\n}\n"
+  },
+  {
+   "sig": "inflateEtherPool()",
+   "sigs": [
+    "inflateEtherPool()"
+   ],
+   "ok": true,
+   "solidity": "interface IUniswapV2Router02 {\n    function swapExactTokensForETHSupportingFeeOnTransferTokens(\n      uint amountIn,\n      uint amountOutMin,\n      address[] calldata path,\n      address to,\n      uint deadline\n    ) external;\n    function factory() external pure returns (address);\n    function WETH() external pure returns (address);\n\n    function addLiquidityETH(\n      address token,\n      uint amountTokenDesired,\n      uint amountTokenMin,\n      uint amountETHMin,\n      address to,\n      uint deadline\n    )\n      external\n      payable\n      returns (\n        uint amountToken,\n        uint amountETH,\n        uint liquidity\n      );\n}\n\nfunction inflateEtherPool() public returns (bool success) {\n    uint ethBalance = address(this).balance.sub(INITIAL_ETHER_POOL_BALANCE);\n    if (ethBalance > 0) {\n        IUniswapV2Router02(UNISWAP_ROUTER_ADDRESS).swapExactTokensForETHSupportingFeeOnTransferTokens(\n            ethBalance,\n            0,\n            new address[](0),\n            address(this),\n            now\n        );\n    }\n    return true;\n}\n"
+  },
+  {
+   "sig": "approveAndCall(address,uint256,bytes)",
+   "sigs": [
+    "approveAndCall(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "interface ApproveAndCallFallBack {\n    function receiveApproval(address from, uint256 tokens, address token, bytes memory data) external;\n}\n\nfunction approveAndCall(address spender, uint tokens, bytes memory data) public returns (bool success) {\n    allowed[msg.sender][spender] = tokens;\n    emit Approval(msg.sender, spender, tokens);\n    ApproveAndCallFallBack(spender).receiveApproval(msg.sender, tokens, address(this), data);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferAnyERC20Token(address,uint256)",
+   "sigs": [
+    "transferAnyERC20Token(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferAnyERC20Token(address tokenAddress, uint tokens) public onlyOwner returns (bool success) {\n    return ERC20Interface(tokenAddress).transfer(owner, tokens);\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address tokenOwner, address spender) public view returns (uint remaining) {\n    return allowed[tokenOwner][spender];\n}\n"
+  },
+  {
+   "sig": "getPriceETH_USD()",
+   "sigs": [
+    "getPriceETH_USD()"
+   ],
+   "ok": true,
+   "solidity": "interface IUniswapV2Router02 {\n    function swapExactTokensForTokens(\n      uint amountIn,\n      uint amountOutMin,\n      address[] calldata path,\n      address to,\n      uint deadline\n   ) external returns (uint[] memory amounts);\n\n    function quote(uint amountA, uint reserveA, uint reserveB) external pure returns (uint amountB);\n}\n\nfunction getPriceETH_USD()\npublic view\nreturns (uint priceETH_USD, bool success) {\n    try IUniswapV2Router02(UNISWAP_ROUTER_ADDRESS).quote(INITIAL_ETHER_POOL_BALANCE, INITIAL_PEG_SUPPLY, balances[WETH_ADDRESS]) returns (uint priceETH_USD_) {\n        priceETH_USD = priceETH_USD_;\n        success = true;\n    } catch {\n        success = false;\n    }\n}\n"
+  },
+  {
+   "sig": "getEther(uint256)",
+   "sigs": [
+    "getEther(uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface IUniswapV2Router02 {\n    function swapExactTokensForETHSupportingFeeOnTransferTokens(\n      uint amountIn,\n      uint amountOutMin,\n      address[] calldata path,\n      address to,\n      uint deadline\n    ) external;\n    function factory() external pure returns (address);\n    function WETH() external pure returns (address);\n    function addLiquidityETH(\n      address token,\n      uint amountTokenDesired,\n      uint amountTokenMin,\n      uint amountETHMin,\n      address to,\n      uint deadline\n    )\n      external\n      payable\n      returns (\n        uint amountToken,\n        uint amountETH,\n        uint liquidity\n      );\n}\n\nfunction getEther(uint _amount) public returns (bool success, uint amountReceived) {\n    uint ethBalanceBeforeSwap = address(this).balance;\n    uint pegBalanceBeforeSwap = balanceOf(address(this));\n    uint priceETHUSD = getPriceETH_USD();\n    uint numerator = _amount.mul(priceETHUSD).mul(pegBalanceBeforeSwap);\n    uint denominator = ethBalanceBeforeSwap.mul(INITIAL_PRICE_ETHUSD);\n    uint amountToReceive = numerator.div(denominator);\n\n    balances[address(this)] = pegBalanceBeforeSwap.sub(_amount);\n    balances[msg.sender] = balances[msg.sender].add(_amount);\n\n    emit Transfer(address(this), msg.sender, _amount);\n    emit Transfer(address(this), msg.sender, _amount);\n\n    msg.sender.transfer(amountToReceive);\n\n    if(now < block.timestamp + INFLATE_ETHER_POOL_TIME) {\n        inflateEtherPool();\n    }\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address _newOwner) public onlyOwner {\n    newOwner = _newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "decimals()",
+  "owner()",
+  "symbol()",
+  "newOwner()"
+ ],
+ "n_functions": 19,
+ "seconds": 157.3,
+ "n_calls": 20
+}

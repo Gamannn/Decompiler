@@ -1,0 +1,52 @@
+{
+ "id": "b05_contract_193",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Proxy is Owned {\n    using SafeMath for uint256;\n    mapping(bytes => uint) timestamps;\n    mapping(bytes => address) owners;\n    mapping(bytes => bool) disabled;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    modifier onlyProxyOwner(bytes _id) {\n        require(msg.sender == owners[_id]);\n        _;\n    }\n    modifier noReentrancy(bytes _id) {\n        require(timestamps[_id] != block.timestamp);\n        timestamps[_id] = block.timestamp;\n        _;\n        timestamps[_id] = 0;\n    }\n    modifier onlyPayloadSize(uint size) {\n        assert(msg.data.length >= size + 4);\n        _;\n    }\n}\n\ncontract KyberNetworkProxy is Proxy {\n    function getUserBalance(\n        address token,\n        address user\n    )\n        public\n        view\n        returns(uint)\n    ;\n\n    function trade(\n        address tokenBuy,\n        uint amountBuy,\n        address tokenSell,\n        address walletBuy,\n        uint amountSell,\n        uint expires,\n        uint nonce\n    )\n        public\n        payable\n        returns(bool)\n    ;\n}\n\ncontract UniswapExchange {\n    function buy(address _buyer, uint256 _eth_sold, uint256 _min_tokens_bought, uint256 _expires, uint256 _nonce) public payable returns (uint256);\n\n    function sell(address _seller, uint256 _tokens_sold, uint256 _min_eth_bought, uint256 _expires, uint256 _nonce) public returns (uint256);\n}\n\ncontract KyberEthArbitrage {\n    using SafeMath for uint256;\n    KyberNetworkProxy public proxy;\n    UniswapExchange uniswap;\n    address owner;\n    string arbitrageType;\n    address constant ETH_ADDRESS = 0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () public payable {}\n"
+  },
+  {
+   "sig": "getUniswapSellPrice()",
+   "sigs": [
+    "getUniswapSellPrice()"
+   ],
+   "ok": true,
+   "solidity": "function getUniswapSellPrice()\n    public\n    view\n    returns(uint)\n{\n    return uniswap.sell(ETH_ADDRESS, 1, 1, now, 0);\n}\n"
+  },
+  {
+   "sig": "getKyberBuyPrice()",
+   "sigs": [
+    "getKyberBuyPrice()"
+   ],
+   "ok": true,
+   "solidity": "function getKyberBuyPrice()\n    public\n    view\n    returns(uint)\n{\n    return proxy.getUserBalance(ETH_ADDRESS, this).div(1 ether);\n}\n"
+  },
+  {
+   "sig": "withdrawETHAndTokens()",
+   "sigs": [
+    "withdrawETHAndTokens()"
+   ],
+   "ok": true,
+   "solidity": "interface ERC20 {\n    function transfer(address to, uint256 value) external returns (bool);\n}\n\nfunction withdrawETHAndTokens() public {\n    require(msg.sender == owner);\n    msg.sender.transfer(address(this).balance);\n    ERC20(proxy).transfer(owner, proxy.balanceOf(address(this)));\n}\n"
+  },
+  {
+   "sig": "kyberToUniSwapArb(address,address,uint256)",
+   "sigs": [
+    "kyberToUniSwapArb(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function kyberToUniSwapArb(address _token, address _wallet, uint _amount) public payable returns(bool success) {\n    require(msg.sender == owner);\n    uint balanceBefore = proxy.getUserBalance(_token, this);\n    proxy.trade.value(0)(ETH_ADDRESS, 0, _token, _wallet, _amount, now+10 minutes, 0);\n    uint balanceAfter = proxy.getUserBalance(_token, this);\n    uint profit = balanceAfter.sub(balanceBefore);\n    if(profit > 0){\n        proxy.trade.value(profit)(ETH_ADDRESS, 0, _token, _wallet, profit, now+10 minutes, 0);\n        return true;\n    } else {\n        return false;\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "proxy()"
+ ],
+ "n_functions": 5,
+ "seconds": 46.4,
+ "n_calls": 6
+}

@@ -1,0 +1,90 @@
+{
+ "id": "b04_contract_184",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract Jackpot {\n    uint public house_edge;\n    uint public jackpot;\n    address public last_winner;\n    uint public last_win_wei;\n    uint public total_wins_wei;\n    uint public total_wins_count;\n    bool private game_on;\n    address owner;\n    uint public getTotalTickets;\n    event Win(address winner, uint amount);\n    modifier isOwner(){\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "getBalance()",
+   "sigs": [
+    "getBalance()"
+   ],
+   "ok": true,
+   "solidity": "function getBalance() constant external returns(uint){\n    return this.balance;\n}\n"
+  },
+  {
+   "sig": "getTotalWinsCount()",
+   "sigs": [
+    "getTotalWinsCount()"
+   ],
+   "ok": true,
+   "solidity": "function getTotalWinsCount() constant returns (uint){\n    return total_wins_count;\n}\n"
+  },
+  {
+   "sig": "getLastWin()",
+   "sigs": [
+    "getLastWin()"
+   ],
+   "ok": true,
+   "solidity": "function getLastWin() public view returns(uint){\n    return last_win_wei;\n}\n"
+  },
+  {
+   "sig": "stopGame()",
+   "sigs": [
+    "stopGame()"
+   ],
+   "ok": true,
+   "solidity": "function stopGame() public isOwner{\n    game_on = false;\n}\n"
+  },
+  {
+   "sig": "transferHouseEdge(uint256)",
+   "sigs": [
+    "transferHouseEdge(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferHouseEdge(uint amount) isOwner{\n    require(amount <= house_edge);\n    require((this.balance - amount) > 0);\n    owner.transfer(amount);\n    house_edge -= amount;\n}\n"
+  },
+  {
+   "sig": "getTotalWins()",
+   "sigs": [
+    "getTotalWins()"
+   ],
+   "ok": true,
+   "solidity": "function getTotalWins() constant returns (uint){\n    return total_wins_wei;\n}\n"
+  },
+  {
+   "sig": "startGame()",
+   "sigs": [
+    "startGame()"
+   ],
+   "ok": true,
+   "solidity": "function startGame() public isOwner{\n    game_on = true;\n}\n"
+  },
+  {
+   "sig": "getLastWinner()",
+   "sigs": [
+    "getLastWinner()"
+   ],
+   "ok": true,
+   "solidity": "function getLastWinner() public view returns(address){\n    return last_winner;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "contract Ticket {\n    address public owner;\n    uint public ticket_price;\n    uint public tickets_sold;\n    mapping (address => uint) public bought_tickets;\n    constructor () public payable{\n        owner = msg.sender;\n        ticket_price = 0.001 ether;\n    }\n    function buyTicket() external payable returns (uint){\n        require(msg.value == ticket_price);\n        bought_tickets[msg.sender] += 1;\n        tickets_sold += 1;\n        return bought_tickets[msg.sender];\n    }\n}\n\nfunction () external payable{\n    require(game_on == true);\n    Ticket t = Ticket(msg.sender);\n    require(t.address != address(0));\n    require(msg.value / 0.000000000000000001 ether == 9);\n\n    jackpot += (msg.value * 98) / 100;\n    house_edge += (msg.value * 2) / 100;\n\n    if(msg.sender == owner){\n        return;\n    }\n\n    getTotalTickets += 1;\n    if(getTotalTickets % 997 == 0){\n\n        uint win_amount = jackpot * 80 / 100;\n        jackpot -= win_amount;\n        last_winner = msg.sender;\n        last_win_wei = 0;\n        total_wins_count += 1;\n        total_wins_wei += win_amount;\n        msg.sender.transfer(win_amount);\n    }else{\n\n        uint block_number = block.number + getTotalTickets;\n        bytes32 block_hash = blockhash(block_number);\n        uint random_number = uint(keccak256(abi.encodePacked(block_number, block_hash))) % 3;\n        if(random_number != 0){\n            return;\n        }\n\n        uint win_amount = jackpot * 50 / 100;\n        if((jackpot - win_amount) < (address(this).balance - jackpot)){\n            win_amount = (address(this).balance - jackpot) * 50 / 100;\n        }\n        jackpot -= win_amount;\n        last_winner = msg.sender;\n        last_win_wei = win_amount;\n        total_wins_count += 1;\n        total_wins_wei += win_amount;\n        msg.sender.transfer(win_amount);\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "getTotalTickets()",
+  "house_edge()",
+  "total_wins_wei()",
+  "jackpot()",
+  "total_wins_count()",
+  "last_winner()",
+  "last_win_wei()"
+ ],
+ "n_functions": 9,
+ "seconds": 36.4,
+ "n_calls": 10
+}

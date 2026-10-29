@@ -1,0 +1,87 @@
+{
+ "id": "b04_contract_134",
+ "skeleton": "pragma solidity ^0.5.11;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        if (a == 0) {\n            return 0;\n        }\n\n        uint256 c = a * b;\n        require(c / a == b);\n\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        require(b > 0);\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b <= a);\n        uint256 c = a - b;\n\n        return c;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        require(c >= a);\n\n        return c;\n    }\n\n    function mod(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b != 0);\n        return a % b;\n    }\n}\n\ncontract ERC20Token {\n    using SafeMath for uint256;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    address public owner;\n    bool public paused = false;\n    uint256 public totalSupply;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    mapping (address => uint256) public freezeOf;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Burn(address indexed from, uint256 value);\n    event Pause();\n    event Unpause();\n    event Freeze(address indexed target, uint256 value);\n    event Unfreeze(address indexed target, uint256 value);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier whenNotPaused() {\n      require(!paused);\n      _;\n    }\n    modifier whenPaused() {\n      require(paused);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()+approve(address,uint256)",
+   "sigs": [
+    "fallback()",
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {}\n\nfunction approve(address _spender, uint256 _value) public whenNotPaused returns (bool success) {\n    require(_value > 0);\n    allowance[msg.sender][_spender] = _value;\n    emit Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address payable _to, uint256 _value) public whenNotPaused returns (bool success) {\n    require(_to != address(0), \"to address cannot be zero address\");\n    require(_from == msg.sender);\n    require(_value > 0);\n    require(balanceOf[_from] >= _value, \"balance not enough\");\n    require(balanceOf[_to] + _value >= balanceOf[_to], \"overflow\");\n    require(_value <= allowance[_from][msg.sender], \"from allowance not enough\");\n\n    balanceOf[_from] = balanceOf[_from].sub(_value);\n    balanceOf[_to] = balanceOf[_to].add(_value);\n    allowance[_from][msg.sender] = allowance[_from][msg.sender].sub(_value);\n    emit Transfer(_from, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "freeze(address,uint256)",
+   "sigs": [
+    "freeze(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function freeze(address target, uint256 value) public whenNotPaused returns (bool success) {\n    require(msg.sender == owner || msg.sender == owner, 'no permission');\n    require(balanceOf[target] >= value, \"address balance not enough\");\n    require(value > 0);\n    balanceOf[target] = balanceOf[target].sub(value);\n    freezeOf[target] = freezeOf[target].add(value);\n    emit Freeze(target, value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "withdrawEther(uint256)+unpause()",
+   "sigs": [
+    "withdrawEther(uint256)",
+    "unpause()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawEther(uint256 amount) external onlyOwner {\n    owner.transfer(amount);\n}\n\nfunction unpause() public onlyOwner {\n  paused = false;\n  emit Unpause();\n}\n"
+  },
+  {
+   "sig": "burn(uint256)+_freeze()",
+   "sigs": [
+    "burn(uint256)",
+    "_freeze()"
+   ],
+   "ok": true,
+   "solidity": "function burn(uint256 _value) public whenNotPaused returns (bool success) {\n    require(balanceOf[msg.sender] >= _value, \"balance not enough\");\n    require(_value > 0);\n    balanceOf[msg.sender] = balanceOf[msg.sender].sub(_value);\n    totalSupply = totalSupply.sub(_value);\n    emit Burn(msg.sender, _value);\n    return true;\n}\n\nfunction _freeze() public view returns (address) {\n    return owner;\n}\n"
+  },
+  {
+   "sig": "unfreeze(address,uint256)",
+   "sigs": [
+    "unfreeze(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function unfreeze(address _target, uint256 _value) public whenNotPaused returns (bool success) {\n    require((msg.sender == owner || msg.sender == owner), 'no permission');\n    require(freezeOf[_target] >= _value, \"freeze balance not enough\");\n    require(_value > 0);\n    freezeOf[_target] = freezeOf[_target].sub(_value);\n    balanceOf[_target] = balanceOf[_target].add(_value);\n    emit Unfreeze(_target, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "pause()",
+   "sigs": [
+    "pause()"
+   ],
+   "ok": true,
+   "solidity": "function pause() public onlyOwner {\n    paused = true;\n    emit Pause();\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public whenNotPaused returns (bool success) {\n    require(_to != address(0), \"to address cannot be zero\");\n    require(_value > 0);\n    require(balanceOf[msg.sender] > _value, \"balance not enough\");\n\n    require(balanceOf[_to] + _value > balanceOf[_to]);\n\n    balanceOf[msg.sender] = balanceOf[msg.sender].sub(_value);\n    balanceOf[_to] = balanceOf[_to].add(_value);\n    emit Transfer(msg.sender, _to, _value);\n    return true;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "paused()",
+  "balanceOf(address)",
+  "owner()",
+  "symbol()",
+  "freezeOf(address)",
+  "allowance(address,address)"
+ ],
+ "n_functions": 11,
+ "seconds": 61.4,
+ "n_calls": 9
+}

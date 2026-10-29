@@ -1,0 +1,538 @@
+{
+ "id": "b05_contract_174",
+ "skeleton": "```solidity\npragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC20Basic {\n    function totalSupply() public view returns (uint256);\n    function balanceOf(address who) public view returns (uint256);\n    function transfer(address to, uint256 value) public returns (bool);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract BaceToken is ERC20Basic {\n    using SafeMath for uint256;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    uint256 public totalSupply;\n    mapping(address => uint256) balances;\n    mapping(address => bool) frozenAccount;\n    event FrozenFunds(address target, bool frozen);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    modifier canTransfer(address _from, uint256 _value) {\n        require(!frozenAccount[_from]);\n        require(_value > 0);\n        require(balances[msg.sender] >= _value);\n        require(balances[_from].sub(_value) >= 0);\n        require(balances[_to].add(_value) >= 0);\n        _;\n    }\n    function transfer(address _to, uint256 _value) canTransfer(msg.sender, _value) public returns (bool) {\n        balances[msg.sender] = balances[msg.sender].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        emit Transfer(msg.sender, _to, _value);\n        return true;\n    }\n}\n\ncontract PreIco {\n    using SafeMath for uint256;\n    address public owner;\n    bool public paused = false;\n    ERC20Basic public token;\n    address public whitelist;\n    uint256 public maxInvestments = 1000 ether;\n    uint256 public minInvestments = 1 ether;\n    uint256 public preIcoStartTime;\n    uint256 public preIcoFinishTime;\n    bool public isPreIcoStage = false;\n    bool public isPreIcoFinish = false;\n    address public getBackendWallet;\n    address public getWithdrawalWallet;\n    uint256 public preIcoTotalCollected;\n    uint256 public preIcoSoldTokens;\n    uint256 public exchangeRatePreIco = 1000;\n    uint256 public tokensRemainingPreIco;\n    uint256 public hardCapPreIco = 100000000000000000000000000;\n    uint256 public reservedTokensAngle = 100000000000000000000000000;\n    uint256 public reservedTokensBaceTeam = 50000000000000000000000000;\n    uint256 public minCap = 100000000000000000000000000;\n    uint256 public icoStartTime;\n    uint256 public icoFinishTime;\n    uint256 public icoTotalCollected;\n    uint256 public icoSoldTokens;\n    uint256 public exchangeRateIco = 1000;\n    uint256 public tokensRemainingIco;\n    uint256 public hardCapIco = 100000000000000000000000000;\n    uint256 public icoGuardInterval = 1 days;\n    uint256 public guardInterval;\n    bool public guardIntervalFinished = false;\n    bool public isIcoStage = false;\n    bool public isIcoFinish = false;\n    bool public isIcoSuccess = false;\n    bool public isIcoFailed = false;\n    mapping(address => uint256) public preIcoInvestors;\n    address[] public preIcoInvestorsAddresses;\n    mapping(address => uint256) public icoTokenHolders;\n    address[] public icoTokenHoldersAddresses;\n    mapping(address => uint256) public icoInvestors;\n    address[] public icoInvestorsAddresses;\n    mapping(address => uint256) public preIcoTokenHolders;\n    address[] public preIcoTokenHoldersAddresses;\n    event Pause();\n    event Unpause();\n    event Refund(address indexed investor, uint256 weiAmount);\n    event SellTokens(address indexed investor, uint256 weiAmount, uint256 tokensAmount);\n    modifier whenNotPaused() {\n      require(!paused);\n      _;\n    }\n    modifier whenPaused() {\n      require(paused);\n      _;\n    }\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n    modifier onlyWhitelist() {\n      require(msg.sender == whitelist);\n      _;\n    }\n    modifier onlyIcoTokenHolder() {\n      require(icoTokenHolders[msg.sender] != 0);\n      _;\n    }\n    modifier onlyIcoInvestor() {\n      require(icoInvestors[msg.sender] != 0);\n      _;\n    }\n    modifier onlyPreIcoTokenHolder() {\n      require(preIcoTokenHolders[msg.sender] != 0);\n      _;\n    }\n    modifier onlyPreIcoInvestor() {\n      require(preIcoInvestors[msg.sender] != 0);\n      _;\n    }\n    modifier onlyBackendWallet() {\n      require(msg.sender == getBackendWallet);\n      _;\n    }\n    modifier onlyWithdrawalWallet() {\n      require(msg.sender == getWithdrawalWallet);\n      _;\n    }\n    modifier onlyIcoOrPreIco() {\n      require(isIcoStage || isPreIcoStage);\n      _;\n    }\n    modifier onlyIco() {\n      require(isIcoStage);\n      _;\n    }\n    modifier onlyPreIco\n",
+ "functions": [
+  {
+   "sig": "RESERVED_TOKENS_ANGLE()",
+   "sigs": [
+    "RESERVED_TOKENS_ANGLE()"
+   ],
+   "ok": true,
+   "solidity": "function RESERVED_TOKENS_ANGLE() public constant returns (uint256) {\n  return reservedTokensAngle;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    sellTokens();\n}\n"
+  },
+  {
+   "sig": "getBackendWallet()",
+   "sigs": [
+    "getBackendWallet()"
+   ],
+   "ok": true,
+   "solidity": "function getBackendWallet() public view returns (address) {\n  return getBackendWallet;\n}\n"
+  },
+  {
+   "sig": "HARDCAP_TOKENS_PRE_ICO()",
+   "sigs": [
+    "HARDCAP_TOKENS_PRE_ICO()"
+   ],
+   "ok": true,
+   "solidity": "function HARDCAP_TOKENS_PRE_ICO() public constant returns (uint256) {\n  return hardCapPreIco;\n}\n"
+  },
+  {
+   "sig": "icoInvestorsAddresses(uint256)",
+   "sigs": [
+    "icoInvestorsAddresses(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function icoInvestorsAddresses(uint256 index) external view returns (address) {\n  return icoInvestorsAddresses[index];\n}\n"
+  },
+  {
+   "sig": "exchangeRateIco()",
+   "sigs": [
+    "exchangeRateIco()"
+   ],
+   "ok": true,
+   "solidity": "function exchangeRateIco() public view returns (uint256) {\n  return exchangeRateIco;\n}\n"
+  },
+  {
+   "sig": "maxInvestments()",
+   "sigs": [
+    "maxInvestments()"
+   ],
+   "ok": true,
+   "solidity": "function maxInvestments() public view returns (uint256) {\n  return maxInvestments;\n}\n"
+  },
+  {
+   "sig": "setBackendWallet(address)",
+   "sigs": [
+    "setBackendWallet(address)"
+   ],
+   "ok": true,
+   "solidity": "function setBackendWallet(address _backendWallet) external onlyOwner {\n  require(_backendWallet != address(0));\n  getBackendWallet = _backendWallet;\n}\n"
+  },
+  {
+   "sig": "getIcoTokenHoldersAddressesCount()",
+   "sigs": [
+    "getIcoTokenHoldersAddressesCount()"
+   ],
+   "ok": true,
+   "solidity": "function getIcoTokenHoldersAddressesCount() external view returns (uint256) {\n  return icoTokenHoldersAddresses.length;\n}\n"
+  },
+  {
+   "sig": "isIcoStage()",
+   "sigs": [
+    "isIcoStage()"
+   ],
+   "ok": true,
+   "solidity": "function isIcoStage() public view returns(bool) {\n  return isIcoStage;\n}\n"
+  },
+  {
+   "sig": "thirdPartyInvestments(address,uint256)",
+   "sigs": [
+    "thirdPartyInvestments(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function thirdPartyInvestments(address _investor, uint256 _tokensAmount) external onlyBackendWallet {\n    require(_tokensAmount > 0);\n\n    require(!isPreIcoStage && !isIcoStage);\n\n    require(now > preIcoFinishTime && now < icoStartTime);\n\n    require(_tokensAmount.add(tokensRemainingPreIco) <= hardCapPreIco.sub(reservedTokensAngle));\n\n    require(_tokensAmount <= hardCapIco.sub(reservedTokensBaceTeam));\n\n    require(_tokensAmount >= tokensRemainingPreIco);\n\n    if (!isIcoFailed) {\n        if (preIcoTokenHolders[_investor] == 0) {\n            preIcoTokenHolders[_investor] = _tokensAmount;\n            preIcoTokenHoldersAddresses.push(_investor);\n        } else {\n            preIcoTokenHolders[_investor] = preIcoTokenHolders[_investor].add(_tokensAmount);\n        }\n\n        tokensRemainingPreIco = tokensRemainingPreIco.add(_tokensAmount);\n\n        token.transferFrom(getBackendWallet, _investor, _tokensAmount);\n    } else {\n        token.transferFrom(getBackendWallet, _investor, _tokensAmount);\n    }\n}\n"
+  },
+  {
+   "sig": "preIcoInvestorsAddresses(uint256)",
+   "sigs": [
+    "preIcoInvestorsAddresses(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function preIcoInvestorsAddresses(uint256 index) external view returns (address) {\n  return preIcoInvestorsAddresses[index];\n}\n"
+  },
+  {
+   "sig": "preIcoTokenHoldersAddresses(uint256)",
+   "sigs": [
+    "preIcoTokenHoldersAddresses(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function preIcoTokenHoldersAddresses(uint256 index) external view returns (address) {\n  return preIcoTokenHoldersAddresses[index];\n}\n"
+  },
+  {
+   "sig": "HARDCAP_TOKENS_ICO()",
+   "sigs": [
+    "HARDCAP_TOKENS_ICO()"
+   ],
+   "ok": true,
+   "solidity": "function HARDCAP_TOKENS_ICO() public pure returns (uint256) {\n  return 100000000000000000000000000;\n}\n"
+  },
+  {
+   "sig": "guardInterval()",
+   "sigs": [
+    "guardInterval()"
+   ],
+   "ok": true,
+   "solidity": "function guardInterval() public view returns (uint256) {\n  return guardInterval;\n}\n"
+  },
+  {
+   "sig": "preIcoFinishTime()",
+   "sigs": [
+    "preIcoFinishTime()"
+   ],
+   "ok": true,
+   "solidity": "function preIcoFinishTime() public view returns (uint256) {\n  return preIcoFinishTime;\n}\n"
+  },
+  {
+   "sig": "preIcoSoldTokens()",
+   "sigs": [
+    "preIcoSoldTokens()"
+   ],
+   "ok": true,
+   "solidity": "function preIcoSoldTokens() public view returns (uint256) {\n  return preIcoSoldTokens;\n}\n"
+  },
+  {
+   "sig": "preIcoTokenHolders(address)",
+   "sigs": [
+    "preIcoTokenHolders(address)"
+   ],
+   "ok": true,
+   "solidity": "function preIcoTokenHolders(address _investor) public view returns (uint256) {\n  return preIcoTokenHolders[_investor];\n}\n"
+  },
+  {
+   "sig": "exchangeRatePreIco()",
+   "sigs": [
+    "exchangeRatePreIco()"
+   ],
+   "ok": true,
+   "solidity": "function exchangeRatePreIco() public view returns (uint256) {\n  return exchangeRatePreIco;\n}\n"
+  },
+  {
+   "sig": "unpause()",
+   "sigs": [
+    "unpause()"
+   ],
+   "ok": true,
+   "solidity": "function unpause() external onlyOwner whenPaused {\n  paused = false;\n  emit Unpause();\n}\n"
+  },
+  {
+   "sig": "minCap()",
+   "sigs": [
+    "minCap()"
+   ],
+   "ok": true,
+   "solidity": "function minCap() public view returns (uint256) {\n  return minCap;\n}\n"
+  },
+  {
+   "sig": "RESERVED_TOKENS_BACE_TEAM()",
+   "sigs": [
+    "RESERVED_TOKENS_BACE_TEAM()"
+   ],
+   "ok": true,
+   "solidity": "function RESERVED_TOKENS_BACE_TEAM() public constant returns (uint256) {\n  return reservedTokensBaceTeam;\n}\n"
+  },
+  {
+   "sig": "icoSoldTokens()",
+   "sigs": [
+    "icoSoldTokens()"
+   ],
+   "ok": true,
+   "solidity": "function icoSoldTokens() public view returns (uint256) {\n  return icoSoldTokens;\n}\n"
+  },
+  {
+   "sig": "getPreIcoTokenHoldersAddressesCount()",
+   "sigs": [
+    "getPreIcoTokenHoldersAddressesCount()"
+   ],
+   "ok": true,
+   "solidity": "function getPreIcoTokenHoldersAddressesCount() external view returns (uint256) {\n  return preIcoTokenHoldersAddresses.length;\n}\n"
+  },
+  {
+   "sig": "setPreIcoHardCap(uint256)",
+   "sigs": [
+    "setPreIcoHardCap(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setPreIcoHardCap(uint256 _hardCapPreIco) external onlyOwner whenPreIcoNotStarted {\n    require(_hardCapPreIco <= hardCapPreIco);\n    hardCapPreIco = _hardCapPreIco;\n}\n\nfunction whenPreIcoNotStarted() public view returns(bool) {\n  return now < preIcoStartTime;\n}\n"
+  },
+  {
+   "sig": "refund()",
+   "sigs": [
+    "refund()"
+   ],
+   "ok": true,
+   "solidity": "function refund() external {\n    require(isPreIcoFinish && !isIcoStage);\n\n    uint256 tokensAmount = preIcoInvestors[msg.sender];\n    uint256 weiAmount = preIcoTokenHolders[msg.sender];\n\n    require(tokensAmount > 0 && weiAmount > 0);\n\n    preIcoInvestors[msg.sender] = 0;\n    preIcoTokenHolders[msg.sender] = 0;\n    icoTokenHolders[msg.sender] = 0;\n    icoInvestors[msg.sender] = 0;\n\n    msg.sender.transfer(tokensAmount);\n\n    token.burn(msg.sender, weiAmount);\n}\n"
+  },
+  {
+   "sig": "guardIntervalFinished()",
+   "sigs": [
+    "guardIntervalFinished()"
+   ],
+   "ok": true,
+   "solidity": "function guardIntervalFinished() public view returns(bool) {\n  return now > add(guardInterval, preIcoFinishTime);\n}\n"
+  },
+  {
+   "sig": "paused()",
+   "sigs": [
+    "paused()"
+   ],
+   "ok": true,
+   "solidity": "function paused() public view returns (bool) {\n  return paused;\n}\n"
+  },
+  {
+   "sig": "hardCapIco()",
+   "sigs": [
+    "hardCapIco()"
+   ],
+   "ok": true,
+   "solidity": "function hardCapIco() public view returns (uint256) {\n  return hardCapIco;\n}\n"
+  },
+  {
+   "sig": "hardCapPreIco()",
+   "sigs": [
+    "hardCapPreIco()"
+   ],
+   "ok": true,
+   "solidity": "function hardCapPreIco() public view returns (uint256) {\n  return hardCapPreIco;\n}\n"
+  },
+  {
+   "sig": "setWithdrawalWallet(address)",
+   "sigs": [
+    "setWithdrawalWallet(address)"
+   ],
+   "ok": true,
+   "solidity": "function setWithdrawalWallet(address _withdrawalWallet) external onlyOwner {\n  require(_withdrawalWallet != address(0));\n  getWithdrawalWallet = _withdrawalWallet;\n}\n"
+  },
+  {
+   "sig": "PREICO_BONUS()",
+   "sigs": [
+    "PREICO_BONUS()"
+   ],
+   "ok": true,
+   "solidity": "function PREICO_BONUS() public pure returns (uint256) {\n  return 100;\n}\n"
+  },
+  {
+   "sig": "tokensRemainingIco()",
+   "sigs": [
+    "tokensRemainingIco()"
+   ],
+   "ok": true,
+   "solidity": "function tokensRemainingIco() public view returns (uint256) {\n  if (!isIcoStage) {\n    return 0;\n  } else {\n    if (now > preIcoFinishTime) {\n      return hardCapIco.sub(icoSoldTokens).sub(reservedTokensAngle.add(reservedTokensBaceTeam));\n    } else {\n      return hardCapIco.sub(icoSoldTokens);\n    }\n  }\n}\n"
+  },
+  {
+   "sig": "icoTokenHoldersAddresses(uint256)",
+   "sigs": [
+    "icoTokenHoldersAddresses(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function icoTokenHoldersAddresses(uint256 index) external view returns (address) {\n  return icoTokenHoldersAddresses[index];\n}\n"
+  },
+  {
+   "sig": "pause()",
+   "sigs": [
+    "pause()"
+   ],
+   "ok": true,
+   "solidity": "function pause() external onlyOwner whenNotPaused {\n  paused = true;\n  emit Pause();\n}\n"
+  },
+  {
+   "sig": "owner()",
+   "sigs": [
+    "owner()"
+   ],
+   "ok": true,
+   "solidity": "function owner() public view returns (address) {\n  return owner;\n}\n"
+  },
+  {
+   "sig": "getPreIcoInvestorsAddressesCount()",
+   "sigs": [
+    "getPreIcoInvestorsAddressesCount()"
+   ],
+   "ok": true,
+   "solidity": "function getPreIcoInvestorsAddressesCount() external view returns (uint256) {\n  return preIcoInvestorsAddresses.length;\n}\n"
+  },
+  {
+   "sig": "preIcoStartTime()",
+   "sigs": [
+    "preIcoStartTime()"
+   ],
+   "ok": true,
+   "solidity": "function preIcoStartTime() public view returns (uint256) {\n  return preIcoStartTime;\n}\n"
+  },
+  {
+   "sig": "BACE_ETH()",
+   "sigs": [
+    "BACE_ETH()"
+   ],
+   "ok": true,
+   "solidity": "function BACE_ETH() public pure returns (string) {\n  return \"0.001\";\n}\n"
+  },
+  {
+   "sig": "getIcoInvestorsAddressesCount()",
+   "sigs": [
+    "getIcoInvestorsAddressesCount()"
+   ],
+   "ok": true,
+   "solidity": "function getIcoInvestorsAddressesCount() external view returns (uint256) {\n  return icoInvestorsAddresses.length;\n}\n"
+  },
+  {
+   "sig": "whitelist()",
+   "sigs": [
+    "whitelist()"
+   ],
+   "ok": true,
+   "solidity": "function whitelist() public view returns (address) {\n  return whitelist;\n}\n"
+  },
+  {
+   "sig": "burnUnsoldTokens()",
+   "sigs": [
+    "burnUnsoldTokens()"
+   ],
+   "ok": true,
+   "solidity": "function burnUnsoldTokens() external onlyOwner {\n  require(isPreIcoFinish());\n  token.transfer(getBackendWallet, token.balanceOf(this));\n  guardIntervalFinished = true;\n}\n"
+  },
+  {
+   "sig": "preIcoTotalCollected()",
+   "sigs": [
+    "preIcoTotalCollected()"
+   ],
+   "ok": true,
+   "solidity": "function preIcoTotalCollected() public view returns (uint256) {\n  return preIcoTotalCollected;\n}\n"
+  },
+  {
+   "sig": "sellTokens()",
+   "sigs": [
+    "sellTokens()"
+   ],
+   "ok": true,
+   "solidity": "function sellTokens() public payable {\n  buyTokens(msg.sender, msg.value);\n}\n\nfunction buyTokens(address beneficiary, uint256 weiAmount) internal {\n  require(beneficiary != address(0));\n  require(weiAmount >= minInvestments);\n\n  uint256 tokens = weiAmount.mul(exchangeRatePreIco);\n\n  require(tokens.add(preIcoSoldTokens) <= hardCapPreIco);\n\n  require(tokensRemainingPreIco >= tokens);\n\n  preIcoInvestors[beneficiary] = preIcoInvestors[beneficiary].add(tokens);\n  preIcoSoldTokens = preIcoSoldTokens.add(tokens);\n  preIcoTotalCollected = preIcoTotalCollected.add(weiAmount);\n  preIcoTokenHolders[beneficiary] = preIcoTokenHolders[beneficiary].add(tokens);\n  preIcoTokenHoldersAddresses.push(beneficiary);\n  emit SellTokens(beneficiary, weiAmount, tokens);\n}\n"
+  },
+  {
+   "sig": "icoInvestors(address)",
+   "sigs": [
+    "icoInvestors(address)"
+   ],
+   "ok": true,
+   "solidity": "function icoInvestors(address _investor) public constant returns (uint256) {\n  return icoInvestors[_investor];\n}\n"
+  },
+  {
+   "sig": "icoTotalCollected()",
+   "sigs": [
+    "icoTotalCollected()"
+   ],
+   "ok": true,
+   "solidity": "function icoTotalCollected() public view returns (uint256) {\n  return icoTotalCollected;\n}\n"
+  },
+  {
+   "sig": "icoStartTime()",
+   "sigs": [
+    "icoStartTime()"
+   ],
+   "ok": true,
+   "solidity": "function icoStartTime() public view returns (uint256) {\n  return icoStartTime;\n}\n"
+  },
+  {
+   "sig": "isPreIcoFinish()",
+   "sigs": [
+    "isPreIcoFinish()"
+   ],
+   "ok": true,
+   "solidity": "function isPreIcoFinish() public view returns(bool) {\n  return now > preIcoFinishTime;\n}\n"
+  },
+  {
+   "sig": "setIcoHardCap(uint256)",
+   "sigs": [
+    "setIcoHardCap(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setIcoHardCap(uint256 _hardCapIco) external onlyOwner whenPreIco {\n  require(_hardCapIco > hardCapIco);\n  hardCapIco = _hardCapIco;\n}\n"
+  },
+  {
+   "sig": "setMinCap(uint256)",
+   "sigs": [
+    "setMinCap(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setMinCap(uint256 _minCap) external onlyOwner whenPreIcoStage {\n  minCap = _minCap;\n}\n"
+  },
+  {
+   "sig": "getWithdrawalWallet()",
+   "sigs": [
+    "getWithdrawalWallet()"
+   ],
+   "ok": true,
+   "solidity": "function getWithdrawalWallet() public constant returns (address) {\n  return getWithdrawalWallet;\n}\n"
+  },
+  {
+   "sig": "icoInstalled()",
+   "sigs": [
+    "icoInstalled()"
+   ],
+   "ok": true,
+   "solidity": "function icoInstalled() public view returns(bool) {\n  return isIcoStage;\n}\n"
+  },
+  {
+   "sig": "tokensRemainingPreIco()",
+   "sigs": [
+    "tokensRemainingPreIco()"
+   ],
+   "ok": true,
+   "solidity": "function tokensRemainingPreIco() public view returns (uint256) {\n  if (!isPreIcoStage) {\n    return 0;\n  } else {\n    return hardCapPreIco.sub(preIcoSoldTokens);\n  }\n}\n"
+  },
+  {
+   "sig": "MINCAP_TOKENS()",
+   "sigs": [
+    "MINCAP_TOKENS()"
+   ],
+   "ok": true,
+   "solidity": "function MINCAP_TOKENS() public pure returns (uint256) {\n  return 100000000000000000000000000;\n}\n"
+  },
+  {
+   "sig": "setStartTimeIco(uint256,uint256)",
+   "sigs": [
+    "setStartTimeIco(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setStartTimeIco(uint256 _preIcoStartTime, uint256 _icoFinishTime) external onlyOwner {\n    require(_preIcoStartTime < now && _icoFinishTime > _preIcoStartTime && _preIcoStartTime < preIcoStartTime);\n    preIcoStartTime = _preIcoStartTime;\n    icoFinishTime = _icoFinishTime;\n    isPreIcoStage = true;\n}\n"
+  },
+  {
+   "sig": "forwardFunds(uint256)",
+   "sigs": [
+    "forwardFunds(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function forwardFunds(uint256 _amount) external onlyOwner {\n  require(isPreIcoFinish || isIcoFinish);\n\n  getBackendWallet.transfer(_amount);\n}\n"
+  },
+  {
+   "sig": "icoTokenHolders(address)",
+   "sigs": [
+    "icoTokenHolders(address)"
+   ],
+   "ok": true,
+   "solidity": "function icoTokenHolders(address _investor) public constant returns (uint256) {\n  return icoTokenHolders[_investor];\n}\n"
+  },
+  {
+   "sig": "isIcoFinish()",
+   "sigs": [
+    "isIcoFinish()"
+   ],
+   "ok": true,
+   "solidity": "function isIcoFinish() public view returns(bool) {\n  return isIcoFinish;\n}\n"
+  },
+  {
+   "sig": "minInvestments()",
+   "sigs": [
+    "minInvestments()"
+   ],
+   "ok": true,
+   "solidity": "function minInvestments() public view returns (uint256) {\n  return minInvestments;\n}\n"
+  },
+  {
+   "sig": "icoFinishTime()",
+   "sigs": [
+    "icoFinishTime()"
+   ],
+   "ok": true,
+   "solidity": "function icoFinishTime() public view returns (uint256) {\n  return icoFinishTime;\n}\n"
+  },
+  {
+   "sig": "isIcoSuccess()",
+   "sigs": [
+    "isIcoSuccess()"
+   ],
+   "ok": true,
+   "solidity": "function isIcoSuccess() public view returns(bool) {\n  return isIcoFinish && (hardCapIco.add(tokensRemainingIco) >= minCap);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n  require(newOwner != address(0));\n  emit OwnershipTransferred(owner, newOwner);\n  owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "isPreIcoStage()",
+   "sigs": [
+    "isPreIcoStage()"
+   ],
+   "ok": true,
+   "solidity": "function isPreIcoStage() public view returns(bool) {\n  return now > preIcoStartTime && now < preIcoFinishTime;\n}\n"
+  },
+  {
+   "sig": "token()",
+   "sigs": [
+    "token()"
+   ],
+   "ok": true,
+   "solidity": "function token() external view returns (ERC20Basic) {\n  return token;\n}\n"
+  },
+  {
+   "sig": "isIcoFailed()",
+   "sigs": [
+    "isIcoFailed()"
+   ],
+   "ok": true,
+   "solidity": "function isIcoFailed() public view returns(bool) {\n  return !isIcoSuccess && isIcoFinish;\n}\n"
+  },
+  {
+   "sig": "preIcoInvestors(address)",
+   "sigs": [
+    "preIcoInvestors(address)"
+   ],
+   "ok": true,
+   "solidity": "function preIcoInvestors(address _investor) public view returns (uint256) {\n  return preIcoInvestors[_investor];\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 66,
+ "seconds": 319.4,
+ "n_calls": 67
+}

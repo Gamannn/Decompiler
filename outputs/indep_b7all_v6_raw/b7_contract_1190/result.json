@@ -1,0 +1,109 @@
+{
+ "id": "b7_contract_1190",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC20 is ERC20Basic {\n  function allowance(address owner, address spender) public view returns (uint256);\n  function transferFrom(address from, address to, uint256 value) public returns (bool);\n  function approve(address spender, uint256 value) public returns (bool);\n  event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract ERC20Basic {\n  function totalSupply() public view returns (uint256);\n  function balanceOf(address who) public view returns (uint256);\n  function transfer(address to, uint256 value) public returns (bool);\n  event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract Crowdsale {\n    using SafeMath for uint256;\n    uint256 constant public DECIMALS = 1 ether;\n    uint256 constant public MAX_SALE_SUPPLY = 1000000000 * DECIMALS;\n    address public owner;\n    State public currentState = State.Presale;\n    ERC20 public token;\n    uint256 public totalSaleSupply;\n    uint256 public totalFunds;\n    uint256 public tokenPrice;\n    uint256 public bonus;\n    uint256 public currentPrice;\n    address public beneficiary;\n    mapping(address => uint256) balances;\n    address public foundersWallet;\n    uint256 public foundersAmount;\n    uint256 public maxPreICOSupply;\n    uint256 public maxICOFirstSupply;\n    uint256 public maxICOSecondSupply;\n    uint256 public maxICOThirdSupply;\n    uint256 public currentRoundSupply;\n    enum State { Presale, ICOFirstRound, ICOSecondRound, ICOThirdRound, Closed }\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    event TokenPurchase(address indexed purchaser, address indexed beneficiary, uint256 value, uint256 amount);\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    require((currentState == State.Presale || currentState == State.ICOFirstRound || currentState == State.ICOSecondRound || currentState == State.ICOThirdRound || currentState == State.Closed));\n    require(msg.value >= 0.1 ether);\n\n    buyTokens(msg.sender);\n}\n\nfunction buyTokens(address beneficiary) internal {\n    require(beneficiary != address(0));\n\n    uint256 weiAmount = msg.value;\n\n    uint256 tokens = getTokenAmount(weiAmount);\n\n    require(tokens > 0);\n\n    require(totalSaleSupply.add(tokens) <= MAX_SALE_SUPPLY);\n\n    processPurchase(beneficiary, tokens);\n\n    forwardFunds();\n\n    emit TokenPurchase(msg.sender, beneficiary, weiAmount, tokens);\n}\n\nfunction getTokenAmount(uint256 weiAmount) internal view returns(uint256) {\n    return weiAmount.mul(currentPrice).div(DECIMALS);\n}\n\nfunction processPurchase(address beneficiary, uint256 tokenAmount) internal {\n    require(tokenAmount > 0);\n\n    totalSaleSupply = totalSaleSupply.add(tokenAmount);\n\n    token.mint(beneficiary, tokenAmount);\n\n    updateState();\n}\n\nfunction forwardFunds() internal {\n    require(beneficiary.send(msg.value));\n}\n\nfunction updateState() internal {\n    uint256 remainingSupply = MAX_SALE_SUPPLY.sub(totalSaleSupply);\n\n    if (remainingSupply <= maxPreICOSupply && currentState == State.Presale) {\n        setState(State.ICOFirstRound);\n    } else if (remainingSupply <= maxICOFirstSupply && currentState == State.ICOFirstRound) {\n        setState(State.ICOSecondRound);\n    } else if (remainingSupply <= maxICOSecondSupply && currentState == State.ICOSecondRound) {\n        setState(State.ICOThirdRound);\n    } else if (remainingSupply <= maxICOThirdSupply && currentState == State.ICOThirdRound) {\n        setState(State.Closed);\n    }\n}\n"
+  },
+  {
+   "sig": "setBonus(uint256)",
+   "sigs": [
+    "setBonus(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setBonus(uint256 _bonus) public onlyOwner {\n    bonus = _bonus;\n}\n"
+  },
+  {
+   "sig": "setStateWithBonus(uint8,uint256)",
+   "sigs": [
+    "setStateWithBonus(uint8,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setStateWithBonus(State newState, uint256 newBonus) external onlyOwner {\n    require(newState != State.Closed);\n\n    if (newState == State.Presale) {\n        require(currentRoundSupply == 0);\n    } else if (newState == State.ICOFirstRound) {\n        require(currentRoundSupply == maxPreICOSupply);\n    } else if (newState == State.ICOSecondRound) {\n        require(currentRoundSupply == maxPreICOSupply + maxICOFirstSupply);\n    } else if (newState == State.ICOThirdRound) {\n        require(currentRoundSupply == maxPreICOSupply + maxICOFirstSupply + maxICOSecondSupply);\n    }\n\n    bonus = newBonus;\n    setState(newState);\n}\n"
+  },
+  {
+   "sig": "setState(uint8)",
+   "sigs": [
+    "setState(uint8)"
+   ],
+   "ok": true,
+   "solidity": "function setState(State newState) external onlyOwner {\n    if(newState == State.Closed){\n        require(totalSaleSupply == MAX_SALE_SUPPLY);\n    } else if(newState == State.Presale){\n        require(currentRoundSupply == 0);\n    } else if(newState == State.ICOFirstRound){\n        require(currentRoundSupply == maxPreICOSupply);\n    } else if(newState == State.ICOSecondRound){\n        require(currentRoundSupply == maxPreICOSupply + maxICOFirstSupply);\n    } else if(newState == State.ICOThirdRound){\n        require(currentRoundSupply == maxPreICOSupply + maxICOFirstSupply + maxICOSecondSupply);\n    }\n\n    currentState = newState;\n}\n"
+  },
+  {
+   "sig": "acceptOwnership()",
+   "sigs": [
+    "acceptOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function acceptOwnership() public {\n  require(msg.sender == owner);\n  OwnershipTransferred(owner, beneficiary);\n  owner = beneficiary;\n}\n"
+  },
+  {
+   "sig": "setPrice(uint256)",
+   "sigs": [
+    "setPrice(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setPrice(uint256 _currentPrice) external onlyOwner {\n    currentPrice = _currentPrice;\n}\n"
+  },
+  {
+   "sig": "initialize(address)",
+   "sigs": [
+    "initialize(address)"
+   ],
+   "ok": true,
+   "solidity": "function initialize(ERC20 _token) external onlyOwner {\n    require(currentState == State.Presale);\n\n    require(_token != address(0));\n    token = _token;\n\n    currentPrice = tokenPrice;\n\n    burn(foundersAmount, foundersWallet);\n}\n"
+  },
+  {
+   "sig": "mintPresale(address,uint256)",
+   "sigs": [
+    "mintPresale(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function mintPresale(address _beneficiary, uint256 _amount) external onlyOwner {\n    require(currentState == State.Presale);\n\n    require(totalSaleSupply.add(_amount) <= maxPreICOSupply);\n\n    totalSaleSupply = totalSaleSupply.add(_amount);\n    createTokens(_beneficiary, _amount);\n}\n\nfunction createTokens(address _to, uint256 _value) internal {\n    require(token != address(0));\n    State oldState = currentState;\n    currentState = State.Closed;\n    token.mint(_to, _value);\n    currentState = oldState;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n  require(newOwner != address(0));\n  OwnershipTransferred(owner, newOwner);\n  owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "burn(uint256,address)",
+   "sigs": [
+    "burn(uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function burn(uint256 _value, address _to) onlyOwner public {\n    require(token.burn(_value, _to));\n    totalSaleSupply = totalSaleSupply.sub(_value);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "currentState()",
+  "foundersWallet()",
+  "DECIMALS()",
+  "beneficiary()",
+  "MAX_SALE_SUPPLY()",
+  "bonus()",
+  "totalSaleSupply()",
+  "currentRoundSupply()",
+  "tokenPrice()",
+  "maxICOSecondSupply()",
+  "owner()",
+  "totalFunds()",
+  "currentPrice()",
+  "maxPreICOSupply()",
+  "maxICOFirstSupply()",
+  "maxICOThirdSupply()",
+  "foundersAmount()",
+  "token()"
+ ],
+ "n_functions": 10,
+ "seconds": 66.2,
+ "n_calls": 11
+}

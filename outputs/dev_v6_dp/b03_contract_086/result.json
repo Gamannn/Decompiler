@@ -1,0 +1,46 @@
+{
+ "id": "b03_contract_086",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Bitbox {\n    using SafeMath for uint256;\n    address public marketing_wallet;\n    uint256 public marketing_percent;\n    uint256 public max_contribution;\n    uint256 public max_percentage;\n    uint256 public hourly_percentage;\n    uint256 public payment_delay;\n    uint256 public referral_percent;\n    uint256 public count_investors;\n    mapping (address => uint256) public holding;\n    mapping (address => uint256) public percentage;\n    mapping (address => uint256) public time_stamp;\n    event Invest(address investor, uint256 amount);\n    event Withdraw(address investor, uint256 amount);\n    modifier isHuman() {\n        address _addr = msg.sender;\n        uint256 _codeLength;\n\n        assembly {_codeLength := extcodesize(_addr)}\n        require(_codeLength == 0, \"sorry humans only\");\n        require(tx.origin == msg.sender, \"no smart contracts allowed\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "getBonus(uint256)",
+   "sigs": [
+    "getBonus(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getBonus(uint256 value) public view returns (uint256){\n    if(value>=10000000000000000 && value<20000000000000000){\n        return value.mul(5).div(1000);\n    }else if(value>=20000000000000000 && value<30000000000000000){\n        return value.mul(75).div(10000);\n    }else if(value==30000000000000000){\n        return value.mul(1).div(100);\n    }\n}\n"
+  },
+  {
+   "sig": "elapsedTime()",
+   "sigs": [
+    "elapsedTime()"
+   ],
+   "ok": true,
+   "solidity": "function elapsedTime() view public returns(uint256){\n    return now.sub(time_stamp[msg.sender]).div(1 hours);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {\n    if(msg.value > 0){\n        if(msg.value == 1 ether){\n            invest(1 ether);\n        }else{\n            if(holding[msg.sender] > 0 && getBonus(msg.sender) > 0){\n                withdraw();\n            }\n        }\n    }else{\n\n        if(holding[msg.sender] > 0){\n\n            withdraw();\n\n        }\n    }\n}\n\nfunction invest(uint256 value) private isHuman{\n\n    uint256 bonus = getBonus(msg.sender);\n\n    require(value.add(holding[msg.sender]) <= max_contribution, \"Max Deposit 50 ether\");\n\n    if(holding[msg.sender] > 0){\n\n        withdraw();\n    }\n\n    if(msg.data.length == 20){\n        address referrer = address(bytes20(msg.data[20:40]));\n        if(referrer != msg.sender){\n\n            uint256 referral_bonus = value.mul(referral_percent).div(1000);\n            referrer.transfer(referral_bonus);\n        }\n    }\n\n    if(count_investors < 1000){\n        count_investors += 1;\n    }\n\n    marketing_wallet.transfer(value.mul(payment_delay).div(1000));\n\n    uint256 taxed_value = value.sub(value.mul(hourly_percentage).div(1000));\n    holding[msg.sender] += taxed_value;\n    time_stamp[msg.sender] = now;\n\n    emit Invest(msg.sender, value);\n}\n\nfunction withdraw() private {\n\n    uint256 bonus = getBonus(msg.sender);\n\n    require(bonus > 0, \"You can receive payment 1 time per hour\");\n\n    if(count_investors < 1000){\n        count_investors += 1;\n    }\n\n    marketing_wallet.transfer(bonus.mul(payment_delay).div(1000));\n\n    uint256 taxed_bonus = bonus.sub(bonus.mul(hourly_percentage).div(1000));\n    holding[msg.sender] = 0;\n    percentage[msg.sender] = 0;\n    time_stamp[msg.sender] = 0;\n\n    if(taxed_bonus > 0){\n        msg.sender.transfer(taxded_bonus);\n    }\n\n    emit Withdraw(msg.sender, bonus);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "max_contribution()",
+  "holding(address)",
+  "marketing_wallet()",
+  "time_stamp(address)",
+  "count_investors()",
+  "max_percentage()",
+  "percentage(address)",
+  "hourly_percentage()",
+  "marketing_percent()",
+  "referral_percent()",
+  "payment_delay()"
+ ],
+ "n_functions": 3,
+ "seconds": 49.2,
+ "n_calls": 4
+}

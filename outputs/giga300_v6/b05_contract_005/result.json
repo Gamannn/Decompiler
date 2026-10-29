@@ -1,0 +1,55 @@
+{
+ "id": "b05_contract_005",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract EtherJackPot {\n    address developer;\n    mapping (address => uint) public earnings;\n    mapping (address => uint) public dividendShares;\n    uint public totalDividendShares;\n    uint public constant DEVELOPER_FEE_FRAC_TOP = 5;\n    uint public constant DEVELOPER_FEE_FRAC_BOT = 100;\n    uint public constant DIVIDEND_FUND_FRAC_TOP = 20;\n    uint public constant DIVIDEND_FUND_FRAC_BOT = 100;\n    uint public constant NEXT_POT_FRAC_TOP = 1;\n    uint public constant NEXT_POT_FRAC_BOT = 2;\n    uint public constant BASE_DURATION = 57600;\n    uint public constant MINIMUM_DURATION = 18000;\n    uint public constant DURATION_DECREASE_PER_ETHER = 180;\n    uint public constant MIN_LEADER_FRAC_TOP = 5;\n    uint public constant MIN_LEADER_FRAC_BOT = 1000;\n    uint public dividendFund;\n    uint public round;\n    uint public pot;\n    address public leader;\n    uint public deadline;\n    event Bid(address indexed sender, uint amount);\n    event Withdrawal(address indexed recipient, uint amount);\n    modifier onlyDeveloper() {\n        if (msg.sender != developer) throw;\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "bid()",
+   "sigs": [
+    "bid()"
+   ],
+   "ok": true,
+   "solidity": "function bid() payable {\n\n    uint fee = msg.value * DEVELOPER_FEE_FRAC_TOP / DEVELOPER_FEE_FRAC_BOT;\n    uint dividendShare = msg.value * DIVIDEND_FUND_FRAC_TOP / DIVIDEND_FUND_FRAC_BOT;\n    uint nextPot = msg.value * NEXT_POT_FRAC_TOP / NEXT_POT_FRAC_BOT;\n    uint payout = msg.value - fee - dividendShare - nextPot;\n\n    if (round == 0 || now >= deadline) {\n        round += 1;\n        pot = nextPot;\n        leader = msg.sender;\n        deadline = now + BASE_DURATION - DURATION_DECREASE_PER_ETHER * msg.value / 1 ether;\n    } else {\n        if (msg.sender == leader && msg.value > pot * MIN_LEADER_FRAC_TOP / MIN_LEADER_FRAC_BOT) {\n            deadline = now + BASE_DURATION - DURATION_DECREASE_PER_ETHER * msg.value / 1 ether;\n        }\n\n        pot += nextPot;\n    }\n\n    dividendFund += dividendShare;\n\n    earnings[msg.sender] += payout + fee;\n\n    Bid(msg.sender, msg.value);\n}\n"
+  },
+  {
+   "sig": "withdrawDividends()",
+   "sigs": [
+    "withdrawDividends()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawDividends() {\n\n    if (dividendShares[msg.sender] <= 0) throw;\n\n    var share = dividendShares[msg.sender];\n    assert(share <= totalDividendShares);\n\n    var payout = safeDiv(safeMul(share, dividendFund), totalDividendShares);\n    assert(payout <= this.balance);\n\n    dividendShares[msg.sender] = 0;\n    totalDividendShares = safeSub(totalDividendShares, share);\n    dividendFund = safeSub(dividendFund, payout);\n\n    msg.sender.transfer(payout);\n    Withdrawal(msg.sender, block.timestamp, share, payout, totalDividendShares, dividendFund);\n}\n\nfunction safeDiv(uint x, uint y) internal returns (uint z) {\n    if (y == 0) return 0;\n    z = x / y;\n    assert(x == y * z + x % y);\n}\n\nfunction safeMul(uint x, uint y) internal returns (uint z) {\n    if (x == 0) return 0;\n    z = x * y;\n    assert(z / x == y);\n}\n\nfunction safeSub(uint x, uint y) internal returns (uint z) {\n    if (x <= y) throw;\n    return x - y;\n}\n"
+  },
+  {
+   "sig": "withdrawEarnings()",
+   "sigs": [
+    "withdrawEarnings()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawEarnings() {\n\n    if (now > deadline) {\n        uint newDeadline = safeSub(now, safeDiv(pot, NEXT_POT_FRAC_TOP * NEXT_POT_FRAC_BOT));\n\n        Bid(leader, pot);\n\n        earnings[leader] += safeAdd(earnings[leader], safeMul(newDeadline - deadline, pot / NEXT_POT_FRAC_TOP));\n        round++;\n        pot = safeDiv(pot, NEXT_POT_FRAC_TOP);\n        leader = developer;\n        deadline = now + safeDiv(safeSub(deadline, now), 2);\n        Bid(leader, pot);\n    }\n\n    if (earnings[msg.sender] <= 0) throw;\n\n    if (earnings[msg.sender] > this.balance) throw;\n\n    var amount = earnings[msg.sender];\n    earnings[msg.sender] = 0;\n    msg.sender.transfer(amount);\n\n    Withdrawal(msg.sender, amount);\n}\n\nfunction safeSub(uint x, uint y) internal returns (uint z) {\n    assert((z = x - y) <= x);\n}\n\nfunction safeDiv(uint x, uint y) internal returns (uint z) {\n    assert(y > 0);\n    return x / y;\n}\n\nfunction safeMul(uint x, uint y) internal returns (uint z) {\n    if (y == 0) return 0;\n    assert(x <= safeDiv(MAX_UINT, y));\n    return x * y;\n}\n\nfunction safeAdd(uint x, uint y) internal returns (uint z) {\n    assert((z = x + y) >= x);\n}\n\nfunction assert(bool assertion) internal {\n    if (!assertion) throw;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "NEXT_POT_FRAC_BOT()",
+  "BASE_DURATION()",
+  "round()",
+  "dividendFund()",
+  "deadline()",
+  "MINIMUM_DURATION()",
+  "MIN_LEADER_FRAC_TOP()",
+  "leader()",
+  "pot()",
+  "earnings(address)",
+  "DEVELOPER_FEE_FRAC_TOP()",
+  "NEXT_POT_FRAC_TOP()",
+  "DIVIDEND_FUND_FRAC_BOT()",
+  "totalDividendShares()",
+  "DIVIDEND_FUND_FRAC_TOP()",
+  "DEVELOPER_FEE_FRAC_BOT()",
+  "DURATION_DECREASE_PER_ETHER()",
+  "dividendShares(address)",
+  "MIN_LEADER_FRAC_BOT()"
+ ],
+ "n_functions": 3,
+ "seconds": 48.5,
+ "n_calls": 4
+}

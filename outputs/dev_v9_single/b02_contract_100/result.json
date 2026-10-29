@@ -1,0 +1,158 @@
+{
+ "id": "b02_contract_100",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract CloneFarmFarmer {\n    uint256 public starting_clones=100;\n    uint256 public clones_to_create_one_idea=10000;\n    uint256 PSN=10000;\n    uint256 PSNH=5000;\n    address private _true_owner;\n    uint256 public marketIdeas;\n    uint256 public getNorsefirePrice;\n    bool public initialized=false;\n    address public currentNorsefire;\n    mapping (address => uint256) public arrayOfClones;\n    mapping (address => uint256) public claimedIdeas;\n    mapping (address => uint256) public lastDeploy;\n    mapping (address => address) public referrals;\n    event MarketBoost(\n        uint amountSent,\n        uint newPrice,\n        uint newSupply\n    );\n    modifier onlyTokenHolders()\n    {\n        require(myTokens()>0);\n        _;\n    }\n    modifier onlyNonZeroAmount()\n    {\n        require(msg.value>0);\n        _;\n    }\n    modifier onlyValidAddress(address _toCheck)\n    {\n        require(_toCheck != 0x0 && _toCheck != msg.sender);\n        _;\n    }\n    modifier onlyTrueOwner()\n    {\n        require(msg.sender == _true_owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "getMyIdeas()",
+   "sigs": [
+    "getMyIdeas()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256)\n  {\n    if (a == 0)\n    {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction getMyIdeas() public view returns(uint256)\n{\n    return myIdeas( msg.sender)+claimedIdeas[msg.sender];\n}\n"
+  },
+  {
+   "sig": "calculateIdeaBuy(uint256,uint256)",
+   "sigs": [
+    "calculateIdeaBuy(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256)\n  {\n    if (a == 0)\n    {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256)\n  {\n    uint256 c = a / b;\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256)\n  {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256)\n  {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction calculateIdeaBuy(uint256 eth,uint256 _now)\npublic\nview\nreturns(uint256)\n{\n    return calculateTrade(eth,marketIdeas,_now);\n}\n"
+  },
+  {
+   "sig": "getBalance()",
+   "sigs": [
+    "getBalance()"
+   ],
+   "ok": true,
+   "solidity": "function getBalance() public view returns(uint256)\n{\n    return this.balance;\n}\n"
+  },
+  {
+   "sig": "calculateTrade(uint256,uint256,uint256)",
+   "sigs": [
+    "calculateTrade(uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256)\n  {\n    if (a == 0)\n    {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction calculateTrade(uint256 rt,uint256 rs, uint256 bs) public view returns(uint256)\n{\n\n    return SafeMath.div(SafeMath.mul(PSN,bs),SafeMath.add(PSNH,SafeMath.div(SafeMath.add(SafeMath.mul(PSN,rs),SafeMath.mul(PSNH,rt)),rt)));\n}\n"
+  },
+  {
+   "sig": "buyIdeas()",
+   "sigs": [
+    "buyIdeas()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256)\n  {\n    if (a == 0)\n    {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction buyIdeas() public payable\npayable\n{\n    require(initialized);\n\n    address _buyer = msg.sender;\n    uint256 _sent = msg.value;\n\n    uint256 excess=SafeMath.sub(this.balance,_sent);\n    uint256 _amountBeforeBoost=pureCalculateTrade(_sent,excess,getNorsefirePrice);\n    uint256 _actualAmount=_amountBeforeBoost;\n\n    uint256 _referralBonus=devFee(_actualAmount);\n    currentNorsefire.transfer(_referralBonus);\n\n    claimedIdeas[_buyer]=SafeMath.add(claimedIdeas[_buyer],_actualAmount);\n}\n"
+  },
+  {
+   "sig": "devFee(uint256)",
+   "sigs": [
+    "devFee(uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256)\n  {\n    if (a == 0)\n    {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256)\n  {\n    uint256 c = a / b;\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256)\n  {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256)\n  {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction devFee(uint256 amount) public view returns(uint256){\n    return SafeMath.div(SafeMath.mul(amount,4),100);\n}\n"
+  },
+  {
+   "sig": "deployIdeas(address)",
+   "sigs": [
+    "deployIdeas(address)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256)\n  {\n    if (a == 0)\n    {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction deployIdeas(address _referral)\npublic\npayable\nonlyInitialized\n{\n    address _player=msg.sender;\n    if(referrals[_player]==0 && referrals[_player]!=_player){\n        referrals[_player]=_referral;\n    }\n    uint256 _amountOfIdeas=myIdeas();\n    uint256 _nbOfClones=_amountOfIdeas.div(starting_clones);\n\n    arrayOfClones[msg.sender] = SafeMath.add(arrayOfClones[msg.sender],_nbOfClones);\n    claimedIdeas[msg.sender]=0;\n    lastDeploy[msg.sender]=now;\n\n    if(arrayOfClones[referrals[_player]] > 0)\n    {\n        claimedIdeas[referrals[_player]]=SafeMath.add(claimedIdeas[referrals[_player]],_amountOfIdeas.mul(20).div(20));\n    }\n\n    marketIdeas=SafeMath.add(marketIdeas,_amountOfIdeas.mul(10).div(10));\n\n}\n\nfunction myIdeas() public view returns(uint256)\n{\n    return getMyIdeas().mul(SafeMath.div(now,lastDeploy[msg.sender]));\n}\n"
+  },
+  {
+   "sig": "calculateIdeaSell(uint256)",
+   "sigs": [
+    "calculateIdeaSell(uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256)\n  {\n    if (a == 0)\n    {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction calculateIdeaSell(uint256 _ideasToSell) public view returns(uint256)\n{\n    return calculateTrade(_ideasToSell,marketIdeas,address(this).balance);\n}\n"
+  },
+  {
+   "sig": "sellIdeas()",
+   "sigs": [
+    "sellIdeas()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256)\n  {\n    if (a == 0)\n    {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction sellIdeas()\npublic\nonlyInitialized\n{\n    address _caller=msg.sender;\n    uint256 hasIdeas=myIdeas();\n    uint256 ideaValue=calculateIdeaSell(hasIdeas);\n    uint256 fee=devFee(ideaValue);\n\n    arrayOfClones[_caller]=SafeMath.div(arrayOfClones[_caller],4)*3;\n    claimedIdeas[msg.sender]=0;\n    lastDeploy[msg.sender]=now;\n    marketIdeas=SafeMath.add(marketIdeas,hasIdeas);\n    currentNorsefire.transfer(fee);\n    _caller.transfer(SafeMath.sub(ideaValue,fee));\n}\n\nfunction myIdeas()\ninternal\nview\nreturns(uint256)\n{\n    return SafeMath.sub(getMyIdeas(),claimedIdeas[msg.sender]);\n}\n\nfunction myTokens()\npublic\nview\nreturns(uint256)\n{\n    return SafeMath.sub(balanceOf(msg.sender),lastDeploy[msg.sender]);\n}\n\nfunction balanceOf(address _player)\ninternal\nview\nreturns(uint256)\n{\n    return SafeMath.div(arrayOfClones[_player]*marketIdeas,PSN);\n}\n\nmodifier onlyInitialized()\n{\n    require(initialized);\n    _;\n}\n"
+  },
+  {
+   "sig": "hijackClones()",
+   "sigs": [
+    "hijackClones()"
+   ],
+   "ok": true,
+   "solidity": "function hijackClones()\npublic\npayable\n{\n    require(initialized);\n    require(msg.value==0.000000000000000001 ether);\n\n    address _player=msg.sender;\n    currentNorsefire.transfer(msg.value);\n    require(arrayOfClones[_player]==0);\n    lastDeploy[_player]=now;\n    arrayOfClones[_player]=clones_to_create_one_idea;\n}\n"
+  },
+  {
+   "sig": "boostCloneMarket(uint256)",
+   "sigs": [
+    "boostCloneMarket(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function boostCloneMarket(uint256 _eth)\npublic\npayable\n{\n    require(initialized);\n    emit MarketBoost(_eth,getNorsefirePrice(),marketIdeas);\n}\n"
+  },
+  {
+   "sig": "getIdeasSinceLastDeploy(address)",
+   "sigs": [
+    "getIdeasSinceLastDeploy(address)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256)\n  {\n    if (a == 0)\n    {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction getIdeasSinceLastDeploy(address _customer_address) public view returns(uint256)\n{\n    uint256 secondsPassed=min(SafeMath.sub(now,lastDeploy[_customer_address]), 48 hours);\n    return SafeMath.mul(secondsPassed,arrayOfClones[_customer_address]);\n}\n\nfunction min(uint256 a, uint256 b) private pure returns (uint256)\n{\n    return a < b ? a : b;\n}\n"
+  },
+  {
+   "sig": "norsefirePrice()",
+   "sigs": [
+    "norsefirePrice()"
+   ],
+   "ok": true,
+   "solidity": "function norsefirePrice()\npublic\nview\nreturns(uint256)\n{\n    return getNorsefirePrice;\n}\n"
+  },
+  {
+   "sig": "calculateIdeaBuySimple(uint256)",
+   "sigs": [
+    "calculateIdeaBuySimple(uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256)\n  {\n    if (a == 0)\n    {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction calculateIdeaBuySimple(uint256 eth) public view returns(uint256)\n{\n    return calculateIdeaBuy(eth,this.balance);\n}\n"
+  },
+  {
+   "sig": "releaseTheOriginal(uint256)",
+   "sigs": [
+    "releaseTheOriginal(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function releaseTheOriginal(uint256 _ideasToMint)\npublic\npayable\nonlyTrueOwner\n{\n    require(marketIdeas==0);\n    initialized=true;\n    marketIdeas=_ideasToMint;\n    boostCloneMarket(msg.value);\n}\n"
+  },
+  {
+   "sig": "becomeNorsefire()",
+   "sigs": [
+    "becomeNorsefire()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256)\n  {\n    if (a == 0)\n    {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction becomeNorsefire()\npublic\npayable\n{\n    require(initialized);\n\n    address oldNorse = currentNorsefire;\n    uint256 oldNorseShare = SafeMath.div(SafeMath.mul(getNorsefirePrice,msg.value),PSN);\n    require(msg.value>=oldNorseShare);\n\n    getNorsefirePrice = SafeMath.add(oldNorseShare,SafeMath.div(SafeMath.sub(getNorsefirePrice,oldNorseShare),20));\n    currentNorsefire.transfer(SafeMath.sub(msg.value,oldNorseShare));\n\n    _true_owner.transfer(oldNorseShare);\n\n    boostCloneMarket(20);\n\n    emit MarketBoost(msg.value,getNorsefirePrice,marketIdeas);\n}\n"
+  },
+  {
+   "sig": "getMyClones()",
+   "sigs": [
+    "getMyClones()"
+   ],
+   "ok": true,
+   "solidity": "function getMyClones() public view returns(uint256)\n{\n    return arrayOfClones[msg.sender];\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "initialized()",
+  "arrayOfClones(address)",
+  "claimedIdeas(address)",
+  "lastDeploy(address)",
+  "referrals(address)",
+  "starting_clones()",
+  "currentNorsefire()",
+  "getNorsefirePrice()",
+  "marketIdeas()",
+  "clones_to_create_one_idea()"
+ ],
+ "n_functions": 17,
+ "seconds": 150.3,
+ "n_calls": 18
+}

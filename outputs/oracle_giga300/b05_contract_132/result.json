@@ -1,0 +1,150 @@
+{
+ "id": "b05_contract_132",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract EtherSpermBank {\n    uint256 public CELLS_TO_MAKE_1_SPERM = 86400;\n    uint256 public STARTING_SPERM = 500;\n    uint256 PSN = 10000;\n    uint256 PSNH = 5000;\n    bool public initialized = false;\n    address public spermlordAddress;\n    uint256 public spermlordReq = 500000;\n    mapping (address => uint256) public ballSperm;\n    mapping (address => uint256) public claimedCells;\n    mapping (address => uint256) public lastEvent;\n    mapping (address => address) public referrals;\n    uint256 public marketCells;\n}\n",
+ "functions": [
+  {
+   "sig": "makeSperm(address)",
+   "sigs": [
+    "makeSperm(address)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction makeSperm(address ref) public {\n    require(initialized);\n\n    if (referrals[msg.sender] == 0 && referrals[msg.sender] != msg.sender) {\n        referrals[msg.sender] = ref;\n    }\n\n    uint256 cellsUsed = getMyCells();\n    uint256 newSperm = SafeMath.div(cellsUsed, CELLS_TO_MAKE_1_SPERM);\n    ballSperm[msg.sender] = SafeMath.add(ballSperm[msg.sender], newSperm);\n    claimedCells[msg.sender] = 0;\n    lastEvent[msg.sender] = now;\n\n    claimedCells[referrals[msg.sender]] = SafeMath.add(claimedCells[referrals[msg.sender]], SafeMath.div(cellsUsed, 5));\n\n    marketCells = SafeMath.add(marketCells, SafeMath.div(cellsUsed, 10));\n}\n"
+  },
+  {
+   "sig": "getBalance()",
+   "sigs": [
+    "getBalance()"
+   ],
+   "ok": true,
+   "solidity": "function getBalance() public view returns(uint256) {\n    return this.balance;\n}\n"
+  },
+  {
+   "sig": "getFreeSperm()",
+   "sigs": [
+    "getFreeSperm()"
+   ],
+   "ok": true,
+   "solidity": "function getFreeSperm() public payable {\n    require(initialized);\n    require(msg.value == 0.001 ether);\n    spermlordAddress.transfer(msg.value);\n\n    require(ballSperm[msg.sender] == 0);\n    lastEvent[msg.sender] = now;\n    ballSperm[msg.sender] = STARTING_SPERM;\n}\n"
+  },
+  {
+   "sig": "calculateTrade(uint256,uint256,uint256)",
+   "sigs": [
+    "calculateTrade(uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction calculateTrade(uint256 rt, uint256 rs, uint256 bs) public view returns(uint256) {\n\n    return SafeMath.div(SafeMath.mul(PSN,bs),SafeMath.add(PSNH,SafeMath.div(SafeMath.add(SafeMath.mul(PSN,rs),SafeMath.mul(PSNH,rt)),rt)));\n}\n"
+  },
+  {
+   "sig": "getCellsSinceLastEvent(address)",
+   "sigs": [
+    "getCellsSinceLastEvent(address)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction getCellsSinceLastEvent(address adr) public view returns(uint256) {\n    uint256 secondsPassed = min(CELLS_TO_MAKE_1_SPERM, SafeMath.sub(now, lastEvent[adr]));\n    return SafeMath.mul(secondsPassed, ballSperm[adr]);\n}\n\nfunction min(uint256 a, uint256 b) private pure returns (uint256) {\n    return a < b ? a : b;\n}\n"
+  },
+  {
+   "sig": "seedMarket(uint256)",
+   "sigs": [
+    "seedMarket(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function seedMarket(uint256 cells) public payable {\n    require(marketCells == 0);\n\n    initialized = true;\n    marketCells = cells;\n}\n"
+  },
+  {
+   "sig": "devFee(uint256)",
+   "sigs": [
+    "devFee(uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction devFee(uint256 amount) public view returns(uint256) {\n    return SafeMath.div(SafeMath.mul(amount, 4), 100);\n}\n"
+  },
+  {
+   "sig": "calculateCellSell(uint256)",
+   "sigs": [
+    "calculateCellSell(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function calculateCellSell(uint256 cells) public view returns(uint256) {\n    return calculateTrade(cells, marketCells, this.balance);\n}\n"
+  },
+  {
+   "sig": "buyCells()",
+   "sigs": [
+    "buyCells()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction buyCells() public payable {\n    require(initialized);\n\n    uint256 cellsBought = calculateCellBuy(msg.value, SafeMath.sub(this.balance, msg.value));\n    cellsBought = SafeMath.sub(cellsBought, devFee(cellsBought));\n    claimedCells[msg.sender] = SafeMath.add(claimedCells[msg.sender], cellsBought);\n\n    spermlordAddress.transfer(devFee(msg.value));\n}\n"
+  },
+  {
+   "sig": "sellCells()",
+   "sigs": [
+    "sellCells()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction sellCells() public {\n    require(initialized);\n\n    uint256 cellCount = getMyCells();\n    uint256 cellValue = calculateCellSell(cellCount);\n    uint256 fee = devFee(cellValue);\n\n    ballSperm[msg.sender] = SafeMath.mul(SafeMath.div(ballSperm[msg.sender], 3), 2);\n    claimedCells[msg.sender] = 0;\n    lastEvent[msg.sender] = now;\n\n    marketCells = SafeMath.add(marketCells, cellCount);\n\n    spermlordAddress.transfer(fee);\n    msg.sender.transfer(SafeMath.sub(cellValue, fee));\n}\n"
+  },
+  {
+   "sig": "getSpermlordReq()",
+   "sigs": [
+    "getSpermlordReq()"
+   ],
+   "ok": true,
+   "solidity": "function getSpermlordReq() public view returns(uint256) {\n    return spermlordReq;\n}\n"
+  },
+  {
+   "sig": "calculateCellBuy(uint256,uint256)",
+   "sigs": [
+    "calculateCellBuy(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function calculateCellBuy(uint256 eth, uint256 contractBalance) public view returns(uint256) {\n    return calculateTrade(eth, contractBalance, marketCells);\n}\n"
+  },
+  {
+   "sig": "calculateCellBuySimple(uint256)",
+   "sigs": [
+    "calculateCellBuySimple(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function calculateCellBuySimple(uint256 eth) public view returns(uint256) {\n    return calculateCellBuy(eth, this.balance);\n}\n"
+  },
+  {
+   "sig": "getMyCells()",
+   "sigs": [
+    "getMyCells()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction getMyCells() public view returns(uint256) {\n    return SafeMath.add(claimedCells[msg.sender], getCellsSinceLastEvent(msg.sender));\n}\n"
+  },
+  {
+   "sig": "getMySperm()",
+   "sigs": [
+    "getMySperm()"
+   ],
+   "ok": true,
+   "solidity": "function getMySperm() public view returns(uint256) {\n    return ballSperm[msg.sender];\n}\n"
+  },
+  {
+   "sig": "becomeSpermlord()",
+   "sigs": [
+    "becomeSpermlord()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction becomeSpermlord() public {\n    require(initialized);\n    require(msg.sender != spermlordAddress);\n    require(ballSperm[msg.sender] >= spermlordReq);\n\n    ballSperm[msg.sender] = SafeMath.sub(ballSperm[msg.sender], spermlordReq);\n    spermlordReq = ballSperm[msg.sender];\n    spermlordAddress = msg.sender;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "initialized()",
+  "spermlordReq()",
+  "STARTING_SPERM()",
+  "lastEvent(address)",
+  "ballSperm(address)",
+  "referrals(address)",
+  "claimedCells(address)",
+  "spermlordAddress()",
+  "marketCells()",
+  "CELLS_TO_MAKE_1_SPERM()"
+ ],
+ "n_functions": 16,
+ "seconds": 0.0,
+ "n_calls": 16
+}

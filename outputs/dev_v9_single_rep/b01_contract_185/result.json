@@ -1,0 +1,370 @@
+{
+ "id": "b01_contract_185",
+ "skeleton": "```solidity\npragma solidity ^0.4.11;\n\ncontract ERC20 is ERC20Basic {\n  function allowance(address owner, address spender) constant returns (uint256);\n  function transferFrom(address from, address to, uint256 value);\n  function approve(address spender, uint256 value);\n  event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract ERC20Basic {\n  uint256 public totalSupply;\n  function balanceOf(address who) constant returns (uint256);\n  function transfer(address to, uint256 value);\n  event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract SHP is MintableToken {\n\n    string public constant name = \"Shape\";\n    string public constant symbol = \"SHP\";\n    uint8 public constant decimals = 18;\n\n    uint256 public constant INITIAL_SUPPLY = 10**25;\n\n    function SHP() {\n        mint(owner, INITIAL_SUPPLY);\n        transfer(0x0, INITIAL_SUPPLY - balances[owner]);\n    }\n\n}\n\ncontract MintableToken is StandardToken, Ownable {\n  event Mint(address indexed to, uint256 amount);\n  event MintFinished();\n\n  bool public mintingFinished = false;\n\n  modifier canMint() {\n    require(!mintingFinished);\n    _;\n  }\n\n  function mint(address _to, uint256 _amount) onlyOwner canMint returns (bool) {\n    totalSupply = safeAdd(totalSupply, _amount);\n    balances[_to] = safeAdd(balances[_to], _amount);\n    Mint(_to, _amount);\n    return true;\n  }\n\n  function finishMinting() onlyOwner returns (bool) {\n    mintingFinished = true;\n    MintFinished();\n    return true;\n  }\n\n  function safeAdd(uint256 x, uint256 y) internal returns(uint256) {\n    uint256 z = x + y;\n    assert((z >= x) && (z >= y));\n    return z;\n  }\n\n  function assert(bool assertion) internal {\n    if (!assertion) {\n      throw;\n    }\n  }\n\n}\n\ncontract StandardToken is ERC20, BasicToken {\n\n  mapping (address => mapping (address => uint256)) allowed;\n\n  function transferFrom(address _from, address _to, uint256 _value);\n\n  function approve(address _spender, uint256 _value);\n\n  function allowance(address _owner, address _spender) constant returns (uint256 remaining);\n\n  function increaseApproval (address _spender, uint _addedValue)\n    returns (bool success) {\n    allowed[msg.sender][_spender] = safeAdd(allowed[msg.sender][_spender], _addedValue);\n    Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n    return true;\n  }\n\n  function decreaseApproval (address _spender, uint _subtractedValue)\n    returns (bool success) {\n    uint oldValue = allowed[msg.sender][_spender];\n    if (_subtractedValue > oldValue) {\n      allowed[msg.sender][_spender] = 0;\n    } else {\n      allowed[msg.sender][_spender] = safeSub(oldValue, _subtractedValue);\n    }\n    Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n    return true;\n  }\n\n  function safeAdd(uint256 x, uint256 y) internal returns(uint256) {\n    uint256 z = x + y;\n    assert((z >= x) && (z >= y));\n    return z;\n  }\n\n  function safeSub(uint256 x, uint256 y) internal returns(uint256) {\n    assert(x >= y);\n    uint256 z = x - y;\n    return z;\n  }\n\n}\n\ncontract BasicToken is ERC20Basic {\n  using SafeMath for uint256;\n\n  mapping(address => uint256) balances;\n\n  function transfer(address _to, uint256 _value) returns (bool) {\n    balances[msg.sender] = balances[msg.sender].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    Transfer(msg.sender, _to, _value);\n    return true;\n  }\n\n  function balanceOf(address _owner) constant returns (uint256 balance) {\n    return balances[_owner];\n  }\n\n}\n\nlibrary SafeMath {\n  function mul(uint256 a, uint256 b) internal returns (uint256) {\n    uint256 c = a * b;\n    assert(a == 0 || c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n\n}\n\ncontract ShapePresale {\n    address public owner;\n    address public newOwner;\n    ERC20 public shp;\n    address public trustee;\n    address public bountyAddress;\n    address public etherEscrowAddress;\n    address public trusteeAddress;\n    uint256 public founderTokenCount = 100000000*10**18;\n    uint256 public reserveTokenCount = 100000000*10**18;\n    uint256 public shpExchangeRate = 1000;\n    bool public paused = false;\n    bool public closed = false;\n    bool public allowTransfer = false;\n    mapping (address => bool) public approvedAddresses;\n    uint256 public etherPaid;\n    uint256 public totalContributions;\n    uint256 public minPresaleContributionEther = 1 ether;\n    uint256 public maxPresaleContributionEther = 1000 ether;\n    uint256 public minDiscountEther = 1 finney;\n    uint256 public constant FOURTH_TIER_DISCOUNT = 30;\n    uint256 public constant THIRD_TIER_DISCOUNT = 20;\n    uint256 public constant SECOND_TIER_DISCOUNT = 10;\n    uint256 public constant FIRST_TIER_DISCOUNT = 5;\n    uint256 public constant BOUNTY_EXCHANGE_SHARE = 10;\n    uint256 public constant FOUNDER_EXCHANGE_SHARE = 20;\n    uint256 public constant RESERVE_EXCHANGE_SHARE = 30;\n    uint256 public constant CALLER_EXCHANGE_SHARE = 40;\n    uint256 public constant MAX_GAS_PRICE = 100*10**9 wei;\n    uint25\n",
+ "functions": [
+  {
+   "sig": "setAllowTransfer(bool)",
+   "sigs": [
+    "setAllowTransfer(bool)"
+   ],
+   "ok": true,
+   "solidity": "function setAllowTransfer(bool _allowTransfer) {\n    require(msg.sender == owner);\n    allowTransfer = _allowTransfer;\n}\n"
+  },
+  {
+   "sig": "mintTokens(uint256,address)",
+   "sigs": [
+    "mintTokens(uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function mintTokens(uint256 _tokensToMint, address receiver) {\n    require(msg.sender == owner);\n    shp.mint(receiver, _tokensToMint);\n    TokenMinted(shp, receiver, _tokensToMint);\n}\n\nfunction TokenMinted(ERC20 token, address receiver, uint256 amount);\n"
+  },
+  {
+   "sig": "totalContributions()",
+   "sigs": [
+    "totalContributions()"
+   ],
+   "ok": true,
+   "solidity": "function totalContributions() constant returns(uint256){\n    return totalContributions;\n}\n"
+  },
+  {
+   "sig": "etherEscrowAddress()",
+   "sigs": [
+    "etherEscrowAddress()"
+   ],
+   "ok": true,
+   "solidity": "function etherEscrowAddress() constant returns (address) {\n    return etherEscrowAddress;\n}\n"
+  },
+  {
+   "sig": "trusteeAddress()",
+   "sigs": [
+    "trusteeAddress()"
+   ],
+   "ok": true,
+   "solidity": "function trusteeAddress() constant returns (address) {\n    return trusteeAddress;\n}\n"
+  },
+  {
+   "sig": "pauseContribution()",
+   "sigs": [
+    "pauseContribution()"
+   ],
+   "ok": true,
+   "solidity": "function pauseContribution() {\n    require(msg.sender == owner);\n    paused = true;\n}\n"
+  },
+  {
+   "sig": "firstTierDiscountUpperLimitEther()",
+   "sigs": [
+    "firstTierDiscountUpperLimitEther()"
+   ],
+   "ok": true,
+   "solidity": "function firstTierDiscountUpperLimitEther() constant returns(uint256){return minDiscountEther;}\n"
+  },
+  {
+   "sig": "closed()",
+   "sigs": [
+    "closed()"
+   ],
+   "ok": true,
+   "solidity": "function closed() constant returns(bool) {\n    return closed;\n}\n"
+  },
+  {
+   "sig": "FOURTH_TIER_DISCOUNT()",
+   "sigs": [
+    "FOURTH_TIER_DISCOUNT()"
+   ],
+   "ok": true,
+   "solidity": "function FOURTH_TIER_DISCOUNT() constant returns(uint256 discountInWei) {discountInWei = 30;}\n"
+  },
+  {
+   "sig": "paused()",
+   "sigs": [
+    "paused()"
+   ],
+   "ok": true,
+   "solidity": "function paused() constant returns (bool currentlyPaused) {\n    return paused;\n}\n"
+  },
+  {
+   "sig": "onTransfer(address,address,uint256)",
+   "sigs": [
+    "onTransfer(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function onTransfer(address from, address to, uint256 value) returns (bool) {\n    return allowTransfer;\n}\n"
+  },
+  {
+   "sig": "setShpExchangeRate(uint256)",
+   "sigs": [
+    "setShpExchangeRate(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setShpExchangeRate(uint256 _shpExchangeRate) {\n    require(msg.sender == owner);\n    shpExchangeRate = _shpExchangeRate;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address,address)",
+   "sigs": [
+    "transferOwnership(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address _newOwner, address _newTrustee) {\n  require(msg.sender == owner);\n  require(!closed);\n  require(_newOwner != address(0));\n  require(_newTrustee != address(0));\n\n  shp.transfer(_newOwner, shp.balanceOf(owner));\n  shp.transfer(_newTrustee, shp.balanceOf(trustee));\n\n}\n"
+  },
+  {
+   "sig": "founderTokenCount()",
+   "sigs": [
+    "founderTokenCount()"
+   ],
+   "ok": true,
+   "solidity": "function founderTokenCount() constant returns(uint256) {\n    return founderTokenCount;\n}\n"
+  },
+  {
+   "sig": "THIRD_TIER_DISCOUNT()",
+   "sigs": [
+    "THIRD_TIER_DISCOUNT()"
+   ],
+   "ok": true,
+   "solidity": "function THIRD_TIER_DISCOUNT() constant returns(uint256 discountInWei) {\n    return minDiscountEther * THIRD_TIER_DISCOUNT;\n}\n"
+  },
+  {
+   "sig": "shpExchangeRate()",
+   "sigs": [
+    "shpExchangeRate()"
+   ],
+   "ok": true,
+   "solidity": "function shpExchangeRate() constant returns(uint256){\n    return shpExchangeRate;\n}\n"
+  },
+  {
+   "sig": "shp()",
+   "sigs": [
+    "shp()"
+   ],
+   "ok": true,
+   "solidity": "function shp() constant returns (ERC20) {\n    return shp;\n}\n"
+  },
+  {
+   "sig": "RESERVE_EXCHANGE_SHARE()",
+   "sigs": [
+    "RESERVE_EXCHANGE_SHARE()"
+   ],
+   "ok": true,
+   "solidity": "function RESERVE_EXCHANGE_SHARE() returns (uint256) {\n    return RESERVE_EXCHANGE_SHARE;\n}\n"
+  },
+  {
+   "sig": "CALLER_EXCHANGE_SHARE()",
+   "sigs": [
+    "CALLER_EXCHANGE_SHARE()"
+   ],
+   "ok": true,
+   "solidity": "function CALLER_EXCHANGE_SHARE() constant returns(uint256){return 40;}\n"
+  },
+  {
+   "sig": "pegEtherValues(uint256,uint256,uint256,uint256,uint256,uint256)",
+   "sigs": [
+    "pegEtherValues(uint256,uint256,uint256,uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function pegEtherValues(uint256 _minPresaleContributionEther,\n                        uint256 _maxPresaleContributionEther,\n                        uint256 _minDiscountEther,\n                        uint256 _etherEscrowAddress,\n                        uint256 _totalContributions,\n                        uint256 _etherPaid) {\n    require(msg.sender == owner);\n    minPresaleContributionEther = _minPresaleContributionEther;\n    maxPresaleContributionEther = _maxPresaleContributionEther;\n    minDiscountEther = _minDiscountEther;\n    etherEscrowAddress = _etherEscrowAddress;\n    totalContributions = _totalContributions;\n    etherPaid = _etherPaid;\n}\n"
+  },
+  {
+   "sig": "FOUNDER_EXCHANGE_SHARE()",
+   "sigs": [
+    "FOUNDER_EXCHANGE_SHARE()"
+   ],
+   "ok": true,
+   "solidity": "function FOUNDER_EXCHANGE_SHARE() returns (uint256) {\n    return FOUNDER_EXCHANGE_SHARE;\n}\n"
+  },
+  {
+   "sig": "minDiscountEther()",
+   "sigs": [
+    "minDiscountEther()"
+   ],
+   "ok": true,
+   "solidity": "function minDiscountEther() constant returns(uint256){return minDiscountEther;}\n"
+  },
+  {
+   "sig": "owner()",
+   "sigs": [
+    "owner()"
+   ],
+   "ok": true,
+   "solidity": "function owner() constant returns (address owner) {\n    return owner;\n}\n"
+  },
+  {
+   "sig": "BOUNTY_EXCHANGE_SHARE()",
+   "sigs": [
+    "BOUNTY_EXCHANGE_SHARE()"
+   ],
+   "ok": true,
+   "solidity": "function BOUNTY_EXCHANGE_SHARE() returns (uint256) {\n    return BOUNTY_EXCHANGE_SHARE;\n}\n"
+  },
+  {
+   "sig": "thirdTierDiscountUpperLimitEther()",
+   "sigs": [
+    "thirdTierDiscountUpperLimitEther()"
+   ],
+   "ok": true,
+   "solidity": "function thirdTierDiscountUpperLimitEther() constant returns(uint256){\n    return minDiscountEther + (maxPresaleContributionEther - minPresaleContributionEther)*THIRD_TIER_DISCOUNT/shpExchangeRate/100;\n}\n"
+  },
+  {
+   "sig": "allowTransfer()",
+   "sigs": [
+    "allowTransfer()"
+   ],
+   "ok": true,
+   "solidity": "function allowTransfer() constant returns(bool) {\n    return allowTransfer;\n}\n"
+  },
+  {
+   "sig": "reserveTokenCount()",
+   "sigs": [
+    "reserveTokenCount()"
+   ],
+   "ok": true,
+   "solidity": "function reserveTokenCount() constant returns(uint256){\n    return reserveTokenCount;\n}\n"
+  },
+  {
+   "sig": "onApprove(address,address,uint256)",
+   "sigs": [
+    "onApprove(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function onApprove(address _owner, address _spender, uint256 _amount) constant returns (bool) {\n    return allowTransfer;\n}\n"
+  },
+  {
+   "sig": "changeOwner(address)",
+   "sigs": [
+    "changeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeOwner(address _newOwner) {\n    require(msg.sender == owner);\n    if (msg.sender == owner) {\n        owner = _newOwner;\n    }\n}\n"
+  },
+  {
+   "sig": "secondTierDiscountUpperLimitEther()",
+   "sigs": [
+    "secondTierDiscountUpperLimitEther()"
+   ],
+   "ok": true,
+   "solidity": "function secondTierDiscountUpperLimitEther() constant returns(uint256){\n    return minDiscountEther + (maxPresaleContributionEther - minPresaleContributionEther)*(SECOND_TIER_DISCOUNT)/(100);\n}\n"
+  },
+  {
+   "sig": "maxPresaleContributionEther()",
+   "sigs": [
+    "maxPresaleContributionEther()"
+   ],
+   "ok": true,
+   "solidity": "function maxPresaleContributionEther() constant returns(uint256){return maxPresaleContributionEther;}\n"
+  },
+  {
+   "sig": "SECOND_TIER_DISCOUNT()",
+   "sigs": [
+    "SECOND_TIER_DISCOUNT()"
+   ],
+   "ok": true,
+   "solidity": "function SECOND_TIER_DISCOUNT() constant returns(uint256 discountInPercent){\n    return SECOND_TIER_DISCOUNT;\n}\n"
+  },
+  {
+   "sig": "resumeContribution()",
+   "sigs": [
+    "resumeContribution()"
+   ],
+   "ok": true,
+   "solidity": "function resumeContribution(){\n    require(msg.sender==owner);\n    paused = false;\n}\n"
+  },
+  {
+   "sig": "minPresaleContributionEther()",
+   "sigs": [
+    "minPresaleContributionEther()"
+   ],
+   "ok": true,
+   "solidity": "function minPresaleContributionEther() constant returns(uint256){return minPresaleContributionEther;}\n"
+  },
+  {
+   "sig": "etherPaid()",
+   "sigs": [
+    "etherPaid()"
+   ],
+   "ok": true,
+   "solidity": "function etherPaid() constant returns(uint256){\n    return etherPaid;\n}\n"
+  },
+  {
+   "sig": "bountyAddress()",
+   "sigs": [
+    "bountyAddress()"
+   ],
+   "ok": true,
+   "solidity": "function bountyAddress() constant returns (address) {\n    return trusteeAddress;\n}\n"
+  },
+  {
+   "sig": "newOwner()",
+   "sigs": [
+    "newOwner()"
+   ],
+   "ok": true,
+   "solidity": "function newOwner() constant returns (address) {\n    return newOwner;\n}\n"
+  },
+  {
+   "sig": "destroyTokens(uint256,address)",
+   "sigs": [
+    "destroyTokens(uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function destroyTokens(uint256 _value, address _sender) external {\n    require(msg.sender == owner);\n    shp.destroy(_value);\n}\n"
+  },
+  {
+   "sig": "MAX_GAS_PRICE()",
+   "sigs": [
+    "MAX_GAS_PRICE()"
+   ],
+   "ok": true,
+   "solidity": "function MAX_GAS_PRICE() constant returns(uint256){return 100*10**9 wei;}\n"
+  },
+  {
+   "sig": "FIRST_TIER_DISCOUNT()",
+   "sigs": [
+    "FIRST_TIER_DISCOUNT()"
+   ],
+   "ok": true,
+   "solidity": "function FIRST_TIER_DISCOUNT() constant returns(uint256){return 5;}\n"
+  },
+  {
+   "sig": "closeSale()",
+   "sigs": [
+    "closeSale()"
+   ],
+   "ok": true,
+   "solidity": "function closeSale() {\n    require(msg.sender == owner);\n    closed = true;\n    ClosedSale(block.timestamp);\n}\n"
+  },
+  {
+   "sig": "approvedAddresses(address)",
+   "sigs": [
+    "approvedAddresses(address)"
+   ],
+   "ok": true,
+   "solidity": "function approvedAddresses(address addr) constant returns (bool) {\n    return approvedAddresses[addr];\n}\n"
+  },
+  {
+   "sig": "proxyPayment(address)",
+   "sigs": [
+    "proxyPayment(address)"
+   ],
+   "ok": true,
+   "solidity": "function proxyPayment(address ) payable returns(bool) {\n    return closed;\n}\n"
+  },
+  {
+   "sig": "setShp(address)",
+   "sigs": [
+    "setShp(address)"
+   ],
+   "ok": true,
+   "solidity": "function setShp(address _shp) external {\n    require(msg.sender==owner);\n    shp = ERC20(_shp);\n}\n"
+  },
+  {
+   "sig": "trustee()",
+   "sigs": [
+    "trustee()"
+   ],
+   "ok": true,
+   "solidity": "function trustee() constant returns (address) {\n    return trusteeAddress;\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 45,
+ "seconds": 157.0,
+ "n_calls": 46
+}

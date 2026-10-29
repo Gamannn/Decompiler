@@ -1,0 +1,26 @@
+{
+ "id": "b05_contract_184",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract DividendContract {\n    using SafeMath for uint256;\n    address constant public marketingAddress = 0x7DBBD1640A99AD6E7B08660C0D89C55EC93E0896;\n    mapping(address => uint256) public userDepositedWei;\n    mapping(address => uint256) public userWithdrewWei;\n    mapping(address => uint256) public userReferralsWei;\n    mapping(address => uint256) public userDividendsWei;\n    uint256 public totalDepositedWei;\n    uint256 public totalWithdrewWei;\n    event Deposit(address indexed sender, uint256 value);\n    event Withdraw(address indexed sender, uint256 value);\n    modifier isHuman() {\n        address _addr = msg.sender;\n        require (_addr != tx.origin);\n        uint256 _codeLength;\n\n        assembly {_codeLength := extcodesize(_addr)}\n        require(_codeLength == 0, \"sorry humans only\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable isHuman {\n    uint256 _value = msg.value.mul(1000).div(10000);\n\n    marketingAddress.transfer(_value);\n\n    if(userDepositedWei[msg.sender] == 0){\n        uint256 dividends = userDividendsWei[msg.sender].mul(4).div(10000).mul((block.number - userDividendsWei[msg.sender]) ).div(10000);\n        msg.sender.transfer(dividends);\n        userWithdrewWei[msg.sender] += dividends;\n        totalWithdrewWei = totalWithdrewWei.add(dividends);\n    }\n\n    process(msg.data);\n}\n\nfunction process(bytes _data) internal {\n    address referrer = address(0);\n    uint256 referralValue = msg.value.mul(4).div(10000);\n\n    if(_data.length > 0 && _data[0] != 0x0 && address(0) < abi.decode(_data, (address))){\n        referrer = abi.decode(_data, (address));\n        if(referralValue > 0 && referrer != msg.sender){\n            referrer.transfer(referralValue);\n            userReferralsWei[referrer] += referralValue;\n        }\n    }\n\n    userDividendsWei[msg.sender] = block.number;\n    userDepositedWei[msg.sender] += msg.value;\n    totalDepositedWei = totalDepositedWei.add(msg.value);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "userDividendsWei(address)",
+  "marketingAddress()",
+  "totalWithdrewWei()",
+  "userDepositedWei(address)",
+  "totalDepositedWei()",
+  "userReferralsWei(address)",
+  "userWithdrewWei(address)"
+ ],
+ "n_functions": 1,
+ "seconds": 29.6,
+ "n_calls": 2
+}

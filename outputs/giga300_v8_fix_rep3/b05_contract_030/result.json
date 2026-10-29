@@ -1,0 +1,32 @@
+{
+ "id": "b05_contract_030",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract LOTTO {\n    uint constant private START_TIME = 1546272000;\n    uint constant private TIME_STEP = 1 hours;\n    uint constant private MAX_TICKETS = 100;\n    uint constant private MIN_TICKET_PRICE = 0.1 ether;\n    uint constant private WIN_PRIZE = 9 ether;\n    uint constant private PRIZE_PER_TICKET = WIN_PRIZE / MAX_TICKETS;\n    address constant private HOST_WALLET = 0x0eF6B6C7D0E0A606205500000000000000000000;\n    uint private balance;\n    uint public ticketPrice = MIN_TICKET_PRICE;\n    uint public lottoIndex = 0;\n    uint public getLastTicketTime = START_TIME;\n    bool private isRunning = false;\n    uint private currentLottoTicketsCount = 0;\n    uint private currentLottoPrizePool = 0;\n    address private hostWallet;\n    event LottoStarted(uint _lottoIndex);\n    event LottoEnded(uint _lottoIndex, uint _winningNumber, address _winnerAddress, uint _prizeAmount);\n    modifier isHost() { require(msg.sender == hostWallet); _; }\n    modifier isNotRunning() { require(!isRunning); _; }\n    modifier isRunningNow() { require(isRunning); _; }\n    modifier isAfterStartTime() { require(now >= START_TIME); _; }\n    modifier isBeforeEndTime() { require(now < getLastTicketTime + TIME_STEP); _; }\n    modifier isWithinMaxTicketsLimit() { require(currentLottoTicketsCount < MAX_TICKETS); _; }\n}\n",
+ "functions": [
+  {
+   "sig": "AddTicket()+getBalance()",
+   "sigs": [
+    "AddTicket()",
+    "getBalance()"
+   ],
+   "ok": true,
+   "solidity": "function AddTicket()\n    external\n    payable\n{\n    require(msg.value == ticketPrice);\n\n    require(currentLottoTicketsCount < MAX_TICKETS);\n\n    getLastTicketTime = now;\n\n    currentLottoTicketsCount += 1;\n    currentLottoPrizePool += msg.value;\n\n    LottoStarted(lottoIndex);\n\n    if (currentLottoTicketsCount == MAX_TICKETS) {\n        checkWin();\n    }\n}\n\nfunction checkWin() private isRunningNow {\n    uint winningNumber = currentLottoPrizePool * 100 / PRIZE_PER_TICKET;\n    uint prizeAmount = PRIZE_PER_TICKET * (MAX_TICKETS - currentLottoTicketsCount);\n\n    LottoEnded(lottoIndex, winningNumber, msg.sender, prizeAmount);\n\n    balance -= prizeAmount;\n    msg.sender.transfer(prizeAmount);\n\n    lottoIndex += 1;\n    currentLottoTicketsCount = 0;\n    currentLottoPrizePool = 0;\n\n    if ((balance < WIN_PRIZE && lottoIndex > 20) || (balance >= WIN_PRIZE && lottoIndex > 10)) {\n        lottoIndex -= 1;\n    }\n\n    if (balance < WIN_PRIZE && lottoIndex == 20) {\n        isRunning = true;\n    } else if (balance >= WIN_PRIZE && lottoIndex == 10) {\n        isRunning = false;\n    }\n\n    HOST_WALLET.transfer(balance);\n}\n\nfunction getBalance() public view returns (uint) {\n    return msg.sender == hostWallet ? this.balance : 0;\n}\n"
+  },
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() external isHost {\n    lottoIndex++;\n    currentLottoTicketsCount = 0;\n    currentLottoPrizePool = 0;\n    hostWallet.transfer(this.balance);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "lottoIndex()",
+  "fallback()",
+  "ticketPrice()",
+  "getLastTicketTime()"
+ ],
+ "n_functions": 3,
+ "seconds": 29.5,
+ "n_calls": 3
+}

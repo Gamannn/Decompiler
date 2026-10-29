@@ -1,0 +1,143 @@
+{
+ "id": "b05_contract_051",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract CToken is ERC20Interface, ExternallyCallable {\n    using SafeMath for uint256;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    mapping(address => uint256) balances;\n    mapping(address => mapping (address => uint256)) allowed;\n    event Transfer(address indexed from, address indexed to, uint tokens);\n    event Approval(address indexed tokenOwner, address indexed spender, uint tokens);\n\n    function balanceOf(address tokenOwner) public constant returns (uint balance);\n    function allowance(address tokenOwner, address spender) public constant returns (uint remaining);\n    function transfer(address to, uint tokens) public returns (bool success);\n    function approve(address spender, uint tokens) public returns (bool success);\n    function transferFrom(address from, address to, uint tokens) public returns (bool success);\n}\n\ncontract ERC20Interface {\n    function totalSupply() public constant returns (uint);\n    function balanceOf(address tokenOwner) public constant returns (uint balance);\n    function allowance(address tokenOwner, address spender) public constant returns (uint remaining);\n    function transfer(address to, uint tokens) public returns (bool success);\n    function approve(address spender, uint tokens) public returns (bool success);\n    function transferFrom(address from, address to, uint tokens) public returns (bool success);\n}\n\ncontract ExternalCaller {\n    function externalCall(bytes data) public payable returns (bytes result);\n}\n\ncontract ComptrollerInterface {\n    function enterMarkets(address[] calldata _assets) external returns (uint[] memory errors);\n    function exitMarket(address _asset) external returns (uint error);\n    function getAccountSnapshot(address account) external view returns (\n      uint errorCode,\n      uint exchangeRateMantissa,\n      uint currentCash,\n      uint outstandingBorrows,\n      uint outstandingCollateral\n    );\n    function checkMembership(address account, address market) external view returns (bool);\n}\n\ncontract Registry {\n    function getEntity(bytes32 id) public view returns (address entity);\n}\n\ncontract BorrowerProxy {\n    using SafeMath for uint256;\n    address public ethAddr = 0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;\n    address public daiAddr = 0x89d24A6b4CcB1B6fAA7647BF77acD6Ec5FaBb902;\n    address public usdcAddr = 0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48;\n    ComptrollerInterface public comptrollerAddr = ComptrollerInterface(0x3d923BaEC17D8f854F70447BA169C7E2BcBE3A09);\n    Registry public registry = Registry(0xFEB4acfFfe4FCA2F803Baaa4E845DBcdF6CE0DF8);\n    address public adminOne = 0x4600000000000000000000000000000000000000;\n    address public adminTwo = 0x4600000000000000000000000000000000000001;\n    mapping(address => bool) admins;\n    address public cEth = 0x4dddcdf6be4Db537f903ef880783e78A00C56636;\n    address public cDai = 0xf5dDEb6fab1ca1c8227De23E20165796Da976f41;\n    address public cUsdc = 0xBcca60bB619340B00690B546a236514D283B6945;\n    mapping(address => mapping(address => uint256)) public deposits;\n    mapping(address => uint256) public totalDeposits;\n    event Deposit(\n        address indexed user,\n        address token,\n        address cToken,\n        uint amount,\n        uint timestamp\n    );\n    event Withdrawal(\n        address indexed user,\n        address token,\n        address cToken,\n        uint amount,\n        uint timestamp\n    );\n    modifier onlyAdmins() {\n        require(msg.sender == adminOne || msg.sender == adminTwo, \"only admins can call this\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () public payable {}\n"
+  },
+  {
+   "sig": "withdrawToken(address,address,uint256)",
+   "sigs": [
+    "withdrawToken(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface ERC20 {\n    function totalSupply() external view returns (uint supply);\n    function balanceOf(address owner) external view returns (uint balance);\n    function transfer(address to, uint value) external returns (bool ok);\n    function transferFrom(address from, address to, uint value) external returns (bool ok);\n    function approve(address spender, uint value) external returns (bool ok);\n    function allowance(address owner, address spender) external view returns (uint remaining);\n    function decimals() external view returns(uint digits);\n    event Approval(address indexed owner, address indexed spender, uint value);\n    event Transfer(address indexed from, address indexed to, uint value);\n}\n\nfunction withdrawToken(address tokenAddress, address cTokenAddress, uint amount) public {\n    require(deposits[cTokenAddress][msg.sender] != 0, \"Not enough tokens to withdraw\");\n\n    CToken cToken = CToken(cTokenAddress);\n    uint amountInWei = amount.mul(1e18).div(2);\n    uint amountToWithdraw = amountInWei.add(amountInWei.div(2));\n\n    if (tokenAddress != ethAddr) {\n        amountToWithdraw = amountToWithdraw.add(amountToWithdraw.div(2));\n    } else {\n        amountToWithdraw = amountToWithdraw.add(amountToWithdraw);\n    }\n\n    require(cToken.transfer(msg.sender, amountToWithdraw), \"something went wrong\");\n    deposits[cTokenAddress][msg.sender] -= amount;\n    totalDeposits[cTokenAddress] -= amount;\n\n    emit Withdrawal(msg.sender, tokenAddress, cTokenAddress, amount, now);\n}\n"
+  },
+  {
+   "sig": "mintTknBack(address,address,uint256)",
+   "sigs": [
+    "mintTknBack(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface ExternalCaller {\n    function externalCall(bytes data) external payable returns (bytes result);\n}\n\nfunction mintTknBack(address _token, address _to, uint256 _amount) public {\n    ExternalCaller caller = ExternalCaller(registry.getEntity(\"external-caller\"));\n    address cToken = address(0);\n    if (_token == ethAddr) {\n        cToken = cEth;\n    } else if (_token == daiAddr) {\n        cToken = cDai;\n    } else if (_token == usdcAddr) {\n        cToken = cUsdc;\n    } else {\n        revert();\n    }\n    require(caller.callERC20(cToken, abi.encodeWithSignature(\"mint()\", \"\")), \"not-user-withdraw\");\n    _withdraw(_token, _to, _amount);\n}\n\nfunction _withdraw(address _token, address _to, uint256 _amount) internal {\n    CToken cToken = CToken(_token);\n    uint256 bBal = cToken.balanceOf(msg.sender);\n    require(bBal >= _amount, \"insufficient-balance\");\n\n    uint256 rBal = cToken.balanceOf(this);\n    require(rBal >= _amount, \"insufficient-reserve\");\n\n    uint256 mErr;\n    (mErr,) = comptrollerAddr.checkMembership(msg.sender, _token);\n    require(mErr == 0, \"not-member\");\n\n    uint256 tFee = 0;\n    uint256 fFee = 0;\n    uint256 wAmount = 0;\n    (wAmount, tFee, fFee) = calcWithdrawalAmounts(_token, _amount);\n\n    deposits[msg.sender][_token] = deposits[msg.sender][_token].sub(wAmount);\n    totalDeposits[_token] = totalDeposits[_token].sub(wAmount);\n\n    emit Withdrawal(msg.sender, _token, _token, wAmount, now);\n\n    if (tFee > 0) {\n        deposits[adminOne][_token] = deposits[adminOne][_token].add(tFee);\n        totalDeposits[_token] = totalDeposits[_token].add(tFee);\n        emit Deposit(adminOne, _token, _token, tFee, now);\n    }\n\n    if (fFee > 0) {\n        deposits[adminTwo][_token] = deposits[adminTwo][_token].add(fFee);\n        totalDeposits[_token] = totalDeposits[_token].add(fFee);\n        emit Deposit(adminTwo, _token, _token, fFee, now);\n    }\n\n    require(cToken.transfer(_to, wAmount), \"transfer-failed\");\n}\n\nfunction calcWithdrawalAmounts(address _token, uint256 _amount) internal view returns (uint256 wAmount, uint256 tFee, uint256 fFee) {\n    uint256 bBal = CToken(_token).balanceOf(msg.sender);\n    uint256 rBal = CToken(_token).balanceOf(this);\n    uint256 tFeePct = 10;\n    uint256 fFeePct = 5;\n\n    wAmount = _amount.mul(rBal).div(bBal);\n    tFee = wAmount.mul(tFeePct).div(100);\n    fFee = wAmount.mul(fFeePct).div(100);\n}\n"
+  },
+  {
+   "sig": "collectCTokens(address)",
+   "sigs": [
+    "collectCTokens(address)"
+   ],
+   "ok": true,
+   "solidity": "function collectCTokens(address _ctoken) public onlyAdmins {\n    CToken ctoken = CToken(_ctoken);\n    uint256 ctokenBalanceBefore = deposits[_ctoken][msg.sender];\n    uint256 excessBalance = ctoken.balanceOf(address(this));\n    require(ctokenBalanceBefore <= excessBalance, \"SafeMath: subtraction overflow\");\n\n    uint256 amountToWithdraw = excessBalance.sub(ctokenBalanceBefore);\n    ctoken.transfer(msg.sender, amountToWithdraw);\n}\n"
+  },
+  {
+   "sig": "redeemTknAndTransfer(address,address,uint256)",
+   "sigs": [
+    "redeemTknAndTransfer(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface CTokenInterface is CToken {\n    function mint() external payable returns (uint);\n    function redeem(uint amount) external returns (uint);\n    function redeemUnderlying(uint underlyingAmount) external returns (uint);\n    function repayBorrow() external payable returns (uint);\n    function repayBorrowBehalf(address borrower) external payable returns (uint);\n    function liquidateBorrow(address borrower, address cTokenCollateral) external payable returns (uint);\n    function sweepToken(address token) external;\n}\n\nfunction redeemTknAndTransfer(address _token, address _to, uint256 _amount) public {\n    CTokenInterface cToken = CTokenInterface(_token);\n    uint256 amount = _amount.mul(1e18).div(balanceOf(cToken));\n    require(amount > 0, \"redeeming zero tokens\");\n\n    uint256 preBal = balanceOf(cToken);\n    require(\n        cToken.redeemUnderlying(amount) == 0,\n        \"failed to redeem tokens\"\n    );\n\n    uint256 postBal = balanceOf(cToken);\n    require(postBal.sub(preBal) == amount, \"didnt receive expected tokens\");\n\n    if (_token != ethAddr) {\n        require(\n            CTokenInterface(_token).transfer(_to, amount),\n            \"failed to transfer tokens\"\n        );\n    } else {\n        ExternalCaller ethWrapper = ExternalCaller(0x89d24A6b4CcB1B6fAA7647BF77acD6Ec5FaBb902);\n        bytes memory payload = abi.encodeWithSignature(\"externalCall(address,uint256)\", _to, amount);\n        require(\n            ethWrapper.externalCall.value(amount)(payload) == 0,\n            \"failed to transfer ETH\"\n        );\n    }\n}\n"
+  },
+  {
+   "sig": "payBorrowBack(address,address,uint256)",
+   "sigs": [
+    "payBorrowBack(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface Borrower {\n    function liquidateBorrowBehalf(address borrower, address cTokenBorrowed, address cTokenCollateral) external payable;\n    function repayBorrowBehalf(address borrower, address asset) external payable;\n}\n\nfunction payBorrowBack(address _borrower, address _asset, uint256 _amount) public {\n    address cToken;\n    uint256 amountInWei;\n    if (_asset == daiAddr) {\n        cToken = cDai;\n        amountInWei = _amount.mul(1e18);\n    } else if (_asset == usdcAddr) {\n        cToken = cUsdc;\n        amountInWei = _amount.mul(1e6);\n    } else if (_asset == ethAddr) {\n        cToken = cEth;\n        amountInWei = _amount;\n    } else revert();\n\n    CToken ctokenContract = CToken(cToken);\n    uint256 amountToRepay = ctokenContract.balanceOf(_borrower).mul(_amount).div(totalDeposits[cToken]).add(1);\n    amountToRepay = amountToRepay.add(amountToRepay.mul(1e15).div(1e18));\n\n    if (amountToRepay > deposits[_asset][_borrower]) {\n        amountToRepay = deposits[_asset][_borrower];\n    }\n\n    if (amountToRepay < 1e15) {\n        amountToRepay = 1e15;\n    }\n\n    amountInWei = amountInWei.mul(amountToRepay).div(ctokenContract.balanceOf(_borrower));\n    amountInWei = amountInWei.sub(amountInWei.mul(1e15).div(1e18));\n\n    if (msg.sender != _borrower) {\n        if (deposits[_asset][msg.sender] < amountToRepay) {\n            amountToRepay = deposits[_asset][msg.sender];\n        }\n        amountInWei = amountInWei.mul(amountToRepay).div(deposits[_asset][msg.sender]);\n        amountInWei = amountInWei.sub(amountInWei.mul(1e15).div(1e18));\n    }\n\n    if (amountInWei > 0) {\n        if (_asset == ethAddr) {\n            Borrower(daiAddr).repayBorrowBehalf.value(amountInWei)(_borrower, daiAddr);\n        } else {\n            Borrower(_asset).repayBorrowBehalf(_borrower, _asset);\n        }\n        emit Withdrawal(msg.sender, _asset, cToken, amountToRepay, now);\n    }\n}\n"
+  },
+  {
+   "sig": "borrowTknAndTransfer(address,address,uint256)",
+   "sigs": [
+    "borrowTknAndTransfer(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface IERC20 {\n    function transfer(address to, uint256 value) external returns (bool);\n\n    function approve(address spender, uint256 value) external returns (bool);\n\n    function transferFrom(address from, address to, uint256 value) external returns (bool);\n\n    function balanceOf(address who) external view returns (uint256);\n\n    function allowance(address owner, address spender) external view returns (uint256);\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\nfunction borrowTknAndTransfer(address _token, address _to, uint256 _amount) public {\n    address cToken;\n    uint256 amountInWei = _amount.mul(1e18);\n    if (_token == ethAddr) {\n        cToken = cEth;\n    } else if (_token == daiAddr) {\n        cToken = cDai;\n    } else if (_token == usdcAddr) {\n        cToken = cUsdc;\n    } else {\n        revert();\n    }\n\n    ExternalCaller proxy = ExternalCaller(registry.getEntity(\"proxy\"));\n    proxy.externalCall.value(amountInWei)(abi.encodeWithSignature(\"payBorrowBack(address,address,uint256)\", _token, address(this), _amount));\n\n    uint256 repayAmount = IERC20(_token).balanceOf(address(this));\n    IERC20(_token).transfer(_to, repayAmount);\n}\n"
+  },
+  {
+   "sig": "depositCTkn(address,uint256)",
+   "sigs": [
+    "depositCTkn(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function depositCTkn(address _token, uint256 _amount) public {\n    require(_amount > 0, \"Amount must be greater than zero\");\n\n    CToken cToken = CToken(_token);\n    require(cToken.transferFrom(msg.sender, address(this), _amount), \"Not enough allowance\");\n\n    uint256 amountAdded = cToken.balanceOf(address(this));\n    deposits[msg.sender][_token] += amountAdded;\n    totalDeposits[_token] += amountAdded;\n\n    emit Deposit(msg.sender, _token, _token, amountAdded, now);\n}\n"
+  },
+  {
+   "sig": "setApproval(address,uint256,address)",
+   "sigs": [
+    "setApproval(address,uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "interface IERC20 {\n    function transfer(address to, uint value) external returns (bool);\n    function approve(address spender, uint value) external returns (bool);\n    function transferFrom(address from, address to, uint value) external returns (bool);\n    function balanceOf(address owner) external view returns (uint);\n    function allowance(address owner, address spender) external view returns (uint);\n}\n\nfunction setApproval(address token, uint256 amount, address spender) public {\n    require(\n        msg.sender == adminOne || msg.sender == adminTwo,\n        \"Not an admin address\"\n    );\n\n    IERC20(token).approve(spender, amount);\n}\n"
+  },
+  {
+   "sig": "collectTokens(address)",
+   "sigs": [
+    "collectTokens(address)"
+   ],
+   "ok": true,
+   "solidity": "interface ERC20 {\n    function transfer(address to, uint tokens) external returns (bool success);\n}\n\nfunction collectTokens(address _token) public onlyAdmins {\n    require(admins[_token] == true, \"not approved\");\n\n    if (_token == ethAddr) {\n        msg.sender.transfer(address(this).balance);\n    } else {\n        ERC20(_token).transfer(msg.sender, ERC20(_token).balanceOf(address(this)));\n    }\n}\n"
+  },
+  {
+   "sig": "mintCollectedTkns(address,address,uint256)",
+   "sigs": [
+    "mintCollectedTkns(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface CTokenInterface {\n    function mint() external payable;\n    function redeem(uint256 amount) external;\n    function redeemUnderlying(uint256 amount) external;\n    function repayBorrow() external payable;\n    function repayBorrowBehalf(address borrower) external payable;\n    function liquidateBorrow(address borrower, address cTokenCollateral) external payable;\n    function sweepToken(address token) external;\n}\n\nfunction mintCollectedTkns(address _token, address _cToken, uint256 _amount) public onlyAdmins {\n    _mintCollectedTkns(_token, _cToken, _amount);\n}\n\nfunction _mintCollectedTkns(address _token, address _cToken, uint256 _amount) internal {\n    CTokenInterface cTokenContract = CTokenInterface(_cToken);\n    uint256 amountInWei = _amount.mul(1e18).div(1e8);\n    cTokenContract.repayBorrowBehalf.value(amountInWei)(msg.sender);\n}\n"
+  },
+  {
+   "sig": "enterMarket(address[])",
+   "sigs": [
+    "enterMarket(address[])"
+   ],
+   "ok": true,
+   "solidity": "function enterMarket(address[] memory assets) external {\n    require(\n        msg.sender == adminOne || msg.sender == adminTwo,\n        'Not an admin'\n    );\n\n    uint256[] memory results = comptrollerAddr.enterMarkets(assets);\n\n    require(results[0] == 0, 'Failed to enter market');\n}\n"
+  },
+  {
+   "sig": "withdrawCTkn(address,uint256)",
+   "sigs": [
+    "withdrawCTkn(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawCTkn(address _ctoken, uint256 _amount) public {\n    require(deposits[msg.sender][_ctoken] != 0, \"Not enough collateral to withdraw\");\n\n    uint256 amountToWithdraw = _amount < deposits[msg.sender][_ctoken] ? _amount : deposits[msg.sender][_ctoken];\n    ERC20Interface(_ctoken).transfer(msg.sender, amountToWithdraw);\n\n    deposits[msg.sender][_ctoken] -= amountToWithdraw;\n    totalDeposits[_ctoken] -= amountToWithdraw;\n\n    emit Withdrawal(msg.sender, _ctoken, _ctoken, amountToWithdraw, now);\n}\n"
+  },
+  {
+   "sig": "exitMarket(address)",
+   "sigs": [
+    "exitMarket(address)"
+   ],
+   "ok": true,
+   "solidity": "function exitMarket(address _ctoken) public {\n    require(msg.sender == adminOne || msg.sender == adminTwo, \"Not an admin address\");\n\n    uint err = comptrollerAddr.exitMarket(_ctoken);\n    require(err == 0, \"Exited market with non-zero error\");\n}\n"
+  },
+  {
+   "sig": "depositToken(address,address,uint256)",
+   "sigs": [
+    "depositToken(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface ExternalCaller {\n    function externalCall(bytes data) external payable returns (bytes result);\n}\n\nfunction depositToken(address _token, address _cToken, uint256 _amount) public {\n    require(_token != address(0));\n    require(_cToken != address(0));\n\n    ExternalCaller caller = ExternalCaller(0x4600000000000000000000000000000000000002);\n    bytes memory callData = abi.encodeWithSignature(\"mint()\");\n    caller.externalCall.value(0)(callData);\n\n    CToken cTokenContract = CToken(_cToken);\n    uint256 amount = cTokenContract.balanceOf(address(this));\n    deposits[_token][msg.sender] = deposits[_token][msg.sender].add(amount);\n    totalDeposits[_token] = totalDeposits[_token].add(amount);\n\n    emit Deposit(msg.sender, _token, _cToken, amount, now);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "adminTwo()",
+  "comptrollerAddr()",
+  "daiAddr()",
+  "registry()",
+  "deposits(address,address)",
+  "usdcAddr()",
+  "cDai()",
+  "cEth()",
+  "ethAddr()",
+  "cUsdc()",
+  "adminOne()",
+  "totalDeposits(address)"
+ ],
+ "n_functions": 15,
+ "seconds": 228.5,
+ "n_calls": 16
+}

@@ -1,0 +1,43 @@
+{
+ "id": "b04_contract_178",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC20 is ERC20Basic {\n    function allowance(address owner, address spender) public view returns (uint256);\n    function transferFrom(address from, address to, uint256 value) public returns (bool);\n    function approve(address spender, uint256 value) public returns (bool);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract ERC20Basic {\n    function totalSupply() public view returns (uint256);\n    function balanceOf(address who) public view returns (uint256);\n    function transfer(address to, uint256 value) public returns (bool);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract TokenSale {\n    using SafeMath for uint256;\n    address public owner;\n    uint256 public price;\n    ERC20 public token;\n    uint256 public totalRise;\n    uint256 public constant tokensToSale = 1000000000;\n    uint256 public constant priceWithBonus = 0.001 ether;\n    bool public burnUnsold = true;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    event TokenPurchase(address indexed purchaser, address indexed beneficiary, uint256 value, uint256 amount);\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "sendTokens(address,uint256)",
+   "sigs": [
+    "sendTokens(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function sendTokens(address _to, uint256 _value) external onlyOwner {\n    require(token.balanceOf(this) > _value);\n\n    token.transfer(_to, _value);\n\n    totalRise = totalRise.add(price.mul(_value));\n}\n"
+  },
+  {
+   "sig": "withdraw()+transferOwnership(address)",
+   "sigs": [
+    "withdraw()",
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() onlyOwner public returns(bool){\n    return token.transfer(owner, this.balance);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    buyTokens(msg.sender);\n}\n\nfunction buyTokens(address beneficiary) internal {\n    uint256 weiAmount = msg.value;\n\n    uint256 bonus = weiAmount.mul(1000).div(priceWithBonus);\n\n    require(token.balanceOf(this) > bonus);\n\n    token.transfer(beneficiary, bonus);\n\n    totalRise = totalRise.add(weiAmount);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "totalRise()",
+  "tokensToSale()",
+  "owner()",
+  "price()",
+  "burnUnsold()",
+  "token()",
+  "priceWithBonus()"
+ ],
+ "n_functions": 4,
+ "seconds": 30.2,
+ "n_calls": 4
+}

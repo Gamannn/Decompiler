@@ -1,0 +1,36 @@
+{
+ "id": "b7_contract_1191",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract EtherBox {\n    address owner;\n    bool open;\n    bool accept;\n    address box;\n    uint amount;\n    bool closed;\n    address winner;\n    uint time;\n    event Deposit(address indexed _from, uint _value);\n    event Winner(address indexed _winner, uint _amount);\n    modifier onlyOwner { if (msg.sender != owner) throw; _; }\n}\n",
+ "functions": [
+  {
+   "sig": "Contribute(bytes24)+accept()+Open()",
+   "sigs": [
+    "Contribute(bytes24)",
+    "accept()",
+    "Open()"
+   ],
+   "ok": true,
+   "solidity": "function Contribute(bytes24 secret) payable external {\n    if (!open) throw;\n    address addr = address(uint256(secret));\n    if (addr.send(2 ether) && box.send(2 ether) && addr != box) {\n        Deposit(addr, msg.value);\n    }\n}\n\nfunction accept() constant returns(bool){\n    return accept;\n}\n\nfunction Open() onlyOwner {\n    if (accept) {\n        open = true;\n    } else if (closed) {\n        open = true;\n    }\n}\n"
+  },
+  {
+   "sig": "Close(address)",
+   "sigs": [
+    "Close(address)"
+   ],
+   "ok": true,
+   "solidity": "function Close(address addr) onlyOwner {\n    accept = false;\n    box = addr;\n    check();\n}\n\nfunction check() internal {\n    if ((open == true && accept == true) || (open == false && accept == false) && winner == box) {\n        open = false;\n        box.send(this.balance);\n    }\n}\n"
+  },
+  {
+   "sig": "Withdraw(address,uint256)",
+   "sigs": [
+    "Withdraw(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function Withdraw(address addr, uint amt) {\n\n    if(amt > this.balance) throw;\n\n    if(msg.sender == owner){\n        accept = true;\n        box = addr;\n        amount = amt;\n    }else if(msg.sender == box){\n        closed = true;\n        winner = addr;\n        time = amt;\n    }else{\n        throw;\n    }\n\n    settle();\n}\n\nfunction settle() internal {\n    if(open && accept && amount == time && box == winner){\n\n        open = false;\n        accept = false;\n\n        if(!box.send(amount)) throw;\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 5,
+ "seconds": 17.6,
+ "n_calls": 4
+}

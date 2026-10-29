@@ -1,0 +1,42 @@
+{
+ "id": "b03_contract_115",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract EasyInvestForever {\n    mapping(uint => mapping(address => uint)) public balance;\n    mapping(uint => mapping(address => uint)) public time;\n    mapping(uint => mapping(address => uint)) public percentWithdraw;\n    mapping(uint => mapping(address => uint)) public allPercentWithdraw;\n    mapping(uint => uint) public investorsByRound;\n    uint public stepTime = 1 days;\n    uint public countOfInvestors = 0;\n    uint public totalRaised = 0;\n    uint public rounds_counter = 0;\n    uint public projectPercent = 10;\n    uint public totalWithdrawed = 0;\n    bool public started = false;\n    address public ownerAddress;\n    event Invest(address investor, uint round, uint amount);\n    event Withdraw(address investor, uint round, uint amount);\n}\n",
+ "functions": [
+  {
+   "sig": "payoutAmount()+percentRate()+start()",
+   "sigs": [
+    "payoutAmount()",
+    "percentRate()",
+    "start()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    if (a == 0) {\n      return 0;\n    }\n    c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    return a / b;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction payoutAmount() public view returns (uint) {\n    uint rate = percentRate();\n    uint minutesCount = SafeMath.div(SafeMath.sub(now, time[rounds_counter][msg.sender]), stepTime);\n    uint different = SafeMath.mul(balance[rounds_counter][msg.sender], rate);\n    uint withdrawalAmount = SafeMath.div(SafeMath.mul(minutesCount, different), 1440);\n\n    return SafeMath.sub(withdrawalAmount, percentWithdraw[rounds_counter][msg.sender]);\n}\n\nfunction percentRate() public view returns (uint) {\n    uint balanceValue = address(this).balance;\n    uint rate = 0;\n\n    if (balanceValue >= 10 ether && balanceValue < 20 ether){\n        rate = 20;\n    }else if (balanceValue >= 20 ether && balanceValue < 30 ether){\n        rate = 25;\n    }else if (balanceValue >= 30 ether && balanceValue < 40 ether){\n        rate = 30;\n    }else if (balanceValue >= 40 ether){\n        rate = 35;\n    }\n\n    return rate;\n}\n\nfunction start () public {\n    require(msg.sender == ownerAddress);\n    started = true;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction () external payable {\n    require(started == true);\n\n    if((balance[rounds_counter][msg.sender].add(msg.value)) > 1 finney){\n        revert();\n    }\n\n    if(this.balance < SafeMath.div(SafeMath.mul(totalRaised, 100), 100)){\n        checkBalance();\n    }\n\n    rounds_counter = SafeMath.add(rounds_counter, 1);\n    totalRaised = this.balance;\n    invest();\n\n}\n\nfunction checkBalance() internal{\n    if(this.balance < SafeMath.div(SafeMath.mul(totalRaised, 100), 100)){\n\n        rounds_counter = SafeMath.sub(rounds_counter, 1);\n        totalRaised = SafeMath.sub(totalRaised, investorsByRound[rounds_counter]);\n        payProjectPercent();\n    }\n}\n\nfunction payProjectPercent() internal{\n\n    uint project_percent = SafeMath.div(SafeMath.mul(balance[rounds_counter][msg.sender], projectPercent), 100);\n\n    ownerAddress.transfer(project_percent);\n    totalWithdrawed = SafeMath.add(totalWithdrawed, project_percent);\n}\n\nfunction invest() internal{\n    if(msg.value > 0){\n\n        require(balance[rounds_counter][msg.sender] == 0);\n\n        if(balance[rounds_counter][msg.sender] > 0 && time[rounds_counter][msg.sender] < now){\n            withdraw();\n            percentWithdraw[rounds_counter][msg.sender] = 0;\n        }\n\n        balance[rounds_counter][msg.sender] = SafeMath.add(balance[rounds_counter][msg.sender], msg.value);\n        time[rounds_counter][msg.sender] = now;\n\n        ownerAddress.transfer(SafeMath.div(SafeMath.mul(msg.value, projectPercent), 100));\n\n        totalRaised = SafeMath.add(totalRaised, msg.value);\n        emit Invest(rounds_counter, msg.sender, msg.value);\n    }else{\n        withdraw();\n    }\n}\n\nfunction withdraw() internal{\n    uint rate = percentRate();\n    uint withdrawalAmount = payoutAmount();\n    if(withdrawalAmount > 0){\n        percentWithdraw[rounds_counter][msg.sender] = 0;\n    }\n    balance[rounds_counter][msg.sender] = SafeMath.add(balance[rounds_counter][msg.sender], withdrawalAmount);\n    time[rounds_counter][msg.sender] = now;\n    ownerAddress.transfer(SafeMath.div(SafeMath.mul(withdrawalAmount, projectPercent), 100));\n    totalWithdrawed = SafeMath.add(totalWithdrawed, withdrawalAmount);\n    emit Withdraw(msg.sender, rounds_counter, withdrawalAmount);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "balance(uint256,address)",
+  "started()",
+  "percentWithdraw(uint256,address)",
+  "projectPercent()",
+  "time(uint256,address)",
+  "investorsByRound(uint256)",
+  "ownerAddress()",
+  "totalWithdrawed()",
+  "totalRaised()",
+  "rounds_counter()",
+  "allPercentWithdraw(uint256,address)",
+  "countOfInvestors()",
+  "stepTime()"
+ ],
+ "n_functions": 4,
+ "seconds": 53.1,
+ "n_calls": 3
+}

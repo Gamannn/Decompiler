@@ -1,0 +1,32 @@
+{
+ "id": "b04_contract_110",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract Payout {\n    uint constant MAX_UINT = 2 ** 256 - 1;\n    address owner;\n    uint public getTargetAmount;\n    uint public getPayment;\n    uint public getFinalBlock;\n    address public getMiner;\n    uint public getTarget;\n    event PayoutEvent(address indexed _miner, uint _amount);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "payout()",
+   "sigs": [
+    "payout()"
+   ],
+   "ok": true,
+   "solidity": "function payout() external {\n\n    if (block.number < getFinalBlock()) return;\n\n    if (block.number >= getFinalBlock() + 11000) {\n        owner.transfer((getBalance() / 2));\n        getPayment /= 2;\n        getTarget = MAX_UINT;\n        getFinalBlock = block.number - 11000;\n        getPayment = getBalance();\n        return;\n    }\n\n    uint minerReward = getBalance() / 8;\n    uint ownerReward = getBalance() / 40;\n    getMiner.transfer(minerReward);\n\n    owner.transfer(ownerReward);\n\n    PayoutEvent(getMiner, minerReward);\n\n    getPayment /= 40;\n    getTarget = MAX_UINT;\n    getFinalBlock = block.number - 11000;\n    getPayment = getBalance();\n\n}\n\nfunction getBalance() internal constant returns (uint balance) {\n    return this.balance - msg.value;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n\n    if (msg.sender != tx.origin) return;\n\n    check();\n\n    uint amount = getBalance();\n    uint payment = getPayment;\n    if (payment < getTargetAmount) return;\n\n    uint minerReward = payment / 2;\n    uint ownerReward = payment - minerReward;\n\n    PayoutEvent(msg.sender, amount, payment);\n\n    if (payment >= getTargetAmount && getTarget >= payment) {\n        getMiner.transfer(minerReward);\n        getPayment = payment;\n        getFinalBlock = block.number + 10000;\n        getTarget = MAX_UINT;\n        PayoutEvent(getMiner, payment, getTarget, getFinalBlock);\n    } else {\n        uint fee = getBalance() / 40;\n        ownerReward -= fee;\n        ownerReward /= 2;\n        ownerReward += fee;\n        owner.transfer(ownerReward);\n        ownerReward = payment - minerReward - ownerReward;\n        ownerReward /= 2;\n        ownerReward += fee;\n        owner.transfer(ownerReward);\n        PayoutEvent(owner, payment, getTarget, getFinalBlock);\n    }\n}\n\nfunction check() internal {\n    if (block.number >= getFinalBlock()) {\n        payOut();\n    }\n}\n\nfunction getBalance() internal view returns (uint) {\n    return this.balance - msg.value;\n}\n\nfunction payOut() internal {\n    if (getFinalBlock <= block.number + 10000) {\n        getFinalBlock = block.number + 10000;\n    }\n\n    getTarget = getBalance() / 8;\n    getPayment = 0;\n    getFinalBlock = block.number;\n    PayoutEvent(owner, getTarget, getFinalBlock);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "getMiner()",
+  "getTargetAmount()",
+  "getPayment()",
+  "getFinalBlock()",
+  "getTarget()"
+ ],
+ "n_functions": 2,
+ "seconds": 28.7,
+ "n_calls": 3
+}

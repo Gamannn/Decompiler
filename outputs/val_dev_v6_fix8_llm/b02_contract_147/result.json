@@ -1,0 +1,46 @@
+{
+ "id": "b02_contract_147",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract ResolverInterface {\n\n    function getText(bytes32 node, string key) public view returns (string);\n}\n\ncontract Authorizable {\n    event AuthorityChanged(address indexed previousAuthority, address indexed newAuthority);\n\n    modifier onlyAuthorized {\n        require(msg.sender == getAuthority(), \"only authorized\");\n        _;\n    }\n\n    function getAuthority() public view returns (address) {\n        return authority();\n    }\n}\n\ncontract Ownable is Authorizable {\n    address private _owner;\n\n    event OwnershipTransferred(\n      address indexed previousOwner,\n      address indexed newOwner\n    );\n\n    constructor () public {\n      emit OwnershipTransferred(address(0), msg.sender);\n      _owner = msg.sender;\n    }\n\n    function owner() public view returns (address) {\n      return _owner;\n    }\n\n    modifier onlyOwner() {\n      require(isOwner());\n      _;\n    }\n\n    function isOwner() public view returns (bool) {\n      return msg.sender == _owner;\n    }\n\n    function renounceOwnership() public onlyOwner {\n      emit OwnershipTransferred(_owner, address(0));\n      _owner = address(0);\n    }\n\n    function transferOwnership(address newOwner) public onlyOwner {\n      _transferOwnership(newOwner);\n    }\n\n    function _transferOwnership(address newOwner) internal {\n      require(newOwner != address(0));\n      emit OwnershipTransferred(_owner, newOwner);\n      _owner = newOwner;\n    }\n}\n\ncontract ResolverAuthorizer is Ownable {\n    mapping (bytes32 => bool) resolvers;\n\n    event ResolverAdded(bytes32 indexed node, address indexed resolver);\n    event ResolverRemoved(bytes32 indexed node, address indexed resolver);\n\n    modifier onlyResolver(bytes32 node) {\n        require(resolvers[node], \"resolver does not exist\");\n        _;\n    }\n\n    function addResolver(bytes32 node, address resolver) external onlyOwner {\n        require(!resolvers[node]);\n        resolvers[node] = true;\n        emit ResolverAdded(node, resolver);\n    }\n\n    function removeResolver(bytes32 node) external onlyOwner {\n        require(resolvers[node]);\n        delete resolvers[node];\n        emit ResolverRemoved(node, node);\n    }\n}\n\ncontract TextResolver is ResolverAuthorizer {\n    event TextChanged(bytes32 indexed node, string indexed key, string value);\n\n    function setText(bytes32 node, string key, string value) external onlyResolver(node) {\n        ResolverInterface resolver = ResolverInterface(resolverFor(node));\n        resolver.setText(node, key, value);\n        emit TextChanged(node, key, value);\n    }\n\n    function resolverFor(bytes32 node) public view returns (address) {\n        return resolvers[node];\n    }\n}\n\ncontract ResolverManager is Ownable {\n    event ResolverSet(bytes32 indexed node, address indexed resolver);\n\n    mapping (bytes32 => address) resolvers;\n\n    function setResolver(bytes32 node, address resolver) external onlyOwner {\n        require(resolver != address(0));\n        resolvers[node] = resolver;\n        emit ResolverSet(node, resolver);\n    }\n\n    function resolverFor(bytes32 node) public view returns (address) {\n        return resolvers[node];\n    }\n}\n\ncontract ResolverRegistry is ResolverManager {\n    event ResolverRegistered(address indexed resolver);\n\n    mapping (address => bool) registeredResolvers;\n\n    function registerResolver(address resolver) external onlyOwner {\n        require(resolver != address(0));\n        require(!registeredResolvers[resolver]);\n\n        registeredResolvers[resolver] = true;\n        emit ResolverRegistered(resolver);\n    }\n\n    function resolverFor(bytes32 node) public view returns (address) {\n        require(registeredResolvers[resolvers[node]], \"unauthorized resolver\");\n        return super.resolverFor(node);\n    }\n}\n\ncontract Resolver is ResolverRegistry, TextResolver {\n    event OwnerChanged(bytes32 indexed node, address indexed owner);\n\n    mapping (bytes32 => address) owners;\n\n    function setOwner(bytes32 node, address owner) external onlyResolver(node) {\n        require(owner != address(0));\n        owners[node] = owner;\n        emit OwnerChanged(node, owner);\n    }\n\n    function ownerOf(bytes32 node) public view returns (address) {\n        return owners[node];\n    }\n}\n\ncontract ResolverContract is Resolver {\n    address public authority;\n    address public owner;\n    ResolverInterface public resolver;\n\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n\n    modifier onlyAuthority() {\n        require(msg.sender == authority);\n        _;\n    }\n\n    modifier onlySelfOrAuthority() {\n        require(msg.sender == address(this) || msg.sender == authority);\n        _;\n    }\n\n    constructor(address _authority, address _owner, address _resolver) public {\n        authority = _authority;\n        owner = _owner;\n        resolver = ResolverInterface(_resolver);\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setOwner(address)",
+   "sigs": [
+    "setOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function setOwner(address newOwner) external onlySelfOrAuthority {\n    owner = newOwner;\n    emit OwnerChanged(newOwner);\n}\n"
+  },
+  {
+   "sig": "setResolver(address)",
+   "sigs": [
+    "setResolver(address)"
+   ],
+   "ok": true,
+   "solidity": "function setResolver(address resolver) external onlySelfOrAuthority {\n    resolver = resolver;\n}\n"
+  },
+  {
+   "sig": "setAuthority(address)",
+   "sigs": [
+    "setAuthority(address)"
+   ],
+   "ok": true,
+   "solidity": "function setAuthority(address _authority) external onlySelfOrAuthority {\n    address oldAuthority = authority;\n    authority = _authority;\n    emit AuthorityChanged(oldAuthority, _authority);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    if (msg.data.length == 0) {\n        this;\n    } else {\n        resolver.delegatecall(msg.data);\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "resolver()",
+  "owner()",
+  "authority()"
+ ],
+ "n_functions": 4,
+ "seconds": 50.6,
+ "n_calls": 5
+}

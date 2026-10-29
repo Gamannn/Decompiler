@@ -1,0 +1,71 @@
+{
+ "id": "b03_contract_113",
+ "skeleton": "pragma solidity ^0.4.11;\n\nlibrary SafeMath {\n    function mul(uint256 a, uint256 b) internal constant returns (uint256) {\n        uint256 c = a * b;\n        assert(a == 0 || c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal constant returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal constant returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal constant returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Token is owned, StandardToken {\n\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n\n    function Token(string _name, string _symbol, uint8 _decimals) {\n        name = _name;\n        symbol = _symbol;\n        decimals = _decimals;\n    }\n\n    function createTokens(address _to, uint256 _amount) onlyOwner {\n        totalSupply = safeAdd(totalSupply, _amount);\n        balances[_to] = safeAdd(balances[_to], _amount);\n    }\n\n    function destroyTokens(address _from, uint256 _amount) onlyOwner {\n        totalSupply = safeSub(totalSupply, _amount);\n        balances[_from] = safeSub(balances[_from], _amount);\n    }\n\n    function safeAdd(uint256 x, uint256 y) constant internal returns(uint256) {\n        uint256 z = x + y;\n        assert((z >= x) && (z >= y));\n        return z;\n    }\n\n    function safeSub(uint256 x, uint256 y) constant internal returns(uint256) {\n        assert(x >= y);\n        uint256 z = x - y;\n        return z;\n    }\n\n}\n\ncontract StandardToken is owned, BasicToken {\n\n    mapping (address => mapping (address => uint256)) allowed;\n\n    function transferFrom(address _from, address _to, uint256 _value) returns (bool) {\n        var _allowance = allowed[_from][msg.sender];\n\n        balances[_to] = safeAdd(balances[_to], _value);\n        balances[_from] = safeSub(balances[_from], _value);\n        allowed[_from][msg.sender] = safeSub(_allowance, _value);\n        Transfer(_from, _to, _value);\n        return true;\n    }\n\n    function approve(address _spender, uint256 _value) returns (bool) {\n\n        require((_value == 0) || (allowed[msg.sender][_spender] == 0));\n\n        allowed[msg.sender][_spender] = _value;\n        Approval(msg.sender, _spender, _value);\n        return true;\n    }\n\n    function allowance(address _owner, address _spender) constant returns (uint256 remaining) {\n        return allowed[_owner][_spender];\n    }\n\n    function safeAdd(uint256 x, uint256 y) constant internal returns(uint256) {\n        uint256 z = x + y;\n        assert((z >= x) && (z >= y));\n        return z;\n    }\n\n    function safeSub(uint256 x, uint256 y) constant internal returns(uint256) {\n        assert(x >= y);\n        uint256 z = x - y;\n        return z;\n    }\n\n}\n\ncontract owned {\n    address public owner;\n\n    function owned() {\n        owner = msg.sender;\n    }\n\n    modifier onlyOwner {\n        if (msg.sender != owner) throw;\n        _;\n    }\n\n    function transferOwnership(address newOwner) onlyOwner {\n        if (newOwner != address(0)) {\n            owner = newOwner;\n        }\n    }\n\n}\n\ncontract BasicToken is owned {\n\n    using SafeMath for uint256;\n\n    mapping(address => uint256) balances;\n\n    uint256 public totalSupply;\n\n    function balanceOf(address _owner) constant returns (uint256 balance) {\n        return balances[_owner];\n    }\n\n    function transfer(address _to, uint256 _value) returns (bool success) {\n        balances[msg.sender] = balances[msg.sender].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        Transfer(msg.sender, _to, _value);\n        return true;\n    }\n\n}\n\ncontract Crowdsale {\n    using SafeMath for uint;\n    address public owner;\n    bool public halted;\n    string public name = \"Crowdsale\";\n    address public beneficiary;\n    uint public startTime;\n    uint public duration;\n    uint public fundingGoal;\n    uint public amountRaised;\n    uint public price;\n    Token public tokenReward;\n    mapping(address => uint256) public balanceOf;\n    bool public crowdsaleClosed = false;\n    event GoalReached(uint amountRaised);\n    event FundTransfer(address backer, uint amount, bool isContribution);\n    modifier onlyOwner() {\n        if (msg.sender != owner) throw;\n        _;\n    }\n    modifier stopInEmergency {\n        if (!halted) _;\n    }\n    modifier onlyInEmergency {\n        if (halted) _;\n    }\n    modifier afterStart() {\n        if (now > startTime) _;\n    }\n    modifier beforeEnd() {\n        if (now < startTime.add(duration)) _;\n    }\n    modifier afterEnd() {\n        if (now > startTime.add(duration)) _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "finalizeSale()",
+   "sigs": [
+    "finalizeSale()"
+   ],
+   "ok": true,
+   "solidity": "function finalizeSale() onlyOwner {\n    if (crowdsaleClosed) throw;\n    crowdsaleClosed = true;\n    GoalReached(amountRaised);\n}\n"
+  },
+  {
+   "sig": "halt()",
+   "sigs": [
+    "halt()"
+   ],
+   "ok": true,
+   "solidity": "function halt() external onlyOwner {\n    halted = true;\n}\n"
+  },
+  {
+   "sig": "withdrawal(uint256)",
+   "sigs": [
+    "withdrawal(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawal(uint _amount) onlyOwner {\n    if(!beneficiary.send(_amount)) throw;\n}\n"
+  },
+  {
+   "sig": "unhalt()",
+   "sigs": [
+    "unhalt()"
+   ],
+   "ok": true,
+   "solidity": "function unhalt() external onlyOwner onlyInEmergency {\n    halted = false;\n}\n"
+  },
+  {
+   "sig": "changeBeneficiary(address)",
+   "sigs": [
+    "changeBeneficiary(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeBeneficiary(address _newBeneficiary) onlyOwner {\n    if (_newBeneficiary != address(0)) {\n        beneficiary = _newBeneficiary;\n    }\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) onlyOwner {\n    if (newOwner != address(0)) {\n        owner = newOwner;\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "duration()",
+  "beneficiary()",
+  "tokenReward()",
+  "balanceOf(address)",
+  "startTime()",
+  "fundingGoal()",
+  "amountRaised()",
+  "owner()",
+  "price()",
+  "halted()",
+  "crowdsaleClosed()"
+ ],
+ "n_functions": 6,
+ "seconds": 52.8,
+ "n_calls": 7
+}

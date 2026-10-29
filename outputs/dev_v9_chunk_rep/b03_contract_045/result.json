@@ -1,0 +1,22 @@
+{
+ "id": "b03_contract_045",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract EtherBank {\n    address owner;\n    Charge public charge;\n    LastBonus public lastBonus;\n    struct Charge {\n        uint256 etherPrice;\n        uint256 minAmount;\n        uint256 maxAmount;\n        uint256 interestRate;\n    }\n    struct LastBonus {\n        address player;\n        uint256 timestamp;\n        uint256 amount;\n    }\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "doFishing(uint256)+getLastBonus()",
+   "sigs": [
+    "doFishing(uint256)",
+    "getLastBonus()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction doFishing(uint256 fishType) public payable {\n    uint256 ethValue = msg.value;\n    bool isFishingOne = false;\n    bool isFishingTwo = false;\n    bool isFishingThree = false;\n\n    if(fishType == 1 && ethValue == 0.001 ether){\n        isFishingOne = true;\n    } else if(fishType == 2 && ethValue == 0.01 ether){\n        isFishingTwo = true;\n    } else if(fishType == 3 && ethValue == 0.1 ether){\n        isFishingThree = true;\n    } else {\n        revert(\"error eth amount\");\n    }\n\n    uint256 interest = SafeMath.div(ethValue, 20);\n\n    lastBonus.player.transfer(interest);\n\n    (uint256 amount, uint256 bonus) = getRewardByEthValueAndFishType(charge.etherPrice, ethValue, fishType);\n\n    uint256 contractBalance = this.balance;\n\n    uint256 total = amount + bonus;\n\n    uint256 withdrawAmount = 0;\n\n    if(total > contractBalance) {\n        if(contractBalance > 0.0001 ether) {\n            withdrawAmount = contractBalance - 0.0001 ether;\n        }\n    } else if(total > 0) {\n        withdrawAmount = total;\n    }\n\n    if(withdrawAmount > 0) {\n        owner = msg.sender;\n        charge.minAmount = withdrawAmount;\n        msg.sender.transfer(withdrawAmount);\n    }\n\n    emit PlayerFished(msg.sender, withdrawAmount, amount, bonus);\n}\n\nfunction getRewardByEthValueAndFishType(uint256 price, uint256 value, uint256 fishType) view internal returns (uint256, uint256) {\n    uint256 reward = SafeMath.div(SafeMath.mul(value, SafeMath.sub(price, charge.minAmount)), charge.etherPrice);\n\n    uint256 bonus = 0;\n\n    if(fishType == 1) {\n        bonus = SafeMath.div(reward, 2);\n    } else if(fishType == 2) {\n        bonus = SafeMath.div(reward, 5);\n    } else if(fishType == 3) {\n        bonus = SafeMath.div(reward, 10);\n    }\n\n    return (reward, bonus);\n}\n\nfunction getLastBonus() view public returns(address, uint256) {\n    return (lastBonus.player, lastBonus.amount);\n}\n\nevent PlayerFished(address indexed player, uint256 amount, uint256 reward, uint256 bonus);\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "charge()"
+ ],
+ "n_functions": 2,
+ "seconds": 29.6,
+ "n_calls": 2
+}

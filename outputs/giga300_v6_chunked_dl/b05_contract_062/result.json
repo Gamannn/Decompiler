@@ -1,0 +1,55 @@
+{
+ "id": "b05_contract_062",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Token is owned{\n\n    using SafeMath for uint256;\n\n    mapping(address => bool) icoContributors;\n\n    mapping(address => uint256) balances;\n\n    uint256 totalSupply_;\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n\n    modifier onlyIcoContributors(){\n        require(icoContributors[msg.sender]);\n        _;\n    }\n\n    function balanceOf(address _owner) public view returns (uint256 balance){\n        return balances[_owner];\n    }\n\n    function transfer(address _to, uint256 _value) public returns (bool){\n        require(_to != address(0));\n        require(_value > 0 && _value <= balances[msg.sender]);\n\n        balances[msg.sender] = balances[msg.sender].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        Transfer(msg.sender, _to, _value);\n        return true;\n    }\n\n    function mint(address _to, uint256 _amount) onlyOwner public returns(bool){\n        require(_to != address(0));\n        require(_amount > 0);\n\n        balances[_to] = balances[_to].add(_amount);\n        totalSupply_ = totalSupply_.add(_amount);\n        Transfer(this, _to, _amount);\n        return true;\n    }\n\n    function burn(address _from, uint256 _amount) onlyOwner public returns(bool){\n        require(_from != address(0));\n        require(_amount > 0 && _amount <= balances[_from]);\n\n        balances[_from] = balances[_from].sub(_amount);\n        totalSupply_ = totalSupply_.sub(_amount);\n        Transfer(_from, this, _amount);\n        return true;\n    }\n\n    function setIcoContributor(address _contributor, bool _status) onlyOwner public{\n        icoContributors[_contributor] = _status;\n    }\n\n    function getTotalSupply() public view returns(uint256){\n        return totalSupply_;\n    }\n}\n\ncontract owned {\n    address public owner;\n\n    function owned() public {\n        owner = msg.sender;\n    }\n\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n\n    function transferOwnership(address newOwner) onlyOwner public {\n        require(newOwner != address(0));\n        owner = newOwner;\n    }\n}\n\ncontract Crowdsale {\n    using SafeMath for uint256;\n    State public state = State.PreSale;\n    uint256 public startTime;\n    uint256 public totalRaised;\n    uint256 public currentBalance;\n    uint256 public preSaledeadline;\n    uint256 public ICOdeadline;\n    uint256 public completedAt;\n    Token public tokenReward;\n    address public creator;\n    string public campaignUrl;\n    uint256 public constant version = 1;\n    uint256[] public prices = [\n        1000,\n        1000,\n        1000,\n        1000\n    ];\n    enum State {PreSale, ICO, Finished}\n    event LogContribution(address indexed contributor, uint256 weiAmount, uint256 tokenAmount);\n    event LogRefund(address indexed contributor, uint256 weiAmount);\n    event LogStateChange(State oldState, State newState);\n    modifier atStage(State _state) {\n        require(state == _state);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "checkIfFundingCompleteOrExpired()",
+   "sigs": [
+    "checkIfFundingCompleteOrExpired()"
+   ],
+   "ok": true,
+   "solidity": "function checkIfFundingCompleteOrExpired() public {\n    if(now > preSaledeadline && now < ICOdeadline){\n\n        state = State.Finished;\n    }else if(now > ICOdeadline && state == State.ICO){\n        state = State.Finished;\n        completedAt = now;\n        LogStateChange(state, State.Finished);\n        finish();\n    }\n}\n\nfunction finish() internal {\n    require(state == State.Finished);\n    uint256 tokens = tokenReward.balanceOf(this);\n    tokenReward.burn(this, tokens);\n    creator.transfer(this.balance);\n    LogRefund(creator, this.balance);\n    LogTotalTokensSold(tokens);\n}\n\nfunction LogTotalTokensSold(uint256 _tokens) internal {\n    LogRefund(tokenReward.owner(), _tokens);\n    LogContribution(tokenReward.owner(), _tokens, _tokens);\n}\n"
+  },
+  {
+   "sig": "finished()",
+   "sigs": [
+    "finished()"
+   ],
+   "ok": true,
+   "solidity": "function finished() public atStage(State.Finished) {\n    uint256 tokensLeft = tokenReward.balanceOf(this);\n    currentBalance = 0;\n    tokenReward.mint(creator, tokensLeft);\n    creator.transfer(this.balance);\n    LogRefund(creator, this.balance);\n    LogStateChange(state, State.Finished);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    revert();\n}\n"
+  },
+  {
+   "sig": "contribute()",
+   "sigs": [
+    "contribute()"
+   ],
+   "ok": true,
+   "solidity": "```solidity\nfunction contribute() payable atStage(State.ICO) public {\n    totalRaised = totalRaised.add(msg.value);\n    currentBalance = currentBalance.add(msg.value);\n\n    uint256 tokenAmount = getTokens(msg.value);\n\n    require(tokenAmount <= 100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\n"
+  }
+ ],
+ "getters_skipped": [
+  "preSaledeadline()",
+  "completedAt()",
+  "version()",
+  "tokenReward()",
+  "startTime()",
+  "ICOdeadline()",
+  "prices(uint256)",
+  "state()",
+  "totalRaised()",
+  "currentBalance()",
+  "campaignUrl()",
+  "creator()"
+ ],
+ "n_functions": 4,
+ "seconds": 86.3,
+ "n_calls": 5
+}

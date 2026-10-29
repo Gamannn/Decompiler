@@ -1,0 +1,27 @@
+{
+ "id": "b05_contract_181",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract EasyInvestForever {\n    using SafeMath for uint256;\n    address owner;\n    uint256 public prizeFund;\n    address public lastInvestor;\n    uint256 public lastInvestedAt;\n    uint256 public totalInvestors;\n    uint256 public totalInvested;\n    mapping (address => uint256) public invested;\n    mapping (address => uint256) public atBlock;\n    mapping (address => address) public referrers;\n    event Invest(\n        address indexed investor,\n        uint256 amount,\n        address referrer,\n        uint256 timestamp\n    );\n    modifier isHuman() {\n        address _addr = msg.sender;\n        uint256 _codeLength;\n\n        assembly {_codeLength := extcodesize(_addr)}\n        require(_codeLength == 0, \"sorry humans only\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable isHuman {\n    uint256 amount = msg.value;\n    uint256 fee = amount.mul(7).div(100);\n    prizeFund += fee;\n    owner.transfer(amount.div(10));\n\n    if (invested[msg.sender] != 0) {\n      uint256 payout = invested[msg.sender].mul(9).div(10);\n\n      if (msg.sender == lastInvestor && block.number < lastInvestedAt + 42) {\n          payout += invested[msg.sender];\n          prizeFund = 0;\n      } else {\n          payout = payout.add(prizeFund).sub(invested[msg.sender]);\n      }\n\n      if (payout > 0) {\n          msg.sender.transfer(payout);\n      }\n    } else {\n      totalInvestors++;\n    }\n\n    if (msg.data.length == 20) {\n        address ref = address(bytes20(msg.data[0:20]));\n        if (ref == msg.sender) revert();\n        if (invested[ref] > 0) {\n            referrers[msg.sender] = ref;\n        }\n    }\n\n    if (referrers[msg.sender] != address(0)) {\n        referrers[msg.sender].transfer(msg.value.div(10));\n    }\n\n    lastInvestor = msg.sender;\n    lastInvestedAt = block.number;\n    atBlock[msg.sender] = block.number;\n    invested[msg.sender] += amount;\n    totalInvested += amount;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "totalInvestors()",
+  "lastInvestedAt()",
+  "referrers(address)",
+  "totalInvested()",
+  "invested(address)",
+  "atBlock(address)",
+  "lastInvestor()",
+  "prizeFund()"
+ ],
+ "n_functions": 1,
+ "seconds": 27.9,
+ "n_calls": 2
+}

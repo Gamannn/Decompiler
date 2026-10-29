@@ -1,0 +1,28 @@
+{
+ "id": "b05_contract_166",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract InvestSmart {\n    mapping (address => uint256) public userDeposit;\n    mapping (address => uint256) public userTime;\n    mapping (address => uint256) public userWithdraw;\n    address public projectWallet;\n    uint256 constant public minInvest = 0.1 ether;\n    uint256 constant public maxInvest = 10 ether;\n    uint256 public chargingTime = 1 days;\n    uint256 public percentDay = 1;\n    uint256 public countOfInvestments = 0;\n    uint256 public payoutAmount = 0;\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction () external payable {\n    if (msg.value == minInvest) {\n        reinvest();\n    } else {\n        invest();\n    }\n}\n\nfunction reinvest() private {\n    require(userDeposit[msg.sender] > 0, \"Deposit not found\");\n    uint256 payout = SafeMath.div(SafeMath.mul(userDeposit[msg.sender], percentDay), 100);\n    uint256 capital = userDeposit[msg.sender];\n    uint256 balance = payout + capital;\n    require(balance < userDeposit[msg.sender], \"You have already received your deposit\");\n    userDeposit[msg.sender] = 0;\n    userTime[msg.sender] = 0;\n    userWithdraw[msg.sender] = 0;\n    msg.sender.transfer(balance);\n}\n\nfunction invest() private {\n    require(msg.value <= maxInvest, \"Excess max investment\");\n    if (msg.value > 0) {\n        if (userDeposit[msg.sender] == 0) {\n            countOfInvestments += 1;\n        }\n        if (userDeposit[msg.sender] > 0 && now > userTime[msg.sender] + chargingTime) {\n            payout();\n        }\n        userDeposit[msg.sender] = SafeMath.add(userDeposit[msg.sender], msg.value);\n        userTime[msg.sender] = now;\n        projectWallet.transfer(SafeMath.div(SafeMath.mul(msg.value, percentDay), 100));\n    } else {\n        payout();\n    }\n}\n\nfunction payout() private {\n    uint256 payout = SafeMath.div(SafeMath.mul(userDeposit[msg.sender], percentDay), 100);\n    require(payout < userDeposit[msg.sender], \"You have already received your deposit\");\n    userDeposit[msg.sender] = 0;\n    userTime[msg.sender] = 0;\n    userWithdraw[msg.sender] = 0;\n    msg.sender.transfer(payout);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "payoutAmount()",
+  "chargingTime()",
+  "percentDay()",
+  "userTime(address)",
+  "projectWallet()",
+  "countOfInvestments()",
+  "userDeposit(address)",
+  "userWithdraw(address)",
+  "maxInvest()"
+ ],
+ "n_functions": 1,
+ "seconds": 28.6,
+ "n_calls": 2
+}

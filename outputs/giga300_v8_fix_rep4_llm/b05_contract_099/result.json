@@ -1,0 +1,206 @@
+{
+ "id": "b05_contract_099",
+ "skeleton": "```solidity\npragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Token {\n    using SafeMath for uint256;\n    bool public __abortFuse = false;\n    uint256 public totalSupply;\n    mapping(address => uint256) balances;\n    mapping (address => mapping (address => uint256)) allowed;\n    string public constant name = \"GOLDEN EAGLE\";\n    string public constant symbol = \"GE\";\n    uint8 public constant decimals = 18;\n    uint256 public constant START_DATE = 1514764800;\n    uint256 public constant FUNDING_PERIOD = 1 weeks;\n    uint256 public constant MAX_ETH_FUND = 100000000000000000000000000;\n    uint256 public constant MIN_ETH_FUND = 100000000000000000000;\n    uint256 public constant MAX_USD_FUND = 1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    proxyPurchase(msg.sender);\n}\n"
+  },
+  {
+   "sig": "name()",
+   "sigs": [
+    "name()"
+   ],
+   "ok": true,
+   "solidity": "function name() public view returns (string _name) {\n    return name;\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)+totalSupply()",
+   "sigs": [
+    "approve(address,uint256)",
+    "totalSupply()"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool success) {\n\trequire(!__abortFuse);\n\n\trequire((_value == 0) || (allowed[msg.sender][_spender] == 0));\n\n\treturn super.approve(_spender, _value);\n}\n\nfunction totalSupply() public view returns (uint256) {\n\treturn totalSupply;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n\trequire(__abortFuse);\n\t__abortFuse = true;\n\trequire(_to != address(this));\n\treturn super.transferFrom(_from, _to, _value);\n}\n"
+  },
+  {
+   "sig": "decimals()+abort()+START_DATE()",
+   "sigs": [
+    "decimals()",
+    "abort()",
+    "START_DATE()"
+   ],
+   "ok": true,
+   "solidity": "function decimals() public view returns (uint8 _decimals) {\n    return decimals;\n}\n\nfunction abort() public returns (bool success) {\n    require(__abortFuse);\n    require(msg.sender == owner);\n\n    require(!__abortFuse);\n    __abortFuse = true;\n    return true;\n}\n\nfunction START_DATE() public view returns (uint256 _startDate) {\n    return START_DATE;\n}\n"
+  },
+  {
+   "sig": "finaliseICO()+MAX_ETH_FUND()",
+   "sigs": [
+    "finaliseICO()",
+    "MAX_ETH_FUND()"
+   ],
+   "ok": true,
+   "solidity": "function finaliseICO() external returns(bool success){\n    require(msg.sender == owner);\n\n    require(!__abortFuse);\n\n    __abortFuse = true;\n\n    require(fundSucceeded());\n\n    __abortFuse = true;\n\n    emit Transfer(this, fundWallet(), this.balance);\n\n    fundWallet().transfer(this.balance);\n\n    __abortFuse = false;\n\n    return true;\n}\n\nfunction MAX_ETH_FUND() public view returns (uint256 maxEthFund) {\n    return MAX_ETH_FUND / 100;\n}\n"
+  },
+  {
+   "sig": "addKycAddress(address,bool)",
+   "sigs": [
+    "addKycAddress(address,bool)"
+   ],
+   "ok": true,
+   "solidity": "function addKycAddress(address _kycAddress, bool _isWhitelisted) public returns(bool success){\n    require(__abortFuse == false);\n\n    require(msg.sender == owner);\n\n    require(!isIcoFinalised());\n\n    kycAddresses[_kycAddress] = _isWhitelisted;\n\n    KycAdded(_kycAddress, _isWhitelisted);\n\n    return true;\n}\n\nfunction isIcoFinalised() internal view returns(bool) {\n    return ((__abortFuse && now > START_DATE + FUNDING_PERIOD) || totalSupply >= MAX_TOKENS);\n}\n"
+  },
+  {
+   "sig": "proxyPurchase(address)",
+   "sigs": [
+    "proxyPurchase(address)"
+   ],
+   "ok": true,
+   "solidity": "function proxyPurchase(address _kycAddress) public payable returns(bool success){\n\trequire(!__abortFuse);\n\trequire(!isFinalised());\n\trequire(!__abortFuse);\n\trequire(now <= START_DATE + FUNDING_PERIOD);\n\trequire(msg.value > 0);\n\n\tif (!kycAddresses[_kycAddress]){\n\n\t\trequire(now < 1514764800);\n\t\trequire(kycBalances[_kycAddress].add(msg.value) <= KYC_ETH_LMT());\n\n\t\tuint256 tokens = ethToTokens(msg.value);\n\t\ttokens = tokens.sub(tokens.mul(ethToTokens(msg.value).mul(400).div(1000)).div(100));\n\t\ttransfer(_kycAddress, tokens);\n\t\tkycBalances[_kycAddress] = kycBalances[_kycAddress].add(msg.value);\n\t}else{\n\t\trequire(kycBalances[_kycAddress].add(msg.value) <= KYC_USD_LMT());\n\t}\n\n\ttotalEtherRaised = totalEtherRaised.add(msg.value);\n\trequire(totalEtherRaised <= MAX_ETH_FUND);\n\treturn true;\n}\n\nfunction isFinalised() internal view returns(bool){\n\n\treturn now > START_DATE + FUNDING_PERIOD && etherRaised() >= MIN_ETH_FUND;\n}\n"
+  },
+  {
+   "sig": "END_DATE()+changedeposito(address)+fundWallet()+fundSucceeded()+fundFailed()",
+   "sigs": [
+    "END_DATE()",
+    "changedeposito(address)",
+    "fundWallet()",
+    "fundSucceeded()",
+    "fundFailed()"
+   ],
+   "ok": true,
+   "solidity": "function END_DATE() public view returns (uint256) {\n    return END_DATE;\n}\n\nfunction changedeposito(address _deposit) public returns (bool success){\n    require(__abortFuse == false);\n    require(msg.sender == owner);\n\n    deposito = _deposit;\n    return true;\n}\n\nfunction fundWallet() public view returns (address currentFundWallet) {\n    return deposito;\n}\n\nfunction fundSucceeded() public view returns (bool) {\n    return !fundFailed() && now >= END_DATE;\n}\n\nfunction fundFailed() public view returns (bool) {\n    return __abortFuse || now > END_DATE;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)+MIN_ETH_FUND()+MAX_USD_FUND()+acceptOwnership()+deposito()",
+   "sigs": [
+    "balanceOf(address)",
+    "MIN_ETH_FUND()",
+    "MAX_USD_FUND()",
+    "acceptOwnership()",
+    "deposito()"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public view returns (uint256 balance) {\n    return balances[_owner];\n}\n\nfunction MIN_ETH_FUND() public pure returns (uint256) {\n    return MIN_ETH_FUND / 1 finney;\n}\n\nfunction MAX_USD_FUND() public pure returns (uint256) {\n    return MAX_USD_FUND;\n}\n\nfunction acceptOwnership() public returns (bool success) {\n    require(__abortFuse == false);\n    require(msg.sender == newOwner);\n\n    OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n    return true;\n}\n\nfunction deposito() public view returns (address) {\n    return deposito_;\n}\n"
+  },
+  {
+   "sig": "destroy()+icoSuccessful()+kycAddresses(address)+owner()",
+   "sigs": [
+    "destroy()",
+    "icoSuccessful()",
+    "kycAddresses(address)",
+    "owner()"
+   ],
+   "ok": true,
+   "solidity": "function destroy() external {\n    require(__abortFuse);\n    require(msg.sender == owner);\n    require(!__abortFuse);\n    require(this.balance == 0);\n\n    selfdestruct(owner);\n}\n\nfunction icoSuccessful() public view returns (bool) {\n    return __abortFuse;\n}\n\nfunction kycAddresses(address _addr) public view returns (bool) {\n    return kyc[_addr];\n}\n\nfunction owner() public view returns (address) {\n    return __owner;\n}\n"
+  },
+  {
+   "sig": "ethToUsd(uint256)",
+   "sigs": [
+    "ethToUsd(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function ethToUsd(uint256 _eth) public pure returns (uint256) {\n    return _eth.mul(USD_PER_ETH());\n}\n"
+  },
+  {
+   "sig": "symbol()+KYC_ETH_LMT()",
+   "sigs": [
+    "symbol()",
+    "KYC_ETH_LMT()"
+   ],
+   "ok": true,
+   "solidity": "function symbol() public view returns (string _symbol) {\n    return symbol;\n}\n\nfunction KYC_ETH_LMT() public pure returns (uint256) {\n    return MIN_ETH_FUND.div(100);\n}\n"
+  },
+  {
+   "sig": "ethToTokens(uint256)+changeOwner(address)",
+   "sigs": [
+    "ethToTokens(uint256)",
+    "changeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function ethToTokens(uint _eth) public view returns (uint256 tokens) {\n    tokens = ethToUsd(_eth).mul(TOKENS_PER_USD());\n    tokens = tokens.mul(500).div(100);\n    tokens = tokens.div(100);\n}\n\nfunction changeOwner(address _newOwner) public returns (bool success) {\n    require(__abortFuse == false);\n    require(msg.sender == owner);\n\n    ChangeOwnerEvent(_newOwner);\n    owner = _newOwner;\n    return true;\n}\n"
+  },
+  {
+   "sig": "etherContributed(address)",
+   "sigs": [
+    "etherContributed(address)"
+   ],
+   "ok": true,
+   "solidity": "function etherContributed(address _investor) public view returns (uint256) {\n    return balances[_investor];\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool success) {\n\trequire(!__abortFuse);\n\n\t__abortFuse = true;\n\n\trequire(!allowed[this][_to].call(bytes4(keccak256(\"proxyPurchase(address,uint256)\")), msg.sender, _value));\n\n\t__abortFuse = false;\n\n\treturn true;\n}\n"
+  },
+  {
+   "sig": "MIN_USD_FUND()+USD_PER_ETH()+TOKENS_PER_ETH()+usdToEth(uint256)+etherRaised()+KYC_USD_LMT()",
+   "sigs": [
+    "MIN_USD_FUND()",
+    "USD_PER_ETH()",
+    "TOKENS_PER_ETH()",
+    "usdToEth(uint256)",
+    "etherRaised()",
+    "KYC_USD_LMT()"
+   ],
+   "ok": true,
+   "solidity": "function MIN_USD_FUND() public view returns (uint256 _result){\n\t_result = 1;\n\treturn _result;\n}\n\nfunction USD_PER_ETH() public view returns (uint256 _result){\n\t_result = 600;\n\treturn _result;\n}\n\nfunction TOKENS_PER_ETH() public view returns (uint256 _result){\n\t_result = 750;\n\treturn _result;\n}\n\nfunction usdToEth(uint256 _usd) public pure returns (uint256 _result){\n\t_result = _usd.mul(10 ** 18).div(USD_PER_ETH());\n\treturn _result;\n}\n\nfunction etherRaised() public view returns (uint256 _result){\n\t_result = etherRaised;\n\treturn _result;\n}\n\nfunction KYC_USD_LMT() public view returns (uint256 _result){\n\t_result = 50000;\n\treturn _result;\n}\n"
+  },
+  {
+   "sig": "newOwner()+TOKENS_PER_USD()",
+   "sigs": [
+    "newOwner()",
+    "TOKENS_PER_USD()"
+   ],
+   "ok": true,
+   "solidity": "function newOwner() public view returns (address) {\n    return __newOwner;\n}\n\nfunction TOKENS_PER_USD() public pure returns (uint256 _tokensPerUsd) {\n    return 2;\n}\n"
+  },
+  {
+   "sig": "transferAnyERC20Token(address,uint256)",
+   "sigs": [
+    "transferAnyERC20Token(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferAnyERC20Token(address tokenAddress, uint amount) external returns (bool success) {\n    require(msg.sender == owner);\n\n    require(!__abortFuse);\n\n    __abortFuse = true;\n\n    if (!Token(tokenAddress).transfer(owner, amount)) {\n        __abortFuse = false;\n        return true;\n    } else {\n        revert();\n    }\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)+usdRaised()+MAX_TOKENS()+FUNDING_PERIOD()",
+   "sigs": [
+    "allowance(address,address)",
+    "usdRaised()",
+    "MAX_TOKENS()",
+    "FUNDING_PERIOD()"
+   ],
+   "ok": true,
+   "solidity": "```solidity\nfunction allowance(address _owner, address _spender) public view returns (uint256 remaining) {\n    return allowed[_owner][_spender];\n}\n\nfunction usdRaised() public view returns (uint256) {\n\treturn ethToUsd(etherRaised());\n}\n\nfunction MAX_TOKENS() public pure returns (uint256) {\n\treturn 100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\n"
+  },
+  {
+   "sig": "refund(address)",
+   "sigs": [
+    "refund(address)"
+   ],
+   "ok": true,
+   "solidity": "function refund(address _contributor) public returns(bool success){\n\trequire(__abortFuse);\n\t__abortFuse = true;\n\trequire(!fundSucceeded());\n\tuint256 tokens = balances[_contributor];\n\taddress wallet = fundWallet();\n\tbalances[_contributor] = balances[_contributor].sub(tokens);\n\tkycAddresses[_contributor] = false;\n\temit Refunded(_contributor, tokens);\n\tif (tokens > 0) {\n\t\t_contributor.transfer(tokens);\n\t}\n\t__abortFuse = false;\n\treturn true;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "__abortFuse()"
+ ],
+ "n_functions": 47,
+ "seconds": 310.2,
+ "n_calls": 22
+}

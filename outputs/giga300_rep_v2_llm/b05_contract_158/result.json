@@ -1,0 +1,28 @@
+{
+ "id": "b05_contract_158",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Invest {\n    using SafeMath for uint256;\n    mapping (address => uint256) public balance;\n    mapping (address => uint256) public time;\n    mapping (address => uint256) public percentWithdraw;\n    mapping (address => uint256) public allPercentWithdraw;\n    uint256 public stepTime = 1 hours;\n    uint256 public countOfInvestors = 0;\n    address public ownerAddress;\n    uint256 public constant percentRate = 1;\n    uint256 public constant payoutAmount = 100;\n    event InvestEvent(address investor, uint256 amount);\n    modifier isIssetUser() {\n        require(balance[msg.sender] > 0, \"Not found your invest\");\n        _;\n    }\n    modifier isExistUser() {\n        require(balance[msg.sender] <= 0, \"Your invest already exist\");\n        _;\n    }\n    modifier isOwner() {\n        require(msg.sender == ownerAddress, \"Only owner can do this action\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () public payable {\n    invest();\n}\n\nfunction invest() private {\n    if (msg.value > 0) {\n        if (balance[msg.sender] == 0) {\n            countOfInvestors++;\n        }\n        if (balance[msg.sender] > 0 && time[msg.sender] > now) {\n            reinvest();\n        } else {\n            resetValues();\n        }\n        balance[msg.sender] = balance[msg.sender].add(msg.value);\n        time[msg.sender] = now;\n        ownerAddress.transfer(msg.value.mul(percentRate).div(100));\n        emit InvestEvent(msg.sender, msg.value);\n    } else {\n        withdraw();\n    }\n}\n\nfunction reinvest() private {\n    uint256 interest = getInterest();\n    balance[msg.sender] = balance[msg.sender].add(interest);\n    percentWithdraw[msg.sender] = 0;\n    time[msg.sender] = now;\n}\n\nfunction resetValues() private {\n    uint256 interest = getInterest();\n    ownerAddress.transfer(interest);\n    percentWithdraw[msg.sender] = 0;\n}\n\nfunction withdraw() private {\n    uint256 interest = getInterest();\n    msg.sender.transfer(interest);\n}\n\nfunction getInterest() private view returns(uint256) {\n    uint256 secondsPassed = now.sub(time[msg.sender]);\n    return balance[msg.sender].mul(secondsPassed).div(stepTime);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "percentWithdraw(address)",
+  "time(address)",
+  "percentRate()",
+  "ownerAddress()",
+  "balance(address)",
+  "countOfInvestors()",
+  "stepTime()",
+  "allPercentWithdraw(address)",
+  "payoutAmount()"
+ ],
+ "n_functions": 1,
+ "seconds": 30.3,
+ "n_calls": 2
+}

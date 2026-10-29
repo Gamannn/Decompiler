@@ -1,0 +1,52 @@
+{
+ "id": "b05_contract_196",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 _a, uint256 _b) internal pure returns (uint256) {\n        if (_a == 0) {\n            return 0;\n        }\n\n        uint256 c = _a * _b;\n        require(c / _a == _b);\n\n        return c;\n    }\n\n    function div(uint256 _a, uint256 _b) internal pure returns (uint256) {\n        require(_b > 0);\n        uint256 c = _a / _b;\n\n        return c;\n    }\n\n    function sub(uint256 _a, uint256 _b) internal pure returns (uint256) {\n        require(_b <= _a);\n        uint256 c = _a - _b;\n\n        return c;\n    }\n\n    function add(uint256 _a, uint256 _b) internal pure returns (uint256) {\n        uint256 c = _a + _b;\n        require(c >= _a);\n\n        return c;\n    }\n\n    function mod(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b != 0);\n        return a % b;\n    }\n}\n\ncontract InvestorsStorage {\n    address private owner;\n\n    mapping (address => Investor) private investors;\n\n    struct Investor {\n        uint deposit;\n        uint checkpoint;\n    }\n\n    constructor() public {\n        owner = msg.sender;\n    }\n\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n\n    function updateInfo(address _address, uint _value) external onlyOwner {\n        investors[_address].deposit += _value;\n        investors[_address].checkpoint = block.timestamp;\n    }\n\n    function updateCheckpoint(address _address) external onlyOwner {\n        investors[_address].checkpoint = block.timestamp;\n    }\n\n    function d(address _address) external view onlyOwner returns(uint) {\n        return investors[_address].deposit;\n    }\n\n    function c(address _address) external view onlyOwner returns(uint) {\n        return investors[_address].checkpoint;\n    }\n\n    function getInterest(address _address) external view onlyOwner returns(uint) {\n        if (investors[_address].deposit <= 3000000000000000000) {\n            return 500;\n        } else if (investors[_address].deposit <= 6000000000000000000) {\n            return 600;\n        } else {\n            return 700;\n        }\n    }\n}\n\ncontract Project567 {\n    using SafeMath for uint;\n    address public owner;\n    address admin;\n    address marketing;\n    uint waveStartUp;\n    uint nextPayDay;\n    InvestorsStorage private x;\n    event LogInvestment(address indexed _addr, uint _value);\n    event LogPayment(address indexed _addr, uint _value);\n    event LogReferralInvestment(address indexed _referral, address indexed _referrer, uint _value);\n    event LogNewWave(uint _waveStartUp);\n    modifier notOnPause() {\n        require(waveStartUp <= block.timestamp);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "invest()",
+   "sigs": [
+    "invest()"
+   ],
+   "ok": true,
+   "solidity": "function invest() notOnPause public payable {\n\n    admin.transfer(msg.value * 5 / 100);\n    marketing.transfer(msg.value / 10);\n\n    if (x.d(msg.sender) > 0) {\n        withdraw();\n    }\n\n    x.updateInfo(msg.sender, msg.value);\n\n    if (msg.data.length == 20) {\n        toReferrer(msg.value);\n    }\n\n    emit LogInvestment(msg.sender, msg.value);\n}\n\nfunction toReferrer(uint _value) internal {\n    address _referrer = bytesToAddress(bytes(msg.data));\n    if (_referrer != msg.sender) {\n        _referrer.transfer(_value / 20);\n        emit LogReferralInvestment(msg.sender, _referrer, _value);\n    }\n}\n\nfunction bytesToAddress(bytes _source) internal pure returns(address parsedReferrer) {\n    assembly {\n        parsedReferrer := mload(add(_source,0x14))\n    }\n    return parsedReferrer;\n}\n"
+  },
+  {
+   "sig": "getInfo(address)",
+   "sigs": [
+    "getInfo(address)"
+   ],
+   "ok": true,
+   "solidity": "function getInfo(address _address) external view returns(uint deposit, uint amountToWithdraw) {\n    deposit = x.d(_address);\n    amountToWithdraw = block.timestamp.sub(x.c(_address)).div(1 days).mul(x.d(_address).mul(x.getInterest(_address)).div(10000));\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function() external payable {\n    if (msg.value == 0) {\n        withdraw();\n    } else {\n        invest();\n    }\n}\n"
+  },
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() notOnPause public {\n\n    if (address(this).balance < 100000000000000000) {\n        nextWave();\n        return;\n    }\n\n    uint _payout = block.timestamp.sub(x.c(msg.sender)).div(1 days).mul(x.d(msg.sender).mul(x.getInterest(msg.sender)).div(10000));\n    x.updateCheckpoint(msg.sender);\n\n    if (_payout > 0) {\n        msg.sender.transfer(_payout);\n        emit LogPayment(msg.sender, _payout);\n    }\n}\n\nfunction nextWave() private {\n    x = new InvestorsStorage();\n    waveStartUp = block.timestamp + 7 days;\n    emit LogNewWave(waveStartUp);\n}\n"
+  },
+  {
+   "sig": "renounceOwnership()",
+   "sigs": [
+    "renounceOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function renounceOwnership() external {\n    require(msg.sender == owner);\n    owner = 0x0;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "owner()"
+ ],
+ "n_functions": 5,
+ "seconds": 0.0,
+ "n_calls": 5
+}

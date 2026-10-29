@@ -1,0 +1,132 @@
+{
+ "id": "b04_contract_182",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Vitalik2X {\n    using SafeMath for uint256;\n    string public constant name = \"Vitalik2X\";\n    string public constant symbol = \"V2X\";\n    uint256 public constant decimals = 18;\n    uint256 public totalSupply = 10**24;\n    uint256 public constant multiplier = 10**decimals;\n    mapping(address => uint256) public balanceOf;\n    mapping(address => mapping(address => uint256)) public allowance;\n    address public owner;\n    uint256 public creationBlock;\n    uint256 public mainPotTokenBalance;\n    uint256 public mainPotETHBalance;\n    mapping(address => bool) public accountLocked;\n    mapping(address => uint256) public blockLockOf;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event TokenPurchase(address indexed purchaser, uint256 value, uint256 amount);\n    event TokenSell(address indexed seller, uint256 value, uint256 amount);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address spender, uint256 value) public returns (bool success) {\n    require(spender != address(0));\n    require(value == 0 || allowance[msg.sender][spender] == 0);\n\n    allowance[msg.sender][spender] = value;\n    emit Approval(msg.sender, spender, value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    require(block.number >= blockLockOf[_from], \"Address is still locked.\");\n    require(_from != address(0));\n    require(_to != address(0));\n    require(_to != address(this));\n\n    balanceOf[_to] = balanceOf[_to].add(_value);\n    balanceOf[_from] = balanceOf[_from].sub(_value);\n\n    allowance[_from][msg.sender] = allowance[_from][msg.sender].sub(_value);\n\n    emit Transfer(_from, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "tokenSliceAmount(uint256)+tokenSlicePercentage(uint256)",
+   "sigs": [
+    "tokenSliceAmount(uint256)",
+    "tokenSlicePercentage(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function tokenSliceAmount(uint256 _tokens) public view returns (uint256) {\n    return _tokens.mul(mainPotETHBalance).div(totalSupply.sub(_tokens)).sub(_tokens);\n}\n"
+  },
+  {
+   "sig": "buyTokensFromPot()",
+   "sigs": [
+    "buyTokensFromPot()"
+   ],
+   "ok": true,
+   "solidity": "function buyTokensFromPot()\npublic\npayable\nreturns (uint256)\n{\n    require(msg.value > 0, \"msg.value is a big value than cap.\");\n    uint256 tokensBought = ethSliceAmount(msg.value);\n\n    require(mainPotETHBalance >= ethSliceCap(), \"Pot does not have enough tokens to buy.\");\n\n    mainPotETHBalance = mainPotETHBalance.sub(tokensBought.mul(ethSlicePercentage(msg.value)).div(multiplier));\n    mainPotTokenBalance = mainPotTokenBalance.sub(tokensBought);\n\n    balanceOf[this] = balanceOf[this].add(tokensBought);\n    balanceOf[msg.sender] = balanceOf[msg.sender].add(tokensBought);\n\n    emit Transfer(this, msg.sender, tokensBought);\n    emit TokenPurchase(msg.sender, msg.value, tokensBought);\n\n    return tokensBought;\n}\n"
+  },
+  {
+   "sig": "withdrawToken(address)",
+   "sigs": [
+    "withdrawToken(address)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawToken(address tokenAddress) external onlyOwner {\n    require(tokenAddress != address(this));\n    ERC20Basic token = ERC20Basic(tokenAddress);\n    uint256 amount = token.balanceOf(this);\n    token.transfer(owner, amount);\n}\n"
+  },
+  {
+   "sig": "sellTokensToPot(uint256)",
+   "sigs": [
+    "sellTokensToPot(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function sellTokensToPot(uint256 _value) public returns(bool success){\n    uint256 ethValue = ethSliceAmount(_value);\n\n    require(ethValue <= ethSliceCap());\n\n    require(_transfer(this, msg.sender, _value));\n\n    mainPotTokenBalance = mainPotTokenBalance.sub(_value);\n\n    mainPotETHBalance = mainPotETHBalance.add(ethValue);\n\n    msg.sender.transfer(ethValue);\n\n    emit TokenSell(msg.sender, ethValue, _value);\n\n    return true;\n}\n\nfunction _transfer(address _from, address _to, uint256 _value) internal returns (bool success) {\n    balanceOf[_from] = balanceOf[_from].add(_value);\n    balanceOf[_to] = balanceOf[_to].sub(_value);\n    emit Transfer(_from, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "donateTokensToMainPot(uint256)",
+   "sigs": [
+    "donateTokensToMainPot(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function donateTokensToMainPot(uint256 _amount) public returns(bool success){\n    require(_transfer(this, _amount));\n    mainPotTokenBalance = mainPotTokenBalance.add(_amount);\n    TokenSell(msg.sender, _amount);\n    return true;\n}\n\nfunction _transfer(address _from, uint256 _value) internal returns (bool success) {\n    require(balanceOf[_from] >= _value);\n    balanceOf[msg.sender] = balanceOf[msg.sender].add(_value);\n    balanceOf[_from] = balanceOf[_from].sub(_value);\n    Transfer(_from, msg.sender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "donateETHToMainPot()",
+   "sigs": [
+    "donateETHToMainPot()"
+   ],
+   "ok": true,
+   "solidity": "function donateETHToMainPot() payable public returns(bool success){\n    require(msg.value > 0);\n\n    mainPotETHBalance = mainPotETHBalance.add(msg.value);\n    emit DonatedETHToMainPot(msg.sender, msg.value);\n    return true;\n}\n\nevent DonatedETHToMainPot(address indexed donor, uint256 value);\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool success) {\n    require(block.number >= blockLockOf[msg.sender], \"Address is still locked.\");\n    address sender = msg.sender;\n    if (_to == address(this)) {\n        return super.transfer(_to, _value);\n    } else {\n        return super.transferInternal(sender, _to, _value);\n    }\n}\n\nfunction transferInternal(address _from, address _to, uint256 _value) internal returns (bool success) {\n    require(balanceOf[_from] >= _value, \"Owner does not have enough tokens.\");\n\n    uint256 lockTime = (creationBlock - mainPotTokenBalance) / 5;\n    if (lockTime > 1350) {\n        lockTime = 1350;\n    }\n    blockLockOf[_to] = block.number + lockTime;\n    if (blockLockOf[_to] < block.number + 59000) {\n        blockLockOf[_to] = block.number + 59000;\n    }\n\n    totalSupply = totalSupply.add(_value);\n    balanceOf[_from] = balanceOf[_from].sub(_value);\n    balanceOf[_to] = balanceOf[_to].add(_value);\n\n    emit Transfer(0, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "ethSliceCap()+tokenSliceCap()",
+   "sigs": [
+    "ethSliceCap()",
+    "tokenSliceCap()"
+   ],
+   "ok": true,
+   "solidity": "function ethSliceCap() public view returns (uint256) {\n    return mainPotETHBalance.mul(30).div(100);\n}\n\nfunction tokenSliceCap() public view returns (uint256) {\n    return mainPotTokenBalance.mul(30).div(100);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256,bytes)",
+   "sigs": [
+    "transfer(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "interface ContractReceiver {\n    function tokenFallback(address _from, uint256 _value, bytes _data) external;\n}\n\nfunction transfer(address _to, uint256 _value, bytes _data) public returns (bool success) {\n    require(_to != address(this));\n    require(super.transfer(_to, _value));\n\n    if (_to.isContract()) {\n        ContractReceiver receiver = ContractReceiver(_to);\n        receiver.tokenFallback(msg.sender, _value, _data);\n    }\n\n    return true;\n}\n\nfunction isContract(address _addr) private view returns (bool is_contract) {\n    uint length;\n    assembly {\n\n        length := extcodesize(_addr)\n    }\n    return (length > 0);\n}\n"
+  },
+  {
+   "sig": "ethSliceAmount(uint256)+withdrawETH()",
+   "sigs": [
+    "ethSliceAmount(uint256)",
+    "withdrawETH()"
+   ],
+   "ok": true,
+   "solidity": "function ethSliceAmount(uint256 tokens) public view returns (uint256) {\n    return mainPotETHBalance.mul(tokens).div(mainPotTokenBalance.add(tokens)).sub(tokens.mul(multiplier).div(mainPotTokenBalance.add(tokens)));\n}\n"
+  },
+  {
+   "sig": "ethSlicePercentage(uint256)",
+   "sigs": [
+    "ethSlicePercentage(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function ethSlicePercentage(uint256 tokensBought) public view returns (uint256) {\n    return ethSliceAmount(tokensBought).div(100);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "name()",
+  "creationBlock()",
+  "totalSupply()",
+  "multiplier()",
+  "decimals()",
+  "balanceOf(address)",
+  "mainPotETHBalance()",
+  "owner()",
+  "symbol()",
+  "blockLockOf(address)",
+  "allowance(address,address)",
+  "accountLocked()",
+  "mainPotTokenBalance()"
+ ],
+ "n_functions": 16,
+ "seconds": 97.5,
+ "n_calls": 14
+}

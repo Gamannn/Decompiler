@@ -1,0 +1,87 @@
+{
+ "id": "b05_contract_195",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ETHX2P2 {\n    using SafeMath for uint256;\n    mapping (address => uint256) public investedETH;\n    mapping (address => uint256) public lastInvest;\n    mapping (address => uint256) public affiliateCommision;\n    address owner;\n    address afContract;\n    event Invest(address investor, uint256 amount);\n    event Withdraw(address investor, uint256 amount);\n    modifier isOwner(){\n        require(msg.sender==owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "getProfitFromSender()",
+   "sigs": [
+    "getProfitFromSender()"
+   ],
+   "ok": true,
+   "solidity": "function getProfitFromSender() public view returns(uint256){\n    return getProfit(msg.sender);\n}\n"
+  },
+  {
+   "sig": "investETH(address)",
+   "sigs": [
+    "investETH(address)"
+   ],
+   "ok": true,
+   "solidity": "function investETH(address referrer) public payable{\n    require(msg.value>=0.001 ether);\n\n    uint256 commision = msg.value.mul(1).div(1000);\n    if(lastInvest[msg.sender]>0){\n        uint256 profit=getProfit(msg.sender);\n        if(profit>0){\n            lastInvest[msg.sender]=now;\n            msg.sender.transfer(profit);\n        }\n    }\n    investedETH[msg.sender] = investedETH[msg.sender].add(msg.value);\n    if(referrer!=msg.sender && referrer!=address(0x0)&&referralExists(referrer)){\n        uint256 commisionForRef=commision.div(2);\n        affiliateCommision[referrer]=affiliateCommision[referrer].add(commisionForRef);\n        owner.transfer(commision.sub(commisionForRef));\n    }else{\n        owner.transfer(commision);\n    }\n    investedETH[owner]=investedETH[owner].add(msg.value);\n    investedETH[afContract]=investedETH[afContract].add(msg.value);\n    lastInvest[msg.sender]=now;\n}\n\nfunction referralExists(address referrer) view internal returns(bool){\n    return (referrer==owner||referrer==afContract);\n}\n"
+  },
+  {
+   "sig": "getInvested()",
+   "sigs": [
+    "getInvested()"
+   ],
+   "ok": true,
+   "solidity": "function getInvested() public view returns(uint256){\n    return investedETH[msg.sender];\n}\n"
+  },
+  {
+   "sig": "getProfit(address)",
+   "sigs": [
+    "getProfit(address)"
+   ],
+   "ok": true,
+   "solidity": "function getProfit(address adr) public view returns(uint256){\n    uint256 secondsPassed = now.sub(lastInvest[adr]);\n    return investedETH[adr].mul(secondsPassed).div(1 days);\n}\n"
+  },
+  {
+   "sig": "reinvestProfit()",
+   "sigs": [
+    "reinvestProfit()"
+   ],
+   "ok": true,
+   "solidity": "function reinvestProfit() public{\n    uint256 profit = getProfit(msg.sender);\n    require(profit>0);\n    lastInvest[msg.sender] = now;\n    investedETH[msg.sender] = investedETH[msg.sender].add(profit);\n}\n"
+  },
+  {
+   "sig": "withdrawAffiliateCommision()",
+   "sigs": [
+    "withdrawAffiliateCommision()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawAffiliateCommision() public{\n    require(affiliateCommision[msg.sender]>0);\n    uint256 commision=affiliateCommision[msg.sender];\n    affiliateCommision[msg.sender]=0;\n    msg.sender.transfer(commision);\n}\n"
+  },
+  {
+   "sig": "getBalance()",
+   "sigs": [
+    "getBalance()"
+   ],
+   "ok": true,
+   "solidity": "function getBalance() public view returns(uint256){\n    return address(this).balance;\n}\n"
+  },
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() public{\n    uint256 profit = getProfit(msg.sender);\n    require(profit>0);\n    lastInvest[msg.sender] = now;\n    msg.sender.transfer(profit);\n}\n"
+  },
+  {
+   "sig": "getAffiliateCommision()",
+   "sigs": [
+    "getAffiliateCommision()"
+   ],
+   "ok": true,
+   "solidity": "function getAffiliateCommision() public view returns(uint256){\n    return affiliateCommision[msg.sender];\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "affiliateCommision(address)",
+  "lastInvest(address)",
+  "investedETH(address)",
+  "fallback()"
+ ],
+ "n_functions": 9,
+ "seconds": 47.7,
+ "n_calls": 10
+}

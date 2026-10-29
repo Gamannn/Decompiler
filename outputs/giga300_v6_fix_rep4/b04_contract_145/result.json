@@ -1,0 +1,71 @@
+{
+ "id": "b04_contract_145",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract FundariaTokenBuy is Ownable {\n\n    address public tokenSaleContractAddress;\n    address public tokenContractAddress;\n\n    event TokenBought(\n        address indexed buyer,\n        uint256 amountOfTokens,\n        uint256 amountOfEther\n    );\n\n    modifier onlyTokenSaleContract() {\n        require(msg.sender == tokenSaleContractAddress);\n        _;\n    }\n\n    function setTokenSaleContractAddress(address _tokenSaleContractAddress) external onlyOwner {\n        tokenSaleContractAddress = _tokenSaleContractAddress;\n    }\n\n    function setTokenContractAddress(address _tokenContractAddress) external onlyOwner {\n        tokenContractAddress = _tokenContractAddress;\n    }\n\n    function buyTokens(address _investorAddress, uint256 _amountOfTokens) external payable onlyTokenSaleContract returns(bool success) {\n        require(_amountOfTokens > 0);\n\n        TokenERC20 tokenContract = TokenERC20(tokenContractAddress);\n        require(tokenContract.transferFrom(this, _investorAddress, _amountOfTokens));\n\n        emit TokenBought(_investorAddress, _amountOfTokens, msg.value);\n\n        return true;\n    }\n}\n\ncontract TokenERC20 is ERC20, BasicToken {\n\n    mapping (address => mapping (address => uint256)) allowed;\n\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n        require(_to != address(0));\n        require(_value <= balances[_from]);\n        require(_value <= allowed[_from][msg.sender]);\n\n        balances[_from] = balances[_from].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n        Transfer(_from, _to, _value);\n        return true;\n    }\n\n    function approve(address _spender, uint256 _value) public returns (bool) {\n        allowed[msg.sender][_spender] = _value;\n        Approval(msg.sender, _spender, _value);\n        return true;\n    }\n\n    function allowance(address _owner, address _spender) public view returns (uint256) {\n        return allowed[_owner][_spender];\n    }\n\n    function increaseApproval(address _spender, uint _addedValue) public returns (bool) {\n        allowed[msg.sender][_spender] = allowed[msg.sender][_spender].add(_addedValue);\n        Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n        return true;\n    }\n\n    function decreaseApproval(address _spender, uint _subtractedValue) public returns (bool) {\n        uint oldValue = allowed[msg.sender][_spender];\n        if (_subtractedValue > oldValue) {\n            allowed[msg.sender][_spender] = 0;\n        } else {\n            allowed[msg.sender][_spender] = oldValue.sub(_subtractedValue);\n        }\n        Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n        return true;\n    }\n\n}\n\ncontract ERC20 is ERC20Basic {\n    function allowance(address owner, address spender) public view returns (uint256);\n    function transferFrom(address from, address to, uint256 value) public returns (bool);\n    function approve(address spender, uint256 value) public returns (bool);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract BasicToken is ERC20Basic {\n    using SafeMath for uint256;\n\n    mapping(address => uint256) balances;\n\n    uint256 totalSupply_;\n\n    function totalSupply() public view returns (uint256) {\n        return totalSupply_;\n    }\n\n    function transfer(address _to, uint256 _value) public returns (bool) {\n        require(_to != address(0));\n        require(_value <= balances[msg.sender]);\n\n        balances[msg.sender] = balances[msg.sender].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        Transfer(msg.sender, _to, _value);\n        return true;\n    }\n\n    function balanceOf(address _owner) public view returns (uint256 balance) {\n        return balances[_owner];\n    }\n\n}\n\ncontract ERC20Basic {\n    function totalSupply() public view returns (uint256);\n    function balanceOf(address who) public view returns (uint256);\n    function transfer(address to, uint256 value) public returns (bool);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract BonusManager {\n    mapping(address => uint256) public ownedBonus;\n    mapping(address => int256) public investorsAccounts;\n    uint256 public finalTimestampOfBonusPeriod;\n    address public fundariaTokenBuyAddress;\n    address public registeringContractAddress;\n    address public bonusHolderAddress;\n    event InvestorAccountRegistered(address investorAddress);\n    event InvestorAccountFilledWithBonus(address investorAddress, uint256 bonusAmount);\n    event WithdrawalCompleted(address investorAddress, uint256 withdrawalAmount);\n    modifier onlyRegisteringContract() {\n        require(msg.sender == registeringContractAddress);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setFinalTimestampOfBonusPeriod(uint256)",
+   "sigs": [
+    "setFinalTimestampOfBonusPeriod(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setFinalTimestampOfBonusPeriod(uint256 _finalTimestampOfBonusPeriod) external {\n    if (msg.sender == bonusHolderAddress) {\n        if (finalTimestampOfBonusPeriod == 0 || finalTimestampOfBonusPeriod < _finalTimestampOfBonusPeriod) {\n            finalTimestampOfBonusPeriod = _finalTimestampOfBonusPeriod;\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "fillInvestorAccountWithBonus(address)",
+   "sigs": [
+    "fillInvestorAccountWithBonus(address)"
+   ],
+   "ok": true,
+   "solidity": "function fillInvestorAccountWithBonus(address _investorAddress) external {\n    require(ownedBonus[msg.sender] > 0 && (investorsAccounts[_investorAddress] == -1 || investorsAccounts[_investorAddress] > 0));\n\n    uint256 bonusAmount = ownedBonus[msg.sender];\n\n    ownedBonus[msg.sender] = 0;\n\n    if(investorsAccounts[_investorAddress] == -1) {\n        investorsAccounts[_investorAddress] = 0;\n    }\n\n    investorsAccounts[_investorAddress] += bonusAmount;\n\n    emit InvestorAccountFilledWithBonus(_investorAddress, bonusAmount);\n\n    _investorAddress.transfer(bonusAmount);\n}\n"
+  },
+  {
+   "sig": "withdrawBonus()",
+   "sigs": [
+    "withdrawBonus()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawBonus() external {\n    if (ownedBonus[msg.sender] > 0 && now > finalTimestampOfBonusPeriod) {\n        uint256 withdrawalAmount = ownedBonus[msg.sender];\n        ownedBonus[msg.sender] = 0;\n\n        emit WithdrawalCompleted(msg.sender, withdrawalAmount);\n\n        msg.sender.transfer(withdrawalAmount);\n    }\n}\n"
+  },
+  {
+   "sig": "setRegisteringContractAddress(address)",
+   "sigs": [
+    "setRegisteringContractAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function setRegisteringContractAddress(address _registeringContractAddress) external {\n    if (msg.sender == bonusHolderAddress) {\n        fundariaTokenBuyAddress = _registeringContractAddress;\n    }\n}\n"
+  },
+  {
+   "sig": "setOwnedBonus()",
+   "sigs": [
+    "setOwnedBonus()"
+   ],
+   "ok": true,
+   "solidity": "function setOwnedBonus() external payable onlyRegisteringContract {\n    ownedBonus[msg.origin] += msg.value;\n}\n"
+  },
+  {
+   "sig": "registerInvestorAccount(address)",
+   "sigs": [
+    "registerInvestorAccount(address)"
+   ],
+   "ok": true,
+   "solidity": "function registerInvestorAccount(address _investorAddress) external {\n    if (msg.sender == bonusHolderAddress || msg.sender == fundariaTokenBuyAddress) {\n        investorsAccounts[_investorAddress] = 0;\n        emit InvestorAccountRegistered(_investorAddress);\n    }\n}\n"
+  },
+  {
+   "sig": "setFundariaTokenBuyAddress(address)",
+   "sigs": [
+    "setFundariaTokenBuyAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function setFundariaTokenBuyAddress(address _fundariaTokenBuyAddress) external {\n    if (msg.sender == bonusHolderAddress) {\n        fundariaTokenBuyAddress = _fundariaTokenBuyAddress;\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "ownedBonus(address)",
+  "investorsAccounts(address)",
+  "finalTimestampOfBonusPeriod()",
+  "fundariaTokenBuyAddress()"
+ ],
+ "n_functions": 7,
+ "seconds": 74.9,
+ "n_calls": 8
+}

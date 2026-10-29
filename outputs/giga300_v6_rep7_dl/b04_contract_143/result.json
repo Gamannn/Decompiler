@@ -1,0 +1,50 @@
+{
+ "id": "b04_contract_143",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract EtherBox {\n    address owner;\n    uint constant private boxSize = 0.001 ether;\n    uint constant private maxBet = 0.01 ether;\n    uint constant private minBet = 0.001 ether;\n    uint constant private houseEdge = 10;\n    uint constant private checkContractBalance = 0.001 ether;\n    mapping(address => Bet[]) bets;\n    struct Bet {\n        uint amount;\n        uint timestamp;\n        bool collected;\n    }\n    event LogBet(address indexed sender, uint amount);\n    event LogCollect(address indexed sender, uint amount);\n    modifier onlyOwner { if (msg.sender != owner) throw; _; }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () {\n    throw;\n}\n"
+  },
+  {
+   "sig": "kill()",
+   "sigs": [
+    "kill()"
+   ],
+   "ok": true,
+   "solidity": "function kill() onlyOwner {\n    suicide(owner);\n}\n"
+  },
+  {
+   "sig": "checkContractBalance()",
+   "sigs": [
+    "checkContractBalance()"
+   ],
+   "ok": true,
+   "solidity": "function checkContractBalance() constant returns (uint balance) {\n    return this.balance;\n}\n"
+  },
+  {
+   "sig": "bet(uint256,uint256)",
+   "sigs": [
+    "bet(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function bet(uint value1, uint value2) payable onlyOwner {\n\n    require(value1 > 0 && value1 <= 6);\n    require(value2 > 0 && value2 <= 6);\n\n    require(msg.value >= boxSize);\n\n    uint random = getRandom();\n    uint sum = value1 + value2;\n    uint total = value1 + value2 + random + (random+1)%6;\n\n    uint payout = 0;\n\n    if(sum == total) {\n        if(value1 == random || value2 == random) {\n            if(random == 1 || random == 6) {\n                payout = msg.value * 33;\n            } else {\n                payout = msg.value * 36;\n            }\n        }\n\n        LogBet(msg.sender, value1, value2, random, (random+1)%6, payout);\n    } else {\n        LogBet(msg.sender, value1, value2, random, (random+1)%6, 0);\n    }\n\n    if(!msg.sender.send(payout)) throw;\n}\n\nfunction getRandom() private returns (uint) {\n    return uint(keccak256(block.blockhash(block.number - 1), block.timestamp, this));\n}\n"
+  },
+  {
+   "sig": "collect(uint256)",
+   "sigs": [
+    "collect(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function collect(uint amount) onlyOwner {\n    if (amount >= this.balance) throw;\n    if (!owner.send(amount)) throw;\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 5,
+ "seconds": 22.7,
+ "n_calls": 6
+}

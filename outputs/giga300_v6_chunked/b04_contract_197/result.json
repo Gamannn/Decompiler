@@ -1,0 +1,56 @@
+{
+ "id": "b04_contract_197",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC20 is ERC20Basic {\n  function allowance(address owner, address spender) public view returns (uint256);\n  function transferFrom(address from, address to, uint256 value) public returns (bool);\n  function approve(address spender, uint256 value) public returns (bool);\n  event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract ERC20Basic {\n  function totalSupply() public view returns (uint256);\n  function balanceOf(address who) public view returns (uint256);\n  function transfer(address to, uint256 value) public returns (bool);\n  event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract RefundVault {\n    using SafeMath for uint256;\n    mapping (address => uint256) public balances;\n    mapping (address => uint256) public balances_for_refund;\n    bool public bought_tokens;\n    bool public token_set;\n    uint256 public contract_eth_value;\n    uint256 public refund_contract_eth_value;\n    uint256 public refund_eth_value;\n    bool public kill_switch;\n    string private password;\n    address public developer;\n    ERC20 public sale;\n    address public token;\n    uint256 public eth_minimum;\n    event Withdrawal(address indexed beneficiary, uint256 weiAmount);\n    event LogKillSwitchActivated();\n    modifier onlyDeveloper() {\n      require(msg.sender == developer);\n      _;\n    }\n    modifier onlySale() {\n      require(msg.sender == address(sale));\n      _;\n    }\n    modifier onlyToken() {\n      require(msg.sender == address(token));\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "personal_withdraw(string,uint256)",
+   "sigs": [
+    "personal_withdraw(string,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function personal_withdraw(string pass, uint256 amount) external onlyDeveloper {\n  require(keccak256(pass) == keccak256(password));\n  msg.sender.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "withdraw_refund()",
+   "sigs": [
+    "withdraw_refund()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw_refund() external {\n  require(refund_contract_eth_value != 0);\n  require(balances_for_refund[msg.sender] != 0);\n\n  uint256 amount_to_send = balances_for_refund[msg.sender] * refund_contract_eth_value;\n  balances_for_refund[msg.sender] = 0;\n  refund_contract_eth_value -= balances_for_refund[msg.sender];\n  msg.sender.transfer(amount_to_send);\n}\n"
+  },
+  {
+   "sig": "withdraw_token(address)",
+   "sigs": [
+    "withdraw_token(address)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw_token(ERC20Basic _token) external {\n  if (balances[msg.sender] == 0) {\n    return;\n  } else {\n    require(_token != address(token));\n    if (!kill_switch) {\n      balances[msg.sender] = 0;\n      msg.sender.transfer(balances[msg.sender]);\n    } else {\n      uint256 amount = _token.balanceOf(this);\n      require(amount > 0);\n      uint256 value = amount.mul(balances[msg.sender]);\n      uint256 fee = value.div(100);\n      value -= fee;\n      developer.transfer(fee);\n      _token.transfer(msg.sender, value);\n      _token.transfer(developer, value.sub(value));\n      require(_token.transfer(msg.sender, value.sub(value)));\n    }\n  }\n}\n"
+  },
+  {
+   "sig": "set_token(address)+activate_kill_switch(string)",
+   "sigs": [
+    "set_token(address)",
+    "activate_kill_switch(string)"
+   ],
+   "ok": true,
+   "solidity": "function set_token(ERC20 new_sale) external onlyDeveloper {\n  sale = new_sale;\n  token_set = true;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "balances(address)",
+  "balances_for_refund(address)",
+  "refund_contract_eth_value()",
+  "bought_tokens()",
+  "sale()",
+  "refund_eth_value()",
+  "token_set()",
+  "kill_switch()",
+  "eth_minimum()",
+  "contract_eth_value()",
+  "developer()",
+  "token()"
+ ],
+ "n_functions": 5,
+ "seconds": 39.5,
+ "n_calls": 5
+}

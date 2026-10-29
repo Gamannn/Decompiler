@@ -1,0 +1,194 @@
+{
+ "id": "b04_contract_113",
+ "skeleton": "pragma solidity ^0.4.26;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b)\n        internal\n        pure\n        returns (uint256 c)\n    {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        require(c / a == b);\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b)\n        internal\n        pure\n        returns (uint256)\n    {\n        require(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b)\n        internal\n        pure\n        returns (uint256 c)\n    {\n        c = a + b;\n        require(c >= a);\n        return c;\n    }\n}\n\ncontract TewkenBank {\n    using SafeMath for uint256;\n    bool isActive = false;\n    address public owner;\n    string public name = \"TewkenBank\";\n    string public symbol = \"Tewken\";\n    uint8 constant public decimals = 18;\n    uint256 constant internal magnitude = 1e18;\n    uint8 constant internal transferFee = 1;\n    uint8 internal buyInFee = 30;\n    uint8 internal sellOutFee = 5;\n    uint8 internal devFee = 1;\n    mapping(address => uint256) public investedETH;\n    mapping(address => uint256) private tokenBalanceLedger;\n    uint256 public totalInvestor = 0;\n    uint256 public totalDonation = 0;\n    uint256 private tokenSupply = 0;\n    uint256 private contractValue = 0;\n    uint256 private tokenPrice = 0.00001 ether;\n    mapping(address => bool) private gameWhiteListed;\n    event Transfer(\n        address indexed from,\n        address indexed to,\n        uint256 tokens\n    );\n    event onBuyEvent(\n        address from,\n        uint256 tokens\n    );\n    event onSellEvent(\n        address from,\n        uint256 tokens\n    );\n    modifier isActivated {\n        require(isActive == true || msg.sender == owner);\n        _;\n    }\n    modifier onlyOwner\n    {\n        require (msg.sender == owner);\n        _;\n    }\n    modifier onlyFromGameWhiteListed\n    {\n        require (gameWhiteListed[msg.sender] == true);\n        _;\n    }\n    modifier onlyTokenHolders() {\n        require(myTokens() > 0);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "appreciateTokenPrice()",
+   "sigs": [
+    "appreciateTokenPrice()"
+   ],
+   "ok": true,
+   "solidity": "function appreciateTokenPrice() public payable\nonlyFromGameWhiteListed\n{\n    uint256 _eth =  msg.value;\n\n    contractValue = contractValue.add(_eth);\n    totalDonation = totalDonation.add(_eth);\n\n    if (tokenSupply>magnitude)\n    {\n        tokenPrice = (contractValue.mul(magnitude)) / tokenSupply;\n    }\n}\n"
+  },
+  {
+   "sig": "sellingPrice(bool)",
+   "sigs": [
+    "sellingPrice(bool)"
+   ],
+   "ok": true,
+   "solidity": "function sellingPrice( bool includeFees)\n    view\n    public\n    returns(uint256)\n{\n    uint256 _fee = 0;\n    uint256 _devfee=0;\n\n    if (includeFees)\n    {\n        _fee = (tokenPrice.mul(sellOutFee)) / 100;\n        _devfee = (tokenPrice.mul(devFee)) / 100;\n    }\n\n    return(tokenPrice - _fee - _devfee);\n\n}\n"
+  },
+  {
+   "sig": "calculateTokensReceived(uint256)",
+   "sigs": [
+    "calculateTokensReceived(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function calculateTokensReceived(uint256 _eth) public view returns (uint256) {\n    uint256 _devfee = (_eth.mul(devFee)) / 100;\n    uint256 _fee = (_eth.mul(buyInFee)) / 100;\n\n    uint256 _taxed_eth = _eth - _fee -_devfee;\n\n    uint256 _nb_token = (_taxed_eth.mul(magnitude)) / tokenPrice;\n\n    return(_nb_token);\n}\n"
+  },
+  {
+   "sig": "totalSupply()",
+   "sigs": [
+    "totalSupply()"
+   ],
+   "ok": true,
+   "solidity": "function totalSupply()\n    public\n    view\n    returns(uint256)\n{\n    return tokenSupply;\n}\n"
+  },
+  {
+   "sig": "sellToken(uint256)",
+   "sigs": [
+    "sellToken(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function sellToken(uint256 _amount) public\nisActivated\nonlyTokenHolders\n{\n    address _customerAddress = msg.sender;\n\n    uint256 balance = tokenBalanceLedger[_customerAddress];\n\n    require(_amount <= balance);\n\n    uint256 _eth = (_amount.mul(tokenPrice)) / magnitude;\n\n    uint256 _fee = (_eth.mul(sellOutFee)) / 100;\n    uint256 _devfee = (_eth.mul(devFee)) / 100;\n\n    tokenSupply = tokenSupply.sub(_amount);\n\n    balance = balance.sub(_amount);\n\n    tokenBalanceLedger[_customerAddress] = balance;\n\n    buyTokenSub((_devfee.mul(100-sellOutFee)) / 100 , owner);\n\n    _eth = _eth - _fee - _devfee;\n\n    contractValue = contractValue.sub(_eth);\n\n    if (tokenSupply>magnitude)\n    {\n        tokenPrice = (contractValue.mul(magnitude)) / tokenSupply;\n    }\n\n     emit onSellEvent(_customerAddress , _amount);\n\n    _customerAddress.transfer(_eth);\n\n}\n\nfunction buyTokenSub(uint256 _eth , address _customerAddress) private\nreturns(uint256)\n{\n\n    uint256 _nb_token = (_eth.mul(magnitude)) / tokenPrice;\n\n    tokenBalanceLedger[_customerAddress] =  tokenBalanceLedger[_customerAddress].add(_nb_token);\n    tokenSupply = tokenSupply.add(_nb_token);\n\n    emit onBuyEvent(_customerAddress , _nb_token);\n\n    return(_nb_token);\n\n}\n"
+  },
+  {
+   "sig": "payWithToken(uint256,address)",
+   "sigs": [
+    "payWithToken(uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function payWithToken(uint256 _eth ,address _player_address) public\nonlyFromGameWhiteListed\nreturns(uint256)\n{\n    require(_eth>0 && _eth <= ethBalanceOfNoFee(_player_address));\n\n    address _game_contract = msg.sender;\n\n    uint256 balance = tokenBalanceLedger[_player_address];\n\n    uint256 _nb_token = (_eth.mul(magnitude)) / tokenPrice;\n\n    require(_nb_token <= balance);\n\n    _eth = (_nb_token.mul(tokenPrice)) / magnitude;\n\n    balance = balance.sub(_nb_token);\n\n    tokenSupply = tokenSupply.sub(_nb_token);\n\n    tokenBalanceLedger[_player_address] = balance;\n\n    contractValue = contractValue.sub(_eth);\n\n    if (tokenSupply>magnitude)\n    {\n        tokenPrice = (contractValue.mul(magnitude)) / tokenSupply;\n    }\n\n    _game_contract.transfer(_eth);\n\n    return(_eth);\n}\n"
+  },
+  {
+   "sig": "totalEthereumBalance()",
+   "sigs": [
+    "totalEthereumBalance()"
+   ],
+   "ok": true,
+   "solidity": "function totalEthereumBalance()\n    public\n    view\n    returns(uint)\n{\n    return address(this).balance;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _customerAddress)\n    view\n    public\n    returns(uint256)\n{\n    return tokenBalanceLedger[_customerAddress];\n}\n"
+  },
+  {
+   "sig": "ethBalanceOf(address)",
+   "sigs": [
+    "ethBalanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function ethBalanceOf(address _customerAddress)\n    view\n    public\n    returns(uint256)\n{\n    uint256 _price = sellingPrice(true);\n\n    uint256 _balance = tokenBalanceLedger[_customerAddress];\n\n    uint256 _value = (_balance.mul(_price)) / magnitude;\n\n    return( _value );\n}\n"
+  },
+  {
+   "sig": "ethBalanceOfNoFee(address)",
+   "sigs": [
+    "ethBalanceOfNoFee(address)"
+   ],
+   "ok": true,
+   "solidity": "function ethBalanceOfNoFee(address _customerAddress)\n    view\n    public\n    returns(uint256)\n{\n    uint256 _price = sellingPrice(false);\n\n    uint256 _balance = tokenBalanceLedger[_customerAddress];\n\n    uint256 _value = (_balance.mul(_price)) / magnitude;\n\n    return( _value );\n}\n"
+  },
+  {
+   "sig": "myTokens()",
+   "sigs": [
+    "myTokens()"
+   ],
+   "ok": true,
+   "solidity": "function myTokens()\n    public\n    view\n    returns(uint256)\n{\n    address _customerAddress = msg.sender;\n    return balanceOf(_customerAddress);\n}\n"
+  },
+  {
+   "sig": "buyToken()",
+   "sigs": [
+    "buyToken()"
+   ],
+   "ok": true,
+   "solidity": "function buyToken() public payable\nisActivated\nreturns(uint256)\n{\n    if (isActive == false){\n      isActive = true;\n    }\n\n    uint256 _eth = msg.value;\n    address _customerAddress = msg.sender;\n\n    require(_eth>=0.0001 ether);\n\n    if (getInvested() == 0)\n    {\n        totalInvestor = totalInvestor.add(1);\n    }\n\n    investedETH[msg.sender] = investedETH[msg.sender].add(_eth);\n\n    uint256 _devfee = (_eth.mul(devFee)) / 100;\n    uint256 _fee = (_eth.mul(buyInFee)) / 100;\n\n    buyTokenSub((_devfee.mul(100-buyInFee)) / 100 , owner);\n\n    uint256 _nb_token = buyTokenSub(_eth - _fee -_devfee, _customerAddress);\n\n    contractValue = contractValue.add(_eth);\n\n    if (tokenSupply>magnitude)\n    {\n        tokenPrice = (contractValue.mul(magnitude)) / tokenSupply;\n    }\n\n    return(_nb_token);\n\n}\n\nfunction buyTokenSub(uint256 _eth , address _customerAddress) private\nreturns(uint256)\n{\n\n    uint256 _nb_token = (_eth.mul(magnitude)) / tokenPrice;\n\n    tokenBalanceLedger[_customerAddress] =  tokenBalanceLedger[_customerAddress].add(_nb_token);\n    tokenSupply = tokenSupply.add(_nb_token);\n\n    emit onBuyEvent(_customerAddress , _nb_token);\n\n    return(_nb_token);\n\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _toAddress, uint256 _amountOfTokens) public\nisActivated\nreturns(bool)\n{\n    return(transferSub( msg.sender ,  _toAddress, _amountOfTokens));\n}\n\nfunction transferSub(address _customerAddress, address _toAddress, uint256 _amountOfTokens)\nprivate\nreturns(bool)\n{\n\n    require(_amountOfTokens <= tokenBalanceLedger[_customerAddress]);\n\n    if (_amountOfTokens>0)\n    {\n        {\n            uint256 _token_fee = (_amountOfTokens.mul(transferFee)) / 100;\n\n            tokenBalanceLedger[_customerAddress] = tokenBalanceLedger[_customerAddress].sub(_amountOfTokens);\n            tokenBalanceLedger[_toAddress] = tokenBalanceLedger[_toAddress].add(_amountOfTokens - _token_fee);\n\n            tokenSupply = tokenSupply.sub(_token_fee);\n\n            if (tokenSupply>magnitude)\n            {\n                tokenPrice = (contractValue.mul(magnitude)) / tokenSupply;\n            }\n        }\n    }\n\n    emit Transfer(_customerAddress, _toAddress, _amountOfTokens);\n\n    return true;\n\n}\n"
+  },
+  {
+   "sig": "totalContractBalance()",
+   "sigs": [
+    "totalContractBalance()"
+   ],
+   "ok": true,
+   "solidity": "function totalContractBalance()\n    public\n    view\n    returns(uint)\n{\n    return contractValue;\n}\n"
+  },
+  {
+   "sig": "removeGame(address)",
+   "sigs": [
+    "removeGame(address)"
+   ],
+   "ok": true,
+   "solidity": "function removeGame(address _contractAddress) public\nonlyOwner\n{\n    gameWhiteListed[_contractAddress] = false;\n}\n"
+  },
+  {
+   "sig": "buyTokenFromGame(address)",
+   "sigs": [
+    "buyTokenFromGame(address)"
+   ],
+   "ok": true,
+   "solidity": "function buyTokenFromGame(address _customerAddress) public payable\nonlyFromGameWhiteListed\nreturns(uint256)\n{\n    uint256 _eth = msg.value;\n\n    require(_eth>=0.0001 ether);\n\n    if (getInvested() == 0)\n    {\n        totalInvestor = totalInvestor.add(1);\n    }\n\n    investedETH[msg.sender] = investedETH[msg.sender].add(_eth);\n\n    uint256 _devfee = (_eth.mul(devFee)) / 100;\n    uint256 _fee = (_eth.mul(buyInFee)) / 100;\n\n    buyTokenSub((_devfee.mul(100-buyInFee)) / 100 , owner);\n\n    uint256 _nb_token = buyTokenSub(_eth - _fee -_devfee, _customerAddress);\n\n    contractValue = contractValue.add(_eth);\n\n    if (tokenSupply>magnitude)\n    {\n        tokenPrice = (contractValue.mul(magnitude)) / tokenSupply;\n    }\n\n    return(_nb_token);\n\n}\n\nfunction buyTokenSub(uint256 _eth , address _customerAddress) private\nreturns(uint256)\n{\n\n    uint256 _nb_token = (_eth.mul(magnitude)) / tokenPrice;\n\n    tokenBalanceLedger[_customerAddress] =  tokenBalanceLedger[_customerAddress].add(_nb_token);\n    tokenSupply = tokenSupply.add(_nb_token);\n\n    emit onBuyEvent(_customerAddress , _nb_token);\n\n    return(_nb_token);\n\n}\n"
+  },
+  {
+   "sig": "getInvested()",
+   "sigs": [
+    "getInvested()"
+   ],
+   "ok": true,
+   "solidity": "function getInvested()\n    public\n    view\n    returns(uint256)\n{\n    return investedETH[msg.sender];\n}\n"
+  },
+  {
+   "sig": "myEthBalanceOf()",
+   "sigs": [
+    "myEthBalanceOf()"
+   ],
+   "ok": true,
+   "solidity": "function myEthBalanceOf()\n    public\n    view\n    returns(uint256)\n{\n    address _customerAddress = msg.sender;\n    return ethBalanceOf(_customerAddress);\n}\n"
+  },
+  {
+   "sig": "buyingPrice(bool)",
+   "sigs": [
+    "buyingPrice(bool)"
+   ],
+   "ok": true,
+   "solidity": "function buyingPrice( bool includeFees)\n    view\n    public\n    returns(uint256)\n{\n    uint256 _fee = 0;\n    uint256 _devfee=0;\n\n    if (includeFees)\n    {\n        _fee = (tokenPrice.mul(buyInFee)) / 100;\n        _devfee = (tokenPrice.mul(devFee)) / 100;\n    }\n\n    return(tokenPrice + _fee + _devfee);\n\n}\n"
+  },
+  {
+   "sig": "addGame(address)",
+   "sigs": [
+    "addGame(address)"
+   ],
+   "ok": true,
+   "solidity": "function addGame(address _contractAddress) public\nonlyOwner\n{\n    gameWhiteListed[_contractAddress] = true;\n}\n"
+  },
+  {
+   "sig": "myEthBalanceOfNoFee()",
+   "sigs": [
+    "myEthBalanceOfNoFee()"
+   ],
+   "ok": true,
+   "solidity": "function myEthBalanceOfNoFee()\n    public\n    view\n    returns(uint256)\n{\n    address _customerAddress = msg.sender;\n    return ethBalanceOfNoFee(_customerAddress);\n}\n"
+  },
+  {
+   "sig": "checkGameListed(address)",
+   "sigs": [
+    "checkGameListed(address)"
+   ],
+   "ok": true,
+   "solidity": "function checkGameListed(address _contract)\n    public\n    view\n    returns(bool)\n{\n\n    return(gameWhiteListed[ _contract]);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "decimals()",
+  "totalInvestor()",
+  "owner()",
+  "symbol()",
+  "investedETH(address)",
+  "totalDonation()"
+ ],
+ "n_functions": 22,
+ "seconds": 0.0,
+ "n_calls": 22
+}

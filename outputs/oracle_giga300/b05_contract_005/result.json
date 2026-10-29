@@ -1,0 +1,55 @@
+{
+ "id": "b05_contract_005",
+ "skeleton": "pragma solidity ^0.4.19;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract EtherHellDeluxe {\n    using SafeMath for uint256;\n    uint public constant BASE_DURATION = 90 minutes;\n    uint public constant DURATION_DECREASE_PER_ETHER = 2 minutes;\n    uint public constant MINIMUM_DURATION = 30 minutes;\n    uint public constant NEXT_POT_FRAC_TOP = 1;\n    uint public constant NEXT_POT_FRAC_BOT = 2;\n    uint public constant MIN_LEADER_FRAC_TOP = 5;\n    uint public constant MIN_LEADER_FRAC_BOT = 1000;\n    uint public constant DIVIDEND_FUND_FRAC_TOP = 20;\n    uint public constant DIVIDEND_FUND_FRAC_BOT = 100;\n    uint public constant DEVELOPER_FEE_FRAC_TOP = 5;\n    uint public constant DEVELOPER_FEE_FRAC_BOT = 100;\n    address owner;\n    mapping(address => uint) public earnings;\n    mapping(address => uint) public dividendShares;\n    uint public totalDividendShares;\n    uint public dividendFund;\n    uint public round;\n    uint public pot;\n    address public leader;\n    uint public deadline;\n    event NewRound(\n        uint _timestamp,\n        uint _round,\n        uint _initialPot\n    );\n    event Bid(\n        uint _timestamp,\n        address _address,\n        uint _amount,\n        uint _newPot\n    );\n    event NewLeader(\n        uint _timestamp,\n        address _address,\n        uint _newPot,\n        uint _newDeadline\n    );\n    event Winner(\n        uint _timestamp,\n        address _address,\n        uint _earnings,\n        uint _deadline\n    );\n    event EarningsWithdrawal(\n        uint _timestamp,\n        address _address,\n        uint _amount\n    );\n    event DividendsWithdrawal(\n        uint _timestamp,\n        address _address,\n        uint _dividendShares,\n        uint _amount,\n        uint _newTotalDividendShares,\n        uint _newDividendFund\n    );\n    modifier advanceRoundIfNeeded {\n        if (now > deadline) {\n            uint _nextPot = pot.mul(NEXT_POT_FRAC_TOP).div(NEXT_POT_FRAC_BOT);\n            uint _leaderEarnings = pot.sub(_nextPot);\n            Winner(now, leader, _leaderEarnings, deadline);\n            earnings[leader] = earnings[leader].add(_leaderEarnings);\n            round++;\n            pot = _nextPot;\n            leader = owner;\n            deadline = computeDeadline();\n            NewRound(now, round, pot);\n            NewLeader(now, leader, pot, deadline);\n        }\n        _;\n    }\n    function computeDeadline() internal view returns (uint) {\n        uint _durationDecrease = DURATION_DECREASE_PER_ETHER.mul(pot.div(1 ether));\n        uint _duration;\n        if (MINIMUM_DURATION.add(_durationDecrease) > BASE_DURATION) {\n            _duration = MINIMUM_DURATION;\n        } else {\n            _duration = BASE_DURATION.sub(_durationDecrease);\n        }\n        return now.add(_duration);\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "bid()",
+   "sigs": [
+    "bid()"
+   ],
+   "ok": true,
+   "solidity": "function bid() public payable advanceRoundIfNeeded {\n    uint _minLeaderAmount = pot.mul(MIN_LEADER_FRAC_TOP).div(MIN_LEADER_FRAC_BOT);\n    uint _bidAmountToDeveloper = msg.value.mul(DEVELOPER_FEE_FRAC_TOP).div(DEVELOPER_FEE_FRAC_BOT);\n    uint _bidAmountToDividendFund = msg.value.mul(DIVIDEND_FUND_FRAC_TOP).div(DIVIDEND_FUND_FRAC_BOT);\n    uint _bidAmountToPot = msg.value.sub(_bidAmountToDeveloper).sub(_bidAmountToDividendFund);\n\n    earnings[owner] = earnings[owner].add(_bidAmountToDeveloper);\n    dividendFund = dividendFund.add(_bidAmountToDividendFund);\n    pot = pot.add(_bidAmountToPot);\n    Bid(now, msg.sender, msg.value, pot);\n\n    if (msg.value >= _minLeaderAmount) {\n        uint _dividendShares = msg.value.div(_minLeaderAmount);\n        dividendShares[msg.sender] = dividendShares[msg.sender].add(_dividendShares);\n        totalDividendShares = totalDividendShares.add(_dividendShares);\n        leader = msg.sender;\n        deadline = computeDeadline();\n        NewLeader(now, leader, pot, deadline);\n    }\n}\n"
+  },
+  {
+   "sig": "withdrawDividends()",
+   "sigs": [
+    "withdrawDividends()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawDividends() public {\n    require(dividendShares[msg.sender] > 0);\n    uint _dividendShares = dividendShares[msg.sender];\n    assert(_dividendShares <= totalDividendShares);\n    uint _amount = dividendFund.mul(_dividendShares).div(totalDividendShares);\n    assert(_amount <= this.balance);\n    dividendShares[msg.sender] = 0;\n    totalDividendShares = totalDividendShares.sub(_dividendShares);\n    dividendFund = dividendFund.sub(_amount);\n    msg.sender.transfer(_amount);\n    DividendsWithdrawal(now, msg.sender, _dividendShares, _amount, totalDividendShares, dividendFund);\n}\n"
+  },
+  {
+   "sig": "withdrawEarnings()",
+   "sigs": [
+    "withdrawEarnings()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawEarnings() public advanceRoundIfNeeded {\n    require(earnings[msg.sender] > 0);\n    assert(earnings[msg.sender] <= this.balance);\n    uint _amount = earnings[msg.sender];\n    earnings[msg.sender] = 0;\n    msg.sender.transfer(_amount);\n    EarningsWithdrawal(now, msg.sender, _amount);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "NEXT_POT_FRAC_BOT()",
+  "BASE_DURATION()",
+  "round()",
+  "dividendFund()",
+  "deadline()",
+  "MINIMUM_DURATION()",
+  "MIN_LEADER_FRAC_TOP()",
+  "leader()",
+  "pot()",
+  "earnings(address)",
+  "DEVELOPER_FEE_FRAC_TOP()",
+  "NEXT_POT_FRAC_TOP()",
+  "DIVIDEND_FUND_FRAC_BOT()",
+  "totalDividendShares()",
+  "DIVIDEND_FUND_FRAC_TOP()",
+  "DEVELOPER_FEE_FRAC_BOT()",
+  "DURATION_DECREASE_PER_ETHER()",
+  "dividendShares(address)",
+  "MIN_LEADER_FRAC_BOT()"
+ ],
+ "n_functions": 3,
+ "seconds": 0.0,
+ "n_calls": 3
+}

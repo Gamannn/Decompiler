@@ -1,0 +1,79 @@
+{
+ "id": "b05_contract_015",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract Token {\n    address public owner;\n    address public newOwner;\n    string public symbol;\n    string public  name;\n    uint8 public decimals;\n    uint public totalSupply;\n    bool public crowdsaleEnabled;\n    uint public ethPerToken;\n    uint public bonusMinEth;\n    uint public bonusPct;\n    mapping (address => uint) public balanceOf;\n    mapping (address => mapping (address => uint)) public allowance;\n    event Transfer(address indexed from, address indexed to, uint value);\n    event Burn(address indexed from, uint value);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()+disableCrowdsale()+setBonus(uint256,uint256)",
+   "sigs": [
+    "fallback()",
+    "disableCrowdsale()",
+    "setBonus(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint a, uint b) internal pure returns (uint) {\n        if (a == 0) {\n            return 0;\n        }\n        uint c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint a, uint b) internal pure returns (uint) {\n\n        uint c = a / b;\n\n        return c;\n    }\n\n    function sub(uint a, uint b) internal pure returns (uint) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint a, uint b) internal pure returns (uint) {\n        uint c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction () payable public {\n\trequire(crowdsaleEnabled);\n\n\tuint tokens = SafeMath.div(SafeMath.mul(msg.value, 1 ether), ethPerToken);\n\n\tif (bonusPct > 0 && msg.value >= bonusMinEth) {\n\t\ttokens = SafeMath.div(SafeMath.mul(tokens, bonusPct), 100);\n\t\temit Transfer(owner, msg.sender, tokens);\n\t\ttokens = SafeMath.add(tokens, msg.value);\n\t}\n\n\tbalanceOf[owner] = SafeMath.sub(balanceOf[owner], tokens);\n\tbalanceOf[msg.sender] = SafeMath.add(balanceOf[msg.sender], tokens);\n\temit Transfer(owner, msg.sender, tokens);\n}\n\nfunction disableCrowdsale() external onlyOwner {\n\tcrowdsaleEnabled = false;\n}\n\nfunction setBonus(uint _minEth, uint _pct) external onlyOwner {\n\tbonusMinEth = _minEth;\n\tbonusPct = _pct;\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)+transferFrom(address,address,uint256)",
+   "sigs": [
+    "approve(address,uint256)",
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint _value) public returns (bool success) {\n    allowance[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n    return true;\n}\n\nfunction transferFrom(address _from, address _to, uint _value) public returns (bool success) {\n    balanceOf[_from] = safeSub(balanceOf[_from], _value);\n    allowance[_from][msg.sender] = safeSub(allowance[_from][msg.sender], _value);\n    balanceOf[_to] = safeAdd(balanceOf[_to], _value);\n    Transfer(_from, _to, _value);\n    return true;\n}\n\nfunction safeSub(uint a, uint b) internal pure returns (uint) {\n    require(b <= a);\n    return a - b;\n}\n\nfunction safeAdd(uint a, uint b) internal pure returns (uint) {\n    uint c = a + b;\n    require(c >= a);\n    return c;\n}\n"
+  },
+  {
+   "sig": "withdraw(uint256)+enableCrowdsale()+burn(uint256)+setTokenPrice(uint256)",
+   "sigs": [
+    "withdraw(uint256)",
+    "enableCrowdsale()",
+    "burn(uint256)",
+    "setTokenPrice(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(uint amountInWeis) public onlyOwner {\n    require(amountInWeis > 0);\n    require(this.balance >= amountInWeis);\n\n    owner.transfer(amountInWeis);\n}\n\nfunction enableCrowdsale() public onlyOwner {\n    crowdsaleEnabled = true;\n}\n\nfunction burn(uint _value) public onlyOwner {\n\n    require(_value > 0);\n    require(balanceOf[msg.sender] >= _value);\n\n    balanceOf[msg.sender] = safeSub(balanceOf[msg.sender], _value);\n    totalSupply = safeSub(totalSupply,_value);\n    Burn(msg.sender, _value);\n}\n\nfunction safeSub(uint a, uint b) internal pure returns (uint c) {\n    require(b <= a);\n    c = a - b;\n}\n\nfunction setTokenPrice(uint _ethPerToken) public onlyOwner {\n    ethPerToken = _ethPerToken;\n}\n"
+  },
+  {
+   "sig": "acceptOwnership()+transfer(address,uint256)",
+   "sigs": [
+    "acceptOwnership()",
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function acceptOwnership() public {\n    require(msg.sender == newOwner);\n    OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n    newOwner = address(0);\n}\n\nfunction transfer(address _to, uint _value) public returns (bool success) {\n    balanceOf[msg.sender] = safeSub(balanceOf[msg.sender], _value);\n    balanceOf[_to] = safeAdd(balanceOf[_to], _value);\n    Transfer(msg.sender, _to, _value);\n    return true;\n}\n\nfunction safeSub(uint a, uint b) internal pure returns (uint) {\n    require(b <= a);\n    return a - b;\n}\n\nfunction safeAdd(uint a, uint b) internal pure returns (uint) {\n    uint c = a + b;\n    require(c >= a);\n    return c;\n}\n"
+  },
+  {
+   "sig": "approveAndCall(address,uint256,bytes)",
+   "sigs": [
+    "approveAndCall(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "interface tokenRecipient { function receiveApproval(address _from, uint256 _value, address _token, bytes _extraData) public; }\n\nfunction approveAndCall(address _spender, uint256 _value, bytes _extraData)\n    public\n    returns (bool success) {\n    allowance[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n\n    if(!_spender.call(bytes4(bytes32(keccak256(\"receiveApproval(address,uint256,address,bytes)\"))), msg.sender, _value, this, _extraData)) { revert(); }\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferAnyERC20Token(address,uint256)+transferOwnership(address)",
+   "sigs": [
+    "transferAnyERC20Token(address,uint256)",
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferAnyERC20Token(address tokenAddress, uint tokens) public onlyOwner returns (bool success) {\n    return ERC20Interface(tokenAddress).transfer(owner, tokens);\n}\n\nfunction transferOwnership(address _newOwner) public onlyOwner {\n    newOwner = _newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "crowdsaleEnabled()",
+  "totalSupply()",
+  "decimals()",
+  "bonusPct()",
+  "balanceOf(address)",
+  "bonusMinEth()",
+  "owner()",
+  "symbol()",
+  "ethPerToken()",
+  "newOwner()",
+  "allowance(address,address)"
+ ],
+ "n_functions": 14,
+ "seconds": 56.6,
+ "n_calls": 7
+}

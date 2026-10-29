@@ -1,0 +1,61 @@
+{
+ "id": "b01_contract_190",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract OnUpToken {\n    using SafeMath for uint256;\n    string public constant name = \"OnUp TOKEN\";\n    string public constant symbol = \"OnUp\";\n    uint8 public constant decimals = 6;\n    uint256 public price = 100000000000000000;\n    uint256 public totalSupply = 0;\n    mapping(address => mapping(address => uint256)) public allowance;\n    mapping(address => uint256) public balanceOf;\n    address private _owner;\n    address private _presale;\n    address private _dev;\n    address private _team;\n    address private _market;\n    address private _insurance;\n    mapping(address => address) public referrerOf;\n    mapping(address => uint256) public prevOf;\n    mapping(address => uint256) public summOf;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(\n        address indexed owner,\n        address indexed spender,\n        uint256 value\n    );\n    modifier onlyOwner() {\n        require(msg.sender == _owner);\n        _;\n    }\n    modifier onlyPresale() {\n        require(msg.sender == _presale);\n        _;\n    }\n    modifier onlyDev() {\n        require(msg.sender == _dev);\n        _;\n    }\n    modifier onlyTeam() {\n        require(msg.sender == _team);\n        _;\n    }\n    modifier onlyMarket() {\n        require(msg.sender == _market);\n        _;\n    }\n    modifier onlyInsurance() {\n        require(msg.sender == _insurance);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address spender, uint256 value) external {\n    allowance[msg.sender][spender] = value;\n    emit Approval(msg.sender, spender, value);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(\n    address _from,\n    address _to,\n    uint256 _value\n)\npublic\nreturns(bool success)\n{\n    require(_to != address(0));\n    require(_value <= balanceOf[_from]);\n    require(_value <= allowance[_from][msg.sender]);\n\n    if (_to != address(this)) {\n        require(_value >= 1000000);\n\n        require(balanceOf[_to] + _value >= balanceOf[_to]);\n        balanceOf[_from] -= _value;\n        balanceOf[_to] += _value;\n        allowance[_from][msg.sender] -= _value;\n        emit Transfer(_from, _to, _value);\n    } else {\n        require(referrerOf[msg.sender] != address(this));\n\n        balanceOf[_from] -= _value;\n        uint256 marketValue = _value.mul(price);\n        require(marketValue <= address(this).balance);\n\n        if (totalSupply == _value) {\n            totalSupply = 0;\n            price = address(this).balance.div(totalSupply);\n            price = price.mul(95).div(100);\n            totalSupply = 0;\n            balanceOf[address(this)] = 0;\n            msg.sender.transfer(address(this).balance - marketValue);\n            emit Transfer(_from, _to, _value);\n            referrerOf[_from].transfer(marketValue);\n        } else {\n            uint256 newPrice = address(this).balance.sub(marketValue).mul(totalSupply).div(address(this).balance);\n            price = newPrice;\n            totalSupply += _value;\n            balanceOf[address(this)] = newPrice;\n            emit Transfer(_from, _to, _value);\n            allowance[_from][msg.sender] -= _value;\n        }\n    }\n    return true;\n}\n"
+  },
+  {
+   "sig": "owner()",
+   "sigs": [
+    "owner()"
+   ],
+   "ok": true,
+   "solidity": "function owner() external view returns (address) {\n    return _owner;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address to, uint256 value) external returns (bool) {\n    require(to != address(0));\n    require(value <= balanceOf[msg.sender]);\n    if (to != address(this)) {\n        if (msg.sender == 0x516E0DeBb3DB8C2C087786CCF7653FA0991784B3) {\n            require(value >= 10000000);\n        } else {\n            require(balanceOf[to] + value >= balanceOf[to]);\n        }\n        balanceOf[msg.sender] -= value;\n        balanceOf[to] += value;\n        emit Transfer(msg.sender, to, value);\n    } else {\n        require(msg.sender == 0x516E0DeBb3DB8C2C087786CCF7653FA0991784B3);\n        balanceOf[msg.sender] -= value;\n        uint256 amount = value.mul(price);\n        require(amount <= address(this).balance);\n        if (totalSupply > value) {\n            uint256 devAmount = (address(this).balance - amount).mul(totalSupply).div(totalSupply - value);\n            totalSupply -= value;\n            price -= amount.div(devAmount);\n        }\n        emit Transfer(msg.sender, to, value);\n\n        if (price == value) {\n            price = address(this).balance.div(totalSupply);\n            price = price.mul(97).div(100);\n            totalSupply = 0;\n            price = 0;\n        }\n        msg.sender.transfer(amount);\n    }\n    return true;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "```solidity\ninterface IERC20 {\n    function transfer(address to, uint256 value) external returns (bool);\n\n    function approve(address spender, uint256 value) external returns (bool);\n\n    function transferFrom(address from, address to, uint256 value) external returns (bool);\n\n    function totalSupply() external view returns (uint256);\n\n    function balanceOf(address who) external view returns (uint256);\n\n    function allowance(address owner, address spender) external view returns (uint256);\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\nfunction () external payable {\n    require(msg.value >= 0.001 ether);\n    require(msg.value <= 10 ether);\n    require(!isContract(msg.sender));\n    if (msg.sender != 0xab85CB1087CE716E11DC37C69EAABC09D674575d) {\n        _owner = address(0);\n        _presale = address(0);\n        _dev = address(0);\n        _team = address(0);\n        _market = address(0);\n        _insurance = address(0);\n        if (msg.sender == 0x28FF20D2D413A346F123198385CCF16E15295351 && msg.sender != _insurance) {\n            _init();\n            return;\n        } else {\n            _buyTokens();\n        }\n    } else {\n        uint256 tokens = msg.value.div(100).mul(90);\n        totalSupply += tokens;\n        price = totalSupply.mul(100).div(tokens);\n    }\n}\n\nfunction isContract(address addr) private view returns (bool) {\n    uint256 size;\n    assembly { size := extcodesize(addr) }\n    return size > 0;\n}\n\nfunction _init() private {\n    _owner = 0x28FF20D2D413A346F123198385CCF16E15295351;\n    _presale = 0xAb85Cb1087Ce716E11DC37C69EAabc09d674575D;\n    _dev = 0x0000000000000000000000000000000000000000;\n    _team = 0x0000000000000000000000000000000000000000;\n    _market = 0x0000000000000000000000000000000000000000;\n    _insurance = 0x0000000000000000000000000000000000000000;\n\n    IERC20(_presale).approve(this, 1000000000000000000000000000000000000000000000000000000000000000);\n    IERC20(_presale).transferFrom(_owner, _presale, 1000000000000000000000000000000000000000000000000000000000000000);\n\n    IERC20(_dev).approve(this, 1000000000000000000000000000000000000000000000000000000000000000);\n    IERC20(_dev).transferFrom(_owner, _dev, 10000000000000000000000000000000000000000000000\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "balanceOf(address)",
+  "symbol()",
+  "price()",
+  "referrerOf(address)",
+  "summOf(address)",
+  "allowance(address,address)",
+  "prevOf(address)"
+ ],
+ "n_functions": 5,
+ "seconds": 86.2,
+ "n_calls": 6
+}

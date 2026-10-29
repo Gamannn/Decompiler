@@ -1,0 +1,94 @@
+{
+ "id": "b01_contract_147",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ETHSPIN {\n    using SafeMath for uint256;\n    uint256 public totalSupply;\n    mapping(address => uint256) balances;\n    mapping (address => mapping (address => uint256)) allowed;\n    string public constant name = \"ETHSPIN\";\n    string public constant symbol = \"SPIN\";\n    uint256 public constant decimals = 18;\n    address public ethFundDeposit;\n    address public SPINFundDeposit;\n    bool public isFinalized = false;\n    uint256 public constant tokenCreationCap = 1000000000000000000000000000;\n    uint256 public constant tokenRate = 1000000000000000000;\n    uint256 public fundingStartBlock;\n    uint256 public fundingEndBlock;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event Finalized();\n    modifier canTransfer(address _sender, uint256 _value) {\n        require(_value <= balances[_sender]);\n        _;\n    }\n    modifier onlyPayloadSize(uint numwords) {\n        assert(msg.data.length == numwords * 32 + 4);\n        _;\n    }\n    modifier atLeast(uint amount) {\n        require(msg.value >= amount);\n        _;\n    }\n    modifier onlyOwner() {\n        require(msg.sender == ethFundDeposit || msg.sender == SPINFundDeposit);\n        _;\n    }\n    modifier onlyBeforeFundingEnds() {\n        require(block.number < fundingEndBlock);\n        _;\n    }\n    modifier onlyAfterFundingStarts() {\n        require(block.number > fundingStartBlock);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "makeTokens()",
+   "sigs": [
+    "makeTokens()"
+   ],
+   "ok": true,
+   "solidity": "function makeTokens()\npublic\npayable\nonlyBeforeFundingEnds\nonlyAfterFundingStarts\natLeast(1 finney)\n{\n    uint256 tokensToIssue = calculateTokenAmount(msg.value);\n\n    require(tokenCreationCap > totalSupply.add(tokensToIssue));\n\n    totalSupply = totalSupply.add(tokensToIssue);\n    balances[msg.sender] += tokensToIssue;\n    Transfer(this, msg.sender, tokensToIssue);\n}\n\nfunction calculateTokenAmount(uint256 _weiAmount)\ninternal\nview\nreturns (uint256)\n{\n\n    if (block.number >= fundingStartBlock && block.number < fundingStartBlock + 150) {\n        return 1275;\n    } else if (block.number >= fundingStartBlock + 150 && block.number < fundingStartBlock + 600) {\n        return 999;\n    } else if (block.number >= fundingStartBlock + 600 && block.number < fundingStartBlock + 2400) {\n        return 684;\n    } else if (block.number >= fundingStartBlock + 2400 && block.number < fundingStartBlock + 9600) {\n        return 400;\n    } else {\n        return 500;\n    }\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _amount) public returns (bool success) {\n    allowed[msg.sender][_spender] = _amount;\n    Approval(msg.sender, _spender, _amount);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public canTransfer(_from, _value) returns (bool success) {\n    if (_value > 0 && _from != address(0) && _to != address(0) && _from != _to) {\n        balances[_to] += _value;\n        balances[_from] -= _value;\n        allowed[_from][msg.sender] -= _value;\n        emit Transfer(_from, _to, _value);\n    }\n    return true;\n}\n"
+  },
+  {
+   "sig": "finalize()",
+   "sigs": [
+    "finalize()"
+   ],
+   "ok": true,
+   "solidity": "function finalize() external {\n    require(!isFinalized);\n    require(msg.sender == ethFundDeposit);\n    require(block.number > fundingEndBlock || totalSupply != tokenCreationCap);\n\n    isFinalized = true;\n    ethFundDeposit.transfer(this.balance);\n}\n"
+  },
+  {
+   "sig": "SPINFund()",
+   "sigs": [
+    "SPINFund()"
+   ],
+   "ok": true,
+   "solidity": "function SPINFund() external constant returns (uint256) {\n    return 1000000000000000000000000000;\n}\n"
+  },
+  {
+   "sig": "version()",
+   "sigs": [
+    "version()"
+   ],
+   "ok": true,
+   "solidity": "function version() external view returns (string) { return name; }\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public view returns (uint256 balance) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public canTransfer(msg.sender, _value) returns (bool success) {\n    balances[msg.sender] -= _value;\n    balances[_to] += _value;\n    Transfer(msg.sender, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) public view returns (uint256 remaining) {\n    return allowed[_owner][_spender];\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "tokenRate()",
+  "tokenCreationCap()",
+  "isFinalized()",
+  "fundingEndBlock()",
+  "symbol()",
+  "SPINFundDeposit()",
+  "ethFundDeposit()",
+  "fundingStartBlock()"
+ ],
+ "n_functions": 9,
+ "seconds": 62.1,
+ "n_calls": 10
+}

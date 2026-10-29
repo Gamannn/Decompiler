@@ -1,0 +1,56 @@
+{
+ "id": "b05_contract_089",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract RealityCheck {\n    address public owner;\n    Realitio public realitio;\n    mapping(bytes32 => uint256) public arbitration_bounties;\n    uint256 dispute_fee;\n    mapping(bytes32 => uint256) custom_dispute_fees;\n    string public metadata;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n    modifier onlyRealitio() {\n        require(msg.sender == address(realitio));\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setDisputeFee(uint256)+setCustomDisputeFee(bytes32,uint256)+setQuestionFee(uint256)+withdraw(address)+setRealitio(address)+getDisputeFee(bytes32)",
+   "sigs": [
+    "setDisputeFee(uint256)",
+    "setCustomDisputeFee(bytes32,uint256)",
+    "setQuestionFee(uint256)",
+    "withdraw(address)",
+    "setRealitio(address)",
+    "getDisputeFee(bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function setDisputeFee(uint256 fee) external onlyOwner {\n    dispute_fee = fee;\n    DisputeFeeSet(fee);\n}\n\nfunction setCustomDisputeFee(bytes32 question_id, uint256 fee) external onlyOwner {\n    custom_dispute_fees[question_id] = fee;\n    CustomDisputeFeeSet(question_id, fee);\n}\n\nfunction setQuestionFee(uint256 fee) external onlyOwner {\n    realitio.setCustomRequestCost(fee);\n    QuestionFeeSet(fee);\n}\n\nfunction withdraw(address beneficiary) external onlyOwner {\n    beneficiary.transfer(this.balance);\n}\n\nfunction setRealitio(Realitio _realitio) external onlyOwner {\n    realitio = _realitio;\n    RealitioAddressSet(_realitio);\n}\n\nfunction getDisputeFee(bytes32 question_id) constant returns (uint256) {\n    if (custom_dispute_fees[question_id] > 0) return custom_dispute_fees[question_id];\n    else return dispute_fee;\n}\n"
+  },
+  {
+   "sig": "requestArbitration(bytes32,uint256)",
+   "sigs": [
+    "requestArbitration(bytes32,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function requestArbitration(bytes32 question_id, uint256 deadline) payable returns(bool success){\n    uint256 fee = getDisputeFee(question_id);\n\n    require(fee > 0, \"The arbitrator must have set a non-zero fee for the question\");\n\n    arbitration_bounties[question_id] += msg.value + fee;\n\n    if(arbitration_bounties[question_id] >= fee){\n\n        realitio.requestDispute(question_id, msg.sender, deadline);\n        ArbitratorEvent(msg.value, msg.sender, 0);\n        return true;\n    } else {\n\n        uint256 refund = fee - arbitration_bounties[question_id];\n        ArbitratorEvent(refund, msg.sender, 1);\n        return false;\n    }\n\n}\n\nfunction ArbitratorEvent(uint256 value, address sender, uint8 status) private;\n"
+  },
+  {
+   "sig": "setMetaData(string)+callWithdraw()+transferOwnership(address)",
+   "sigs": [
+    "setMetaData(string)",
+    "callWithdraw()",
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function setMetaData(string meta_data) onlyOwner external {\n    metadata = meta_data;\n}\n\nfunction callWithdraw() onlyOwner external {\n    realitio.withdraw();\n}\n\nfunction transferOwnership(address newOwner) onlyOwner public {\n  require(newOwner != address(0));\n  emit OwnershipTransferred(owner, newOwner);\n  owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "submitAnswerByArbitrator(bytes32,bytes32,address)+fallback()+realitycheck()",
+   "sigs": [
+    "submitAnswerByArbitrator(bytes32,bytes32,address)",
+    "fallback()",
+    "realitycheck()"
+   ],
+   "ok": true,
+   "solidity": "function submitAnswerByArbitrator(bytes32 question_id, bytes32 answer, address arbitrator) external onlyOwner {\n    delete arbitration_bounties[question_id];\n    realitio.submitAnswerByArbitrator(question_id, answer, arbitrator);\n}\n\nfunction () payable {}\n\nfunction realitycheck() constant returns (address) {\n    return address(realitio);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "metadata()",
+  "owner()",
+  "arbitration_bounties(bytes32)",
+  "realitio()"
+ ],
+ "n_functions": 13,
+ "seconds": 32.8,
+ "n_calls": 5
+}

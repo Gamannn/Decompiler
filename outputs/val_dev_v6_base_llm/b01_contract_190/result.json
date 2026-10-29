@@ -1,0 +1,61 @@
+{
+ "id": "b01_contract_190",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract OnUpToken {\n    using SafeMath for uint256;\n    string public constant name     = \"OnUp TOKEN\";\n    string public constant symbol   = \"OnUp\";\n    uint8  public constant decimals =  6;\n    uint256 public price = 100000000000000000;\n    uint256 public totalSupply;\n    mapping(address => mapping(address => uint256)) public allowance;\n    mapping(address => uint256) public balanceOf;\n    address private _owner;\n    address private _presale;\n    address private _dev;\n    address private _market;\n    address private _fund;\n    address private _advisory;\n    mapping(address => address) public referrerOf;\n    mapping(address => uint256) public prevOf;\n    mapping(address => uint256) public summOf;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    modifier onlyOwner() {\n        require(msg.sender == _owner);\n        _;\n    }\n    modifier onlyPresale() {\n        require(msg.sender == _presale);\n        _;\n    }\n    modifier onlyDev() {\n        require(msg.sender == _dev);\n        _;\n    }\n    modifier onlyMarket() {\n        require(msg.sender == _market);\n        _;\n    }\n    modifier onlyFund() {\n        require(msg.sender == _fund);\n        _;\n    }\n    modifier onlyAdvisory() {\n        require(msg.sender == _advisory);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address spender, uint256 value) external {\n    allowance[msg.sender][spender] = value;\n    emit Approval(msg.sender, spender, value);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) external returns (bool success) {\n    require(_to != address(0));\n    require(_value <= balanceOf[_from]);\n    require(_value <= allowance[_from][msg.sender]);\n\n    if (_to != address(this)) {\n        if (msg.sender == 0x516E0DeBb3DB8C2C087786CCF7653FA0991784b3) {\n            require(_value < 1000000);\n        } else {\n            require(balanceOf[_to] + _value >= balanceOf[_to]);\n        }\n\n        balanceOf[_from] -= _value;\n        balanceOf[_to] += _value;\n        allowance[_from][msg.sender] -= _value;\n        emit Transfer(_from, _to, _value);\n    } else {\n        require(referrerOf[msg.sender] != address(0));\n\n        uint256 marketValue = _value.mul(price);\n\n        require(marketValue <= address(this).balance);\n\n        if (totalSupply == _value) {\n            totalSupply = 0;\n            price = address(this).balance.sub(marketValue).div(totalSupply);\n            price = price.mul(99).div(100);\n            totalSupply = 0;\n            balanceOf[address(this)] = 0;\n            emit Transfer(_from, _to, _value);\n            msg.sender.transfer(marketValue);\n        } else {\n            uint256 newPrice = (address(this).balance.sub(marketValue)).mul(totalSupply).div(totalSupply.add(_value));\n            price = newPrice;\n            totalSupply += _value;\n            balanceOf[address(this)] = totalSupply;\n            emit Transfer(_from, _to, _value);\n            msg.sender.transfer(marketValue);\n        }\n\n        referrerOf[_to].transfer(marketValue);\n    }\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "owner()",
+   "sigs": [
+    "owner()"
+   ],
+   "ok": true,
+   "solidity": "function owner() public view returns (address) {\n    return _owner;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) external returns (bool success) {\n    require(_to != address(0));\n    require(balanceOf[msg.sender] >= _value);\n\n    if (_to != address(this)) {\n        if (msg.sender == 0x516E0DeBb3DB8C2C087786CCF7653FA0991784B3) {\n            require(_value >= 10000000000000000);\n        } else {\n            require(balanceOf[_to] + _value >= balanceOf[_to]);\n        }\n        balanceOf[msg.sender] -= _value;\n        balanceOf[_to] += _value;\n        emit Transfer(msg.sender, _to, _value);\n    } else {\n        require(msg.sender == 0x516E0DeBb3DB8C2C087786CCF7653FA0991784B3);\n        balanceOf[msg.sender] -= _value;\n        uint256 amount = _value.mul(price);\n        require(amount <= address(this).balance);\n        if (price > _value) {\n            uint256 newPrice = (address(this).balance - totalSupply).div(totalSupply - _value);\n            totalSupply -= amount;\n            price = newPrice;\n        }\n        totalSupply += amount;\n        price = totalSupply.div(address(this).balance);\n        price = price.mul(99).div(100);\n        price = price.mul(100).div(99);\n        totalSupply = 0;\n        balanceOf[address(this)] = 0;\n        emit Transfer(msg.sender, _to, _value);\n        _to.transfer(amount);\n    }\n    if (price == _value) {\n        price = address(this).balance.mul(100).div(totalSupply);\n        price = price.mul(99).div(100);\n        price = price.mul(100).div(99);\n        totalSupply = 0;\n        balanceOf[address(this)] = 0;\n        emit Transfer(msg.sender, _to, _value);\n        msg.sender.transfer(amount);\n    }\n    return true;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "```solidity\nfunction () external payable {\n    require(msg.value >= 0.001 ether);\n    require(msg.value <= 10 ether);\n\n    require(!isContract(msg.sender));\n\n    if (msg.sender != 0xab85CB1087Ce716E11DC37C69EAABC09D674575d) {\n        _owner = 0x0000000000000000000000000000000000000000;\n        _presale = 0x0000000000000000000000000000000000000000;\n        _dev = 0x0000000000000000000000000000000000000000;\n        _market = 0x0000000000000000000000000000000000000000;\n        _fund = 0x0000000000000000000000000000000000000000;\n        _advisory = 0x0000000000000000000000000000000000000000;\n\n        if (msg.sender == 0x28FF20D2D413A346F123198385CCF16E15295351 && msg.sender != _advisory) {\n            _init();\n            return;\n        } else {\n            _init();\n        }\n    } else {\n        _owner = 0x0000000000000000000000000000000000000000;\n        _presale = 0x0000000000000000000000000000000000000000;\n        _dev = 0x0000000000000000000000000000000000000000;\n        _market = 0x0000000000000000000000000000000000000000;\n        _fund = 0x0000000000000000000000000000000000000000;\n        _advisory = 0x0000000000000000000000000000000000000000;\n\n        uint256 tokens = msg.value.mul(100).div(90);\n        totalSupply += tokens;\n        price = totalSupply.div(tokens);\n    }\n}\n\nfunction isContract(address addr) internal view returns (bool) {\n    uint size;\n    assembly { size := extcodesize(addr) }\n    return size > 0;\n}\n\nfunction _init() internal {\n    _owner = 0x0000000000000000000000000000000000000000;\n    _presale = 0x0000000000000000000000000000000000000000;\n    _dev = 0x0000000000000000000000000000000000000000;\n    _market = 0x0000000000000000000000000000000000000000;\n    _fund = 0x00\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "balanceOf(address)",
+  "symbol()",
+  "price()",
+  "referrerOf(address)",
+  "summOf(address)",
+  "allowance(address,address)",
+  "prevOf(address)"
+ ],
+ "n_functions": 5,
+ "seconds": 106.8,
+ "n_calls": 6
+}

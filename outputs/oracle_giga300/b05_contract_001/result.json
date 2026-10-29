@@ -1,0 +1,114 @@
+{
+ "id": "b05_contract_001",
+ "skeleton": "pragma solidity ^0.5.0;\n\ninterface ENS {\n  function owner( bytes32 _node ) external view returns (address);\n  function setOwner( bytes32 _node, address _owner ) external;\n  function setSubnodeOwner( bytes32 _node, bytes32 _label, address _owner )\n    external;\n}\n\ninterface Resolver {\n  function setAddr( bytes32 _node, address _newAddr ) external;\n  function setPubkey( bytes32 _node, bytes32 _x, bytes32 _y ) external;\n}\n\ncontract Registrar {\n    ENS public theENS;\n    Resolver public defaultResolver;\n    bytes32 public myRootNode;\n    address payable public beneficiary;\n    uint public namefee = 500 szabo;\n    uint public namekeyfee = 1500 szabo;\n    uint public topicfee = 10 finney;\n    event LabelRegistered( string label, address indexed owner );\n    event TopicRegistered( string topic, address indexed owner );\n    modifier isBeneficiary {\n      require( msg.sender == beneficiary );\n      _;\n    }\n    modifier canChange( string memory _label ) {\n      address currentOwner = theENS.owner( toNode(_label) );\n      require(    currentOwner == address(0x0)\n               || currentOwner == msg.sender );\n      _;\n    }\n    function toNode( string memory _label ) internal view returns (bytes32) {\n      bytes32 labelhash = keccak256( abi.encodePacked(_label) );\n      return keccak256( abi.encodePacked(myRootNode, labelhash) );\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "sweepToken(address)",
+   "sigs": [
+    "sweepToken(address)"
+   ],
+   "ok": true,
+   "solidity": "interface ERC20 {\n  function balanceOf( address owner ) external view returns (uint);\n  function transfer( address _to, uint256 _value ) external returns (bool);\n}\n\nfunction sweepToken( address _erc20 ) external {\n  ERC20 token = ERC20( _erc20 );\n  token.transfer( beneficiary, token.balanceOf(address(this)) );\n}\n"
+  },
+  {
+   "sig": "setNameKeyFee(uint256)",
+   "sigs": [
+    "setNameKeyFee(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setNameKeyFee( uint _newfee ) public isBeneficiary {\n  namekeyfee = _newfee;\n}\n"
+  },
+  {
+   "sig": "changeDomainOwner(address)",
+   "sigs": [
+    "changeDomainOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeDomainOwner( address payable _to ) external isBeneficiary {\n  theENS.setOwner( myRootNode, _to );\n}\n"
+  },
+  {
+   "sig": "registerLabelAndKey(string,bytes32,bytes32,address)",
+   "sigs": [
+    "registerLabelAndKey(string,bytes32,bytes32,address)"
+   ],
+   "ok": true,
+   "solidity": "function registerLabelAndKey( string calldata _label,\n                              bytes32 _x,\n                              bytes32 _y,\n                              address _owner ) payable external {\n  require( msg.value >= namekeyfee );\n\n  bytes32 labelhash = baseReg( _label, _owner );\n  defaultResolver.setPubkey( toNode(_label), _x, _y );\n  theENS.setSubnodeOwner( myRootNode, labelhash, _owner );\n  emit LabelRegistered( _label, _owner );\n}\n\nfunction baseReg( string memory _label, address _owner )\ninternal canChange(_label)\nreturns (bytes32) {\n  bytes32 labelhash = keccak256( abi.encodePacked(_label) );\n  theENS.setSubnodeOwner( myRootNode, labelhash, address(this) );\n  defaultResolver.setAddr( toNode(_label), _owner );\n  return labelhash;\n}\n"
+  },
+  {
+   "sig": "registerTopic(string,address)",
+   "sigs": [
+    "registerTopic(string,address)"
+   ],
+   "ok": true,
+   "solidity": "function registerTopic( string calldata _topic, address _owner )\npayable external {\n  require( msg.value >= topicfee );\n\n  bytes32 labelhash = baseReg( _topic, _owner );\n  theENS.setSubnodeOwner( myRootNode, labelhash, _owner );\n  emit TopicRegistered( _topic, _owner );\n}\n\nfunction baseReg( string memory _label, address _owner )\ninternal canChange(_label)\nreturns (bytes32) {\n  bytes32 labelhash = keccak256( abi.encodePacked(_label) );\n  theENS.setSubnodeOwner( myRootNode, labelhash, address(this) );\n  defaultResolver.setAddr( toNode(_label), _owner );\n  return labelhash;\n}\n"
+  },
+  {
+   "sig": "setResolver(address)",
+   "sigs": [
+    "setResolver(address)"
+   ],
+   "ok": true,
+   "solidity": "function setResolver( address _newresolver ) external isBeneficiary {\n  defaultResolver = Resolver( _newresolver );\n}\n"
+  },
+  {
+   "sig": "sweepEther()",
+   "sigs": [
+    "sweepEther()"
+   ],
+   "ok": true,
+   "solidity": "function sweepEther() external {\n  beneficiary.transfer( address(this).balance );\n}\n"
+  },
+  {
+   "sig": "setNameFee(uint256)",
+   "sigs": [
+    "setNameFee(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setNameFee( uint _newfee ) public isBeneficiary {\n  namefee = _newfee;\n}\n"
+  },
+  {
+   "sig": "setTopicFee(uint256)",
+   "sigs": [
+    "setTopicFee(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setTopicFee( uint _newfee ) public isBeneficiary {\n  topicfee = _newfee;\n}\n"
+  },
+  {
+   "sig": "registerLabel(string,address)",
+   "sigs": [
+    "registerLabel(string,address)"
+   ],
+   "ok": true,
+   "solidity": "function registerLabel( string calldata _label, address _owner ) payable\nexternal {\n  require( msg.value >= namefee );\n\n  bytes32 labelhash = baseReg( _label, _owner );\n  theENS.setSubnodeOwner( myRootNode, labelhash, _owner );\n  emit LabelRegistered( _label, _owner );\n}\n\nfunction baseReg( string memory _label, address _owner )\ninternal canChange(_label)\nreturns (bytes32) {\n  bytes32 labelhash = keccak256( abi.encodePacked(_label) );\n  theENS.setSubnodeOwner( myRootNode, labelhash, address(this) );\n  defaultResolver.setAddr( toNode(_label), _owner );\n  return labelhash;\n}\n"
+  },
+  {
+   "sig": "changeBeneficiary(address)",
+   "sigs": [
+    "changeBeneficiary(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeBeneficiary( address payable _to ) external isBeneficiary {\n  beneficiary = _to;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable external {}\n"
+  }
+ ],
+ "getters_skipped": [
+  "theENS()",
+  "beneficiary()",
+  "namekeyfee()",
+  "namefee()",
+  "defaultResolver()",
+  "topicfee()",
+  "myRootNode()"
+ ],
+ "n_functions": 12,
+ "seconds": 0.0,
+ "n_calls": 12
+}

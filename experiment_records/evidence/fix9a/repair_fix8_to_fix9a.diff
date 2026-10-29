@@ -1,0 +1,125 @@
+213a214,329
+> def _mask(src: str) -> str:
+>     """Same length as src, with comments and string literals blanked to spaces (newlines kept), so
+>     every regex below sees code only and its offsets index the original text."""
+>     out, i, n = list(src), 0, len(src)
+>     def blank(a, b):
+>         for k in range(a, min(b, n)):
+>             if out[k] != '\n': out[k] = ' '
+>     while i < n:
+>         c = src[i]
+>         if c in ('"', "'"):
+>             j = i + 1
+>             while j < n and src[j] != c and src[j] != '\n':
+>                 j += 2 if src[j] == '\\' else 1
+>             blank(i, j + 1); i = j + 1
+>         elif src.startswith('//', i):
+>             j = src.find('\n', i); j = n if j == -1 else j
+>             blank(i, j); i = j
+>         elif src.startswith('/*', i):
+>             j = src.find('*/', i + 2); j = n if j == -1 else j + 2
+>             blank(i, j); i = j
+>         else:
+>             i += 1
+>     return ''.join(out)
+> 
+> def propose_collision_rename(source: str, line_no: int):
+>     """fix9a. "Identifier already declared" because a STATE VARIABLE and a FUNCTION of the same contract
+>     share a name. A real contract cannot hold both, so one is invented; the function carries the code
+>     and the public selector, so keep it and rename the variable. drop-duplicate deleted the function
+>     instead (pa_b6x_1014 `getDeposit`, b04_149 `Donated`, b05_060 five getters ...).
+> 
+>     Token-aware, and limited to the contract that declares both: comments and strings are masked;
+>     a member access `x.N`, any call `N(` and the `function N` declaration are left alone; functions or
+>     modifiers that declare their own parameter/local `N` (shadowing) are skipped whole.
+>     A public variable is demoted to internal (its getter would collide with the function); the edit
+>     says so. Returns (new_source, description) or None."""
+>     unit = _unit_containing(source, line_no)
+>     if not unit: return None
+>     ustart = source.find(unit['text'])
+>     if ustart == -1: return None
+>     utext = unit['text']; masked = _mask(utext)
+>     body0 = masked.find('{') + 1
+>     # top-level spans of functions / modifiers / constructors / fallback in this contract
+>     spans, i = [], body0
+>     for m in re.finditer(r'\b(function|modifier|constructor)\b', masked):
+>         if m.start() < i: continue
+>         depth = masked[body0:m.start()].count('{') - masked[body0:m.start()].count('}')
+>         if depth != 0: continue
+>         j = m.end()
+>         while j < len(masked) and masked[j] not in '{;': j += 1
+>         end = P.match_brace(masked, j) if j < len(masked) and masked[j] == '{' else j
+>         if end == -1: return None
+>         spans.append((m.start(), end + 1, masked[m.start():j])); i = end + 1
+>     # the name: whatever top-level declaration starts on the reported line
+>     off = sum(len(l) + 1 for l in source.splitlines()[:line_no - 1]) - ustart
+>     seg = masked[max(off, 0):masked.find('\n', max(off, 0)) if masked.find('\n', max(off, 0)) != -1 else len(masked)]
+>     fm = re.search(r'\bfunction\s+([A-Za-z_$][\w$]*)\s*\(', seg)
+>     if fm: name = fm.group(1)
+>     else:
+>         decl = re.split(r'(?<![=<>!])=(?![=>])', seg, 1)[0]
+>         ids = re.findall(r'[A-Za-z_$][\w$]*', decl)
+>         name = ids[-1] if ids else None
+>     if not name: return None
+>     has_fn = any(re.match(rf'function\s+{re.escape(name)}\s*\(', h) for _, _, h in spans)
+>     # the variable: a top-level `... name [= ...];` outside every function span
+>     var = None
+>     for m in re.finditer(rf'(?<![\w$.]){re.escape(name)}(?![\w$])\s*(=(?![=>])|;)', masked):
+>         p = m.start()
+>         if p < body0 or any(a <= p < b for a, b, _ in spans): continue
+>         if masked[body0:p].count('{') - masked[body0:p].count('}') != 0: continue
+>         st = max(masked.rfind(';', 0, p), masked.rfind('{', 0, p), masked.rfind('}', 0, p)) + 1
+>         stmt = masked[st:p]
+>         if re.search(r'\b(function|event|modifier|struct|enum|emit|return)\b', stmt): continue
+>         var = (st, p); break
+>     if not (has_fn and var): return None
+>     taken = declared_names(source)
+>     new = next(c for c in (name + '_', name + '_v', name + '_var', name + '_v2') if c not in taken)
+>     # spans that shadow `name` with a parameter or local declaration
+>     def shadows(text):
+>         head = text.split('{', 1)[0]
+>         if re.search(rf'[\w$\]]\s+(?:memory\s+|storage\s+|calldata\s+)?{re.escape(name)}\s*[,)]', head): return True
+>         return re.search(rf'\b(?:u?int\d*|address(?:\s+payable)?|bool|string|bytes\d*|var|[A-Z][\w$]*(?:\[\])?)\s+(?:memory\s+|storage\s+)?{re.escape(name)}\s*[=;,)]', text.split('{', 1)[1] if '{' in text else '') is not None
+>     skip = [(a, b) for a, b, _ in spans if shadows(masked[a:b])]
+>     edits = []
+>     for m in re.finditer(rf'(?<![\w$]){re.escape(name)}(?![\w$])', masked):
+>         p, q = m.start(), m.end()
+>         if any(a <= p < b for a, b in skip): continue
+>         before = masked[:p].rstrip(); after = masked[q:].lstrip()
+>         if before.endswith('.'): continue                      # member access: another object's member
+>         if after.startswith('('): continue                      # a call, or the function's own declaration
+>         if re.search(r'\b(function|event|modifier|emit)$', before): continue
+>         edits.append((p, q))
+>     if not edits: return None
+>     out = utext
+>     for p, q in reversed(edits):
+>         out = out[:p] + new + out[q:]
+>     desc = f'rename variable {name} -> {new} (collides with function {name})'
+>     # demote a public variable: its auto-getter `name()` would clash with the kept function
+>     vst, vp = var
+>     shift = sum(len(new) - (q - p) for p, q in edits if p < vst)
+>     vdecl = out[vst + shift: vp + shift + len(new)]
+>     if re.search(r'\bpublic\b', _mask(vdecl)):
+>         out = out[:vst + shift] + re.sub(r'\bpublic\b', 'internal', vdecl, 1) + out[vp + shift + len(new):]
+>         desc += '; public variable getter removed (demoted to internal)'
+>     return source[:ustart] + out + source[ustart + len(utext):], desc
+> 
+> def _drop_would_delete_function_colliding_with_var(source: str, line_no: int) -> bool:
+>     """fix9a guard: never delete a function whose clash is with a variable of the same contract."""
+>     lines = source.splitlines()
+>     if not (1 <= line_no <= len(lines)): return False
+>     fm = re.search(r'\bfunction\s+([A-Za-z_$][\w$]*)\s*\(', _mask(lines[line_no - 1]))
+>     if not fm: return False
+>     unit = _unit_containing(source, line_no)
+>     if not unit: return False
+>     name = re.escape(fm.group(1))
+>     return re.search(rf'(?<![\w$.]){name}\s*(=(?![=>])|;)', _mask(unit['text'])) is not None
+> 
+540a657,663
+>         elif drop_line and (coll := propose_collision_rename(cur, drop_line)) and hash(coll[0]) not in tried_syntax:
+>             # fix9a: a variable/function name collision is resolved by renaming the variable, never by
+>             # deleting the function. No fallback to drop: if the rename is rejected the contract stays failing.
+>             tried_syntax.add(hash(coll[0]))
+>             cand, what = coll[0], [coll[1]]
+>         elif drop_line and _drop_would_delete_function_colliding_with_var(cur, drop_line):
+>             break

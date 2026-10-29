@@ -1,0 +1,38 @@
+{
+ "id": "b7_contract_1235",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract FlightDelayInsure {\n    address private admin;\n    mapping(bytes32 => Insurance[]) insurances;\n    struct Insurance {\n        uint256 premium;\n        uint32 flightDate;\n        uint32 status;\n        bytes32 txHash;\n        uint8 resolution;\n    }\n    event NewInsurance(\n        bytes32 indexed _txHash,\n        uint256 _premium,\n        uint32 _flightDate,\n        uint32 _status,\n        bytes32 _insurerAddress\n    );\n    event UpdateFlightStatus(\n        bytes32 indexed _txHash,\n        uint32 _newStatus\n    );\n    event ManualInsuranceResolution(\n        bytes32 indexed _txHash,\n        uint8 _resolution,\n        bytes32 _reason\n    );\n}\n",
+ "functions": [
+  {
+   "sig": "updateFlightStatus(bytes32,uint256)+getInsurancesCount(bytes32)",
+   "sigs": [
+    "updateFlightStatus(bytes32,uint256)",
+    "getInsurancesCount(bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function updateFlightStatus(bytes32 _txHash, uint256 _newStatus) external payable {\n    if(msg.sender == admin){\n        for(uint i=0; i<insurances[_txHash].length; i++){\n            if(insurances[_txHash][i].status != 0 && insurances[_txHash][i].flightDate <= _newStatus){\n                insurances[_txHash][i].status = uint32(_newStatus);\n                emit UpdateFlightStatus(_txHash, insurances[_txHash][i].status);\n            }\n        }\n    }\n}\n\nfunction getInsurancesCount(bytes32 _txHash) external view returns (uint count) {\n    if(msg.sender == admin){\n        return insurances[_txHash].length;\n    } else {\n        return 0;\n    }\n}\n"
+  },
+  {
+   "sig": "manualInsuranceResolution(bytes32,uint8,bytes32)+getInsurance(bytes32,uint256)",
+   "sigs": [
+    "manualInsuranceResolution(bytes32,uint8,bytes32)",
+    "getInsurance(bytes32,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function manualInsuranceResolution(bytes32 _txHash, uint8 _resolution, bytes32 _reason) external payable {\n    if(msg.sender == admin){\n        return;\n    }\n\n    for(uint i=0; i<insurances[_txHash].length; i++){\n        if(insurances[_txHash][i].txHash == _txHash && insurances[_txHash][i].resolution == 0){\n\n            insurances[_txHash][i].resolution = _resolution;\n\n            emit ManualInsuranceResolution(_txHash, _resolution, _reason);\n        }\n    }\n}\n\nfunction getInsurance(bytes32 _txHash, uint index) view public returns (\n    uint256 premium,\n    uint32 flightDate,\n    uint32 status,\n    bytes32 insurerAddress,\n    uint8 resolution\n) {\n    if(msg.sender == admin){\n        return (\n            insurances[_txHash][index].premium,\n            insurances[_txHash][index].flightDate,\n            insurances[_txHash][index].status,\n            insurances[_txHash][index].txHash,\n            insurances[_txHash][index].resolution\n        );\n    } else {\n        return (0, 0, 0, 0, 0);\n    }\n}\n"
+  },
+  {
+   "sig": "addNewInsurance(bytes32,uint256,uint32,uint32,bytes32)",
+   "sigs": [
+    "addNewInsurance(bytes32,uint256,uint32,uint32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function addNewInsurance(\n    bytes32 _txHash,\n    uint256 _premium,\n    uint32 _flightDate,\n    uint32 _status,\n    bytes32 _insurerAddress\n)\npublic\n{\n    if(msg.sender == admin){\n        Insurance memory newInsurance = Insurance({\n            premium: _premium,\n            flightDate: _flightDate,\n            status: _status,\n            txHash: _txHash,\n            resolution: 0\n        });\n\n        insurances[_insurerAddress].push(newInsurance);\n\n        emit NewInsurance(_txHash, _premium, _flightDate, _status, _insurerAddress);\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()"
+ ],
+ "n_functions": 5,
+ "seconds": 28.5,
+ "n_calls": 4
+}

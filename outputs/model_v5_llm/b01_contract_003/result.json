@@ -1,0 +1,46 @@
+{
+ "id": "b01_contract_003",
+ "skeleton": "pragma solidity ^0.5.16;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract DGD {\n    using SafeMath for uint256;\n    string public constant name = \"DGDEX\";\n    string public constant symbol = \"DGD\";\n    uint8 public constant decimals = 18;\n    uint256 public totalSupply;\n    mapping(address => mapping (address => uint256)) public allowance;\n    mapping(address => uint256) public balanceOf;\n    event Transfer(address indexed from, address indexed to, uint value);\n    event Approval(address indexed owner, address indexed spender, uint value);\n    event Burn(address indexed from, uint value);\n    event Mint(address indexed to, uint value);\n}\n\ncontract NanoDGDExchange {\n    using SafeMath for uint256;\n    uint256 public weiPerNanoDGD;\n    bool public isInitialized;\n    DGD private dgdTokenContract;\n    address payable public owner;\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "init(uint256,address)",
+   "sigs": [
+    "init(uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function init(uint256 _weiPerNanoDGD, address payable _owner) external onlyOwner returns(bool){\n    require(!isInitialized, \"contract is already initialized\");\n    require(_weiPerNanoDGD > 0, \"rate cannot be zero\");\n    require(_owner != address(0), \"address cannot be zero\");\n\n    weiPerNanoDGD = _weiPerNanoDGD;\n    owner = _owner;\n    isInitialized = true;\n    return true;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {}\n"
+  },
+  {
+   "sig": "dgdTokenContract()",
+   "sigs": [
+    "dgdTokenContract()"
+   ],
+   "ok": true,
+   "solidity": "function dgdTokenContract() public view returns(DGD) {\n    return dgdTokenContract;\n}\n"
+  },
+  {
+   "sig": "burn()",
+   "sigs": [
+    "burn()"
+   ],
+   "ok": true,
+   "solidity": "function burn() public returns(bool success){\n    require(isInitialized, \"contract is not initialized\");\n    uint256 nanoDGDAmount = dgdTokenContract.balanceOf(msg.sender);\n\n    uint256 weiAmount = nanoDGDAmount.mul(weiPerNanoDGD);\n    require(address(this).balance >= weiAmount, \"Burn amount exceeds Ether balance\");\n\n    dgdTokenContract.burnFrom(msg.sender, nanoDGDAmount);\n    msg.sender.transfer(weiAmount);\n    emit Burn(msg.sender, nanoDGDAmount);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "weiPerNanoDGD()",
+  "owner()",
+  "isInitialized()"
+ ],
+ "n_functions": 4,
+ "seconds": 24.4,
+ "n_calls": 5
+}

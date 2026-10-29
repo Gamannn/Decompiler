@@ -1,0 +1,49 @@
+{
+ "id": "b05_contract_165",
+ "skeleton": "pragma solidity ^0.4.25;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns(uint256) {\n        uint256 c = a * b;\n        assert(a == 0 || c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns(uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns(uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns(uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n\n}\n\ncontract X2Profit {\n    using SafeMath for uint;\n    mapping(address => uint) public userDeposit;\n    mapping(address => uint) public userTime;\n    mapping(address => uint) public percentWithdrawn;\n    mapping(address => uint) public percentWithdrawnPure;\n    address private constant ADDRESS_ADV_FUND = 0xE6AD1c76ec266348CB8E8aD2B1C95F372ad66c0e;\n    address private constant ADDRESS_CHARITY_FUND = 0xC43Cf609440b53E25cdFfB4422EFdED78475C76B;\n    uint private constant TIME_QUANT = 1 hours;\n    uint private constant PERCENT_CHARITY_FUND = 1000;\n    uint private constant PERCENT_START = 270;\n    uint private constant PERCENT_LOW = 320;\n    uint private constant PERCENT_MIDDLE = 380;\n    uint private constant PERCENT_HIGH = 400;\n    uint private constant PERCENT_ADV_VERY_HIGH = 10000;\n    uint private constant PERCENT_ADV_HIGH = 9000;\n    uint private constant PERCENT_ADV_ABOVE_MIDDLE = 8000;\n    uint private constant PERCENT_ADV_MIDDLE = 7000;\n    uint private constant PERCENT_ADV_BELOW_MIDDLE = 6000;\n    uint private constant PERCENT_ADV_LOW = 5000;\n    uint private constant PERCENT_ADV_LOWEST = 4000;\n    uint private constant PERCENT_DIVIDER = 100000;\n    uint private constant STEP_LOW = 1000 ether;\n    uint private constant STEP_MIDDLE = 2500 ether;\n    uint private constant STEP_HIGH = 5000 ether;\n    uint public countOfInvestors = 0;\n    uint public countOfCharity = 0;\n    modifier isIssetUser() {\n        require(userDeposit[msg.sender] > 0, \"Deposit not found\");\n        _;\n    }\n    modifier timePayment() {\n        require(now >= userTime[msg.sender].add(TIME_QUANT), \"Too fast payout request\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "percentRate()",
+   "sigs": [
+    "percentRate()"
+   ],
+   "ok": true,
+   "solidity": "function percentRate() public view returns(uint) {\n\n    uint balance = address(this).balance;\n\n    if (balance < STEP_LOW) {\n        return (PERCENT_START);\n    }\n    if (balance < STEP_MIDDLE) {\n        return (PERCENT_LOW);\n    }\n    if (balance < STEP_HIGH) {\n        return (PERCENT_MIDDLE);\n    }\n\n    return (PERCENT_HIGH);\n}\n"
+  },
+  {
+   "sig": "payoutAmount(address)",
+   "sigs": [
+    "payoutAmount(address)"
+   ],
+   "ok": true,
+   "solidity": "function payoutAmount(address addr) public view returns(uint) {\n    uint percent = percentRate();\n    uint rate = userDeposit[addr].mul(percent).div(PERCENT_DIVIDER);\n    uint interestRate = now.sub(userTime[addr]).div(TIME_QUANT);\n    uint withdrawalAmount = rate.mul(interestRate);\n    return (withdrawalAmount);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function() external payable {\n\n    if (msg.value == 0.00000112 ether) {\n        returnDeposit();\n    } else {\n        makeDeposit();\n    }\n}\n\nfunction returnDeposit() isIssetUser private {\n\n    uint withdrawalAmount = userDeposit[msg.sender]\n        .sub(percentWithdrawn[msg.sender]);\n\n    _payout(msg.sender, withdrawalAmount);\n\n    _delete(msg.sender);\n}\n\nfunction makeDeposit() private {\n    if (msg.value > 0) {\n        if (userDeposit[msg.sender] == 0) {\n            countOfInvestors += 1;\n        }\n        if (userDeposit[msg.sender] > 0 && now >= userTime[msg.sender].add(TIME_QUANT)) {\n            collectPercent();\n        }\n        userDeposit[msg.sender] += msg.value;\n        userTime[msg.sender] = now;\n    } else {\n        collectPercent();\n    }\n}\n\nfunction _payout(address addr, uint amount) private {\n\n    percentWithdrawn[addr] += amount;\n\n    uint advPct = holderAdvPercent(addr);\n\n    uint interestPure = amount.mul(PERCENT_DIVIDER - PERCENT_CHARITY_FUND - advPct).div(PERCENT_DIVIDER);\n    percentWithdrawnPure[addr] += interestPure;\n    userTime[addr] = now;\n\n    uint charityMoney = amount.mul(PERCENT_CHARITY_FUND).div(PERCENT_DIVIDER);\n    countOfCharity += charityMoney;\n\n    uint advTax = amount.sub(interestPure).sub(charityMoney);\n\n    ADDRESS_ADV_FUND.transfer(advTax);\n    ADDRESS_CHARITY_FUND.transfer(charityMoney);\n    addr.transfer(interestPure);\n}\n\nfunction _delete(address addr) private {\n    userDeposit[addr] = 0;\n    userTime[addr] = 0;\n    percentWithdrawn[addr] = 0;\n    percentWithdrawnPure[addr] = 0;\n}\n\nfunction collectPercent() isIssetUser timePayment internal {\n\n    if ((userDeposit[msg.sender].mul(2)) <= percentWithdrawnPure[msg.sender]) {\n        _delete(msg.sender);\n    } else {\n        uint payout = payoutAmount(msg.sender);\n        _payout(msg.sender, payout);\n    }\n}\n"
+  },
+  {
+   "sig": "holderAdvPercent(address)",
+   "sigs": [
+    "holderAdvPercent(address)"
+   ],
+   "ok": true,
+   "solidity": "function holderAdvPercent(address addr) public view returns(uint) {\n    uint timeHeld = (now - userTime[addr]);\n    if(timeHeld < 1 days)\n        return PERCENT_ADV_VERY_HIGH;\n    if(timeHeld < 3 days)\n        return PERCENT_ADV_HIGH;\n    if(timeHeld < 1 weeks)\n        return PERCENT_ADV_ABOVE_MIDDLE;\n    if(timeHeld < 2 weeks)\n        return PERCENT_ADV_MIDDLE;\n    if(timeHeld < 3 weeks)\n        return PERCENT_ADV_BELOW_MIDDLE;\n    if(timeHeld < 4 weeks)\n        return PERCENT_ADV_LOW;\n    return PERCENT_ADV_LOWEST;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "countOfCharity()",
+  "userTime(address)",
+  "percentWithdrawn(address)",
+  "userDeposit(address)",
+  "countOfInvestors()",
+  "percentWithdrawnPure(address)"
+ ],
+ "n_functions": 4,
+ "seconds": 0.0,
+ "n_calls": 4
+}

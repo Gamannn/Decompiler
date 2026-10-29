@@ -1,0 +1,55 @@
+{
+ "id": "b05_contract_068",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract StandardToken is owned, safeMath {\n    mapping (address => uint256) balances;\n    mapping (address => mapping (address => uint256)) allowed;\n    uint256 public totalSupply;\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n\n    function balanceOf(address _owner) constant returns (uint256 balance) { _owner;balance; }\n\n    function transfer(address _to, uint256 _value) returns (bool success) { _to;_value;success; }\n\n    function transferFrom(address _from, address _to, uint256 _value) returns (bool success) { _from;_to;_value;success; }\n\n    function approve(address _spender, uint256 _value) returns (bool success) { _spender;_value;success; }\n\n    function allowance(address _owner, address _spender) constant returns (uint256 remaining) { _owner;_spender;remaining; }\n}\n\ncontract owned {\n    address public owner;\n    function owned() {\n        owner = msg.sender;\n    }\n    modifier onlyOwner {\n        if (msg.sender != owner) throw;\n        _\n    }\n}\n\ncontract safeMath {\n    function safeAdd(uint256 a, uint256 b) internal returns (uint256) {\n        uint256 c = a + b;\n        assert(c>=a && c>=b);\n        return c;\n    }\n    function safeSub(uint256 a, uint256 b) internal returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n    function safeMul(uint256 a, uint256 b) internal returns (uint256) {\n        uint256 c = a * b;\n        assert(a == 0 || c / a == b);\n        return c;\n    }\n    function assert(bool assertion) internal {\n        if (!assertion) {\n            throw;\n        }\n    }\n}\n\ncontract TokenExchange {\n    uint256 public getBalance;\n    uint256 sellPrice;\n    StandardToken token;\n    address owner;\n    function TokenExchange(address tokenAddr, uint256 sellPrice_) {\n      tokenAddr;sellPrice_;\n      token = StandardToken(tokenAddr);\n      sellPrice = sellPrice_;\n      owner = msg.sender;\n    }\n    function calculateTokenSell(uint256 amount) constant returns (uint256) { amount; }\n    function calculateTokenBuy(uint256 eth, uint256 contractBal) constant returns (uint256) { eth;contractBal; }\n    function calculateTokenBuySimple(uint256 eth) constant returns (uint256) { eth; }\n    function calculateTrade(uint256 rt, uint256 rs, uint256 bs) constant returns (uint256) { rt;rs;bs; }\n    function buyTokens() payable {\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "receiveApproval(address,uint256,address,bytes)",
+   "sigs": [
+    "receiveApproval(address,uint256,address,bytes)"
+   ],
+   "ok": true,
+   "solidity": "function receiveApproval(address from, uint256 tokens, address token, bytes data) {\n\n    if(!token.call(bytes4(bytes32(sha3(\"transfer\"))), this, tokens)) throw;\n    if(!this.call(bytes4(bytes32(sha3(\"transfer\")), from, tokens))) throw;\n    if(!from.send(getTokenValue(tokens))) throw;\n    Transfer(from, tokens);\n}\n\nfunction getTokenValue(uint256 numTokens) constant private returns (uint256) {\n    var contractBalance = token.balanceOf(this);\n    var ethBalance = this.balance;\n    return calculateTrade(numTokens, contractBalance, ethBalance);\n}\n"
+  },
+  {
+   "sig": "calculateTokenSell(uint256)",
+   "sigs": [
+    "calculateTokenSell(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function calculateTokenSell(uint256 amount) constant returns (uint256) {\n    var contractBalance = token.balanceOf(this);\n    return calculateTrade(amount, this.balance, contractBalance);\n}\n"
+  },
+  {
+   "sig": "buyTokens()",
+   "sigs": [
+    "buyTokens()"
+   ],
+   "ok": true,
+   "solidity": "function buyTokens() payable {\n\n  if (token.balanceOf(this) == 0) throw;\n\n  uint256 tokensToSend = calculateTokenBuy(msg.value, this.balance - msg.value);\n\n  token.transfer(msg.sender, tokensToSend);\n\n  Transfer(msg.sender, tokensToSend, msg.value);\n}\n"
+  },
+  {
+   "sig": "calculateTokenBuySimple(uint256)+fallback()+calculateTrade(uint256,uint256,uint256)",
+   "sigs": [
+    "calculateTokenBuySimple(uint256)",
+    "fallback()",
+    "calculateTrade(uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function calculateTokenBuySimple(uint256 eth) constant returns (uint256) {\n    return calculateTokenBuy(eth, this.balance);\n}\n\nfunction () {\n\n}\n\nfunction calculateTrade(uint256 rt, uint256 rs, uint256 bs) constant returns (uint256) {\n    return safeDiv(safeAdd((safeMul(rs,bs)),safeMul(rt,getBalance)),safeAdd(rt,safeAdd(rs,bs)));\n}\n"
+  },
+  {
+   "sig": "getTokenBalance()+calculateTokenBuy(uint256,uint256)",
+   "sigs": [
+    "getTokenBalance()",
+    "calculateTokenBuy(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getTokenBalance() constant returns (uint256) {\n  return token.balanceOf(this);\n}\n\nfunction calculateTokenBuy(uint256 eth, uint256 contractBal) constant returns (uint256) {\n  var balance = getTokenBalance();\n  return safeDiv(safeAdd(safeMul(eth, balance), safeMul(sellPrice, contractBal)), safeAdd(balance, eth));\n}\n\nfunction safeDiv(uint a, uint b) internal returns (uint) {\n    assert(b > 0);\n    uint c = a / b;\n    assert(a == b * c + a % b);\n    return c;\n}\n\nfunction safeAdd(uint a, uint b) internal returns (uint) {\n    uint c = a + b;\n    assert(c>=a && c>=b);\n    return c;\n}\n\nfunction safeMul(uint a, uint b) internal returns (uint) {\n    uint c = a * b;\n    assert(a == 0 || c / a == b);\n    return c;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "getBalance()"
+ ],
+ "n_functions": 8,
+ "seconds": 54.3,
+ "n_calls": 6
+}

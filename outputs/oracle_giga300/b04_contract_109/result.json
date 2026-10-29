@@ -1,0 +1,105 @@
+{
+ "id": "b04_contract_109",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a * b;\n    assert(a == 0 || c / a == b);\n    return c;\n  }\n\n function div(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b > 0);\n    uint256 c = a / b;\n    assert(a == b * c + a % b);\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\ncontract Netsolar {\n    using SafeMath for uint256;\n    address public owner;\n    uint256 public totalSupply;\n    mapping(address => uint256) tokenBalances;\n    string public constant name = \"Netsolar\";\n    string public constant symbol = \"NSN\";\n    uint256 public constant decimals = 0;\n    uint256 public constant INITIAL_SUPPLY = 3000000000;\n    address ownerWallet;\n    mapping (address => mapping (address => uint256)) allowed;\n    uint price = 0.000001 ether;\n    event Transfer(address indexed from, address indexed to, uint tokens);\n    event Approval(address indexed tokenOwner, address indexed spender, uint tokens);\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    event Debug(string message, address addr, uint256 number);\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool) {\n  allowed[msg.sender][_spender] = _value;\n  Approval(msg.sender, _spender, _value);\n  return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n  require(_to != address(0));\n  require(_value <= tokenBalances[_from]);\n  require(_value <= allowed[_from][msg.sender]);\n\n  tokenBalances[_from] = tokenBalances[_from].sub(_value);\n  tokenBalances[_to] = tokenBalances[_to].add(_value);\n  allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n  Transfer(_from, _to, _value);\n  return true;\n}\n"
+  },
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() onlyOwner public {\n    if(msg.sender != owner){\n        revert();\n     }\n     else{\n    uint256 etherBalance = this.balance;\n    owner.transfer(etherBalance);\n     }\n}\n"
+  },
+  {
+   "sig": "pullBack(address,address,uint256)",
+   "sigs": [
+    "pullBack(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function pullBack(address wallet, address buyer, uint256 tokenAmount) public onlyOwner {\n   require(tokenBalances[buyer]<=tokenAmount);\n   tokenBalances[buyer] = tokenBalances[buyer].add(tokenAmount);\n   tokenBalances[wallet] = tokenBalances[wallet].add(tokenAmount);\n   Transfer(buyer, wallet, tokenAmount);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool) {\n  require(tokenBalances[msg.sender]>=_value);\n  tokenBalances[msg.sender] = tokenBalances[msg.sender].sub(_value);\n  tokenBalances[_to] = tokenBalances[_to].add(_value);\n  Transfer(msg.sender, _to, _value);\n  return true;\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address tokenOwner, address spender) public constant returns (uint remaining) {\n    return allowed[tokenOwner][spender];\n}\n"
+  },
+  {
+   "sig": "NSN(address)",
+   "sigs": [
+    "NSN(address)"
+   ],
+   "ok": true,
+   "solidity": "function NSN (address wallet) onlyOwner public {\n    if(msg.sender != owner){\n        revert();\n     }\n    else{\n    ownerWallet=wallet;\n    totalSupply = 3000000000;\n    tokenBalances[wallet] = 3000000000;\n    }\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) onlyOwner public {\n     if(msg.sender != owner){\n        revert();\n     }\n     else{\n        require(newOwner != address(0));\n        OwnershipTransferred(owner, newOwner);\n        owner = newOwner;\n     }\n\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) constant public returns (uint256 balance) {\n  return tokenBalances[_owner];\n}\n"
+  },
+  {
+   "sig": "showMyTokenBalance(address)",
+   "sigs": [
+    "showMyTokenBalance(address)"
+   ],
+   "ok": true,
+   "solidity": "function showMyTokenBalance(address addr) public view returns (uint tokenBalance) {\n    tokenBalance = tokenBalances[addr];\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function() public payable {\n\n   uint toMint = msg.value/price;\n\n   tokenBalances[msg.sender]+=toMint;\n   Transfer(0,msg.sender,toMint);\n\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "INITIAL_SUPPLY()",
+  "decimals()",
+  "owner()",
+  "symbol()"
+ ],
+ "n_functions": 11,
+ "seconds": 0.0,
+ "n_calls": 11
+}

@@ -1,0 +1,73 @@
+{
+ "id": "b04_contract_153",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract OmegaSpin {\n    address public owner;\n    uint public lastUpdate;\n    int public currentVelocity;\n    int public currentDisplacement;\n    int public largestPro;\n    int public largestRetro;\n    uint public decayRate;\n    uint public omegaPerEther;\n    event Spin(\n        int velocity,\n        int displacement,\n        uint timestamp\n    );\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "withdraw(uint256)",
+   "sigs": [
+    "withdraw(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(uint amount) external onlyOwner {\n    owner.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "getCurrentVelocity()",
+   "sigs": [
+    "getCurrentVelocity()"
+   ],
+   "ok": true,
+   "solidity": "function getCurrentVelocity()\n    public\n    view\n    returns (int)\n{\n    if (largestPro == 0) {\n        return currentVelocity;\n    } else if (currentVelocity <= 0) {\n        return 0;\n    } else {\n        int newVelocity = currentVelocity + (deltaTime() * largestPro / 1 ether);\n\n        if ((newVelocity >= 0 && newVelocity < currentVelocity) || (newVelocity < 0 && newVelocity > currentVelocity)) {\n            return 0;\n        }\n\n        return newVelocity;\n    }\n}\n"
+  },
+  {
+   "sig": "deltaTime()",
+   "sigs": [
+    "deltaTime()"
+   ],
+   "ok": true,
+   "solidity": "function deltaTime() public view returns (uint) {\n    return block.timestamp - lastUpdate;\n}\n"
+  },
+  {
+   "sig": "getCurrentDisplacement()",
+   "sigs": [
+    "getCurrentDisplacement()"
+   ],
+   "ok": true,
+   "solidity": "function getCurrentDisplacement()\npublic\nview\nreturns (int)\n{\n    return currentDisplacement + ((deltaTime() * largestPro) / 2);\n}\n"
+  },
+  {
+   "sig": "withdrawAll()",
+   "sigs": [
+    "withdrawAll()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawAll()\n    public\n    onlyOwner\n{\n    withdraw(address(this).balance);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n    owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "spin(int256)",
+   "sigs": [
+    "spin(int256)"
+   ],
+   "ok": true,
+   "solidity": "function spin(int _proOrRetro) external payable {\n    require(_proOrRetro == -1 || _proOrRetro == 1);\n\n    int proOrRetroWei = _proOrRetro * msg.value * int(decayRate) / 1 ether;\n\n    currentVelocity += proOrRetroWei;\n    currentDisplacement = getCurrentDisplacement();\n\n    if (currentVelocity < 0 && currentVelocity + proOrRetroWei > 0){\n        largestRetro = 0;\n    } else if (currentVelocity > 0 && currentVelocity + proOrRetroWei < 0){\n        largestPro = 0;\n    }\n\n    emit Spin(proOrRetro, currentVelocity, now);\n    lastUpdate = now;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "largestPro()",
+  "owner()",
+  "decayRate()",
+  "lastUpdate()",
+  "omegaPerEther()",
+  "largestRetro()"
+ ],
+ "n_functions": 7,
+ "seconds": 28.7,
+ "n_calls": 8
+}

@@ -1,0 +1,91 @@
+{
+ "id": "b05_contract_162",
+ "skeleton": "pragma solidity ^0.4.16;\n\ncontract TokenERC20 {\n    address public owner;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    mapping (address => bool) public frozenAccount;\n    string public name = \"Lemonade\";\n    string public symbol = \"LEM\";\n    uint8 public decimals = 18;\n    uint256 public totalSupply = 1000000000 * 10 ** uint256(decimals);\n    uint256 private price = 1000000000000000000;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event FrozenFunds(address target, bool frozen);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()+set_prices(uint256)+stop()+approve(address,uint256)",
+   "sigs": [
+    "fallback()",
+    "set_prices(uint256)",
+    "stop()",
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function () payable external {\n    buy();\n}\n\nfunction set_prices(uint256 newPrice) onlyOwner public {\n    price = newPrice;\n}\n\nfunction stop() onlyOwner public {\n    sell_on = false;\n}\n\nfunction approve(address _spender, uint256 _value) public returns (bool success) {\n    allowance[msg.sender][_spender] = _value;\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    require(_value <= allowance[_from][msg.sender]);\n    allowance[_from][msg.sender] -= _value;\n    _transfer(_from, _to, _value);\n    return true;\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n\n    require(!frozenAccount[_from]);\n\n    require(buy());\n\n    require (_to != 0x0);\n\n    require (_value >= 0);\n\n    require (balanceOf[_from] >= _value);\n\n    require (balanceOf[_to] + _value > balanceOf[_to]);\n\n    uint previousBalances = balanceOf[_from] + balanceOf[_to];\n\n    balanceOf[_from] -= _value;\n\n    balanceOf[_to] += _value;\n    emit Transfer(_from, _to, _value);\n\n    assert(balanceOf[_from] + balanceOf[_to] == previousBalances);\n}\n"
+  },
+  {
+   "sig": "set_Name(string)+set_sell(bool)+withdrawal_Lem(uint256)",
+   "sigs": [
+    "set_Name(string)",
+    "set_sell(bool)",
+    "withdrawal_Lem(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function set_Name(string tokenName) public onlyOwner {\n    name = tokenName;\n}\n\nfunction set_sell(bool on_off) public onlyOwner{\n\tsell_on_off = on_off;\n}\n\nfunction withdrawal_Lem(uint256 amount) public onlyOwner {\n\n\trequire(balanceOf[address(this)] >= amount);\n\n\tbalanceOf[address(this)] -= amount;\n\tbalanceOf[msg.sender] += amount;\n}\n"
+  },
+  {
+   "sig": "TokenERC20(uint256,string,string)",
+   "sigs": [
+    "TokenERC20(uint256,string,string)"
+   ],
+   "ok": true,
+   "solidity": "function TokenERC20(uint256 initialSupply, string tokenName, string tokenSymbol) public {\n    price = 1000000000000000000;\n    totalSupply = initialSupply * 10 ** uint256(decimals);\n    balanceOf[msg.sender] = totalSupply;\n    name = tokenName;\n    symbol = tokenSymbol;\n}\n"
+  },
+  {
+   "sig": "buy()",
+   "sigs": [
+    "buy()"
+   ],
+   "ok": true,
+   "solidity": "function buy() payable returns (uint amount){\n      require(price != 0);\nrequire(!sell);\namount = msg.value / price;\n       amount = amount * 100;\n       require(balanceOf[this] > amount);\nbalanceOf[msg.sender] += amount;\nbalanceOf[this] -= amount;\nTransfer(this, msg.sender, amount);\n\nreturn amount;\n  }\n"
+  },
+  {
+   "sig": "transfer(address,uint256)+start()",
+   "sigs": [
+    "transfer(address,uint256)",
+    "start()"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public {\n    _transfer(msg.sender, _to, _value);\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n\n    require(!frozenAccount[_from]);\n\n    require(!sell);\n\n    require(_to != 0x0);\n\n    require(_value >= 0);\n\n    require(balanceOf[_from] >= _value);\n\n    require(balanceOf[_to] + _value > balanceOf[_to]);\n\n    uint previousBalances = balanceOf[_from] + balanceOf[_to];\n\n    balanceOf[_from] -= _value;\n\n    balanceOf[_to] += _value;\n    emit Transfer(_from, _to, _value);\n\n    assert(balanceOf[_from] + balanceOf[_to] == previousBalances);\n}\n\nfunction start() onlyOwner public{\n    sell=false;\n}\n"
+  },
+  {
+   "sig": "approveAndCall(address,uint256,bytes)+withdrawal_Eth(uint256)",
+   "sigs": [
+    "approveAndCall(address,uint256,bytes)",
+    "withdrawal_Eth(uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface tokenRecipient { function receiveApproval(address _from, uint256 _value, address _token, bytes _extraData) external; }\n\nfunction approveAndCall(address _spender, uint256 _value, bytes _extraData)\n    public\n    returns (bool success) {\n    tokenRecipient spender = tokenRecipient(_spender);\n    if (approve(_spender, _value)) {\n        spender.receiveApproval(msg.sender, _value, this, _extraData);\n        return true;\n    }\n}\n\nfunction withdrawal_Eth(uint256 amount) public onlyOwner {\n    msg.sender.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "freezeAccount(address,bool)+set_symbol(string)",
+   "sigs": [
+    "freezeAccount(address,bool)",
+    "set_symbol(string)"
+   ],
+   "ok": true,
+   "solidity": "function freezeAccount(address target, bool freeze) onlyOwner public {\n    frozenAccount[target] = freeze;\n    emit FrozenFunds(target, freeze);\n}\n\nfunction set_symbol(string _symbol) onlyOwner public {\n    symbol = _symbol;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "balanceOf(address)",
+  "owner()",
+  "symbol()",
+  "frozenAccount(address)",
+  "allowance(address,address)"
+ ],
+ "n_functions": 16,
+ "seconds": 56.0,
+ "n_calls": 9
+}

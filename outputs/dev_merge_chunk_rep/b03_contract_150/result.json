@@ -1,0 +1,73 @@
+{
+ "id": "b03_contract_150",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        if (a == 0) {\n            return 0;\n        }\n\n        uint256 c = a * b;\n        require(c / a == b);\n\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b > 0);\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b <= a);\n        uint256 c = a - b;\n\n        return c;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        require(c >= a);\n\n        return c;\n    }\n\n    function mod(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b != 0);\n        return a % b;\n    }\n}\n\ncontract TokenERC20 {\n    using SafeMath for uint256;\n    address public owner;\n    bool public paused = false;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    string public name = \"TokenERC20\";\n    string public symbol = \"TOK\";\n    uint8 public decimals = 18;\n    uint256 public totalSupply = 100000000000000000000000000;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event OwnershipRenounced(address indexed previousOwner);\n    event OwnershipTransferred(\n      address indexed previousOwner,\n      address indexed newOwner\n    );\n    event Pause();\n    event Unpause();\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n    modifier whenNotPaused() {\n      require(!paused);\n      _;\n    }\n    modifier whenPaused() {\n      require(paused);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()+approve(address,uint256)",
+   "sigs": [
+    "fallback()",
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {}\n\nfunction approve(address spender, uint256 value) public whenNotPaused returns (bool success) {\n    require(spender != address(0));\n\n    allowance[msg.sender][spender] = value;\n    emit Approval(msg.sender, spender, value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address from, address to, uint256 value) public whenNotPaused returns (bool success) {\n    allowance[from][msg.sender] = allowance[from][msg.sender].sub(value);\n    _transfer(from, to, value);\n    emit Approval(from, msg.sender, allowance[from][msg.sender]);\n    return true;\n}\n\nfunction _transfer(address from, address to, uint256 value) internal {\n    require(to != address(0));\n\n    balanceOf[from] = balanceOf[from].sub(value);\n    balanceOf[to] = balanceOf[to].add(value);\n    emit Transfer(from, to, value);\n}\n"
+  },
+  {
+   "sig": "increaseAllowance(address,uint256)+withdrawEther(uint256)+unpause()",
+   "sigs": [
+    "increaseAllowance(address,uint256)",
+    "withdrawEther(uint256)",
+    "unpause()"
+   ],
+   "ok": true,
+   "solidity": "function increaseAllowance(address spender, uint addedValue) public whenNotPaused returns (bool success) {\n    require(spender != address(0));\n\n    allowance[msg.sender][spender] = allowance[msg.sender][spender].add(addedValue);\n    emit Approval(msg.sender, spender, allowance[msg.sender][spender]);\n    return true;\n}\n\nfunction withdrawEther(uint amount) external onlyOwner {\n    owner.transfer(amount);\n}\n\nfunction unpause() public onlyOwner whenPaused {\n  paused = false;\n  emit Unpause();\n}\n"
+  },
+  {
+   "sig": "renounceOwnership()+pause()+isOwner()",
+   "sigs": [
+    "renounceOwnership()",
+    "pause()",
+    "isOwner()"
+   ],
+   "ok": true,
+   "solidity": "function renounceOwnership() public onlyOwner {\n  emit OwnershipRenounced(owner);\n  owner = address(0);\n}\n\nfunction pause() public onlyOwner whenNotPaused {\n  paused = true;\n  emit Pause();\n}\n\nfunction isOwner() public view returns(bool) {\n  return msg.sender == owner;\n}\n"
+  },
+  {
+   "sig": "decreaseAllowance(address,uint256)",
+   "sigs": [
+    "decreaseAllowance(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function decreaseAllowance(address spender, uint256 subtractedValue) public whenNotPaused returns (bool success) {\n    require(spender != address(0));\n\n    allowance[msg.sender][spender] = allowance[msg.sender][spender].sub(subtractedValue);\n    emit Approval(msg.sender, spender, allowance[msg.sender][spender]);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)+transferOwnership(address)",
+   "sigs": [
+    "transfer(address,uint256)",
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address to, uint256 value) public whenNotPaused returns (bool success) {\n    _transfer(msg.sender, to, value);\n    return true;\n}\n\nfunction _transfer(address from, address to, uint256 value) internal {\n    require(to != address(0));\n\n    balanceOf[from] = balanceOf[from].sub(value);\n    balanceOf[to] = balanceOf[to].add(value);\n    emit Transfer(from, to, value);\n}\n\nfunction transferOwnership(address _newOwner) public onlyOwner {\n  _transferOwnership(_newOwner);\n}\n\nfunction _transferOwnership(address _newOwner) internal {\n  require(_newOwner != address(0));\n  emit OwnershipTransferred(owner, _newOwner);\n  owner = _newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "paused()",
+  "balanceOf(address)",
+  "owner()",
+  "symbol()",
+  "allowance(address,address)"
+ ],
+ "n_functions": 12,
+ "seconds": 47.4,
+ "n_calls": 7
+}

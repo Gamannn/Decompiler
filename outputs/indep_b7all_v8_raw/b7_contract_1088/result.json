@@ -1,0 +1,412 @@
+{
+ "id": "b7_contract_1088",
+ "skeleton": "```solidity\npragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC20BasicInterface {\n    function totalSupply() public view returns (uint256);\n    function balanceOf(address who) public view returns (uint256);\n    function transfer(address to, uint256 value) public returns (bool);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract ERC20Interface is ERC20BasicInterface {\n    function allowance(address owner, address spender) public view returns (uint256);\n    function transferFrom(address from, address to, uint256 value) public returns (bool);\n    function approve(address spender, uint256 value) public returns (bool);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract TokenStore {\n    using SafeMath for uint256;\n    address public owner;\n    mapping(address => uint256) balances;\n    uint256 totalSupply_;\n    mapping (address => mapping (address => uint256)) allowed;\n    bool public proposalPending = false;\n    mapping(uint256 => Proposal) public proposalList;\n    mapping(address => Voter) public voterMap;\n    mapping(uint256 => address) public voterProposals;\n    uint256 public proposalCounter = 0;\n    bool public discardRejectedProposal = true;\n    address[] public tokensList;\n    bool private initialized = false;\n    mapping(address => mapping(address => uint256)) public tokens;\n    mapping(uint256 => TokenProposal) tokenProposalList;\n    bool public isPartOf = false;\n    uint256 public challengeNumber = 0;\n    uint256 public getChallengeNumber = 0;\n    uint256 public difficulty = 0;\n    uint256 public getMiningDifficulty = 0;\n    uint256 public getMiningTarget = 0;\n    uint256 public latestDifficultyPeriodStarted = 0;\n    uint256 public blocksPerReadjustment = 0;\n    uint256 public constant MINING_RATE_FACTOR = 1000000000000000000;\n    uint256 public constant QUOTIENT_LIMIT = 1000000000000000000;\n    uint256 public constant MAX_ADJUSTMENT_PERCENT = 1000000000000000000;\n    uint256 public constant _MAXIMUM_TARGET = 2**160;\n    uint256 public constant _MINIMUM_TARGET = 2**16;\n    uint256 public constant MAX_REWARD_ERA = 100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    require(msg.value == getMiningDifficulty && msg.value != 0);\n\n    _emergencyLoop();\n}\n"
+  },
+  {
+   "sig": "name()",
+   "sigs": [
+    "name()"
+   ],
+   "ok": true,
+   "solidity": "function name() public view returns(string) {\n    return tokenName;\n}\n"
+  },
+  {
+   "sig": "TARGET_DIVISOR()+approve(address,uint256)+proposalCounter()",
+   "sigs": [
+    "TARGET_DIVISOR()",
+    "approve(address,uint256)",
+    "proposalCounter()"
+   ],
+   "ok": true,
+   "solidity": "function TARGET_DIVISOR() public view returns (uint256) {\n    return blocksPerReadjustment;\n}\n\nfunction approve(address _spender, uint256 _value) public returns (bool) {\n    allowed[msg.sender][_spender] = _value;\n    emit Approval(msg.sender, _spender, _value);\n    return true;\n}\n\nfunction proposalCounter() public view returns (uint256) {\n    return proposalCounter;\n}\n"
+  },
+  {
+   "sig": "discardRejectedProposal()",
+   "sigs": [
+    "discardRejectedProposal()"
+   ],
+   "ok": true,
+   "solidity": "function discardRejectedProposal () public returns(bool success){\n    require(msg.sender == owner);\n    require(proposalPending);\n    require(!isLastProposalValid());\n    proposalPending = false;\n    return true;\n}\n\nfunction isLastProposalValid() private view returns(bool valid){\n    uint256 lastVoteTime = proposalList[proposalCounter].votingEnd;\n    return now > lastVoteTime + 1 days;\n}\n"
+  },
+  {
+   "sig": "isPartOf(uint256)",
+   "sigs": [
+    "isPartOf(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function isPartOf(uint256 _proposalID) public view returns (address) {\n    return tokenProposalList[_proposalID].tokenAddress;\n}\n"
+  },
+  {
+   "sig": "_emergencyLoop()",
+   "sigs": [
+    "_emergencyLoop()"
+   ],
+   "ok": true,
+   "solidity": "function _emergencyLoop() external {\n    require(msg.sender == owner);\n\n    updateMiningParameters();\n    uint256 newGetMiningDifficulty = getMiningDifficulty();\n\n    uint256 adjustmentPercent = newGetMiningDifficulty.div(getMiningTarget).mul(10);\n\n    if (adjustmentPercent < 10) {\n        getMiningTarget = getMiningTarget.mul(5)/100;\n        getMiningDifficulty = 0;\n    } else if (adjustmentPercent > 90) {\n        getMiningTarget = getMiningTarget.mul(2);\n        getMiningDifficulty = getMiningTarget*98;\n    } else {\n        uint256 quotient = newGetMiningDifficulty.sub(getMiningTarget.mul(adjustmentPercent)/100);\n        getMiningDifficulty = quotient;\n        getMiningTarget = getMiningTarget.mul(adjustmentPercent)/100;\n    }\n}\n\nfunction updateMiningParameters() private {\n    if (isPartOf && challengeNumber != getChallengeNumber) {\n        challengeNumber++;\n        getChallengeNumber = 0;\n    }\n\n    if (getChallengeNumber == proposalList[challengeNumber].challengeNumber) {\n        getChallengeNumber++;\n        return;\n    }\n\n    while(proposalList[getChallengeNumber].votersCount == 0 && getChallengeNumber < proposalCounter) {\n        getChallengeNumber++;\n    }\n\n    if (proposalList[getChallengeNumber].votersCount != 0) {\n        challengeNumber = getChallengeNumber;\n    }\n}\n"
+  },
+  {
+   "sig": "buyMasternode()",
+   "sigs": [
+    "buyMasternode()"
+   ],
+   "ok": true,
+   "solidity": "function buyMasternode() payable public {\n    require(msg.value == getMiningDifficulty && msg.value != 0);\n\n    createNewProposal();\n}\n\nfunction createNewProposal() private {\n\trequire(!isPartOf);\n\trequire(latestDifficultyPeriodStarted > getMiningTarget);\n\towner.transfer(msg.value);\n\taddress newTokenAddress = addOwnToken();\n\temit NewTokenAdded(newTokenAddress, now);\n}\n"
+  },
+  {
+   "sig": "getMiningDifficulty()",
+   "sigs": [
+    "getMiningDifficulty()"
+   ],
+   "ok": true,
+   "solidity": "function getMiningDifficulty() public view returns (uint256) {\n    return getMiningDifficulty_.div(getMiningTarget_);\n}\n"
+  },
+  {
+   "sig": "mint(uint256,bytes32)",
+   "sigs": [
+    "mint(uint256,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function mint(uint256 _value, bytes32 _digest) public returns(bool success) {\n    require(checkMintSolution(_value, _digest, getMintDigest(_value, _digest, block.number)));\n    updateState();\n    uint256 newBalance = balances[msg.sender].add(_value);\n    balances[msg.sender] = newBalance;\n    emit Transfer(this, msg.sender, _value);\n\n    tokens[this][msg.sender] = tokens[this][msg.sender].add(_value);\n    emit Deposit(msg.sender, _value);\n\n    return true;\n}\n\nfunction updateState() private {\n    _updateMiningParameters();\n\n    uint256 newTotalSupply = tokens[this][msg.sender].add(tokensMinted());\n    if (newTotalSupply > maxSupplyForEra()) {\n        rewardEra++;\n        uint256 reductionFactor = 2 ** (rewardEra);\n        uint256 reductionAmount = newTotalSupply.sub(maxSupplyForEra()).div(reductionFactor);\n        tokens[this][msg.sender] = tokens[this][msg.sender].sub(reductionAmount);\n        emit Withdrawal(msg.sender, reductionAmount);\n    }\n\n    latestDifficultyPeriodStarted = block.blockhash(block.number - 1);\n}\n\nfunction _updateMiningParameters() private {\n    uint256 newMiningDifficulty = getMiningDifficulty().mul(TARGET_DIVISOR).div(getMiningTarget());\n    if (getMiningDifficulty() != 0 && newMiningDifficulty != 0) {\n        getMiningDifficulty = newMiningDifficulty;\n    } else {\n        getMiningDifficulty = MINING_RATE_FACTOR;\n    }\n\n    getMiningTarget = _target();\n    getChallengeNumber = challengeNumber + 1;\n}\n\nfunction getMintDigest(uint256 _value, bytes32 _digest, uint256 _nonce) internal view returns (bytes32 digestTest) {\n    bytes32 digest = keccak256(abi.encodePacked(challengeNumber, _value, _digest, _nonce));\n    return digest;\n}\n\nfunction _target() internal view returns (uint256 target) {\n    uint256 eraProgress = _eraProgress();\n    if (eraProgress == 0) {\n        return _MAXIMUM_TARGET;\n    }\n\n    address currentAddress = address(this);\n    address lastAddress = voterProposals[proposalCounter];\n    if (lastAddress == 0) {\n        return _MAXIMUM_TARGET;\n    }\n\n    uint256 lastBalance = balances[lastAddress];\n\n    uint256 numerator = lastBalance.mul(QUOTIENT_LIMIT);\n    uint256 denominator = eraProgress.add(lastBalance);\n    return _MAXIMUM_TARGET.add(numerator.div(denominator)).sub(1);\n}\n\nfunction _eraProgress() internal view returns (uint256 eraProgress) {\n    return _tokensMintedEra().mul(MAX_REWARD_ERA).div(_eraMax());\n}\n\nfunction _eraMax() internal view returns (uint256 eraMax) {\n    return _tokensMintedEra().mul(MAX_REWARD_ERA).div(_eraLimit());\n}\n\nfunction _eraLimit() internal view returns (uint256 eraLimit) {\n    return _eraProgress().add(_tokensMintedEra());\n}\n\nfunction _tokensMintedEra() internal view returns (uint256 tokensMintedEra) {\n    return tokensMinted().div(_eraSize());\n}\n\nfunction _eraSize() internal view returns (uint256 eraSize) {\n    return _eraProgress().mul(_eraProgress()).div(_eraLimit().sub(_eraProgress()));\n}\n"
+  },
+  {
+   "sig": "totalSupply()+difficulty()+MAX_ADJUSTMENT_PERCENT()",
+   "sigs": [
+    "totalSupply()",
+    "difficulty()",
+    "MAX_ADJUSTMENT_PERCENT()"
+   ],
+   "ok": true,
+   "solidity": "function totalSupply() public view returns (uint256) {\n    return totalSupply_;\n}\n\nfunction difficulty() public view returns (uint256) {\n    return getMiningDifficulty;\n}\n\nfunction MAX_ADJUSTMENT_PERCENT() public view returns (uint256) {\n    return MAX_ADJUSTMENT_PERCENT;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n    require(_value <= balances[_from]);\n    require(_value <= allowed[_from][msg.sender]);\n    require(_to != address(0));\n\n    balances[_from] = balances[_from].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n    emit Transfer(_from, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "voterMap(address)+rewardEra()+decimals()+getMiningTarget()",
+   "sigs": [
+    "voterMap(address)",
+    "rewardEra()",
+    "decimals()",
+    "getMiningTarget()"
+   ],
+   "ok": true,
+   "solidity": "function voterMap(address _voter) public view returns(bool hasVoted, address votedProposal){\n    hasVoted = voterMap[_voter].hasVoted;\n    votedProposal = voterMap[_voter].votedProposal;\n}\n\nfunction rewardEra() public view returns(uint256 era){\n    era = getMiningDifficulty;\n}\n\nfunction decimals() public view returns (uint8) {\n    return 18;\n}\n\nfunction getMiningTarget() public view returns(uint256 target){\n    target = getMiningTarget;\n}\n"
+  },
+  {
+   "sig": "MINING_RATE_FACTOR()",
+   "sigs": [
+    "MINING_RATE_FACTOR()"
+   ],
+   "ok": true,
+   "solidity": "function MINING_RATE_FACTOR() public view returns (uint256) {\n    return MINING_RATE_FACTOR;\n}\n"
+  },
+  {
+   "sig": "withdrawCollateral(address,uint256)",
+   "sigs": [
+    "withdrawCollateral(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawCollateral(ERC20Interface _tokenAddress, uint256 _amount) external {\n    require(_tokenAddress != address(0));\n    require(isTokenAdded(_tokenAddress));\n\n    require(!isWhitelisted(msg.sender));\n    require(tokens[_tokenAddress][msg.sender] == _amount);\n\n    uint256 amount = tokens[_tokenAddress][msg.sender];\n    tokens[_tokenAddress][msg.sender] = 0;\n    _burn(_tokenAddress, msg.sender, amount);\n    require(_tokenAddress.transfer(msg.sender, amount));\n    emit Withdrawal(_tokenAddress, msg.sender, amount, amount);\n}\n\nfunction isTokenAdded(ERC20Interface _tokenAddress) internal view returns(bool) {\n    return tokensList.length > 0 && _tokenAddress == tokensList[tokensList.length - 1];\n}\n\nfunction isWhitelisted(address _voter) internal view returns(bool) {\n    if (voterMap[_voter].lastVoteBlock < 0) {\n        return false;\n    } else if (voterMap[_voter].lastVoteAddress == _voter) {\n        return true;\n    } else {\n        return false;\n    }\n}\n\nfunction _burn(ERC20Interface _tokenAddress, address _who, uint256 _value) internal returns (bool success) {\n    require(_value > 0);\n    require(_value <= balances[_who]);\n\n    balances[_who] = balances[_who].sub(_value);\n    totalSupply_ = totalSupply_.sub(_value);\n    emit Transfer(_who, address(0), _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "addGenesis(address,bool)",
+   "sigs": [
+    "addGenesis(address,bool)"
+   ],
+   "ok": true,
+   "solidity": "function addGenesis(address _tokenAddress, bool _isWhitelisted) public {\n    require(msg.sender == owner);\n    require(!initialized);\n\n    addToken(_tokenAddress, _isWhitelisted);\n    if (_isWhitelisted) {\n        addOwnToken();\n    }\n}\n\nfunction addToken(address _tokenAddress, bool _isWhitelisted) internal returns (uint256) {\n    tokensList.push(_tokenAddress);\n    TokenProposal memory newTokenProposal;\n    newTokenProposal.isWhitelisted = _isWhitelisted;\n    tokenProposalList[proposalCounter] = newTokenProposal;\n    emit NewTokenAdded(proposalCounter, _tokenAddress, now);\n    return proposalCounter++;\n}\n\nfunction addOwnToken() internal returns(bool success){\n    ERC20Interface tokenContract = ERC20Interface(tokensList[tokensList.length - 1]);\n    tokenContract.approve(owner, tokenContract.balanceOf(this));\n    return true;\n}\n"
+  },
+  {
+   "sig": "voterProposals(uint256)+MAX_REWARD_ERA()+getMiningReward()",
+   "sigs": [
+    "voterProposals(uint256)",
+    "MAX_REWARD_ERA()",
+    "getMiningReward()"
+   ],
+   "ok": true,
+   "solidity": "function voterProposals(uint256 _proposalId) public view returns (address) {\n    return voterProposals[_proposalId];\n}\n\nfunction MAX_REWARD_ERA() public view returns (uint256) {\n    return MAX_REWARD_ERA;\n}\n\nfunction getMiningReward() public view returns (uint256) {\n    return (baseMiningReward).mul(QUOTIENT_LIMIT);\n}\n"
+  },
+  {
+   "sig": "addOwnToken()",
+   "sigs": [
+    "addOwnToken()"
+   ],
+   "ok": true,
+   "solidity": "```solidity\nfunction addOwnToken () public returns(bool success){\n    require(msg.sender == owner);\n    require(!initialized);\n\n    createNewTokenProposal(this, 100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\n"
+  },
+  {
+   "sig": "tokensList(uint256)+getChallengeNumber()+maxSupplyForEra()",
+   "sigs": [
+    "tokensList(uint256)",
+    "getChallengeNumber()",
+    "maxSupplyForEra()"
+   ],
+   "ok": true,
+   "solidity": "function tokensList(uint index) external view returns (address){\n    return tokensList[index];\n}\n\nfunction getChallengeNumber() public view returns (uint256) {\n    return getChallengeNumber;\n}\n\nfunction maxSupplyForEra() public view returns (uint256) {\n    return maxSupplyForEra;\n}\n"
+  },
+  {
+   "sig": "tokens(address,address)+baseMiningReward()+closeGenesis()",
+   "sigs": [
+    "tokens(address,address)",
+    "baseMiningReward()",
+    "closeGenesis()"
+   ],
+   "ok": true,
+   "solidity": "function tokens(address _owner, address _tokenAddress) public view returns (uint256) {\n    return tokens[_owner][_tokenAddress];\n}\n\nfunction baseMiningReward() public view returns (uint256) {\n    return baseMiningReward;\n}\n\nfunction closeGenesis() external {\n    require(msg.sender == owner);\n\n    initialized = true;\n}\n"
+  },
+  {
+   "sig": "getTokenProposalDetails(uint256)",
+   "sigs": [
+    "getTokenProposalDetails(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getTokenProposalDetails(uint256 _proposalId) public view returns (address, uint256, uint256, uint256) {\n    return (tokenProposalList[_proposalId].tokenAddress, tokenProposalList[_proposalId].tokensRequired, tokenProposalList[_proposalId].votersInFavor, tokenProposalList[_proposalId].votingDeadline);\n}\n"
+  },
+  {
+   "sig": "becomeVoter()",
+   "sigs": [
+    "becomeVoter()"
+   ],
+   "ok": true,
+   "solidity": "function becomeVoter() public {\n    require(!belongsToUser(msg.sender), \"User has no masternodes\");\n    require(voterMap[msg.sender].voted == false, \"User Already voted for this proposal\");\n\n    voterMap[msg.sender] = Voter(true, 0);\n    votersCount++;\n    if(isMasternodeOwner(msg.sender)){\n      votersCountTeam++;\n    }\n}\n"
+  },
+  {
+   "sig": "decreaseApproval(address,uint256)",
+   "sigs": [
+    "decreaseApproval(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function decreaseApproval(address _spender, uint _subtractedValue) public returns (bool) {\n    uint oldValue = allowed[msg.sender][_spender];\n    if (_subtractedValue > oldValue) {\n        allowed[msg.sender][_spender] = 0;\n    } else {\n        allowed[msg.sender][_spender] = oldValue.sub(_subtractedValue);\n    }\n    emit Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n    return true;\n}\n"
+  },
+  {
+   "sig": "tokensMinted()+balanceOf(address)",
+   "sigs": [
+    "tokensMinted()",
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function tokensMinted() public view returns (uint256) {\n    return getTokensMinted;\n}\n\nfunction balanceOf(address _owner) public view returns (uint256) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "renounceOwnership()",
+   "sigs": [
+    "renounceOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function renounceOwnership() public onlyOwner {\n    emit OwnershipRenounced(owner);\n    owner = address(0);\n}\n\nfunction onlyOwner() public view returns(bool){\n    return msg.sender == owner;\n}\n"
+  },
+  {
+   "sig": "contractProgress()",
+   "sigs": [
+    "contractProgress()"
+   ],
+   "ok": true,
+   "solidity": "function contractProgress() public view returns(uint256, uint256, uint256, uint256, uint256, uint256, uint256) {\n    return (\n        challengeNumber,\n        getChallengeNumber,\n        difficulty,\n        latestDifficultyPeriodStarted,\n        blocksPerReadjustment,\n        getMiningDifficulty,\n        getMiningTarget\n    );\n}\n"
+  },
+  {
+   "sig": "voteProposal(uint256)",
+   "sigs": [
+    "voteProposal(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function voteProposal(uint256 _proposalID) public returns(bool success){\n    require(voterMap[msg.sender].hasVoted == false, \"Already voted.\");\n    require(proposalList[_proposalID].status == 1, \"Not listed as voter.\");\n    require(proposalList[_proposalID].voters.indexOf(msg.sender) < 0, \"Restricted for team members\");\n    voterProposals[_proposalID] = msg.sender;\n    proposalList[_proposalID].voters.push(msg.sender);\n    proposalList[_proposalID].votes += 1;\n    if(reachedMajority(_proposalID)){\n        _emergencyLoop();\n        return true;\n    }else{\n        return false;\n    }\n}\n"
+  },
+  {
+   "sig": "checkMintSolution(uint256,bytes32,bytes32,uint256)+epochCount()+_MAXIMUM_TARGET()",
+   "sigs": [
+    "checkMintSolution(uint256,bytes32,bytes32,uint256)",
+    "epochCount()",
+    "_MAXIMUM_TARGET()"
+   ],
+   "ok": true,
+   "solidity": "function checkMintSolution(uint256 nonce, bytes32 digestRlp, bytes32 digest, uint256 newChallengeNumber) public view returns(bool) {\n      require(uint256(sha3(nonce, msg.sender, digestRlp)) <= uint256(newChallengeNumber));\nrequire(sha3(nonce, msg.sender, digestRlp) == digest);\n\n      return true;\n  }\n\nfunction epochCount() public view returns (uint256) {\n    return getChallengeNumber;\n}\n\nfunction _MAXIMUM_TARGET() public view returns (uint256) {\n    return _MAXIMUM_TARGET;\n}\n"
+  },
+  {
+   "sig": "listAcceptedTokens()",
+   "sigs": [
+    "listAcceptedTokens()"
+   ],
+   "ok": true,
+   "solidity": "function listAcceptedTokens() external view returns (address[]) {\n    return tokensList;\n}\n"
+  },
+  {
+   "sig": "getTokenDetails(address)+challengeNumber()",
+   "sigs": [
+    "getTokenDetails(address)",
+    "challengeNumber()"
+   ],
+   "ok": true,
+   "solidity": "function getTokenDetails(address _tokenAddress) public view returns (ERC20Interface, uint256, bool, uint256) {\n    return (tokenProposalList[proposalList[challengeNumber].tokens[_tokenAddress]].tokenContract,\n    tokenProposalList[proposalList[challengeNumber].tokens[_tokenAddress]].miningReward,\n    tokenProposalList[proposalList[challengeNumber].tokens[_tokenAddress]].isWhitelisted,\n    tokenProposalList[proposalList[challengeNumber].tokens[_tokenAddress]].maxSupplyForEra);\n}\n\nfunction challengeNumber() public view returns (uint256) {\n    return getChallengeNumber;\n}\n"
+  },
+  {
+   "sig": "owner()",
+   "sigs": [
+    "owner()"
+   ],
+   "ok": true,
+   "solidity": "function owner() public view returns (address) {\n    return owner;\n}\n"
+  },
+  {
+   "sig": "pushProposal(address)",
+   "sigs": [
+    "pushProposal(address)"
+   ],
+   "ok": true,
+   "solidity": "```solidity\ninterface IERC20 {\n    function totalSupply() external view returns (uint256);\n\n    function balanceOf(address account) external view returns (uint256);\n\n    function transfer(address recipient, uint256 amount) external returns (bool);\n\n    function allowance(address owner, address spender) external view returns (uint256);\n\n    function approve(address spender, uint256 amount) external returns (bool);\n\n    function transferFrom(address sender, address recipient, uint256 amount) external returns (bool);\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\nfunction pushProposal(address _tokenAddress) public returns (uint256) {\n    require(msg.sender == owner);\n    require(proposalCounter == 0 || !isProposalOpen());\n    require(_tokenAddress != address(0));\n    require(IERC20(_tokenAddress).totalSupply() > 0);\n    require(IERC20(_tokenAddress).totalSupply() < 1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\n"
+  },
+  {
+   "sig": "reachedMajorityForTeam(uint256)",
+   "sigs": [
+    "reachedMajorityForTeam(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function reachedMajorityForTeam(uint256 _proposalID) public view returns(bool){\n    return voterMap[voterProposals[_proposalID]].votingPower > getQuotientLimit();\n}\n\nfunction getQuotientLimit() internal view returns(uint256){\n    return totalSupply_.mul(quotaLimit).div(100);\n}\n"
+  },
+  {
+   "sig": "symbol()",
+   "sigs": [
+    "symbol()"
+   ],
+   "ok": true,
+   "solidity": "function symbol() public view returns(string) {\n    return _symbol;\n}\n"
+  },
+  {
+   "sig": "statistics()+reachedMajority(uint256)",
+   "sigs": [
+    "statistics()",
+    "reachedMajority(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function statistics() public view returns (address, uint256, uint256, uint256) {\n    return (voterProposals[proposalCounter], getMiningDifficulty, getMiningTarget, latestDifficultyPeriodStarted);\n}\n\nfunction reachedMajority(uint256 _challengeNumber) public view returns(bool majorityReached) {\n    return voterMap[voterProposals[_challengeNumber]].votes >= getMajority();\n}\n\nfunction getMajority() internal view returns (uint256 majority) {\n    return (totalSupply_ * getChallengeNumber) / 100;\n}\n"
+  },
+  {
+   "sig": "getMintDigest(uint256,bytes32,bytes32)+votersCount()+pastProposalTimeRules()",
+   "sigs": [
+    "getMintDigest(uint256,bytes32,bytes32)",
+    "votersCount()",
+    "pastProposalTimeRules()"
+   ],
+   "ok": true,
+   "solidity": "function getMintDigest(\n    uint256 nonce,\n    bytes32 currentHash,\n    bytes32 newHash\n)\n    public\n    view\n    returns(bytes32)\n{\n    return keccak256(abi.encodePacked(nonce, msg.sender, currentHash, newHash));\n}\n\nfunction votersCount()\npublic\nview\nreturns(uint256)\n{\n    return getChallengeNumber;\n}\n\nfunction pastProposalTimeRules()\npublic\nview\nreturns(bool)\n{\n    if(block.timestamp < (proposalList[challengeNumber].startTime + 1 hours)){\n        return true;\n    }else{\n        return false;\n    }\n}\n"
+  },
+  {
+   "sig": "isMasternodeOwner(address)",
+   "sigs": [
+    "isMasternodeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function isMasternodeOwner(address _masternodeAddress) public view returns(bool){\n    if(tokenProposalList[_masternodeAddress].proposalID > 0){\n        return false;\n    }else{\n        if(tokenProposalList[_masternodeAddress].owner != _masternodeAddress){\n            return false;\n        }else{\n            return true;\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "depositCollateral(address,uint256)",
+   "sigs": [
+    "depositCollateral(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function depositCollateral(ERC20Interface tokenContract, uint256 amount) external {\n\trequire(isWhitelisted(tokenContract), \"ERC20 not authorized\");\n\t_depositCollateral(tokenContract, amount);\n}\n\nfunction isWhitelisted(ERC20Interface tokenContract) private view returns(bool){\n\treturn (tokenProposalList[getProposalId(tokenContract)].isWhitelisted);\n}\n\nfunction _depositCollateral(ERC20Interface tokenContract, uint256 amount) private {\n\trequire(tokenProposalList[tokenContract].collateralAddress == msg.sender, \"error with token\");\n\n\trequire(tokenContract.transferFrom(msg.sender, this, amount), \"error with token\");\n\n\ttokens[msg.sender][tokenContract] = tokens[msg.sender][tokenContract].add(amount);\n\n\temit DepositCollateralEvent(msg.sender, this, amount, tokens[msg.sender][tokenContract]);\n}\n\nfunction getProposalId(ERC20Interface tokenContract) private view returns(uint256){\n\treturn ((uint256(tokenContract) << 96) | (proposalCounter));\n}\n\nfunction emitDepositCollateralEvent(address user, ERC20Interface tokenContract, uint256 amount, uint256 newBalance) private {\n\temit DepositCollateralEvent(user, this, amount, newBalance);\n}\n"
+  },
+  {
+   "sig": "getLastPerUser(address)",
+   "sigs": [
+    "getLastPerUser(address)"
+   ],
+   "ok": true,
+   "solidity": "function getLastPerUser(address _tokenAddress) public view returns (uint256) {\n    return voterMap[_tokenAddress].lastVote;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool) {\n    require(_value <= balances[msg.sender]);\n    require(_to != address(0));\n\n    balances[msg.sender] = balances[msg.sender].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    emit Transfer(msg.sender, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "QUOTIENT_LIMIT()+isTeamMember(address)",
+   "sigs": [
+    "QUOTIENT_LIMIT()",
+    "isTeamMember(address)"
+   ],
+   "ok": true,
+   "solidity": "function QUOTIENT_LIMIT() public view returns (uint256) {\n    return QUOTIENT_LIMIT;\n}\n\nfunction isTeamMember(address _memberAddress) public view returns(bool){\n    if(tokenProposalList[voterProposals[proposalCounter]].teamMembers[_memberAddress]) return true;\n    else return false;\n}\n"
+  },
+  {
+   "sig": "belongsToUser(address)",
+   "sigs": [
+    "belongsToUser(address)"
+   ],
+   "ok": true,
+   "solidity": "function belongsToUser(address _tokenAddress) public view returns (uint256[]) {\n    return tokenProposalList[_tokenAddress].voters;\n}\n"
+  },
+  {
+   "sig": "proposalPending()+proposalList(uint256)+latestDifficultyPeriodStarted()",
+   "sigs": [
+    "proposalPending()",
+    "proposalList(uint256)",
+    "latestDifficultyPeriodStarted()"
+   ],
+   "ok": true,
+   "solidity": "function proposalPending() public view returns(bool) {\n    return proposalPending;\n}\n\nfunction proposalList(uint256 _proposalId) public view returns(address beneficiary, uint256 startBlock, uint256 endBlock, uint256 votingPowerRequired, uint8 status) {\n    Proposal storage p = proposalList[_proposalId];\n    return (p.beneficiary, p.startBlock, p.endBlock, p.votingPowerRequired, p.status);\n}\n\nfunction latestDifficultyPeriodStarted() public view returns (uint256) {\n    return latestDifficultyPeriodStarted;\n}\n"
+  },
+  {
+   "sig": "LastProposalCanDiscard()",
+   "sigs": [
+    "LastProposalCanDiscard()"
+   ],
+   "ok": true,
+   "solidity": "function LastProposalCanDiscard() public view returns(bool){\n    return(proposalList[proposalCounter].votingEnd < now);\n}\n"
+  },
+  {
+   "sig": "increaseApproval(address,uint256)+blocksPerReadjustment()",
+   "sigs": [
+    "increaseApproval(address,uint256)",
+    "blocksPerReadjustment()"
+   ],
+   "ok": true,
+   "solidity": "function increaseApproval(address _spender, uint _addedValue) public returns (bool) {\n    allowed[msg.sender][_spender] = allowed[msg.sender][_spender].add(_addedValue);\n    emit Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n    return true;\n}\n\nfunction blocksPerReadjustment() public view returns (uint256) {\n    return blocksPerReadjustment;\n}\n"
+  },
+  {
+   "sig": "_MINIMUM_TARGET()+allowance(address,address)",
+   "sigs": [
+    "_MINIMUM_TARGET()",
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function _MINIMUM_TARGET() public view returns (uint256) {\n    return getMiningTarget;\n}\n\nfunction allowance(address _owner, address _spender) public view returns (uint256 remaining) {\n    return allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "masternodeInfo(uint256)+votersCountTeam()",
+   "sigs": [
+    "masternodeInfo(uint256)",
+    "votersCountTeam()"
+   ],
+   "ok": true,
+   "solidity": "function masternodeInfo(uint256 _proposalID) public view returns (address, bool, uint256, uint256) {\n    return (\n        proposalList[_proposalID].owner,\n        proposalList[_proposalID].isTeamMember,\n        proposalList[_proposalID].startBlock,\n        proposalList[_proposalID].endBlock\n    );\n}\n\nfunction votersCountTeam() public view returns (uint256) {\n    return getChallengeNumber;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n    super.transferOwnership(newOwner);\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 73,
+ "seconds": 362.1,
+ "n_calls": 48
+}

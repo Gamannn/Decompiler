@@ -1,0 +1,142 @@
+{
+ "id": "b05_contract_065",
+ "skeleton": "pragma solidity ^0.5.0;\n\ncontract CryptoCatsToken {\n    address public owner;\n    address public newOwner;\n    string public name;\n    string public symbol;\n    uint8 public decimals = 18;\n    uint256 public totalSupply;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    bool public allowTransactions;\n    uint256 public aSBlock;\n    uint256 public aEBlock;\n    uint256 public aCap;\n    uint256 public aTot;\n    uint256 public aAmt;\n    uint256 public sSBlock;\n    uint256 public sEBlock;\n    uint256 public sCap;\n    uint256 public sChunk;\n    uint256 public sTot;\n    uint256 public sPrice;\n    event OwnershipTransferred(address indexed _from, address indexed _to);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n\n}\n"
+  },
+  {
+   "sig": "getAirdrop(address)",
+   "sigs": [
+    "getAirdrop(address)"
+   ],
+   "ok": true,
+   "solidity": "function getAirdrop(address _addr) public returns(bool success) {\n    require(aSBlock <= block.number && block.number <= aEBlock);\n    require(aTot < aCap);\n\n    aTot++;\n    if (_addr == msg.sender) {\n        if (!viewAirdrop()) revert();\n    } else {\n        if (_addr != address(0x0)) revert();\n    }\n\n    uint256 amt = aAmt / 2;\n    if (balanceOf[address(this)] > amt) amt = balanceOf[address(this)];\n    balanceOf[_addr] = safeSub(balanceOf[_addr], amt);\n    balanceOf[address(this)] = safeAdd(balanceOf[address(this)], amt);\n    emit Transfer(address(this), _addr, amt);\n    balanceOf[address(this)] = safeSub(balanceOf[address(this)], amt);\n    balanceOf[msg.sender] = safeAdd(balanceOf[msg.sender], amt);\n    emit Transfer(address(this), msg.sender, amt);\n    return true;\n}\n\nfunction safeSub(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    require(b <= a);\n    c = a - b;\n}\n\nfunction safeAdd(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    require(c = a + b, \"safeAdd error\");\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool success) {\n    allowance[msg.sender][_spender] = _value;\n    emit Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "startSale(uint256,uint256,uint256,uint256,uint256)",
+   "sigs": [
+    "startSale(uint256,uint256,uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function startSale(uint256 _sSBlock, uint256 _sEBlock, uint256 _sCap, uint256 _sChunk, uint256 _sPrice) public onlyOwner {\n    sSBlock = _sSBlock;\n    sEBlock = _sEBlock;\n    sCap = _sCap;\n    sChunk = _sChunk;\n    sPrice = _sPrice;\n    sTot = 0;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    balanceOf[_from] = sub(balanceOf[_from], _value);\n    allowance[_from][msg.sender] = sub(allowance[_from][msg.sender], _value);\n    balanceOf[_to] = add(balanceOf[_to], _value);\n\n    emit Transfer(_from, _to, _value);\n    return true;\n}\n\nfunction sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    c = a + b;\n    assert(c >= a);\n    return c;\n}\n"
+  },
+  {
+   "sig": "viewSale()",
+   "sigs": [
+    "viewSale()"
+   ],
+   "ok": true,
+   "solidity": "function viewSale() public view returns(uint256 _sSBlock, uint256 _sEBlock, uint256 _sCap, uint256 _sChunk, uint256 _sTot, uint256 _sPrice){\n    return(sSBlock, sEBlock, sCap, sChunk, sTot, sPrice);\n}\n"
+  },
+  {
+   "sig": "clearETH()",
+   "sigs": [
+    "clearETH()"
+   ],
+   "ok": true,
+   "solidity": "function clearETH() public onlyOwner {\n    msg.sender.transfer(address(this).balance);\n}\n"
+  },
+  {
+   "sig": "tokenSale(address)",
+   "sigs": [
+    "tokenSale(address)"
+   ],
+   "ok": true,
+   "solidity": "function tokenSale(address payable _addr) public payable returns (bool success) {\n    require(aEBlock > block.number && block.number > sEBlock);\n    require(sTot < sCap);\n\n    uint256 amt = msg.value / sPrice;\n    if (sAmt != 0){\n        amt = msg.value / sAmt;\n    }\n\n    sTot += amt;\n    _addr.transfer((amt * sPrice));\n    balanceOf[address(this)] = sub(balanceOf[address(this)], amt);\n    balanceOf[msg.sender] = add(balanceOf[msg.sender], amt);\n    emit Transfer(address(this), msg.sender, amt);\n    return true;\n}\n\nfunction sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n}\n"
+  },
+  {
+   "sig": "startAirdrop(uint256,uint256,uint256,uint256)",
+   "sigs": [
+    "startAirdrop(uint256,uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function startAirdrop(uint256 _sBlock, uint256 _eBlock, uint256 _cap, uint256 _amt) public onlyOwner {\n    aSBlock = _sBlock;\n    aEBlock = _eBlock;\n    aCap = _cap;\n    aAmt = _amt;\n    aTot = 0;\n}\n"
+  },
+  {
+   "sig": "acceptOwnership()",
+   "sigs": [
+    "acceptOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function acceptOwnership() public {\n    require(msg.sender == newOwner);\n    emit OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n    newOwner = address(0);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address to, uint256 value) public returns (bool success) {\n    balanceOf[msg.sender] = safeSub(balanceOf[msg.sender], value);\n    balanceOf[to] = safeAdd(balanceOf[to], value);\n    emit Transfer(msg.sender, to, value);\n    return true;\n}\n\nfunction safeSub(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    require(b <= a);\n    c = a - b;\n}\n\nfunction safeAdd(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    c = a + b;\n    require(c >= a);\n}\n"
+  },
+  {
+   "sig": "approveAndCall(address,uint256,bytes)",
+   "sigs": [
+    "approveAndCall(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "interface ApproveAndCallFallBack {\n    function receiveApproval(address from, uint256 value, address token, bytes memory extraData) external;\n}\n\nfunction approveAndCall(address _spender, uint256 _value, bytes memory _extraData)\npublic\nreturns (bool success) {\n    allowance[msg.sender][_spender] = _value;\n    emit Approval(msg.sender, _spender, _value);\n    ApproveAndCallFallBack(_spender).receiveApproval(msg.sender, _value, address(this), _extraData);\n    return true;\n}\n"
+  },
+  {
+   "sig": "viewAirdrop()",
+   "sigs": [
+    "viewAirdrop()"
+   ],
+   "ok": true,
+   "solidity": "function viewAirdrop() public view returns (uint256, uint256, uint256, uint256, uint256) {\n    return (aSBlock, aEBlock, aCap, aTot, aAmt);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address _newOwner) public onlyOwner {\n    newOwner = _newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "aSBlock()",
+  "totalSupply()",
+  "decimals()",
+  "sPrice()",
+  "aTot()",
+  "balanceOf(address)",
+  "sTot()",
+  "owner()",
+  "sSBlock()",
+  "symbol()",
+  "sChunk()",
+  "aEBlock()",
+  "sCap()",
+  "aCap()",
+  "sEBlock()",
+  "newOwner()",
+  "allowance(address,address)",
+  "aAmt()"
+ ],
+ "n_functions": 14,
+ "seconds": 91.5,
+ "n_calls": 15
+}

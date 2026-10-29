@@ -1,0 +1,98 @@
+{
+ "id": "b04_contract_131",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC20 is Ownable {\n    using SafeMath for uint256;\n    mapping(address => bool) allowed;\n    address private _owner;\n    string private _name;\n    string private _symbol;\n    uint8 private _decimals;\n    uint256 private _totalSupply;\n    mapping(address => uint256) private balances;\n    mapping(address => mapping(address => uint256)) private alloweds;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    modifier onlyAllowed() {\n        require(allowed[msg.sender]);\n        _;\n    }\n    constructor(string name, string symbol, uint8 decimals, uint256 totalSupply) public {\n        _name = name;\n        _symbol = symbol;\n        _decimals = decimals;\n        _totalSupply = totalSupply;\n        balances[msg.sender] = totalSupply;\n        emit Transfer(address(0), msg.sender, totalSupply);\n    }\n    function name() public view returns (string) {\n        return _name;\n    }\n    function symbol() public view returns (string) {\n        return _symbol;\n    }\n    function decimals() public view returns (uint8) {\n        return _decimals;\n    }\n    function totalSupply() public view returns (uint256) {\n        return _totalSupply;\n    }\n    function balanceOf(address who) public view returns (uint256) {\n        return balances[who];\n    }\n    function transfer(address to, uint256 value) public returns (bool) {\n        require(value <= balances[msg.sender]);\n        balances[msg.sender].sub(value);\n        balances[to].add(value);\n        emit Transfer(msg.sender, to, value);\n        return true;\n    }\n    function allowance(address owner, address spender) public view returns (uint256) {\n        return alloweds[owner][spender];\n    }\n    function approve(address spender, uint256 value) public returns (bool) {\n        alloweds[msg.sender][spender] = value;\n        emit Approval(msg.sender, spender, value);\n        return true;\n    }\n    function transferFrom(address from, address to, uint256 value) public returns (bool) {\n        require(value <= balances[from]);\n        require(value <= alloweds[from][msg.sender]);\n        balances[from].sub(value);\n        balances[to].add(value);\n        alloweds[from][msg.sender].sub(value);\n        emit Transfer(from, to, value);\n        return true;\n    }\n    function mint(address account, uint256 amount) onlyOwner public {\n        require(account != address(0));\n        _totalSupply.add(amount);\n        balances[account].add(amount);\n        emit Transfer(address(0), account, amount);\n    }\n    function burn(uint256 amount) onlyOwner public {\n        _burn(msg.sender, amount);\n    }\n    function _burn(address account, uint256 amount) internal {\n        require(account != address(0));\n        require(amount <= balances[account]);\n\n        _totalSupply.sub(amount);\n        balances[account].sub(amount);\n        emit Transfer(account, address(0), amount);\n    }\n}\n\ncontract LeveragedEth {\n    using SafeMath for uint256;\n    address public owner;\n    ERC20 public token;\n    uint256 public inRate;\n    uint256 public outRate;\n    uint256 public minRate;\n    uint256 public minLot;\n    uint256 public leveRage;\n    event Deposit(\n        address indexed user,\n        uint256 ethAmount,\n        uint256 tokenAmount,\n        uint256 leveragedAmount\n    );\n    event Withdraw(\n        address indexed user,\n        uint256 ethAmount,\n        uint256 tokenAmount,\n        uint256 leveragedAmount\n    );\n    event OwnershipTransferred(\n        address indexed previousOwner,\n        address indexed newOwner\n    );\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "TokensIn(uint256)",
+   "sigs": [
+    "TokensIn(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function TokensIn(uint256 ethAmount) public payable {\n    require(token != address(0));\n    uint256 tokenPrice = address(this).balance.div(inRate);\n    uint256 tokenAmount = ethAmount > tokenPrice ? ethAmount : tokenPrice;\n    require(tokenAmount >= minLot);\n\n    token.transferFrom(msg.sender, address(this), tokenAmount);\n    msg.sender.transfer(tokenAmount.mul(inRate));\n\n    uint256 leveragedAmount = tokenAmount.mul(leveRage);\n    inRate = address(this).balance.sub(leveragedAmount);\n    outRate = inRate.sub(tokenAmount.mul(leveRage).div(inRate));\n\n    emit Deposit(msg.sender, ethAmount, tokenAmount, leveragedAmount);\n}\n"
+  },
+  {
+   "sig": "WithdrawEther(uint256)",
+   "sigs": [
+    "WithdrawEther(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function WithdrawEther(uint256 amount) external onlyOwner {\n    require(address(this).balance >= amount);\n    owner.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "SetInRate(uint256)",
+   "sigs": [
+    "SetInRate(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function SetInRate(uint256 _inRate) public onlyOwner {\n    inRate = _inRate;\n}\n"
+  },
+  {
+   "sig": "SetLot(uint256)",
+   "sigs": [
+    "SetLot(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function SetLot(uint256 lot) public onlyOwner {\n    require(lot > 0);\n    minLot = lot;\n}\n"
+  },
+  {
+   "sig": "WithdrawToken(address,uint256)",
+   "sigs": [
+    "WithdrawToken(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function WithdrawToken(address _tokenAddress, uint256 _amount) external onlyOwner {\n    ERC20(_tokenAddress).transfer(owner, _amount);\n}\n"
+  },
+  {
+   "sig": "ChangeToken(address)",
+   "sigs": [
+    "ChangeToken(address)"
+   ],
+   "ok": true,
+   "solidity": "function ChangeToken(address _token) public onlyOwner {\n    require(_token != address(0));\n    token = ERC20(_token);\n}\n"
+  },
+  {
+   "sig": "SetOutRate(uint256)",
+   "sigs": [
+    "SetOutRate(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function SetOutRate(uint256 _outRate) public onlyOwner {\n    outRate = _outRate;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n    emit OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    deposit();\n}\n"
+  },
+  {
+   "sig": "TokensOut()",
+   "sigs": [
+    "TokensOut()"
+   ],
+   "ok": true,
+   "solidity": "function TokensOut() payable public {\n    require(outRate != 0);\n    uint256 tokenAmount = msg.value.div(outRate);\n    require(tokenAmount >= minRate);\n\n    if (tokenAmount > 0) {\n        msg.sender.transfer(tokenAmount);\n    }\n\n    require(token.transfer(this, tokenAmount));\n\n    inRate = inRate.add(tokenAmount.mul(leveRage));\n    outRate = outRate.add(tokenAmount.mul(leveRage).div(levRage));\n\n    emit Deposit(msg.sender, msg.value, tokenAmount, tokenAmount.mul(leveRage));\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "outRate()",
+  "inRate()",
+  "owner()",
+  "minLot()",
+  "leveRage()",
+  "token()",
+  "minRate()"
+ ],
+ "n_functions": 10,
+ "seconds": 75.0,
+ "n_calls": 11
+}

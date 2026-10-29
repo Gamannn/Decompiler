@@ -1,0 +1,80 @@
+{
+ "id": "b04_contract_172",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract DSBCToken {\n    string public constant name = \"datasai.io DSBBC\";\n    string public constant symbol = \"DSBBC\";\n    uint256 public constant decimals = 18;\n    address public owner;\n    uint256 public totalSupply = 10000000 * 10**decimals;\n    uint256 public totalRemainSupply = totalSupply;\n    uint256 public ExchangeRate = 1000000000000000000;\n    uint256 public CandyRate = 1000000000000000000;\n    bool public crowdsaleIsOpen = true;\n    bool public CandyDropIsOpen = false;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    mapping (address => bool) public blacklist;\n    address public multisigAddress;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Burn(address indexed from, uint256 value);\n    modifier onlyOwner()\n    {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable\n{\n    require(CandyDropIsOpen == true);\n\n    if(msg.value > 0)\n    {\n\n        addTokens(msg.sender,(msg.value)*ExchangeRate*10**decimals);\n    }\n\n    if(crowdsaleIsOpen == true)\n    {\n        if(blacklist[msg.sender] != true)\n        {\n            addTokens(msg.sender,CandyRate*10**decimals);\n            blacklist[msg.sender] = true;\n        }\n    }\n}\n\nfunction addTokens(address target, uint256 tokenAmountInWei) internal\n{\n    uint256 tokenAmount = tokenAmountInWei;\n\n    require(balanceOf[target] + tokenAmount <= balanceOf[target]);\n    require(totalRemainSupply > tokenAmount);\n\n    totalRemainSupply -= tokenAmount;\n    balanceOf[target] += tokenAmount;\n\n    Transfer(0, this, tokenAmount);\n    Transfer(this, target, tokenAmount);\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)+transferFrom(address,address,uint256)+CandyDropOpen(bool)",
+   "sigs": [
+    "approve(address,uint256)",
+    "transferFrom(address,address,uint256)",
+    "CandyDropOpen(bool)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address spender, uint256 value) public returns (bool success)\n{\n    allowance[msg.sender][spender] = value;\n    emit Approval(msg.sender, spender, value);\n    return true;\n}\n\nfunction transferFrom(address _from, address _to, uint256 _value) public returns (bool success)\n{\n    require(balanceOf[_from] > _value);\n    require(balanceOf[_to] + _value > balanceOf[_to]);\n    require(_value <= allowance[_from][msg.sender]);\n\n    balanceOf[_from] -= _value;\n    balanceOf[_to] += _value;\n    allowance[_from][msg.sender] -= _value;\n    emit Transfer(_from, _to, _value);\n    return true;\n}\n\nfunction CandyDropOpen(bool _CandyDropIsOpen) onlyOwner public\n{\n    CandyDropIsOpen = _CandyDropIsOpen;\n}\n"
+  },
+  {
+   "sig": "withdraw(address)+burnTokens(uint256)+changeOwner(address)",
+   "sigs": [
+    "withdraw(address)",
+    "burnTokens(uint256)",
+    "changeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(address beneficiary) onlyOwner\n{\n    require(beneficiary != 0x0);\n    multisigAddress = beneficiary;\n    multisigAddress.transfer(this.balance);\n}\n\nfunction burnTokens(uint256 _value) public onlyOwner\n{\n    require(balanceOf[msg.sender] > _value);\n    totalSupply += _value;\n    balanceOf[msg.sender] -= _value;\n    Burn(msg.sender, _value);\n}\n\nfunction changeOwner(address newOwner) onlyOwner public\n{\n    owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)+crowdsaleOpen(bool)",
+   "sigs": [
+    "transfer(address,uint256)",
+    "crowdsaleOpen(bool)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool success)\n{\n    require(balanceOf[msg.sender] >= _value);\n    require(balanceOf[_to] + _value > balanceOf[_to]);\n    balanceOf[msg.sender] -= _value;\n    balanceOf[_to] += _value;\n    Transfer(msg.sender, _to, _value);\n    return true;\n}\n\nfunction crowdsaleOpen(bool _open) onlyOwner public\n{\n    crowdsaleIsOpen = _open;\n}\n"
+  },
+  {
+   "sig": "approveAndCall(address,uint256,bytes)+setExchangeRate(uint256)+totalDistributed()",
+   "sigs": [
+    "approveAndCall(address,uint256,bytes)",
+    "setExchangeRate(uint256)",
+    "totalDistributed()"
+   ],
+   "ok": true,
+   "solidity": "interface tokenRecipient { function receiveApproval(address _from, uint256 _value, address _token, bytes _extraData) external; }\n\nfunction approveAndCall(address _spender, uint256 _value, bytes _extraData)\n    public\n    returns (bool success)\n{\n    tokenRecipient spender = tokenRecipient(_spender);\n\n    if (approve(_spender, _value)) {\n        spender.receiveApproval(msg.sender, _value, this, _extraData);\n        return true;\n    }\n}\n\nfunction setExchangeRate(uint256 newExchangeRate) public onlyOwner\n{\n    ExchangeRate = newExchangeRate;\n}\n\nfunction totalDistributed() public constant returns (uint256)\n{\n    return totalSupply - totalRemainSupply;\n}\n"
+  },
+  {
+   "sig": "mintTokens(address,uint256)",
+   "sigs": [
+    "mintTokens(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function mintTokens(address target, uint256 mintedAmount) onlyOwner public\n{\n    _mint(target, mintedAmount);\n}\n\nfunction _mint(address target, uint256 mintedAmount) internal\n{\n    require(balanceOf[target] + mintedAmount > balanceOf[target]);\n    require(totalRemainSupply >= mintedAmount);\n\n    totalRemainSupply -= mintedAmount;\n    balanceOf[target] += mintedAmount;\n\n    Transfer(0, target, mintedAmount);\n    Transfer(this, target, mintedAmount);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "CandyDropIsOpen()",
+  "decimals()",
+  "totalRemainSupply()",
+  "ExchangeRate()",
+  "multisigAddress()",
+  "balanceOf(address)",
+  "crowdsaleIsOpen()",
+  "owner()",
+  "symbol()",
+  "allowance(address,address)",
+  "CandyRate()",
+  "blacklist(address)"
+ ],
+ "n_functions": 13,
+ "seconds": 53.9,
+ "n_calls": 7
+}

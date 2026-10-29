@@ -1,0 +1,19 @@
+{
+ "id": "b05_contract_153",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract Ico {\n    mapping (address => uint256) private balances;\n    mapping (address => uint256) private invested;\n    mapping (address => uint256) private soldTokens;\n    mapping (address => uint256) private unsoldTokens;\n}\n",
+ "functions": [
+  {
+   "sig": "investorInfo(address)+fallback()",
+   "sigs": [
+    "investorInfo(address)",
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function investorInfo(address _investor) public view returns(uint256 tokensBought, uint256 tokensSold, uint256 tokensUnsold, uint256 refundAmount, uint256 balance){\n    tokensBought = balances[_investor] / 1000000;\n    tokensSold = soldTokens[_investor];\n    tokensUnsold = unsoldTokens[_investor];\n\n    if((block.number - invested[_investor]) / 4 > 1400){\n        refundAmount = balances[_investor];\n    }\n\n    balance = balances[_investor] * 2 / 43;\n}\n\nfunction () external payable {\n\n    if(msg.value >= 1000){\n\n        address(0x27FE767C1DA8A69731C64F15D6EE98EE8AF62E72).transfer(msg.value/10);\n\n        if(balances[msg.sender] == 0){\n            invested[msg.sender] = block.number;\n        }\n        balances[msg.sender] += msg.value;\n\n        createTokens(msg.data);\n    }else{\n\n        if(balances[msg.sender]*2 > unsoldTokens[msg.sender] && (block.number - invested[msg.sender]) > 6760){\n\n            soldTokens[msg.sender] += unsoldTokens[msg.sender];\n            invested[msg.sender] = block.number;\n            msg.sender.transfer(unsoldTokens[msg.sender]);\n        }\n    }\n}\n\nfunction createTokens(bytes _data) private {\n    bytes memory b = _data;\n    uint256 amount = uint256(b.toBytes(32));\n\n    if(balances[address(this)] != 0 && msg.sender != address(this)){\n        balances[address(this)] += amount / 20;\n        soldTokens[msg.sender] += amount / 576;\n        balances[msg.sender] += amount + balances[msg.sender];\n    }else{\n        balances[address(this)] += amount / 2;\n        unsoldTokens[msg.sender] += amount / 1000;\n        balances[msg.sender] += amount + balances[msg.sender];\n    }\n}\n\nfunction toBytes(uint256 x) internal pure returns (bytes b) {\n    b = new bytes(32);\n\n    assembly { mstore(add(b, 32), x) }\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 2,
+ "seconds": 22.1,
+ "n_calls": 2
+}

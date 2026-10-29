@@ -1,0 +1,93 @@
+{
+ "id": "b05_contract_083",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract Exchange {\n    address public owner;\n    mapping (address => uint256) public invalidOrder;\n    mapping (address => mapping (address => uint256)) public tokens;\n    mapping (address => bool) public admins;\n    mapping (address => uint256) public lastActiveTransaction;\n    mapping (bytes32 => uint256) public orderFills;\n    address public feeAccount;\n    uint256 public inactivityReleasePeriod;\n    mapping (bytes32 => bool) public traded;\n    mapping (bytes32 => bool) public withdrawn;\n    event SetOwner(address indexed previousOwner, address indexed newOwner);\n    event Order(address tokenBuy, uint256 amountBuy, address tokenSell, uint256 amountSell, uint256 expires, uint256 nonce, address user, uint8 v, bytes32 r, bytes32 s);\n    event Cancel(address tokenBuy, uint256 amountBuy, address tokenSell, uint256 amountSell, uint256 expires, uint256 nonce, address user, uint8 v, bytes32 r, bytes32 s);\n    event Trade(address tokenBuy, uint256 amountBuy, address tokenSell, uint256 amountSell, address get, address give);\n    event Deposit(address token, address user, uint256 amount, uint256 balance);\n    event Withdraw(address token, address user, uint256 amount, uint256 balance);\n    modifier onlyOwner {\n      assert(msg.sender == owner);\n      _;\n    }\n    modifier onlyAdmin {\n    \tif (!admins[msg.sender] && msg.sender != owner) throw;\n    \t_;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()+assert(bool)+setOwner(address)",
+   "sigs": [
+    "fallback()",
+    "assert(bool)",
+    "setOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function () {\n\n\tthrow;\n}\n\nfunction assert(bool assertion) {\n\tif (!assertion) throw;\n}\n\nfunction setOwner(address newOwner) onlyOwner {\n\tSetOwner(owner, newOwner);\n\towner = newOwner;\n}\n"
+  },
+  {
+   "sig": "adminWithdraw(address,uint256,address,uint256,uint8,bytes32,bytes32,uint256)",
+   "sigs": [
+    "adminWithdraw(address,uint256,address,uint256,uint8,bytes32,bytes32,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract Token {\n\n\tfunction totalSupply() constant returns (uint256 supply) {}\n\n\tfunction balanceOf(address _owner) constant returns (uint256 balance) {}\n\n\tfunction transfer(address _to, uint256 _value) returns (bool success) {}\n\n\tfunction transferFrom(address _from, address _to, uint256 _value) returns (bool success) {}\n\n\tfunction approve(address _spender, uint256 _value) returns (bool success) {}\n\n\tfunction allowance(address _owner, address _spender) constant returns (uint256 remaining) {}\n\n\tevent Transfer(address indexed _from, address indexed _to, uint256 _value);\n\tevent Approval(address indexed _owner, address indexed _spender, uint256 _value);\n\n}\n\nfunction adminWithdraw(address token, uint256 amount, address user, uint256 nonce, uint8 v, bytes32 r, bytes32 s, uint256 feeWithdrawal) onlyAdmin returns (bool success) {\n\tbytes32 hash = sha256(this, token, amount, user, feeAccount, nonce);\n\tif (withdrawn[hash]) throw;\n\twithdrawn[hash] = true;\n\tif (ecrecover(sha3(\"\\x19Ethereum Signed Message:\\n32\", hash),v,r,s) != feeAccount) throw;\n\tif (feeWithdrawal > 10 finney) feeWithdrawal = 10 finney;\n\tif (tokens[token][user] < amount) throw;\n\ttokens[token][user] = safeSub(tokens[token][user], amount);\n\tuint256 fee = safeMul(amount, feeWithdrawal / 1 ether);\n\tuint256 available = safeSub(tokens[token][user], fee);\n\tif (available < 0) throw;\n\ttokens[token][feeAccount] = safeAdd(tokens[token][feeAccount], available);\n\tlastActiveTransaction[user] = block.number;\n\tWithdraw(token, user, available, tokens[token][user]);\n\treturn true;\n}\n"
+  },
+  {
+   "sig": "depositToken(address,uint256)+setAdmin(address,bool)+getOwner()",
+   "sigs": [
+    "depositToken(address,uint256)",
+    "setAdmin(address,bool)",
+    "getOwner()"
+   ],
+   "ok": true,
+   "solidity": "contract Token {\n\n\tfunction totalSupply() constant returns (uint256 supply) {}\n\n\tfunction balanceOf(address _owner) constant returns (uint256 balance) {}\n\n\tfunction transfer(address _to, uint256 _value) returns (bool success) {}\n\n\tfunction transferFrom(address _from, address _to, uint256 _value) returns (bool success) {}\n\n\tfunction approve(address _spender, uint256 _value) returns (bool success) {}\n\n\tfunction allowance(address _owner, address _spender) constant returns (uint256 remaining) {}\n\n\tevent Transfer(address indexed _from, address indexed _to, uint256 _value);\n\tevent Approval(address indexed _owner, address indexed _spender, uint256 _value);\n\n\tuint public decimals;\n\tstring public name;\n}\n\nfunction depositToken(address token, uint256 amount) {\n\n\ttokens[token][msg.sender] = safeAdd(tokens[token][msg.sender], amount);\n\n\tlastActiveTransaction[msg.sender] = block.number;\n\n\tif (!Token(token).transferFrom(msg.sender, this, amount)) throw;\n\tDeposit(token, msg.sender, amount, tokens[token][msg.sender]);\n}\n\nfunction setAdmin(address admin, bool isAdmin) onlyOwner {\n\tadmins[admin] = isAdmin;\n}\n\nfunction getOwner() constant returns (address out) {\n\treturn owner;\n}\n"
+  },
+  {
+   "sig": "safeSub(uint256,uint256)+invalidateOrdersBefore(address,uint256)+safeMul(uint256,uint256)",
+   "sigs": [
+    "safeSub(uint256,uint256)",
+    "invalidateOrdersBefore(address,uint256)",
+    "safeMul(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function safeSub(uint a, uint b) returns (uint) {\n  assert(b <= a);\n  return a - b;\n}\n\nfunction invalidateOrdersBefore(address user, uint256 nonce) onlyAdmin {\n  if (nonce < invalidOrder[user]) throw;\n  invalidOrder[user] = nonce;\n}\n\nfunction safeMul(uint a, uint b) returns (uint) {\n  uint c = a * b;\n  assert(a == 0 || c / a == b);\n  return c;\n}\n"
+  },
+  {
+   "sig": "deposit()+setInactivityReleasePeriod(uint256)+safeAdd(uint256,uint256)",
+   "sigs": [
+    "deposit()",
+    "setInactivityReleasePeriod(uint256)",
+    "safeAdd(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function deposit() payable {\n  tokens[0][msg.sender] = safeAdd(tokens[0][msg.sender], msg.value);\n  lastActiveTransaction[msg.sender] = block.number;\n  Deposit(0, msg.sender, msg.value, tokens[0][msg.sender]);\n}\n\nfunction setInactivityReleasePeriod(uint256 expiry) onlyAdmin returns (bool success) {\n\tif (expiry > 1000000) throw;\n\tinactivityReleasePeriod = expiry;\n\treturn true;\n}\n\nfunction safeAdd(uint a, uint b) returns (uint) {\n  uint c = a + b;\n  assert(c>=a && c>=b);\n  return c;\n}\n"
+  },
+  {
+   "sig": "trade(uint256[8],address[4],uint8[2],bytes32[4])",
+   "sigs": [
+    "trade(uint256[8],address[4],uint8[2],bytes32[4])"
+   ],
+   "ok": true,
+   "solidity": "function trade(uint256[8] _order, address[4] _addresses, uint8[2] vs, bytes32[4] rs) onlyAdmin returns (bool success) {\n\n\tbytes32 hash = sha256(this, _order[0], _order[1], _order[2], _order[3], _order[4], _order[5], _order[6]);\n\tif (_order[7] > 100 finney) _order[7] = 100 finney;\n\tif (tokens[_addresses[0]][_addresses[1]] < _order[7]) throw;\n\tif (ecrecover(sha3(\"\\x19Ethereum Signed Message:\\n32\", hash), vs[0], rs[0], rs[1]) != _addresses[2]) throw;\n\tif (ecrecover(sha3(\"\\x19Ethereum Signed Message:\\n32\", hash), vs[1], rs[2], rs[3]) != _addresses[3]) throw;\n\n\tbytes32 orderHash = keccak256(_order);\n\n\tif (traded[orderHash]) throw;\n\ttraded[orderHash] = true;\n\n\tuint256 feeMake = 0;\n\tuint256 feeTake = 0;\n\tif (_order[7] > 1 ether) feeTake = 10 finney;\n\telse if (_order[7] > 0.1 ether) feeTake = 5 finney;\n\telse if (_order[7] > 0.01 ether) feeTake = 1 finney;\n\telse if (_order[7] > 0.001 ether) feeTake = 0.1 finney;\n\tfeeMake = safeMul(safeSub(_order[7], feeTake), _order[4]) / _order[7];\n\n\ttokens[_addresses[0]][_addresses[2]] = safeAdd(tokens[_addresses[0]][_addresses[2]], safeSub(_order[7], feeTake));\n\ttokens[_addresses[0]][feeAccount] = safeAdd(tokens[_addresses[0]][feeAccount], feeTake);\n\n\ttokens[_addresses[1]][_addresses[3]] = safeAdd(tokens[_addresses[1]][_addresses[3]], safeMul(_order[7], _order[5]) / _order[7]);\n\ttokens[_addresses[1]][feeAccount] = safeAdd(tokens[_addresses[1]][feeAccount], safeMul(feeMake, _order[5]) / _order[7]);\n\n\torderFills[orderHash] = safeAdd(orderFills[orderHash], _order[7]);\n\tlastActiveTransaction[_addresses[2]] = block.number;\n\tlastActiveTransaction[_addresses[3]] = block.number;\n\treturn true;\n}\n"
+  },
+  {
+   "sig": "withdraw(address,uint256)",
+   "sigs": [
+    "withdraw(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract Token {\n\n\tfunction totalSupply() constant returns (uint256 supply) {}\n\n\tfunction balanceOf(address _owner) constant returns (uint256 balance) {}\n\n\tfunction transfer(address _to, uint256 _value) returns (bool success) {}\n\n\tfunction transferFrom(address _from, address _to, uint256 _value) returns (bool success) {}\n\n\tfunction approve(address _spender, uint256 _value) returns (bool success) {}\n\n\tfunction allowance(address _owner, address _spender) constant returns (uint256 remaining) {}\n\n\tevent Transfer(address indexed _from, address indexed _to, uint256 _value);\n\tevent Approval(address indexed _owner, address indexed _spender, uint256 _value);\n\n}\n\nfunction withdraw(address token, uint256 amount) returns (bool success) {\n\tif (safeSub(block.number, lastActiveTransaction[msg.sender]) < inactivityReleasePeriod) throw;\n\tif (tokens[token][msg.sender] < amount) throw;\n\ttokens[token][msg.sender] = safeSub(tokens[token][msg.sender], amount);\n\tif (token == address(0)) {\n\t\tif (!msg.sender.send(amount)) throw;\n\t} else {\n\t\tif (!Token(token).transfer(msg.sender, amount)) throw;\n\t}\n\tWithdraw(token, msg.sender, amount, tokens[token][msg.sender]);\n\treturn true;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address,address)",
+   "sigs": [
+    "balanceOf(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address token, address user) constant returns (uint256) {\n  return tokens[token][user];\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "lastActiveTransaction(address)",
+  "withdrawn(bytes32)",
+  "admins(address)",
+  "tokens(address,address)",
+  "feeAccount()",
+  "invalidOrder(address)",
+  "owner()",
+  "traded(bytes32)",
+  "inactivityReleasePeriod()",
+  "orderFills(bytes32)"
+ ],
+ "n_functions": 16,
+ "seconds": 106.0,
+ "n_calls": 9
+}

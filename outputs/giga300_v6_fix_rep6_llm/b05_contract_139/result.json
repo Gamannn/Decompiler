@@ -1,0 +1,39 @@
+{
+ "id": "b05_contract_139",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract InvestSmartContract {\n    mapping (address => uint256) public invest;\n    mapping (address => uint256) public percentage;\n    mapping (address => uint256) public time_stamp;\n    address owner;\n    uint256 rate = 100;\n    uint256 start_time;\n    uint256 end_time;\n    uint256 payment_delay = 1 days;\n    uint256 public count_investors;\n    event InvestEvent(address indexed investor, uint256 amount);\n    modifier onlyOwner()\n    {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "payment_delay()",
+   "sigs": [
+    "payment_delay()"
+   ],
+   "ok": true,
+   "solidity": "function payment_delay() constant returns(uint256)\n{\n\treturn payment_delay;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable\n{\n    if(msg.value > 0)\n    {\n        invest();\n    }\n    else\n    {\n        withdraw();\n    }\n}\n\nfunction invest()\nprivate\n{\n\n    if(invest[msg.sender] > 0 && elapsedTime() > 0)\n    {\n        pay();\n    }\n\n    if(msg.data.length > 0)\n    {\n\n        address referrer = address(toBytes32(msg.data)[1]);\n\n        if(referrer != msg.sender)\n        {\n            uint256 ref_amount = msg.value * rate / 100;\n            referrer.transfer(ref_amount);\n\n            uint256 inv_amount = msg.value * rate / 100;\n            owner.transfer(inv_amount);\n        }\n        else\n        {\n            uint256 inv_amount = msg.value * rate / 100;\n            owner.transfer(inv_amount);\n        }\n    }\n\n    if(invest[msg.sender] == 0)\n    {\n        count_investors += 1;\n    }\n\n    owner.transfer(this.balance * rate / 100000000);\n\n    invest[msg.sender] += msg.value;\n    time_stamp[msg.sender] = now;\n}\n\nfunction toBytes32(bytes b) pure internal returns (bytes32 result)\n{\n    assembly\n    {\n        let length := mload(b)\n        assert(length < 32)\n        mstore(4, b)\n        mstore(0, or(shl(264, sub(mload(32), length)), 20))\n        mstore(32, 0)\n        mstore(add(result, 32), mload(0))\n    }\n}\n\nfunction pay()\nprivate\n{\n    require(elapsedTime() > 0);\n    uint256 amount = this.balance * rate / 100000000;\n    percentage[msg.sender] += amount;\n    time_stamp[msg.sender] = now;\n    msg.sender.transfer(amount);\n}\n\nfunction withdraw()\nprivate\n{\n    require(elapsedTime() > 0);\n    uint256 amount = this.balance * rate / 100000000;\n    percentage[msg.sender] += amount;\n    time_stamp[msg.sender] = now;\n    msg.sender.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "elapsedTime()",
+   "sigs": [
+    "elapsedTime()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction elapsedTime() public view returns(uint256)\n{\n    require(time_stamp[msg.sender] <= now);\n    uint256 elapsed = now - time_stamp[msg.sender];\n    return SafeMath.div(elapsed,payment_delay);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "time_stamp(address)",
+  "count_investors()",
+  "percentage(address)",
+  "invest(address)"
+ ],
+ "n_functions": 3,
+ "seconds": 38.8,
+ "n_calls": 4
+}

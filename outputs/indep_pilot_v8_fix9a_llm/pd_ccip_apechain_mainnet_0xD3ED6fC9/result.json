@@ -1,0 +1,41 @@
+{
+ "id": "pd_ccip_apechain_mainnet_0xD3ED6fC9",
+ "skeleton": "pragma solidity ^0.8;\n\ncontract TokenAdminRegistry {\n    string public constant typeAndVersion = \"TokenAdminRegistry 1.5.0\";\n    address public owner;\n    address private pendingOwner;\n    mapping(address => PoolConfig) public getPool;\n    struct PoolConfig {\n        address poolAddress;\n        uint256 lastUpdated;\n    }\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    modifier onlyOwner() {\n        require(msg.sender == owner, \"only Owner\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setPool(address,address)",
+   "sigs": [
+    "setPool(address,address)"
+   ],
+   "ok": true,
+   "solidity": "interface IERC20 {\n    function totalSupply() external view returns (uint256);\n\n    function balanceOf(address account) external view returns (uint256);\n\n    function transfer(address recipient, uint256 amount) external returns (bool);\n\n    function allowance(address owner, address spender) external view returns (uint256);\n\n    function approve(address spender, uint256 amount) external returns (bool);\n\n    function transferFrom(\n        address sender,\n        address recipient,\n        uint256 amount\n    ) external returns (bool);\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\nfunction setPool(address tokenAddress, address poolAddress) external {\n    require(getPool[tokenAddress].poolAddress == msg.sender, \"only current pool can change\");\n\n    if (tokenAddress != address(0)) {\n        require(!IERC20(tokenAddress).isFrozen(), \"token frozen\");\n    }\n\n    PoolConfig storage config = getPool[tokenAddress];\n    config.poolAddress = poolAddress;\n    if (config.poolAddress != address(config.poolAddress)) {\n        emit PoolChanged(tokenAddress, address(config.poolAddress), poolAddress);\n    }\n}\n"
+  },
+  {
+   "sig": "getPools(address[])+acceptOwnership()",
+   "sigs": [
+    "getPools(address[])",
+    "acceptOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function getPools(address[] memory tokens) external view returns (address[] memory pools) {\n    return _getPools(tokens);\n}\n\nfunction _getPools(address[] memory tokens) internal view returns (address[] memory pools) {\n    pools = new address[](tokens.length);\n\n    for (uint256 i; i < tokens.length; ++i) {\n        address token = tokens[i];\n        if (token == address(0)) {\n            revert(\"NHqj\");\n        }\n\n        address pool = getPool[token].poolAddress;\n        if (pool == address(0)) {\n            revert(\"NHqj\");\n        }\n\n        pools[i] = pool;\n    }\n}\n\nfunction acceptOwnership() public {\n    require(pendingOwner == msg.sender, \"Must be proposed owner\");\n\n    address oldOwner = owner;\n    owner = msg.sender;\n    pendingOwner = address(0);\n\n    emit OwnershipTransferred(oldOwner, msg.sender);\n}\n"
+  },
+  {
+   "sig": "getTokenConfig(address)+transferOwnership(address)",
+   "sigs": [
+    "getTokenConfig(address)",
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function getTokenConfig(address tokenAddress) external view returns (address, uint256, uint256) {\n    return (\n      getPool[tokenAddress].poolAddress,\n      getPool[tokenAddress].lastUpdated,\n      getPool[tokenAddress].lastUpdated\n    );\n}\n\nfunction transferOwnership(address newOwner) public onlyOwner {\n    require(newOwner != address(0), \"Cannot transfer to zero address\");\n    pendingOwner = newOwner;\n    emit OwnershipTransferred(owner, newOwner);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "typeAndVersion()",
+  "owner()",
+  "getPool(address)"
+ ],
+ "n_functions": 5,
+ "seconds": 26.4,
+ "n_calls": 4
+}

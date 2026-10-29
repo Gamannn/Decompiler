@@ -1,0 +1,133 @@
+{
+ "id": "b04_contract_118",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Bitron_coin {\n    using SafeMath for uint256;\n    string public constant name = \"Bitron coin\";\n    string public constant symbol = \"BTO\";\n    uint8 public constant decimals = 18;\n    uint256 public totalSupply = 100000000000000000000000000;\n    address public owner;\n    uint256 public _price_tokn = 100000000000000000;\n    bool private stopped = false;\n    address private admin = msg.sender;\n    uint256 public postico_startdate;\n    uint256 private _start_date;\n    uint256 private _end_date;\n    uint256 private _bonus_end_date;\n    uint256 private _bonus_rate;\n    mapping(address => uint256) public balanceOf;\n    mapping(address => mapping(address => uint256)) allowed;\n    uint256 public bonus;\n    Stage public stage;\n    enum Stage { ICO , POSTICO , PAUSED , ENDED }\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier stopInEmergency {\n        require(!stopped);\n        _;\n    }\n    modifier onlyInEmergency {\n        require(stopped);\n        _;\n    }\n    modifier onlyAdmin {\n        require(msg.sender == admin);\n        _;\n    }\n    modifier onlyPayloadSize(uint size) {\n        assert(msg.data.length >= size + 4);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public{\n    require(stage == Stage.ENDED);\n    require((!stopped) && (msg.sender != owner));\n    _price_tokn = (_price_tokn.mul(100).div(decimals));\n    uint256 tokens = msg.value.div(_price_tokn);\n    address investor = msg.sender;\n    uint256 token_amount = tokens;\n    require(token_amount > 0);\n    require(balanceOf[this] >= token_amount);\n    balanceOf[this] = balanceOf[this].sub(token_amount);\n    balanceOf[investor] = balanceOf[investor].add(token_amount);\n    Transfer(this, investor, token_amount);\n\n}\n"
+  },
+  {
+   "sig": "end_ICO()",
+   "sigs": [
+    "end_ICO()"
+   ],
+   "ok": true,
+   "solidity": "function end_ICO () public onlyOwner\n{\n    stage = Stage.ENDED;\n    uint256 tokens_sold = balanceOf[this];\n    uint256 tokens_remaining = balanceOf[owner];\n    balanceOf[owner] = balanceOf[owner].add(tokens_sold);\n    balanceOf[this] = 0;\n    Transfer(this, owner, tokens_sold);\n\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool success) {\n    require(_spender != 0x0);\n    allowed[msg.sender][_spender] = _value;\n    emit Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "setpricefactor(uint256)",
+   "sigs": [
+    "setpricefactor(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setpricefactor( uint256 new_price ) public onlyOwner{\n    _price_tokn = new_price;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    require(_to != address(0));\n    require(balanceOf[_from] >= _value && allowed[_from][msg.sender] >= _value && _value > 0);\n\n    balanceOf[_from] = balanceOf[_from].sub(_value);\n    allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n    balanceOf[_to] = balanceOf[_to].add(_value);\n    Transfer(_from, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "drain()",
+   "sigs": [
+    "drain()"
+   ],
+   "ok": true,
+   "solidity": "function drain () external onlyOwner {\n    address myAddress = this;\n    uint256 etherBalance = myAddress.balance;\n    admin.transfer(etherBalance);\n}\n"
+  },
+  {
+   "sig": "_totalsupply()",
+   "sigs": [
+    "_totalsupply()"
+   ],
+   "ok": true,
+   "solidity": "function _totalsupply() public view returns (uint256){\n    return totalSupply;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool success) {\n    require(_to != 0x0);\n    require(balanceOf[msg.sender] >= _value && _value >= 0);\n\n    balanceOf[msg.sender] = balanceOf[msg.sender].sub(_value);\n    balanceOf[_to] = balanceOf[_to].add(_value);\n    emit Transfer(msg.sender, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "ResumeICO()",
+   "sigs": [
+    "ResumeICO()"
+   ],
+   "ok": true,
+   "solidity": "function ResumeICO () public onlyOwner\n{\n    stopped = false;\n}\n"
+  },
+  {
+   "sig": "PauseICO()",
+   "sigs": [
+    "PauseICO()"
+   ],
+   "ok": true,
+   "solidity": "function PauseICO () public onlyOwner\n{\n    stopped = true;\n}\n"
+  },
+  {
+   "sig": "start_POSTICO()",
+   "sigs": [
+    "start_POSTICO()"
+   ],
+   "ok": true,
+   "solidity": "function start_POSTICO () public onlyOwner\n{\n    require(stage == Stage.ICO );\n    stage = Stage.POSTICO ;\n    admin = 0x0;\n    _bonus_rate = 1000000000000000000;\n    balanceOf[address(this)] = _bonus_rate;\n    postico_startdate = now;\n    _end_date = now + 1 weeks;\n    _price_tokn = 5;\n    Transfer(0x0, this, _bonus_rate);\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender)public view returns (uint256 remaining) {\n    require( _owner != 0x0 && _spender != 0x0 );\n    return allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "priceFactor()",
+   "sigs": [
+    "priceFactor()"
+   ],
+   "ok": true,
+   "solidity": "function priceFactor () public view returns (uint256){\n    return _bonus_rate;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) onlyOwner public {\n    require(newOwner != address(0));\n    uint256 amount = balanceOf[owner];\n    balanceOf[newOwner] = amount.add(balanceOf[newOwner]);\n    balanceOf[owner] = 0;\n    owner = newOwner;\n    emit Transfer(owner, newOwner, amount);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "_price_tokn()",
+  "balanceOf(address)",
+  "bonus()",
+  "owner()",
+  "postico_startdate()",
+  "symbol()",
+  "stage()"
+ ],
+ "n_functions": 14,
+ "seconds": 76.1,
+ "n_calls": 15
+}

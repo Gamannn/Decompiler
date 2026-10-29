@@ -1,0 +1,206 @@
+{
+ "id": "b7_contract_1038",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract TokenController {\n\n    function allowTransfer(address _token, address _spender, uint256 _amount, bytes _data) returns(bool);\n    function allowMinting(address _token, address _account, uint256 _amount, bytes _data) returns(bool);\n    function allowBurning(address _token, address _account, uint256 _amount, bytes _data) returns(bool);\n\n}\n\ncontract ERC20Token {\n    uint256 public totalSupply;\n    mapping (address => uint256) balances;\n    mapping (address => mapping (address => uint256)) allowed;\n    Authority public authority;\n    address public owner;\n    bool public stopped;\n    mapping (address => mapping (address => bool)) public trusted;\n    string public symbol;\n    uint256 public decimals;\n    string public name;\n    address public controller;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event Mint(address indexed to, uint256 amount);\n    event Burn(address indexed burner, uint256 amount);\n    modifier onlyPayloadSize(uint numwords) {\n       assert(msg.data.length == numwords * 32 + 4);\n       _;\n    }\n    modifier onlyAuthorizedForSender(bytes _permission, address _sender, address _target, uint256 _value, bytes _data) {\n        if (!authority.allowed(_sender, this, _permission, _target, _value, _data)) throw;\n        _;\n    }\n    modifier onlyAuthorizedForThis(bytes _permission, address _target, uint256 _value, bytes _data) {\n        if (!authority.allowed(this, _target, _permission, _target, _value, _data)) throw;\n        _;\n    }\n    modifier onlyOwner {\n        if (msg.sender != owner) throw;\n        _;\n    }\n    modifier stoppable {\n        if (stopped) throw;\n        _;\n    }\n    modifier onlyTrusted(address _from, address _to) {\n        if (!_isTrusted(_from, msg.sender)) throw;\n        _;\n    }\n    function _isTrusted(address _owner, address _caller) internal returns(bool) {\n        return (_owner == _caller || trusted[_owner][_caller]);\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "trust(address,bool)",
+   "sigs": [
+    "trust(address,bool)"
+   ],
+   "ok": true,
+   "solidity": "function trust(address _delegate, bool _allowed) public onlyStoppable {\n    trusted[msg.sender][_delegate] = _allowed;\n    TrustedEvent(msg.sender, _delegate, _allowed);\n}\n"
+  },
+  {
+   "sig": "stop()",
+   "sigs": [
+    "stop()"
+   ],
+   "ok": true,
+   "solidity": "function stop() onlyOwner {\n    Stoppable.stop();\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) returns (bool success) {\n    if (controller != 0 && !TokenController(controller).allowMinting(this, _spender, _value, [])) throw;\n    return super.approve(_spender, _value);\n}\n"
+  },
+  {
+   "sig": "setOwner(address)",
+   "sigs": [
+    "setOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function setOwner(address _newOwner) onlyTrusted(msg.sender, _newOwner) {\n    owner = _newOwner;\n    OwnerChanged(owner);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) onlyAuthorizedForSender(\"pull\", _from, _to, _value, \"\") returns (bool success) {\n    var fee = 0;\n    if (controller != 0x0) {\n        if (!TokenController(controller).allowPull(_from, _to, _value, \"\")) throw;\n    }\n\n    success = super.transferFrom(_from, _to, _value);\n\n    if (success && fee > 0) {\n        if (!_from.call.value(fee)(this, _to, _value)) {\n            Transfer(_from, _to, _value);\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "changeController(address)",
+   "sigs": [
+    "changeController(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeController(address _newController) external {\n    if (controller != msg.sender) throw;\n    controller = _newController;\n}\n"
+  },
+  {
+   "sig": "mint(address,uint256)",
+   "sigs": [
+    "mint(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function mint(address _to, uint256 _amount) onlyTrusted(msg.sender, _to) stoppable {\n    balances[_to] = safeAdd(balances[_to], _amount);\n    totalSupply = safeAdd(totalSupply, _amount);\n\n    Mint(_to, _amount);\n    Transfer(0, _to, _amount);\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal returns(uint256) {\n    uint256 z = x + y;\n    assert(z >= x);\n    return z;\n}\n"
+  },
+  {
+   "sig": "burn(uint256)",
+   "sigs": [
+    "burn(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burn(uint256 _value) {\n    _burn(msg.sender, _value);\n}\n\nfunction _burn(address _who, uint256 _value) onlyAuthorizedForSender(\"burn\", _who, _who, _value, \"\") stoppable {\n    super._burn(_who, _value);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256,bytes,string)",
+   "sigs": [
+    "transferFrom(address,address,uint256,bytes,string)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value, bytes _data, string _custom_fallback) onlyAuthorizedForSender(\"pull\", _from, _to, _value, _data) returns (bool success) {\n    if (super.transferFrom(_from, _to, _value)) {\n        if (isContract(_to) && !_callOnTransfer(_to, _from, _value, _data, _custom_fallback)) {\n            revert();\n        } else {\n            return true;\n        }\n    }\n    return false;\n}\n\nfunction isContract(address _addr) constant internal returns(bool) {\n    uint size;\n    if (_addr == 0) return false;\n    assembly {\n        size := extcodesize(_addr)\n    }\n    return size>0;\n}\n\nfunction _callOnTransfer(address _to, address _from, uint256 _value, bytes _data, string _custom_fallback) internal returns (bool success) {\n    bytes4 function_id = bytes4(sha3(_custom_fallback));\n    if (function_id == bytes4(sha3(\"receiveApproval(address,uint256,bytes)\"))) {\n        return _to.call(\n            this,\n            _value,\n            _data\n        );\n    } else if (function_id == bytes4(sha3(\"receiveApproval(address,uint256,bytes,string)\"))) {\n        return _to.call(\n            this,\n            _value,\n            _data,\n            _custom_fallback\n        );\n    } else {\n        return super._fallback(_to, _value, _data, _custom_fallback);\n    }\n}\n"
+  },
+  {
+   "sig": "setName(bytes32)+balanceOf(address)",
+   "sigs": [
+    "setName(bytes32)",
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function setName(string _name) onlyTrusted(msg.sender, msg.sender) {\n    name = _name;\n}\n\nfunction balanceOf(address _owner) constant returns (uint256 balance) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "setAuthority(address)",
+   "sigs": [
+    "setAuthority(address)"
+   ],
+   "ok": true,
+   "solidity": "function setAuthority(Authority _newAuthority) onlyAuthorizedForSender(\"updateAuthority\", msg.sender, this, 0, \"\") {\n    Authority newAuthority = _newAuthority;\n    authority = newAuthority;\n    AuthorityChanged(newAuthority);\n}\n"
+  },
+  {
+   "sig": "burn(address,uint256)",
+   "sigs": [
+    "burn(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burn(address _burner, uint256 _value) onlyAuthorizedForSender(\"burn\", msg.sender, _burner, _value, \"\") stoppable {\n    super.burn(_burner, _value);\n}\n"
+  },
+  {
+   "sig": "mint(uint256)",
+   "sigs": [
+    "mint(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function mint(uint256 _amount) onlyAuthorizedForSender(\"mint\", msg.sender, msg.sender, _amount, \"\") stoppable external {\n    doMint(msg.sender, _amount);\n}\n\nfunction doMint(address _to, uint256 _amount) private {\n    balances[_to] = safeAdd(balances[_to], _amount);\n    totalSupply = safeAdd(totalSupply, _amount);\n\n    Mint(_to, _amount);\n    Transfer(0, _to, _amount);\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal returns(uint256) {\n    uint256 z = x + y;\n    assert(z >= x);\n    return z;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) returns (bool success) {\n    return transferInternal(msg.sender, _to, _value, false);\n}\n\nfunction transferInternal(address _from, address _to, uint256 _value, bool _doCheck) internal returns (bool success) {\n    if (controller != 0 && !_allowContractFunction(controller, \"allowance(address,address)\", _from, _to, _value, \"\")) throw;\n\n    if (_doCheck) {\n        if (!super.transfer(_to, _value)) throw;\n    } else {\n        if (!super.transferInternal(_from, _to, _value, true)) throw;\n    }\n\n    if (_to != controller && _value > 0) {\n        if (!_allowContractFunction(controller, \"claimTokens(address, uint256)\", _to, _value, \"\")) {\n            if (_doCheck) {\n                balances[_to] -= _value;\n                totalSupply -= _value;\n                Transfer(_from, _to, _value);\n            } else {\n                super.transferInternal(_from, _to, _value, false);\n            }\n        }\n    }\n}\n\nfunction _allowContractFunction(address _contract, bytes4 _selector, address _param1, address _param2, uint256 _param3, bytes _data) internal returns (bool) {\n    if (!_isContract(_contract)) return false;\n    return TokenController(_contract).allowAuthorizedForSender(_selector, _param1, _param2, _param3, _data);\n}\n\nfunction _isContract(address _addr) internal returns (bool) {\n    if (_addr == 0) return false;\n    uint256 length;\n    assembly {\n        length := extcodesize(_addr)\n    }\n    return (length > 0);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256,bytes)",
+   "sigs": [
+    "transferFrom(address,address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value, bytes _data) returns (bool success) {\n    if (!controllerAllowingTransfer(_from, _to, _value, _data)) throw;\n    if (!transferFromInternal(_from, _to, _value, _data)) throw;\n    if (!controllerAllowingBalanceChange(_to, _value, _data)) throw;\n    Transfer(_from, _to, _value);\n    return true;\n}\n\nfunction controllerAllowingTransfer(address _from, address _to, uint256 _value, bytes _data) internal returns(bool) {\n    if (!controllerAllowingOperation(_from, _to, _value, _data)) throw;\n    return TokenController(controller).allowTransfer(this, _from, _to, _value, _data);\n}\n\nfunction transferFromInternal(address _from, address _to, uint256 _value, bytes _data) internal returns(bool success) {\n    if (_value > 0 && _from != _to) {\n        var previousBalanceFrom = balanceOf(_from);\n        if (previousBalanceFrom < _value) throw;\n        balances[_from] = safeSub(previousBalanceFrom, _value);\n        if (balanceOf(_to) + _value < balanceOf(_to)) throw;\n        balances[_to] = safeAdd(balanceOf(_to), _value);\n        if (isContract(_to)) onTransfer(_from, _to, _value, _data);\n    } else if (_value == 0) {\n        if (isContract(_to)) onTransfer(_from, _to, 0, _data);\n    } else {\n        throw;\n    }\n\n    return true;\n}\n\nfunction controllerAllowingBalanceChange(address _target, uint256 _value, bytes _data) internal returns(bool) {\n    return TokenController(controller).allowMinting(this, _target, _value, _data);\n}\n\nfunction controllerAllowingOperation(address _from, address _to, uint256 _value, bytes _data) internal returns(bool) {\n    return TokenController(controller).allowMinting(this, _from, _value, _data) &&\n           TokenController(controller).allowMinting(this, _to, _value, _data);\n}\n\nfunction isContract(address _addr) internal returns(bool) {\n    uint size;\n    if (_addr == 0) return false;\n    assembly {\n        size := extcodesize(_addr)\n    }\n    return size>0;\n}\n\nfunction onTransfer(address _from, address _to, uint256 _value, bytes _data) internal;\n\nfunction safeSub(uint256 x, uint256 y) constant internal returns (uint256 z) {\n    if (x < y) throw;\n    return x - y;\n}\n\nfunction safeAdd(uint256 x, uint256 y) constant internal returns (uint256 z) {\n    if (x > -y) throw;\n    return x + y;\n}\n"
+  },
+  {
+   "sig": "push(address,uint256)+move(address,address,uint256)",
+   "sigs": [
+    "push(address,uint256)",
+    "move(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function push(address _to, uint256 _value) onlyAuthorizedForSender(\"pull\", msg.sender, _to, _value, \"\") {\n    doPush(msg.sender, _to, _value);\n}\n\nfunction doPush(address _from, address _to, uint256 _value) internal returns(bool success) {\n    if (_value == 0) throw;\n\n    var senderBalance = balanceOf(_from);\n    if (senderBalance < _value) throw;\n\n    var receiverBalance = balanceOf(_to);\n    var newReceiverBalance = safeAdd(receiverBalance, _value);\n    if (newReceiverBalance < receiverBalance) throw;\n\n    balances[_from] = safeSub(senderBalance, _value);\n    balances[_to] = newReceiverBalance;\n\n    Transfer(_from, _to, _value);\n\n    return true;\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal returns(uint256) {\n    uint256 z = x + y;\n    if (z < x || z < y) throw;\n    return z;\n}\n\nfunction safeSub(uint256 x, uint256 y) internal returns(uint256) {\n    if (y > x) throw;\n    return x - y;\n}\n\nfunction move(address _from, address _to, uint256 _value) onlyAuthorizedForSender(\"pull\", _from, _to, _value, \"\") {\n    doPush(_from, _to, _value);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256,bytes)",
+   "sigs": [
+    "transfer(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value, bytes _data) returns (bool success) {\n    return transferInternal(msg.sender, _to, _value, _data);\n}\n\nfunction transferInternal(address _from, address _to, uint256 _value, bytes _data) internal returns (bool success) {\n    if (!_isContract(controller)) throw;\n    if (!TokenController(controller).allowTransfer(this, _from, _to, _value, _data)) throw;\n    if (!transferFromInternal(_from, _to, _value, _data)) throw;\n    if (!_isContract(_to)) {\n        ContractReceiver receiver = ContractReceiver(_to);\n        receiver.contractFallback.value(0)(_from, _value, _data);\n    } else {\n        ContractReceiver receiver = ContractReceiver(_to);\n        receiver.receiveApproval.value(0)(_from, _value, this, _data);\n    }\n    Transfer(_from, _to, _value);\n    return true;\n}\n\nfunction _isContract(address _addr) internal returns(bool) {\n    if (_addr == 0) return false;\n    uint size;\n    assembly {\n        size := extcodesize(_addr)\n    }\n    return size > 0;\n}\n\nfunction transferFromInternal(address _from, address _to, uint256 _value, bytes _data) internal returns (bool success) {\n    if ((_to == 0) || (_value == 0)) throw;\n    if (balances[_from] < _value) throw;\n    if (allowed[_from][msg.sender] < _value) throw;\n    balances[_from] = safeSub(balances[_from], _value);\n    allowed[_from][msg.sender] = safeSub(allowed[_from][msg.sender], _value);\n    balances[_to] = safeAdd(balances[_to], _value);\n    Transfer(_from, _to, _value);\n    return true;\n}\n\nfunction safeSub(uint256 x, uint256 y) constant internal returns (uint256 z) {\n    if (x < y) throw;\n    return x - y;\n}\n\nfunction safeAdd(uint256 x, uint256 y) constant internal returns (uint256 z) {\n    if (x > (2**256 - 1) - y) throw;\n    return x + y;\n}\n\ncontract ContractReceiver {\n    function receiveApproval(address _from, uint256 _value, address _token, bytes _data);\n    function contractFallback(address _from, uint256 _value);\n}\n"
+  },
+  {
+   "sig": "start()",
+   "sigs": [
+    "start()"
+   ],
+   "ok": true,
+   "solidity": "function start() onlyAuthorizedForSender(\"start\", msg.sender, this, 0, \"\") {\n    StoppableEvent(msg.sender, this, \"start\", \"\", \"\"), stopped = false;\n}\n"
+  },
+  {
+   "sig": "approveAndCall(address,uint256,bytes)",
+   "sigs": [
+    "approveAndCall(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "contract TokenRecipient {\n    function receiveApproval(address _from, uint256 _value, address _token, bytes _extraData);\n}\n\nfunction approveAndCall(address _spender, uint256 _value, bytes _extraData) returns(bool success) {\n    if (!approve(_spender, _value)) throw;\n    TokenRecipient spender = TokenRecipient(_spender);\n    spender.receiveApproval(msg.sender, _value, this, _extraData);\n    return true;\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) constant returns (uint256 remaining) { _owner; _spender; remaining; }\n"
+  },
+  {
+   "sig": "claimTokens(address)",
+   "sigs": [
+    "claimTokens(address)"
+   ],
+   "ok": true,
+   "solidity": "contract Claimer {\n    function claimTokens(ERC20Token _token);\n}\n\nfunction claimTokens(address _token) external {\n    if (controller != msg.sender) throw;\n    if (_token == 0) {\n        if (!controller.send(this.balance)) throw;\n    } else {\n        uint256 balance = ERC20Token(_token).balanceOf(this);\n        if (!ERC20Token(_token).transfer(controller, balance)) throw;\n        Claimer(controller).claimTokens(ERC20Token(_token));\n    }\n}\n"
+  },
+  {
+   "sig": "pull(address,uint256)",
+   "sigs": [
+    "pull(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function pull(address _from, uint256 _value) onlyTrusted(msg.sender, _from) {\n    move(_from, msg.sender, _value);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256,bytes,string)",
+   "sigs": [
+    "transfer(address,uint256,bytes,string)"
+   ],
+   "ok": true,
+   "solidity": "```solidity\nfunction transfer(address _to, uint256 _value, bytes _data, string _custom_fallback) onlyPayloadSize(4 + 32 + 32 + 32 + 32 + 1) returns (bool success) {\n    return doTransfer(msg.sender, _to, _value, _data, _custom_fallback);\n}\n\nfunction doTransfer(address _from, address _to, uint256 _value, bytes _data, string _custom_fallback) internal returns (bool success) {\n    if (isContract(controller) && !callOptionalReturn(controller, allowTransfer, _from, _to, _value, _data)) throw;\n\n    if ((_to == address(this) && !transferToVault(_from, _value, _data, _custom_fallback)) ||\n        (_to != address(this) && !transferToAccount(_from, _to, _value, _data, _custom_fallback))) throw;\n\n    if (isContract(_to) && !callOptionalReturn(_to, receiveApproval, _from, _value, _data)) throw;\n\n    return true;\n}\n\nfunction isContract(address _addr) constant internal returns(bool) {\n    uint size;\n    if (_addr == 0) return false;\n    assembly {\n        size := extcodesize(_addr)\n    }\n    return size>0;\n}\n\nfunction callOptionalReturn(address _instance, address _this, address _to, uint256 _value, bytes _data) internal returns (bool result) {\n    if (_instance == 0) return false;\n    assembly {\n        let free_ptr := mload(0x40)\n        switch extcodecall(gas, _instance, add(_data, 0x20), mload(_data), free_ptr, 32)\n        case 0 { revert(0, 0) }\n        default {\n            switch eq(mload(free_ptr), 1) {\n                case 0 { revert(0, 0) }\n                case 1 {\n                    switch eq(_to, _this) {\n                        case 1 {\n                            let vault_ptr := free_ptr\n                            mstore(free_ptr, _value)\n                            mstore(add(free_ptr, 0x20), _to)\n                            mstore(add(free_ptr, 0x40), _value)\n                            mstore(add(free_ptr, 0x60), _data)\n                            log3(vault_ptr, 32, 0x4a39314900000000000000000000000000000000000000000000000000000000, _this, _to, _value)\n                        }\n                        case 0 {\n                            let receiver_ptr := free_ptr\n                            mstore(free_ptr, _value)\n                            mstore(add(free_ptr, 0x20), _to)\n                            mstore(add(free_ptr, 0x40), _value)\n                            mstore(add(free_ptr, 0x60), _data)\n                            log3(receiver_ptr, 32, 0x4a39314900000000000000000000000000000000000000000000000000000000, _this, _to, _value)\n                        }\n                    }\n                    result := 1\n                }\n            }\n        }\n    }\n    return result;\n}\n\nfunction transferToVault(address _from, uint256 _value, bytes _data, string _custom_fallback) internal returns (bool success) {\n    if (balances[_from] < _value) throw;\n    balances[_from] = safeSub(balances[_from], _value);\n    balances[controller] = safeAdd(balances[controller], _value);\n    if (isContract(_from) && bytes(_custom_fallback).length > 0) {\n        if (!callOptionalReturn(_from, _from, controller, _value, _data)) throw;\n    }\n    Transfer(_from, controller, _value);\n    return true;\n}\n\nfunction transferToAccount(address _from, address _to, uint256 _value, bytes _data, string _custom_fallback) internal returns (bool success) {\n    if (balances[_from] < _value) throw;\n    balances[_from] = safeSub(balances[_from], _value);\n    balances[_to] = safeAdd(balances[_to], _value);\n    if (isContract(_from) && bytes(_custom_fallback\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "stopped()",
+  "trusted(address,address)",
+  "owner()",
+  "symbol()",
+  "authority()",
+  "controller()"
+ ],
+ "n_functions": 25,
+ "seconds": 195.8,
+ "n_calls": 24
+}

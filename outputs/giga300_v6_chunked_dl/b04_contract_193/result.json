@@ -1,0 +1,81 @@
+{
+ "id": "b04_contract_193",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC20 is Ownable {\n    using SafeMath for uint256;\n    uint256 public totalSupply;\n    address public owner;\n    mapping(address => uint256) balances;\n    mapping(address => mapping (address => uint256)) allowed;\n    mapping(address => bool) signers;\n    string public name;\n    string public symbol;\n    uint256 public decimals;\n    address public TRANSFER_PROXY;\n    address public originalToken;\n    mapping(address => uint256) public depositLock;\n    mapping(address => uint256) public balances;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier onlySigner() {\n        require(signers[msg.sender]);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "transferFrom(address,address,uint256)+balanceOf(address)+keccak(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)",
+    "balanceOf(address)",
+    "keccak(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) external {\n    require(msg.sender == TRANSFER_PROXY);\n    balances[_to] = balances[_to].add(_value);\n    balances[_from] = balances[_from].sub(_value);\n    emit Transfer(_from, _to, _value);\n}\n"
+  },
+  {
+   "sig": "isValidSignature(bytes32,uint8,bytes32,bytes32)",
+   "sigs": [
+    "isValidSignature(bytes32,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function isValidSignature(\n    bytes32 hash,\n    uint8 v,\n    bytes32 r,\n    bytes32 s)\npublic view returns(bool) {\n    return signers[ecrecover(keccak256(\"\\x19Ethereum Signed Message:\\n32\", hash),v,r,s)];\n}\n"
+  },
+  {
+   "sig": "withdraw(uint8,bytes32,bytes32,uint256,uint256)",
+   "sigs": [
+    "withdraw(uint8,bytes32,bytes32,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(\n    uint8 v,\n    bytes32 r,\n    bytes32 s,\n    uint256 amount,\n    uint256 nonce\n) external returns(bool) {\n    require(balanceOf(msg.sender) >= amount);\n\n    if (now > depositLock[msg.sender]) {\n        balances[msg.sender] = balances[msg.sender].sub(amount);\n        msg.sender.transfer(amount);\n    } else {\n        require(block.number < nonce);\n        require(isValidSignature(keccak256(this, address(this), nonce), v, r, s));\n        balances[msg.sender] = balances[msg.sender].sub(amount);\n        msg.sender.transfer(amount);\n    }\n    return true;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) external returns (bool success) {\n    return false;\n}\n"
+  },
+  {
+   "sig": "withdrawDifferentToken(address,bool)",
+   "sigs": [
+    "withdrawDifferentToken(address,bool)"
+   ],
+   "ok": true,
+   "solidity": "interface ERC20Interface {\n    function transfer(address to, uint tokens) external;\n    function balanceOf(address tokenOwner) external view returns (uint balance);\n}\n\nfunction withdrawDifferentToken(address _tokenAddress, bool _toCaller) public onlyOwner returns(bool success){\n    require(ERC20Interface(_tokenAddress).balanceOf(address(this)) > 0);\n\n    if (_toCaller) {\n        ERC20Interface(_tokenAddress).transfer(msg.sender, ERC20Interface(_tokenAddress).balanceOf(address(this)));\n    } else {\n        ERC20Interface(_tokenAddress).transfer(address(this), ERC20Interface(_tokenAddress).balanceOf(address(this)));\n    }\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)+deposit(uint256,uint256)+addSigner(address)",
+   "sigs": [
+    "allowance(address,address)",
+    "deposit(uint256,uint256)",
+    "addSigner(address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) public view returns (uint256) {\n    if (_owner == originalToken) {\n        return ~0;\n    } else {\n        return 0;\n    }\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n    require(newOwner != address(0));\n    emit OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "originalToken()",
+  "totalSupply()",
+  "balances(address)",
+  "decimals()",
+  "owner()",
+  "symbol()",
+  "TRANSFER_PROXY()",
+  "depositLock(address)",
+  "fallback()",
+  "name()"
+ ],
+ "n_functions": 11,
+ "seconds": 45.2,
+ "n_calls": 8
+}

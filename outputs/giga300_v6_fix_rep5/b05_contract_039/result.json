@@ -1,0 +1,57 @@
+{
+ "id": "b05_contract_039",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC20 is ERC20Basic {\n  function allowance(address owner, address spender) public view returns (uint256);\n  function transferFrom(address from, address to, uint256 value) public returns (bool);\n  function approve(address spender, uint256 value) public returns (bool);\n  event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract ERC20Basic {\n  function totalSupply() public view returns (uint256);\n  function balanceOf(address who) public view returns (uint256);\n  function transfer(address to, uint256 value) public returns (bool);\n  event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract TokenCrowdsale {\n    using SafeMath for uint256;\n    address public owner;\n    ERC20 public token;\n    address public wallet;\n    uint256 public currentRate;\n    uint256 public limitTokenForSale;\n    uint256 public constant DECIMALS = 18;\n    uint256 public remainTokens = 0;\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "changeRate(uint256)",
+   "sigs": [
+    "changeRate(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changeRate(uint256 newRate) external onlyOwner{\n    require(newRate > 0);\n    currentRate = newRate;\n    ChangeRate(newRate);\n}\n\nevent ChangeRate(uint256 rate);\n"
+  },
+  {
+   "sig": "finish()",
+   "sigs": [
+    "finish()"
+   ],
+   "ok": true,
+   "solidity": "function finish() external onlyOwner{\n    uint256 amount = remainTokens();\n    token.transfer(owner, amount);\n    emit Finish(amount);\n}\n\nfunction remainTokens() internal view returns (uint256){\n    return token.balanceOf(this);\n}\n"
+  },
+  {
+   "sig": "getEther(uint256)",
+   "sigs": [
+    "getEther(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getEther(uint256 weiAmount) external onlyOwner payable{\n    require(weiAmount <= this.balance);\n\n    wallet.transfer(weiAmount);\n\n    emit GetEtherEvent(weiAmount);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n  require(newOwner != address(0));\n  owner = newOwner;\n  OwnershipTransferred(owner, newOwner);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    require(msg.value > 0);\n\n    uint256 tokens = token.balanceOf(this).add(remainTokens);\n    require(tokens.mul(currentRate) >= msg.value);\n\n    tokens = msg.value.mul(currentRate);\n    token.transfer(msg.sender, tokens);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "limitTokenForSale()",
+  "wallet()",
+  "owner()",
+  "remainTokens()",
+  "currentRate()",
+  "token()"
+ ],
+ "n_functions": 5,
+ "seconds": 32.9,
+ "n_calls": 6
+}

@@ -1,0 +1,131 @@
+{
+ "id": "b01_contract_136",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract ERC20BasicInterface {\n\n    string public constant name = \"\";\n    string public constant symbol = \"\";\n    uint8 public constant decimals = 0;\n    uint256 public totalSupply = 0;\n\n    function balanceOf(address who) public view returns (uint256);\n    function transfer(address to, uint256 value) public returns (bool);\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n\n}\n\ncontract ERC20ExtendedInterface is ERC20BasicInterface {\n\n    function allowance(address owner, address spender) public view returns (uint256);\n    function transferFrom(address from, address to, uint256 value) public returns (bool);\n    function approve(address spender, uint256 value) public returns (bool);\n\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n\n}\n\ncontract ERC777SenderReceiverContractInterface {\n\n    function tokensReceived(\n        address operator,\n        address from,\n        address to,\n        uint256 amount,\n        bytes userData,\n        bytes operatorData\n    )\n    public\n    {\n\n    }\n\n}\n\ncontract ERC777ImplementationInterface {\n\n    function granularity() external view returns(uint256);\n    function defaultOperators() external view returns(address[] memory);\n    function name() external view returns(string memory);\n    function symbol() external view returns(string memory);\n    function totalSupply() external view returns(uint256);\n    function initialize(\n        address sender,\n        string calldata name_,\n        string calldata symbol_,\n        uint8 decimals_,\n        uint256 initialSupply,\n        address[] calldata defaultOperators_\n    ) external;\n    function authorizeOperator(address operator) external;\n    function revokeOperatorStatus(address operator) external;\n    function isOperatorFor(\n        address operator,\n        address tokenHolder\n    )\n    external\n    view\n    returns(bool);\n    function addAuthorizationOperator(address operator) external;\n    function removeAuthorizationOperator(address operator) external;\n    function defaultOperatorsLength() external view returns(uint256);\n    function operatorsLength(address tokenHolder) external view returns(uint256);\n    function authorizeSpender(address spender) external;\n    function revokeSpenderStatus(address spender) external;\n    function isSpender(address spender, address tokenHolder) external view returns(bool);\n    function addAuthorizationSpender(address spender) external;\n    function removeAuthorizationSpender(address spender) external;\n    function spendersLength(address tokenHolder) external view returns(uint256);\n    function send(address to, uint256 amount, bytes calldata userData) external;\n    function operatorSend(\n        address from,\n        address to,\n        uint256 amount,\n        bytes calldata userData,\n        bytes calldata operatorData\n    )\n    external;\n    function mint(\n        address to,\n        uint256 amount,\n        bytes calldata userData,\n        bytes calldata operatorData\n    )\n    external\n    returns(bool);\n    function burn(uint256 amount, bytes calldata userData, bytes calldata operatorData) external;\n    function changeGranularity(uint256 newGranularity) external;\n    function setName(string calldata newName) external;\n    function setSymbol(string calldata newSymbol) external;\n\n}\n\ncontract ERC777ProxyInterface {\n\n    function initialize(\n        ERC777ImplementationInterface erc777token_,\n        address owner_,\n        address controller_,\n        address[] calldata defaultOperators_,\n        address[] calldata defaultSpenders_,\n        address[] calldata defaultHolders_\n    )\n    external;\n\n    function getERC777TokenAddress() external view returns(ERC777ImplementationInterface);\n\n    function getController() external view returns(address);\n\n    function getOwner() external view returns(address);\n\n    function getDefaultOperators() external view returns(address[] memory);\n\n    function getDefaultSpenders() external view returns(address[] memory);\n\n    function getDefaultHolders() external view returns(address[] memory);\n\n    function setController(address newController_) external;\n\n    function setOwner(address newOwner_) external;\n\n    function setDefaultOperators(address[] calldata defaultOperators_) external;\n\n    function setDefaultSpenders(address[] calldata defaultSpenders_) external;\n\n    function setDefaultHolders(address[] calldata defaultHolders_) external;\n\n}\n\ncontract ERC777PaymentGateway {\n    address public owner;\n    mapping (address => bool) public isERC777;\n    mapping (address => mapping (address => bool)) public isApproved;\n    mapping (address => mapping (address => uint256)) public balanceOf;\n    mapping (address => uint256) public depositBalanceOf;\n    mapping (address => bool) public isSpender;\n    ERC777PaymentGatewayInterface public latestSpender;\n    ERC20BasicInterface constant public ETH = ERC20BasicInterface(0);\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    event SpenderAdded(address spender);\n    event SpenderRemoved(address spender);\n    event ERC777Set(address erc777);\n    event ERC777Unset(address erc777);\n    event Deposit(address token, address user, uint256 amount);\n    event Withdraw(address token, address user, uint256 amount);\n    modifier onlyOwner() {\n        require(isOwner(msg.sender), \"only Owner\");\n        _;\n    }\n    modifier onlySpender() {\n        require(isSpender[msg.sender], \"only Spender\");\n        _;\n    }\n    modifier onlyApproved(address user) {\n        require(isApproved[user][msg.sender], \"only Approved\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "tokensReceived(address,address,address,uint256,bytes,bytes)",
+   "sigs": [
+    "tokensReceived(address,address,address,uint256,bytes,bytes)"
+   ],
+   "ok": true,
+   "solidity": "function tokensReceived(\n    address operator,\n    address from,\n    address to,\n    uint256 amount,\n    bytes calldata userData,\n    bytes calldata operatorData\n)\nexternal\n{\n\n    if (!isERC777[msg.sender]) {\n        isERC777[msg.sender] = true;\n    }\n\n    updateBalance(operator, from, amount);\n}\n\nfunction updateBalance(address token, address user, uint256 amount) internal {\n    balanceOf[token][user] = safeAdd(balanceOf[token][user], amount);\n    depositBalanceOf[token] = safeAdd(depositBalanceOf[token], amount);\n    emit Deposit(token, user, amount);\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal pure returns(uint256) {\n    uint256 z = x + y;\n    assert(z >= x);\n    return z;\n}\n"
+  },
+  {
+   "sig": "setERC777(address)",
+   "sigs": [
+    "setERC777(address)"
+   ],
+   "ok": true,
+   "solidity": "function setERC777(ERC777PaymentGatewayInterface erc777) public onlyOwner {\n    isERC777[address(erc777)] = true;\n}\n"
+  },
+  {
+   "sig": "isOwner(address)",
+   "sigs": [
+    "isOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function isOwner(address target) public view returns(bool) {\n    return owner == target;\n}\n"
+  },
+  {
+   "sig": "withdrawOverflow(address)",
+   "sigs": [
+    "withdrawOverflow(address)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawOverflow(ERC20BasicInterface token) external onlyOwner {\n    withdrawInternal(token, msg.sender, safeSub(balanceOf[token][msg.sender], depositBalanceOf[token]));\n}\n\nfunction withdrawInternal(ERC20BasicInterface token, address user, uint256 amount) internal {\n\n    if (isERC777[address(token)]) {\n\n        require(token.transfer(user, amount));\n\n    } else {\n\n        require(token.transferFrom(user, address(this), safeSub(balanceOf[token][user], depositBalanceOf[token])));\n\n        if (!latestSpender.isApprovedFor(user, address(this))) {\n\n            latestSpender.unapproveFor(user, address(this));\n        }\n\n        latestSpender = ERC777PaymentGatewayInterface(0);\n    }\n\n    emit Withdraw(address(token), user, amount);\n}\n\nfunction safeSub(uint256 x, uint256 y) internal pure returns(uint256) {\n    assert(x >= y);\n    return x - y;\n}\n"
+  },
+  {
+   "sig": "deposit(address,uint256)",
+   "sigs": [
+    "deposit(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "```solidity\ninterface ERC777PaymentGatewayInterface {\n\n    function deposit(address token, uint256 amount) external payable;\n\n    function withdraw(address token, uint256 amount) external;\n\n}\n\nfunction deposit(address token, uint256 amount) external payable {\n\n    if (token != address(0)) {\n        assert(msg.value == 0);\n        IERC20(token).safeTransferFrom(msg.sender, address(this), amount);\n    } else {\n        assert(msg.value > 0);\n        ERC20BasicInterface(token).safeTransferFrom(msg.sender, address(this), msg.value);\n    }\n\n    emit Deposit(token, msg.sender, amount);\n}\n\nfunction safeTransferFrom(\n    address token,\n    address from,\n    uint256 value\n)\ninternal\n{\n\n    bool success = false;\n\n    assembly {\n        let free_ptr := mload(0x40)\n        let calldata_size := 0x2b\n        mstore(free_ptr, 0xa45cdef43fbeb5433fb90e834bbaf515afaeda4c0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\n"
+  },
+  {
+   "sig": "removeSpender(address)",
+   "sigs": [
+    "removeSpender(address)"
+   ],
+   "ok": true,
+   "solidity": "function removeSpender(address spender) external onlyOwner {\n    delete isSpender[spender];\n    emit SpenderRemoved(spender);\n}\n"
+  },
+  {
+   "sig": "unsetERC777(address)",
+   "sigs": [
+    "unsetERC777(address)"
+   ],
+   "ok": true,
+   "solidity": "function unsetERC777(ERC777ImplementationInterface erc777token_) public onlyOwner {\n    delete isERC777[erc777token_];\n}\n"
+  },
+  {
+   "sig": "tokenFallback(address,uint256,bytes)",
+   "sigs": [
+    "tokenFallback(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "function tokenFallback(address from_, uint256 value_, bytes memory data_) public {\n\n    onDeposit(from_, msg.sender, value_);\n}\n\nfunction onDeposit(address token, address user, uint256 amount) internal {\n    balanceOf[token][user] = safeAdd(balanceOf[token][user], amount);\n    depositBalanceOf[token] = safeAdd(depositBalanceOf[token], amount);\n    emit Deposit(token, user, amount);\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal pure returns(uint256) {\n    uint256 z = x + y;\n    assert(z >= x);\n    return z;\n}\n"
+  },
+  {
+   "sig": "approve(address)",
+   "sigs": [
+    "approve(address)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address user) external onlySpender {\n    isApproved[user][msg.sender] = true;\n    emit Approval(user, msg.sender);\n}\n"
+  },
+  {
+   "sig": "addSpender(address)",
+   "sigs": [
+    "addSpender(address)"
+   ],
+   "ok": true,
+   "solidity": "function addSpender(address spender) external onlyOwner {\n    require(spender != address(0));\n    isSpender[spender] = true;\n    latestSpender = ERC777PaymentGatewayInterface(spender);\n    emit SpenderAdded(spender);\n}\n"
+  },
+  {
+   "sig": "transfer(address,address,address,uint256)",
+   "sigs": [
+    "transfer(address,address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(\n    ERC20BasicInterface token,\n    address from,\n    address to,\n    uint256 amount\n)\npublic\nonlySpender\nonlyApproved(from)\n{\n    require(amount > 0);\n    balanceOf[token][from] = safeSub(balanceOf[token][from], amount);\n    balanceOf[token][to] = safeAdd(balanceOf[token][to], amount);\n}\n\nfunction safeSub(uint256 x, uint256 y) internal pure returns(uint256) {\n    assert(x >= y);\n    return x - y;\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal pure returns(uint256 z) {\n    require((z = x + y) >= x);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n    owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "withdraw(address,uint256)",
+   "sigs": [
+    "withdraw(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(ERC20BasicInterface token, uint256 amount) public\n{\n    require(balanceOf[token][msg.sender] >= amount);\n    balanceOf[token][msg.sender] = safeSub(balanceOf[token][msg.sender], amount);\n    depositBalanceOf[token] = safeSub(depositBalanceOf[token], amount);\n    withdrawInternal(token, msg.sender, amount);\n    emit Withdraw(address(token), msg.sender, amount);\n}\n\nfunction withdrawInternal(ERC20BasicInterface token, address payable to, uint256 amount) internal {\n\n    if (to == address(0)) {\n\n        to.transfer(amount);\n    } else if (isERC777[address(token)]) {\n\n        require(token.burn(amount, \"\", \"\"));\n    } else {\n\n        require(token.transfer(to, amount));\n    }\n}\n\nfunction safeSub(uint256 x, uint256 y) internal pure returns(uint256) {\n    assert(x >= y);\n    return x - y;\n}\n"
+  },
+  {
+   "sig": "unapprove(address)",
+   "sigs": [
+    "unapprove(address)"
+   ],
+   "ok": true,
+   "solidity": "function unapprove(address user) external {\n    isApproved[user][msg.sender] = false;\n    emit OwnershipTransferred(msg.sender, user);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "latestSpender()",
+  "ETH()",
+  "owner()",
+  "isSpender(address)",
+  "isApproved(address,address)",
+  "isERC777(address)",
+  "balanceOf(address,address)"
+ ],
+ "n_functions": 14,
+ "seconds": 132.2,
+ "n_calls": 15
+}

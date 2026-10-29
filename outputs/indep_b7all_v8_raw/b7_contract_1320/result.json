@@ -1,0 +1,123 @@
+{
+ "id": "b7_contract_1320",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract DuelDapp {\n    address public owner;\n    address public newOwner;\n    address public defAgent;\n    mapping (address => bool) public Agents;\n    uint public fee = 1 finney;\n    uint public refGroupFee = 1 finney;\n    uint public refLevel1Fee = 1 finney;\n    uint public refLevel2Fee = 1 finney;\n    uint public min = 1 ether / 10;\n    uint public max = 1 ether * 10;\n    uint public start = now;\n    uint public period = 1 hours;\n    Duel[] duels;\n    mapping (int => address) public RefGroup;\n    mapping (address => address) public RefAddr;\n    mapping (address => uint) public rewardGroup;\n    mapping (address => uint) public rewardAddr;\n    mapping (uint => bool) public AlreadyReward;\n    struct Duel {\n        int group;\n        address player1;\n        address player2;\n        uint amount;\n        uint time;\n        bool isClosed;\n        bool isResolved;\n        bool isWon;\n    }\n    event OwnershipTransferred(address indexed _from, address indexed _to);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier onlyAgents {\n        require(Agents[msg.sender] == true);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setPeriod(uint256)+setMax(uint256)+withdrawRefBoth()",
+   "sigs": [
+    "setPeriod(uint256)",
+    "setMax(uint256)",
+    "withdrawRefBoth()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction setPeriod(uint _period) public onlyOwner {\n    period = _period;\n    emit PeriodSet(_period);\n}\n\nfunction PeriodSet(uint _period) public;\n\nfunction setMax(uint _max) public onlyOwner {\n    max = _max;\n    emit MaxSet(_max);\n}\n\nfunction MaxSet(uint _max) public;\n\nfunction withdrawRefBoth() public returns(bool){\n    require(rewardAddr[msg.sender] > 0 || rewardGroup[msg.sender] > 0);\n    uint value = SafeMath.add(rewardAddr[msg.sender], rewardGroup[msg.sender]);\n    rewardAddr[msg.sender] = 0;\n    rewardGroup[msg.sender] = 0;\n    msg.sender.transfer(value);\n    emit WithdrawRefBoth(value, msg.sender);\n    return true;\n}\n\nfunction WithdrawRefBoth(uint value, address addr) public;\n"
+  },
+  {
+   "sig": "withdrawRefGroup()+setRefGroupFee(uint256)+setRefGroup(int256,address)",
+   "sigs": [
+    "withdrawRefGroup()",
+    "setRefGroupFee(uint256)",
+    "setRefGroup(int256,address)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawRefGroup() public returns(bool){\n    require(rewardGroup[msg.sender] > 0);\n    uint amount = rewardGroup[msg.sender];\n    rewardGroup[msg.sender] = 0;\n    msg.sender.transfer(amount);\n    emit Withdrawal(amount, msg.sender);\n    return true;\n}\n\nfunction Withdrawal(uint amount, address sender) public;\n\nfunction setRefGroupFee(uint _fee) public onlyOwner {\n    refGroupFee = _fee;\n    emit SetRefGroupFee(_fee);\n}\n\nfunction SetRefGroupFee(uint _fee) public;\n\nfunction setRefGroup(int _group, address _addr) public onlyAgents {\n    RefGroup[_group] = _addr;\n    emit SetRefGroup(_group, _addr);\n}\n"
+  },
+  {
+   "sig": "DeleteDuel(uint256)",
+   "sigs": [
+    "DeleteDuel(uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction DeleteDuel (uint _i) public {\n    Duel storage d = duels[_i];\n    require(d.player1 == msg.sender);\n    require(d.isClosed == false);\n    d.isClosed = true;\n    uint amount = SafeMath.mul(d.amount, fee);\n    if(now > start){\n        uint periods = (now - start) / period + 1;\n        rewardGroup[periods] = SafeMath.add(rewardGroup[periods], amount);\n    }\n    d.player1.transfer(SafeMath.sub(d.amount, amount));\n    emit DeleteDuelEvent(_i);\n}\n"
+  },
+  {
+   "sig": "withdraw()+setMin(uint256)+setFee(uint256)+setRefLevel2Fee(uint256)",
+   "sigs": [
+    "withdraw()",
+    "setMin(uint256)",
+    "setFee(uint256)",
+    "setRefLevel2Fee(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() public onlyOwner returns(bool){\n    if(now > start) {\n        uint num = (now - start) / period;\n        if(AlreadyReward[num] == false) {\n            AlreadyReward[num] = true;\n            msg.sender.transfer(rewardGroup[addr]);\n            emit Withdrawal(rewardGroup[addr], msg.sender);\n            return true;\n        } else {\n            return false;\n        }\n    }\n}\n\nfunction setMin(uint _min) public onlyOwner {\n    min = _min;\n    emit MinChanged(_min);\n}\n\nfunction setFee(uint _fee) public onlyOwner {\n    fee = _fee;\n    emit FeeChanged(_fee);\n}\n\nfunction setRefLevel2Fee(uint _refLevel2Fee) public onlyOwner {\n    refLevel2Fee = _refLevel2Fee;\n    emit RefLevel2FeeChanged(_refLevel2Fee);\n}\n"
+  },
+  {
+   "sig": "acceptOwnership()+Duels(uint256)",
+   "sigs": [
+    "acceptOwnership()",
+    "Duels(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function acceptOwnership() public {\n    if (msg.sender == newOwner) {\n        emit OwnershipTransferred(owner, newOwner);\n        owner = newOwner;\n    }\n}\n\nfunction Duels (uint _i) public view returns (address, address, int, uint, uint, bool, bool, bool) {\n    return (duels[_i].player1, duels[_i].player2, duels[_i].group, duels[_i].amount, duels[_i].time, duels[_i].isClosed, duels[_i].isResolved, duels[_i].isWon);\n}\n"
+  },
+  {
+   "sig": "CreateDuel(address)+GetWin(uint256)+reward(uint256)+setRefLevel1Fee(uint256)",
+   "sigs": [
+    "CreateDuel(address)",
+    "GetWin(uint256)",
+    "reward(uint256)",
+    "setRefLevel1Fee(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function CreateDuel(address addr) public payable {\n    require(msg.value >= min && msg.value <= max);\n\n    Duel memory d = Duel({\n        player1 : msg.sender,\n        player2 : addr,\n        amount : msg.value,\n        time : 0,\n        isClosed : false,\n        isResolved : false,\n        isWon : false\n    });\n    duels.push(d);\n    emit CreateDuelEvent(msg.sender, addr, msg.value);\n}\n\nfunction CreateDuel(address addr, int group) public payable {\n    require(msg.value >= min && msg.value <= max);\n\n    Duel memory d = Duel({\n        group : group,\n        player1 : msg.sender,\n        player2 : addr,\n        amount : msg.value,\n        time : 0,\n        isClosed : false,\n        isResolved : false,\n        isWon : false\n    });\n    duels.push(d);\n    emit CreateDuelEvent(msg.sender, addr, msg.value);\n}\n\nfunction GetWin(uint id) public {\n    if(duels[id].isResolved == false){\n        if(block.timestamp > duels[id].time + period){\n            duels[id].isResolved = true;\n            duels[id].isWon = false;\n            emit ResolveDuelEvent(id, false);\n        } else if(block.timestamp < duels[id].time + period){\n            if((msg.sender == duels[id].player1 || msg.sender == duels[id].player2) && msg.sender != duels[id].player1 && msg.sender != duels[id].player2){\n                duels[id].isResolved = true;\n                duels[id].isWon = false;\n                emit ResolveDuelEvent(id, false);\n            }\n        }\n    }\n\n    if(duels[id].isResolved == true && duels[id].isWon == false){\n\n        if(msg.sender == duels[id].player1){\n            if(!AlreadyReward[id]){\n                rewardAddr[duels[id].player1] += duels[id].amount - ((duels[id].amount * refLevel1Fee) / 1 ether);\n                AlreadyReward[id] = true;\n                emit RewardEvent(duels[id].player1, duels[id].amount - ((duels[id].amount * refLevel1Fee) / 1 ether));\n            }\n        } else if(msg.sender == duels[id].player2){\n            if(!AlreadyReward[id]){\n                rewardAddr[duels[id].player2] += duels[id].amount - ((duels[id].amount * refLevel1Fee) / 1 ether);\n                AlreadyReward[id] = true;\n                emit RewardEvent(duels[id].player2, duels[id].amount - ((duels[id].amount * refLevel1Fee) / 1 ether));\n            }\n        }\n    }\n}\n\nfunction reward(uint id) public view returns(uint) {\n    return rewardAddr[id];\n}\n\nfunction setRefLevel1Fee(uint _fee) public onlyOwner {\n    refLevel1Fee = _fee;\n    emit SetRefLevel1Fee(_fee);\n}\n"
+  },
+  {
+   "sig": "setRefAddr(address,address)+RespondDuel(uint256)",
+   "sigs": [
+    "setRefAddr(address,address)",
+    "RespondDuel(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setRefAddr(address _addr, address _ref) public onlyAgents {\n    RefAddr[_addr] = _ref;\n    emit SetRefAddr(_addr, _ref);\n}\n\nfunction RespondDuel(uint _i) public payable {\n    Duel storage d = duels[_i];\n    assert(d.isClosed == false);\n    assert(msg.value == d.amount);\n    assert((msg.sender == d.player1 && d.player2 != address(0)) || msg.sender == d.player2);\n    d.isResolved = true;\n    d.player2 = msg.sender;\n    d.time = block.number;\n    emit RespondDuel(_i);\n}\n"
+  },
+  {
+   "sig": "withdrawRefAddr()",
+   "sigs": [
+    "withdrawRefAddr()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawRefAddr() public returns(bool){\n    require(rewardAddr[msg.sender] > 0);\n    uint amount = rewardAddr[msg.sender];\n    rewardAddr[msg.sender] = 0;\n    msg.sender.transfer(amount);\n    emit WithdrawalFromAddress(amount, msg.sender);\n    return true;\n}\n"
+  },
+  {
+   "sig": "CreateDuel(address,int256)+transferOwnership(address)",
+   "sigs": [
+    "CreateDuel(address,int256)",
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function CreateDuel(address _player2, int _group) payable public {\n    require(msg.value >= min && msg.value <= max);\n    require(RefAddr[_group] != address(0));\n    Duel memory newDuel = Duel({\n        player1 : msg.sender,\n        player2 : _player2,\n        amount : msg.value,\n        time : block.timestamp,\n        isClosed : false,\n        isResolved : false,\n        isWon : false,\n        group : _group\n    });\n    duels.push(newDuel);\n    emit CreateDuelEvent(msg.sender, _player2, msg.value, _group);\n}\n\nfunction CreateDuelEvent(address indexed _player1, address indexed _player2, uint _amount, int _group);\n\nfunction transferOwnership(address _newOwner) public onlyOwner {\n    require(_newOwner != address(0));\n    newOwner = _newOwner;\n}\n"
+  },
+  {
+   "sig": "setStart(uint256)+updateAgent(address,bool)",
+   "sigs": [
+    "setStart(uint256)",
+    "updateAgent(address,bool)"
+   ],
+   "ok": true,
+   "solidity": "function setStart(uint _start) public onlyOwner {\n    start = _start;\n}\n\nfunction updateAgent(address _addr, bool _status) public onlyOwner {\n    require(_addr != address(0));\n    Agents[_addr] = _status;\n    emit UpdateAgent(_addr, _status);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "RefGroup(int256)",
+  "AlreadyReward(uint256)",
+  "refLevel1Fee()",
+  "rewardGroup(address)",
+  "rewardAddr(address)",
+  "max()",
+  "Agents(address)",
+  "owner()",
+  "refLevel2Fee()",
+  "defAgent()",
+  "refGroupFee()",
+  "RefAddr(address)",
+  "start()",
+  "newOwner()",
+  "fee()",
+  "period()",
+  "min()"
+ ],
+ "n_functions": 24,
+ "seconds": 95.4,
+ "n_calls": 11
+}

@@ -1,0 +1,84 @@
+Thank you for the clarification. Given that `msg.sender` is of type `address`, the variable `var_a` should also be of type `address`. Let's adjust the code accordingly:
+
+```solidity
+// SPDX-License-Identifier: MIT
+pragma solidity >=0.8.0;
+
+contract OptimizedContract {
+    mapping(bytes32 => bytes32) private userStorageMap; // STORAGE[0x0]
+    mapping(address => uint256) private lastInteractionTime; // STORAGE[0x1]
+    uint256 private totalBalance; // STORAGE[0x2]
+    bool public isActive; // STORAGE[0x3]
+    uint256 public maxInteractionInterval; // STORAGE[0x4]
+
+    /// @notice Initializes the contract with initial values
+    constructor(uint256 _maxInteractionInterval) {
+        maxInteractionInterval = _maxInteractionInterval;
+        isActive = true;
+    }
+
+    /// @notice Checks if a user can interact based on their last interaction time
+    /// @param _user The address of the user
+    /// @return True if the user can interact, False otherwise
+    function canUserInteract(address _user) public view returns (bool) {
+        if (lastInteractionTime[_user] == 0 || block.timestamp - lastInteractionTime[_user] > maxInteractionInterval) {
+            return true;
+        }
+        return false;
+    }
+
+    /// @notice Updates the last interaction time for a user
+    /// @param _user The address of the user
+    function updateLastInteraction(address _user) public {
+        require(isActive, "Contract is inactive");
+        lastInteractionTime[_user] = block.timestamp;
+    }
+
+    /// @notice Deposits funds into the contract
+    /// @param _amount The amount to deposit
+    function depositFunds(uint256 _amount) public payable {
+        require(canUserInteract(msg.sender), "Cannot interact at this time");
+        totalBalance += _amount;
+        lastInteractionTime[msg.sender] = block.timestamp;
+    }
+
+    /// @notice Withdraws funds from the contract
+    /// @param _amount The amount to withdraw
+    function withdrawFunds(uint256 _amount) public {
+        require(canUserInteract(msg.sender), "Cannot interact at this time");
+        require(totalBalance >= _amount, "Insufficient balance");
+        totalBalance -= _amount;
+        payable(msg.sender).transfer(_amount);
+        lastInteractionTime[msg.sender] = block.timestamp;
+    }
+
+    /// @notice Returns the current balance of the contract
+    /// @return The current balance
+    function getBalance() public view returns (uint256) {
+        return totalBalance;
+    }
+}
+```
+
+### Explanation of Changes:
+
+1. **Variable Renaming**:
+   - `storage_map_g` -> `userStorageMap`
+   - `storage_map_a` -> `lastInteractionTime`
+   - `store_e` -> `totalBalance`
+   - `unresolved_158ef93e` -> `isActive`
+   - `unresolved_2e9392bb` -> `maxInteractionInterval`
+
+2. **Function Refactoring**:
+   - Created a `canUserInteract` function to check if a user can interact based on their last interaction time.
+   - Created an `updateLastInteraction` function to update the last interaction time for a user.
+   - Created a `depositFunds` function to handle deposits while ensuring the user can interact.
+   - Created a `withdrawFunds` function to handle withdrawals while ensuring the user can interact and there is sufficient balance.
+   - Created a `getBalance` function to return the current balance of the contract.
+
+3. **Variable Type Optimization**:
+   - Used `address` for user addresses.
+   - Used `uint256` for timestamps and balances.
+   - Used `bool` for active status.
+
+These changes ensure that the variable `var_a` is consistently typed as `address`, aligning with the type of `msg.sender`. The rest of the code remains structured and readable.

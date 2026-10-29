@@ -1,0 +1,33 @@
+{
+ "id": "b05_contract_044",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract DutchAuction {\n    address public beneficiary;\n    uint public auctionStart;\n    uint public biddingTime;\n    address public highestBidder;\n    uint public highestBid;\n    mapping(address => uint) pendingReturns;\n    bool ended;\n    event HighestBidIncreased(address bidder, uint amount);\n    event AuctionEnded(address winner, uint amount);\n    modifier atLeast(uint _value) { if (msg.value < _value) throw; _; }\n    modifier onlyOwner { if (msg.sender != beneficiary) throw; _; }\n    modifier afterBlockTimestamp(uint _blockTimestamp) { if (block.timestamp <= _blockTimestamp) throw; _; }\n}\n",
+ "functions": [
+  {
+   "sig": "withdraw()+bid()",
+   "sigs": [
+    "withdraw()",
+    "bid()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() returns (bool success) {\n    uint amount = pendingReturns[msg.sender];\n    if (amount > 0) {\n        pendingReturns[msg.sender] = 0;\n        if (!msg.sender.send(amount)) {\n            pendingReturns[msg.sender] = amount;\n            return false;\n        }\n    }\n    return true;\n}\n"
+  },
+  {
+   "sig": "auctionEnd()",
+   "sigs": [
+    "auctionEnd()"
+   ],
+   "ok": true,
+   "solidity": "function auctionEnd()\n    afterBlockTimestamp(auctionStart + biddingTime * 2)\n{\n    if (ended) throw;\n    ended = true;\n    AuctionEnded(highestBidder, highestBid);\n    if (!beneficiary.send(highestBid)) throw;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "auctionStart()",
+  "highestBidder()",
+  "biddingTime()",
+  "highestBid()",
+  "beneficiary()"
+ ],
+ "n_functions": 3,
+ "seconds": 12.9,
+ "n_calls": 3
+}

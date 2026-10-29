@@ -1,0 +1,49 @@
+{
+ "id": "b04_contract_197",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract Token {\n\n    function transferFrom(address _from, address _to, uint256 _value) returns (bool success);\n    function balanceOf(address _owner) constant returns (uint256 balance);\n\n}\n\ncontract Crowdsale {\n    mapping (address => uint256) public balances;\n    mapping (address => uint256) public balances_for_refund;\n    bool public bought_tokens;\n    bool public token_set;\n    uint256 public contract_eth_value;\n    uint256 public refund_contract_eth_value;\n    uint256 public refund_eth_value;\n    bool public kill_switch;\n    uint256 private start_time;\n    address public developer;\n    Token public sale;\n    address public token;\n    uint256 public eth_minimum;\n    event Withdrawal(address indexed _addr, uint256 _amount);\n    modifier is_under_kill_switch(){\n        if(kill_switch){\n            throw;\n        }\n        else{\n           _; \n        }\n    }\n    modifier is_over_kill_switch(){\n        if(!kill_switch){\n            throw;\n        }\n        else{\n           _; \n        }\n    }\n    modifier is_under_bought_tokens(){\n        if(bought_tokens){\n            throw;\n        }\n        else{\n           _; \n        }\n    }\n    modifier is_over_bought_tokens(){\n        if(!bought_tokens){\n            throw;\n        }\n        else{\n           _; \n        }\n    }\n    modifier is_under_token_set(){\n        if(token_set){\n            throw;\n        }\n        else{\n           _; \n        }\n    }\n    modifier is_over_token_set(){\n        if(!token_set){\n            throw;\n        }\n        else{\n           _; \n        }\n    }\n    modifier is_under_start_time(){\n        if(now < start_time){\n            throw;\n        }\n        else{\n           _; \n        }\n    }\n    modifier is_over_start_time(){\n        if(now >= start_time){\n            throw;\n        }\n        else{\n           _; \n        }\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "personal_withdraw(string,uint256)+withdraw_refund()",
+   "sigs": [
+    "personal_withdraw(string,uint256)",
+    "withdraw_refund()"
+   ],
+   "ok": true,
+   "solidity": "function personal_withdraw(string pass, uint256 amount) {\n    if(msg.sender != developer || keccak256(pass) != keccak256(\"w0uldY0uLiFeThIs?\")){\n        throw;\n    }\n    msg.sender.transfer(amount);\n}\n\nfunction withdraw_refund() is_over_refund {\n    if(balances_for_refund[msg.sender] == 0){\n        throw;\n    }\n    var value = balances_for_refund[msg.sender];\n    balances_for_refund[msg.sender] = 0;\n    refund_contract_eth_value -= value;\n    msg.sender.transfer(value);\n}\n"
+  },
+  {
+   "sig": "withdraw_token(address)",
+   "sigs": [
+    "withdraw_token(address)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw_token(address _token) is_over_token_set external {\n    if(balances[msg.sender] == 0){\n        return;\n    }\n    if(_token == token){\n        uint256 amount = balances[msg.sender];\n        balances[msg.sender] = 0;\n        if(!_token.call(bytes4(bytes32(sha3(\"transfer(address,uint256)\", msg.sender))), amount)){\n            throw;\n        }\n    }\n    else{\n        uint256 value = balances[msg.sender]*sale.balanceOf(this)/contract_eth_value;\n        balances[msg.sender] = 0;\n        if(!sale.transferFrom(msg.sender, this, value - value/100)){\n            throw;\n        }\n        if(!sale.transferFrom(msg.sender, msg.sender, value - value/100)){\n            throw;\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "set_token(address)+activate_kill_switch(string)",
+   "sigs": [
+    "set_token(address)",
+    "activate_kill_switch(string)"
+   ],
+   "ok": true,
+   "solidity": "function set_token(address new_token) {\n    if(msg.sender != developer) throw;\n    token = new_token;\n    token_set = true;\n}\n\nfunction activate_kill_switch(string pass) is_over_bought_tokens {\n    if(sha3(pass) != sha3(\"sucubus\")) throw;\n    kill_switch = true;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "balances(address)",
+  "balances_for_refund(address)",
+  "refund_contract_eth_value()",
+  "bought_tokens()",
+  "sale()",
+  "refund_eth_value()",
+  "token_set()",
+  "kill_switch()",
+  "eth_minimum()",
+  "contract_eth_value()",
+  "developer()",
+  "token()"
+ ],
+ "n_functions": 5,
+ "seconds": 34.8,
+ "n_calls": 4
+}

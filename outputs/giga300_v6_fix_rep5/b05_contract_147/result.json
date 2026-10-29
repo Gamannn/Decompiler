@@ -1,0 +1,119 @@
+{
+ "id": "b05_contract_147",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract CryptoToken {\n    address public owner;\n    uint256 public totalSupply;\n    bool public tokenIsFrozen;\n    bool public tokenMintingEnabled;\n    bool public contractLaunched;\n    bool public stakingStatus;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    mapping (address => mapping (address => uint256)) public allowance;\n    mapping (address => uint256) public balances;\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setPrices(uint256,uint256)",
+   "sigs": [
+    "setPrices(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setPrices(uint256 newSellPrice, uint256 newBuyPrice) onlyOwner public {\n    sellPrice = newSellPrice;\n    buyPrice = newBuyPrice;\n}\n"
+  },
+  {
+   "sig": "launchContract()",
+   "sigs": [
+    "launchContract()"
+   ],
+   "ok": true,
+   "solidity": "function launchContract() public onlyOwner {\n\n    require(contractLaunched == false);\n\n    contractLaunched = true;\n    tokenMintingEnabled = true;\n    tokenIsFrozen = true;\n\n    Launch();\n}\n\nevent Launch();\n"
+  },
+  {
+   "sig": "sellPrice()",
+   "sigs": [
+    "sellPrice()"
+   ],
+   "ok": true,
+   "solidity": "function sellPrice() constant returns (uint256 amount) {}\n"
+  },
+  {
+   "sig": "tokenFactory(uint256)",
+   "sigs": [
+    "tokenFactory(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function tokenFactory(uint256 _mintAmount) public onlyOwner returns (bool success) {\n    return super.tokenFactory(_mintAmount);\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) constant returns (uint256 balance) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "withdrawAll()",
+   "sigs": [
+    "withdrawAll()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawAll() external onlyOwner {\n    uint256 etherBalance = this.balance;\n    owner.transfer(etherBalance);\n}\n"
+  },
+  {
+   "sig": "buyPrice()",
+   "sigs": [
+    "buyPrice()"
+   ],
+   "ok": true,
+   "solidity": "function buyPrice() public constant returns (uint256 rate) {\n    return buyPrice;\n}\n"
+  },
+  {
+   "sig": "tokenBurner(uint256)",
+   "sigs": [
+    "tokenBurner(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function tokenBurner(uint256 _amount) public onlyOwner returns (bool success) {\n    require(_amount > 0);\n    require(sub(totalSupply,_amount) > 0);\n    require(balances[msg.sender] > _amount);\n\n    balances[msg.sender] = sub(balances[msg.sender],_amount);\n    totalSupply = sub(totalSupply,_amount);\n\n    emit Transfer(msg.sender, address(0), _amount);\n\n    return true;\n}\n\nfunction sub(uint256 a, uint256 b) internal pure returns (uint) {\n    assert(b <= a);\n    return a - b;\n}\n"
+  },
+  {
+   "sig": "buy()",
+   "sigs": [
+    "buy()"
+   ],
+   "ok": true,
+   "solidity": "function buy() payable returns (uint amount){\n    amount = msg.value / sellPrice();\n    balances[msg.sender] = safeAdd(balances[msg.sender], amount);\n    balances[owner] = safeSubtract(balances[owner], amount);\n    Transfer(owner, msg.sender, amount);\n    return amount;\n}\n\nfunction safeAdd(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n}\n\nfunction safeSubtract(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool success) {\n    require(!tokenIsFrozen);\n    require(_value > 0);\n    require(_to != address(0));\n    require(sub(balanceOf(msg.sender), _value) >= 0);\n    require(add(balanceOf(_to), _value) > balanceOf(_to));\n\n    assert(balanceOf(_to) + _value > balanceOf(_to));\n\n    balances[msg.sender] = sub(balances[msg.sender], _value);\n    balances[_to] = add(balances[_to], _value);\n\n    emit Transfer(msg.sender, _to, _value);\n\n    return true;\n}\n\nfunction sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n}\n"
+  },
+  {
+   "sig": "sell(uint256)",
+   "sigs": [
+    "sell(uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction sell(uint256 amount) public returns (uint revenue){\n    require(balances[msg.sender] >= amount);\n\n    balances[owner] = SafeMath.add(balances[owner],amount);\n    balances[msg.sender] = SafeMath.sub(balances[msg.sender],amount);\n    revenue = SafeMath.mul(amount,sellPrice());\n    msg.sender.transfer(revenue);\n    emit Transfer(msg.sender, owner, amount);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) onlyOwner public returns (bool success) {\n    require(newOwner != msg.sender);\n    owner = newOwner;\n    return true;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "name()",
+  "totalSupply()",
+  "balances(address)",
+  "decimals()",
+  "stakingStatus()",
+  "owner()",
+  "symbol()",
+  "contractLaunched()",
+  "tokenIsFrozen()",
+  "tokenMintingEnabled()",
+  "allowance(address,address)"
+ ],
+ "n_functions": 12,
+ "seconds": 62.5,
+ "n_calls": 13
+}

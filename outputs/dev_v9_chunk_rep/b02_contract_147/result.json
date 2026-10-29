@@ -1,0 +1,46 @@
+{
+ "id": "b02_contract_147",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract DSDelegateInterface {\n\n    function dsExecute(bytes _callData) external returns (bytes result);\n}\n\ncontract DSAuthority {\n    function canCall(\n        address src, address dst, bytes4 sig\n    ) public view returns (bool);\n}\n\ncontract DSProxy {\n    DSAuthority  public  authority;\n    address      public  owner;\n    DSDelegateInterface public resolver;\n    event LogSetAuthority (address indexed authority);\n    event LogSetOwner     (address indexed owner);\n    modifier auth {\n        require(isAuthorized(msg.sender, msg.sig));\n        _;\n    }\n    modifier onlyPayloadSize(uint size) {\n        assert(msg.data.length >= size + 4);\n        _;\n    }\n    constructor(DSAuthority _authority) public {\n        authority = _authority;\n        emit LogSetAuthority(authority);\n        owner = msg.sender;\n        emit LogSetOwner(owner);\n    }\n    function isAuthorized(address src, bytes4 sig) internal view returns (bool) {\n        if (src == address(this)) {\n            return true;\n        } else if (src == owner) {\n            return true;\n        } else if (authority == DSAuthority(0)) {\n            return false;\n        } else {\n            return authority.canCall(src, this, sig);\n        }\n    }\n    function setAuthority(DSAuthority newAuthority) public auth {\n        authority = newAuthority;\n        emit LogSetAuthority(newAuthority);\n    }\n    function setOwner(address newOwner) public auth {\n        owner = newOwner;\n        emit LogSetOwner(newOwner);\n    }\n    function setResolver(DSDelegateInterface _resolver) public auth {\n        resolver = _resolver;\n    }\n    function execute(bytes _code) public payable auth returns (uint) {\n        uint salt = uint(keccak256(abi.encodePacked(msg.sender, msg.value, msg.gas)));\n        assembly {\n\n            let ptr := mload(0x40)\n            calldatacopy(ptr, 0, calldatasize)\n            let result := create2(gas, ptr, calldatasize, salt)\n            returndatacopy(ptr, 0, returndatasize)\n\n            switch result\n\n            case 0 { revert(ptr, returndatasize) }\n            default { return(ptr, returndatasize) }\n        }\n    }\n    function execute(bytes _code, bytes _args) public payable auth returns (uint) {\n        uint salt = uint(keccak256(abi.encodePacked(msg.sender, msg.value, msg.gas)));\n        assembly {\n\n            let ptr := mload(0x40)\n            calldatacopy(ptr, 0, calldatasize)\n            let result := create2(gas, add(_code, 0x20), mload(_code), salt)\n            returndatacopy(ptr, 0, returndatasize)\n\n            switch result\n\n            case 0 { revert(ptr, returndatasize) }\n            default { return(ptr, returndatasize) }\n        }\n    }\n    function execute(address _addr, bytes _code) public payable auth returns (uint) {\n        uint salt = uint(keccak256(abi.encodePacked(msg.sender, msg.value, msg.gas)));\n        assembly {\n\n            let ptr := mload(0x40)\n            calldatacopy(ptr, 0, calldatasize)\n            let result := create2(gas, add(_code, 0x20), mload(_code), salt)\n            returndatacopy(ptr, 0, returndatasize)\n\n            switch result\n\n            case 0 { revert(ptr, returndatasize) }\n            default { return(ptr, returndatasize) }\n        }\n    }\n    function execute(address _addr, bytes _code, bytes _args) public payable auth returns (uint) {\n        uint salt = uint(keccak256(abi.encodePacked(msg.sender, msg.value, msg.gas)));\n        assembly {\n\n            let ptr := mload(0x40)\n            calldatacopy(ptr, 0, calldatasize)\n            let result := create2(gas, add(_code, 0x20), mload(_code), salt)\n            returndatacopy(ptr, 0, returndatasize)\n\n            switch result\n\n            case 0 { revert(ptr, returndatasize) }\n            default { return(ptr, returndatasize) }\n        }\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setOwner(address)",
+   "sigs": [
+    "setOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function setOwner(address newOwner) public auth {\n    owner = newOwner;\n    emit LogSetOwner(owner);\n}\n"
+  },
+  {
+   "sig": "setResolver(address)",
+   "sigs": [
+    "setResolver(address)"
+   ],
+   "ok": true,
+   "solidity": "function setResolver(DSDelegateInterface _resolver) public auth {\n    resolver = _resolver;\n}\n"
+  },
+  {
+   "sig": "setAuthority(address)",
+   "sigs": [
+    "setAuthority(address)"
+   ],
+   "ok": true,
+   "solidity": "function setAuthority(DSAuthority newAuthority) public auth {\n    authority = newAuthority;\n    emit LogSetAuthority(newAuthority);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () public payable {\n    if (msg.data.length < 4) {\n        return;\n    }\n    bytes4 sig = bytes4(msg.data);\n\n    if (sig != bytes4(keccak256(\"execute(bytes)\"))\n        && sig != bytes4(keccak256(\"execute(address,bytes)\"))) {\n        return;\n    }\n\n    bool ok;\n    bytes memory res;\n    assembly {\n        let ptr := mload(0x40)\n        calldatacopy(ptr, 0, calldatasize)\n        let result := delegatecall(sub(gas, 10000), resolver, ptr, calldatasize, 0, 0)\n        returndatacopy(ptr, 0, returndatasize)\n\n        switch result\n\n        case 0 { revert(ptr, returndatasize) }\n        default { ok := true; res := ptr }\n    }\n    require(ok);\n\n    assembly {\n        let ptr := mload(0x40)\n        calldatacopy(ptr, 0, calldatasize)\n        let result := delegatecall(sub(gas, 10000), res, ptr, calldatasize, 0, 0)\n        returndatacopy(ptr, 0, returndatasize)\n\n        switch result\n\n        case 0 { revert(ptr, returndatasize) }\n        default { return(0, returndatasize) }\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "resolver()",
+  "owner()",
+  "authority()"
+ ],
+ "n_functions": 4,
+ "seconds": 50.4,
+ "n_calls": 5
+}

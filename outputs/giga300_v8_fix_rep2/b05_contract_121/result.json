@@ -1,0 +1,47 @@
+{
+ "id": "b05_contract_121",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Token {\n\n    function balanceOf(address _owner) public constant returns (uint256 balance);\n\n    function transfer(address _to, uint256 _value) public returns (bool success);\n\n}\n\ncontract Crowdsale {\n    using SafeMath for uint256;\n    address public admin;\n    uint public startTime;\n    uint public totalDistributed;\n    uint public currentBalance;\n    Token public tokenReward;\n    address public creator;\n    address public ethWallet;\n    address public ethWallet2;\n    string public campaignUrl = \"https://crowdsale.ethereum.org\";\n    uint public exchangeRate = 1000;\n    uint public version = 1;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    event GoalReached(uint amountRaised);\n    event FundTransfer(address backer, uint amount, bool isContribution);\n    modifier onlyAdmin() {\n        require(msg.sender == admin);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "ethWithdraw()+transferAdminship(address)",
+   "sigs": [
+    "ethWithdraw()",
+    "transferAdminship(address)"
+   ],
+   "ok": true,
+   "solidity": "function ethWithdraw() onlyAdmin public {\n    uint amount = address(this).balance;\n    require(amount > 0);\n    currentBalance = 0;\n    ethWallet.transfer(amount);\n    FundTransfer(ethWallet, amount, false);\n}\n\nfunction transferAdminship(address newAdmin) onlyAdmin public {\n    require(newAdmin != address(0));\n    admin = newAdmin;\n    emit OwnershipTransferred(admin, newAdmin);\n}\n"
+  },
+  {
+   "sig": "tokenWithdraw(address)",
+   "sigs": [
+    "tokenWithdraw(address)"
+   ],
+   "ok": true,
+   "solidity": "function tokenWithdraw(address _addr) public onlyAdmin {\n    require(_addr != address(0));\n    uint256 remanentTokens = tokenReward.balanceOf(this);\n    require(remanentTokens > 0);\n    tokenReward.transfer(_addr,remanentTokens);\n    FundTransfer(_addr, remanentTokens, false);\n}\n"
+  },
+  {
+   "sig": "exchange()+fallback()",
+   "sigs": [
+    "exchange()",
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function exchange() payable public {\n    require(tokenReward.balanceOf(this) > 0);\n    require(msg.value <= 1 finney);\n\n    uint tokens = msg.value.div(exchangeRate);\n\n    require(tokens < tokenReward.balanceOf(this));\n\n    currentBalance = currentBalance.add(msg.value);\n    totalDistributed = totalDistributed.add(tokens);\n    tokenReward.transfer(msg.sender, tokens);\n\n    emit FundTransfer(msg.sender, tokens, true);\n}\n\nfunction () external payable {\n    exchange();\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "ethWallet()",
+  "exchangeRate()",
+  "version()",
+  "tokenReward()",
+  "startTime()",
+  "currentBalance()",
+  "totalDistributed()",
+  "admin()",
+  "campaignUrl()",
+  "creator()"
+ ],
+ "n_functions": 5,
+ "seconds": 29.8,
+ "n_calls": 4
+}

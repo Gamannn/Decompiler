@@ -1,0 +1,33 @@
+{
+ "id": "b03_contract_014",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract Auction {\n    uint public auctionStart;\n    uint public biddingTime;\n    address public highestBidder;\n    uint public highestBid;\n    mapping(address => uint) pendingReturns;\n    bool ended;\n    event HighestBidIncreased(address bidder, uint amount);\n    event AuctionEnded(address winner, uint amount);\n    modifier atLeast(uint _value) { if (msg.value < _value) throw; _; }\n    modifier onlyAfter(uint _time) { if (now <= _time) throw; _; }\n}\n",
+ "functions": [
+  {
+   "sig": "bid()+auctionEnd()+withdraw()",
+   "sigs": [
+    "bid()",
+    "auctionEnd()",
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function bid()\n    payable\n    atLeast(100 finney)\n    beforeAuctionEnds\n{\n    if (msg.value <= highestBid) throw;\n\n    if (highestBidder != 0) {\n        pendingReturns[highestBidder] += highestBid;\n    }\n\n    highestBidder = msg.sender;\n    highestBid = msg.value;\n    HighestBidIncreased(msg.sender, msg.value);\n}\n\nfunction beforeAuctionEnds() private onlyAfter(auctionStart + biddingTime) {\n\n    if (!ended) {\n        ended = true;\n        AuctionEnded(highestBidder, highestBid);\n\n        if (!highestBidder.send(highestBid)) {\n\n            pendingReturns[highestBidder] = highestBid;\n        }\n    }\n}\n\nfunction withdraw() returns (bool success) {\n    var amount = pendingReturns[msg.sender];\n    if (amount > 0) {\n        pendingReturns[msg.sender] = 0;\n        if (!msg.sender.send(amount)) {\n            pendingReturns[msg.sender] = amount;\n            return false;\n        }\n    }\n    return true;\n}\n"
+  },
+  {
+   "sig": "auctionEndTime()",
+   "sigs": [
+    "auctionEndTime()"
+   ],
+   "ok": true,
+   "solidity": "function auctionEndTime() constant returns (uint) {\n  return auctionStart + biddingTime;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "auctionStart()",
+  "highestBidder()",
+  "biddingTime()",
+  "highestBid()"
+ ],
+ "n_functions": 4,
+ "seconds": 15.9,
+ "n_calls": 3
+}

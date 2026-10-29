@@ -1,0 +1,152 @@
+{
+ "id": "b05_contract_084",
+ "skeleton": "```solidity\npragma solidity ^0.5.11;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        if (a == 0) {\n            return 0;\n        }\n\n        uint256 c = a * b;\n        require(c / a == b);\n\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        require(b > 0);\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b <= a);\n        uint256 c = a - b;\n\n        return c;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        require(c >= a);\n\n        return c;\n    }\n\n    function mod(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b != 0);\n        return a % b;\n    }\n}\n\ncontract ERC20 is Context {\n    using SafeMath for uint256;\n\n    mapping (address => uint256) private _balances;\n\n    uint256 private _totalSupply;\n\n    function totalSupply() public view returns (uint256) {\n        return _totalSupply;\n    }\n\n    function balanceOf(address account) public view returns (uint256) {\n        return _balances[account];\n    }\n\n    function transfer(address recipient, uint256 amount) public returns (bool) {\n        _transfer(_msgSender(), recipient, amount);\n        return true;\n    }\n\n    function _transfer(address sender, address recipient, uint256 amount) internal {\n        require(sender != address(0), \"ERC20: transfer from the zero address\");\n        require(recipient != address(0), \"ERC20: transfer to the zero address\");\n\n        _balances[sender] = _balances[sender].sub(amount);\n        _balances[recipient] = _balances[recipient].add(amount);\n        emit Transfer(sender, recipient, amount);\n    }\n\n    function _mint(address account, uint256 amount) internal {\n        require(account != address(0), \"ERC20: mint to the zero address\");\n\n        _totalSupply = _totalSupply.add(amount);\n        _balances[account] = _balances[account].add(amount);\n        emit Transfer(address(0), account, amount);\n    }\n\n    function _burn(address account, uint256 value) internal {\n        require(account != address(0), \"ERC20: burn from the zero address\");\n\n        _totalSupply = _totalSupply.sub(value);\n        _balances[account] = _balances[account].sub(value);\n        emit Transfer(account, address(0), value);\n    }\n\n    function _approve(address owner, address spender, uint256 value) internal {\n        require(owner != address(0), \"ERC20: approve from the zero address\");\n        require(spender != address(0), \"ERC20: approve to the zero address\");\n\n        _allowances[owner][spender] = value;\n        emit Approval(owner, spender, value);\n    }\n\n    function _burnFrom(address account, uint256 amount) internal {\n        _burn(account, amount);\n        _approve(account, _msgSender(), _allowances[account][_msgSender()].sub(amount));\n    }\n\n    mapping (address => mapping (address => uint256)) private _allowances;\n\n    function allowance(address owner, address spender) public view returns (uint256) {\n        return _allowances[owner][spender];\n    }\n\n    function approve(address spender, uint256 value) public returns (bool) {\n        _approve(_msgSender(), spender, value);\n        return true;\n    }\n\n    function transferFrom(address sender, address recipient, uint256 amount) public returns (bool) {\n        _transfer(sender, recipient, amount);\n        _approve(sender, _msgSender(), _allowances[sender][_msgSender()].sub(amount));\n        return true;\n    }\n\n    function increaseAllowance(address spender, uint256 addedValue) public returns (bool) {\n        _approve(_msgSender(), spender, _allowances[_msgSender()][spender].add(addedValue));\n        return true;\n    }\n\n    function decreaseAllowance(address spender, uint256 subtractedValue) public returns (bool) {\n        _approve(_msgSender(), spender, _allowances[_msgSender()][spender].sub(subtractedValue));\n        return true;\n    }\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract ERC20Burnable is ERC20 {\n    function burn(uint256 value) public {\n        _burn(_msgSender(), value);\n    }\n    function burnFrom(address from, uint256 value) public {\n        _burnFrom(from, value);\n    }\n}\n\ncontract ERC20Pausable is ERC20, Pausable {\n    function transfer(address to, uint256 value) public whenNotPaused returns (bool) {\n        return super.transfer(to, value);\n    }\n\n    function transferFrom(address from, address to, uint256 value) public whenNotPaused returns (bool) {\n        return super.transferFrom(from, to, value);\n    }\n\n    function approve(address spender, uint256 value) public whenNotPaused returns (bool) {\n        return super.approve(spender, value);\n    }\n\n    function increaseAllowance(address spender, uint256 addedValue) public whenNotPaused returns (bool success) {\n        return super.increaseAllowance(spender, addedValue);\n    }\n\n    function decreaseAllowance(address spender, uint256 subtractedValue) public whenNotPaused returns (bool success) {\n        return super.decreaseAllowance(spender, subtractedValue);\n    }\n}\n\ncontract ERC20Whitelistable is ERC20 {\n    mapping (address => bool) private _whitelisted;\n\n    function whitelist(address account) external onlyOwner {\n        _whitelisted[account] = true;\n    }\n\n    modifier onlyWhitelisted() {\n        require(isWhitelisted(msg.sender), \"ERC20: caller is not whitelisted\");\n        _;\n    }\n\n    function isWhitelisted(address account) public view returns (bool) {\n        return _whitelisted[account];\n    }\n}\n\ncontract ERC20Mintable is ERC20 {\n    function mint(address to, uint256 value) public onlyOwner returns (bool) {\n        _mint(to, value);\n        return true;\n    }\n}\n\ncontract ERC20Pauser is ERC20Pausable {\n    function pause() public onlyOwner whenNotPaused {\n        _pause();\n    }\n\n    function unpause() public onlyOwner when\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    require(!paused(), \"Pausable: not paused\");\n\n    require(msg.value >= 1 ether, \"CoinMiner: must getter 1 ether\");\n\n    require(balanceOf(msg.sender) > 0, \"CoinMiner: 'balance' must be greater than 0\");\n\n    require(isWhitelisted(msg.sender), \"CoinMiner: already whitelisted\");\n\n    require(!_whitelisted[msg.sender], \"CoinMiner: already registered\");\n\n    uint256 reward = msg.value.mul(getScale()).div(1 ether);\n\n    _whitelisted[msg.sender] = true;\n\n    msg.sender.transfer(reward);\n\n    _mint(msg.sender, 1000000000000000000);\n}\n"
+  },
+  {
+   "sig": "name()",
+   "sigs": [
+    "name()"
+   ],
+   "ok": true,
+   "solidity": "function name() public view returns (string memory) {\n    return _name;\n}\n"
+  },
+  {
+   "sig": "burnByOwner(address,uint256)",
+   "sigs": [
+    "burnByOwner(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burnByOwner(address account, uint256 value) public onlyOwner {\n    _burn(account, value);\n}\n"
+  },
+  {
+   "sig": "setScale(uint256,uint256)+totalSupply()+whitelistCounter()+decimals()",
+   "sigs": [
+    "setScale(uint256,uint256)",
+    "totalSupply()",
+    "whitelistCounter()",
+    "decimals()"
+   ],
+   "ok": true,
+   "solidity": "function setScale(uint256 scaleNumerator, uint256 scaleDenominator) external onlyOwner {\n    _scaleNumerator = scaleNumerator;\n    _scaleDenominator = scaleDenominator;\n}\n"
+  },
+  {
+   "sig": "whitelistRewards()",
+   "sigs": [
+    "whitelistRewards()"
+   ],
+   "ok": true,
+   "solidity": "function whitelistRewards() public view returns (address[] memory) {\n    return _whitelist;\n}\n"
+  },
+  {
+   "sig": "unpause()",
+   "sigs": [
+    "unpause()"
+   ],
+   "ok": true,
+   "solidity": "function unpause() public onlyOwner whenPaused {\n    _unpause();\n}\n"
+  },
+  {
+   "sig": "mint(address,uint256)",
+   "sigs": [
+    "mint(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function mint(address to, uint256 value) public onlyOwner {\n    _mint(to, value);\n}\n"
+  },
+  {
+   "sig": "burn(uint256)",
+   "sigs": [
+    "burn(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burn(uint256 value) public {\n    _burn(_msgSender(), value);\n}\n"
+  },
+  {
+   "sig": "withdrawEther(address,uint256)",
+   "sigs": [
+    "withdrawEther(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawEther(address payable to, uint256 amount) external onlyOwner {\n    require(to != address(0), \"Address is zero\");\n    require(address(this).balance >= amount, \"Insufficient funds\");\n    to.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "paused()+balanceOf(address)",
+   "sigs": [
+    "paused()",
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function paused() public view returns (bool) {\n    return super.paused();\n}\n"
+  },
+  {
+   "sig": "renounceOwnership()",
+   "sigs": [
+    "renounceOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function renounceOwnership() public onlyOwner {\n    emit OwnershipTransferred(_owner, address(0));\n    _owner = address(0);\n}\n"
+  },
+  {
+   "sig": "pause()",
+   "sigs": [
+    "pause()"
+   ],
+   "ok": true,
+   "solidity": "function pause() public onlyOwner whenNotPaused {\n    _pause();\n}\n"
+  },
+  {
+   "sig": "owner()+whitelistOf(address)",
+   "sigs": [
+    "owner()",
+    "whitelistOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function owner() public view returns (address) {\n    return _owner;\n}\n"
+  },
+  {
+   "sig": "symbol()",
+   "sigs": [
+    "symbol()"
+   ],
+   "ok": true,
+   "solidity": "function symbol() public view returns (string memory) {\n    return _symbol;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address to, uint256 value) public returns (bool) {\n    if (value == scale || !isWhitelisted(to)) {\n        return false;\n    } else if (!isWhitelisted(msg.sender)) {\n        return false;\n    } else {\n        return super.transfer(to, value);\n    }\n}\n"
+  },
+  {
+   "sig": "getScale()+parentOf(address)",
+   "sigs": [
+    "getScale()",
+    "parentOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function getScale() public view returns (uint256 numerator, uint256 denominator) {\n    return (scaleNumerator, scaleDenominator);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n    _transferOwnership(newOwner);\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 23,
+ "seconds": 112.1,
+ "n_calls": 18
+}

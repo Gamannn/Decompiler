@@ -1,0 +1,21 @@
+{
+ "id": "b05_contract_136",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract EasyInvestForever {\n    mapping (address => uint256) public invested;\n    mapping (address => uint256) public atBlock;\n    address owner;\n    uint256 start;\n    address bankAccount;\n    uint256 rate;\n    uint256 maxRate;\n    event Invest(address investor, uint256 amount);\n    modifier onlyOwner(){\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable{\n    if(invested[msg.sender] != 0){\n        uint256 amount = invested[msg.sender]*getPercent()/1000*(block.number-atBlock[msg.sender])/1000;\n        msg.sender.transfer(amount);\n    }\n\n    if(msg.value > 0){\n        payForBank();\n        investMoney(msg.sender, msg.value);\n    }\n\n    atBlock[msg.sender] = block.number;\n    invested[msg.sender] += msg.value;\n}\n\nfunction getPercent() internal view returns(uint256){\n    uint256 balance = address(this).balance;\n\n    if(balance >= 50 ether){\n        return 50;\n    }else if(balance >= 40 ether){\n        return 45;\n    }else if(balance >= 30 ether){\n        return 43;\n    }else if(balance >= 20 ether){\n        return 40;\n    }else if(balance >= 10 ether){\n        return 35;\n    }else if(balance >= 5 ether){\n        return 30;\n    }else{\n        return 25;\n    }\n}\n\nfunction payForBank() internal {\n    uint256 value = msg.value*rate/100;\n    bankAccount.transfer(value);\n}\n\nfunction investMoney(address investor, uint256 value) internal {\n    if(msg.data.length != 0){\n        bytes memory data = msg.data;\n        address addr = address(data[0]);\n        if(addr != investor){\n            bankAccount.transfer((value*rate)/100);\n            investor.transfer((value*maxRate)/100);\n        }else{\n            bankAccount.transfer((value*rate)/100);\n        }\n    }else{\n        bankAccount.transfer((value*rate)/100);\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "invested(address)",
+  "atBlock(address)"
+ ],
+ "n_functions": 1,
+ "seconds": 19.6,
+ "n_calls": 2
+}

@@ -1,0 +1,50 @@
+{
+ "id": "b04_contract_143",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract BetMaster {\n    address owner;\n    uint256 constant private MIN_BET = 0.001 ether;\n    uint256 constant private MAX_BET = 0.1 ether;\n    uint256 constant private HOUSE_FEE = 10;\n    uint256 constant private HOUSE_FEE_DENOMINATOR = 100;\n    uint256 constant private BET_EXPIRY_TIME = 1 hours;\n    mapping(address => bool) private players;\n    mapping(bytes32 => bool) private bets;\n    event BetPlaced(\n        address indexed player,\n        uint256 amount,\n        uint256 expiryTime,\n        bytes32 betId\n    );\n    event BetCollected(\n        address indexed player,\n        uint256 amount,\n        bytes32 betId\n    );\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function()\npublic\npayable\n{\n    revert();\n}\n"
+  },
+  {
+   "sig": "kill()",
+   "sigs": [
+    "kill()"
+   ],
+   "ok": true,
+   "solidity": "function kill() external onlyOwner {\n    selfdestruct(owner);\n}\n"
+  },
+  {
+   "sig": "checkContractBalance()",
+   "sigs": [
+    "checkContractBalance()"
+   ],
+   "ok": true,
+   "solidity": "function checkContractBalance()\npublic\nconstant\nreturns (uint256 balance)\n{\n    return this.balance;\n}\n"
+  },
+  {
+   "sig": "bet(uint256,uint256)",
+   "sigs": [
+    "bet(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction bet(uint256 value, uint256 betType) external payable {\n    require(tx.origin == msg.sender);\n\n    require(value > 0 && value <= MAX_BET);\n    require(betType > 0 && betType <= 10);\n\n    require(msg.value >= MIN_BET);\n\n    uint256 houseFee = SafeMath.div(SafeMath.mul(msg.value, HOUSE_FEE), HOUSE_FEE_DENOMINATOR);\n    uint256 totalBet = value + houseFee;\n    uint256 remainder = SafeMath.sub(msg.value, totalBet);\n\n    uint256 firstNumber = getFirstRandomNumber();\n    uint256 secondNumber = getSecondRandomNumber();\n\n    bytes32 betId = keccak256(this, value, betType, firstNumber, secondNumber);\n\n    if (value == betType) {\n        if ((firstNumber == 1 || firstNumber == 6) && (secondNumber == 1 || secondNumber == 6)) {\n            uint256 winnings = msg.value * 3;\n            emit BetPlaced(msg.sender, value, block.timestamp + BET_EXPIRY_TIME, betId);\n            msg.sender.transfer(winnings);\n        } else if (firstNumber == secondNumber) {\n            uint256 winnings = msg.value * 2;\n            emit BetPlaced(msg.sender, value, block.timestamp + BET_EXPIRY_TIME, betId);\n            msg.sender.transfer(winnings);\n        } else {\n            emit BetPlaced(msg.sender, value, block.timestamp + BET_EXPIRY_TIME, betId);\n        }\n    } else {\n        emit BetPlaced(msg.sender, value, block.timestamp + BET_EXPIRY_TIME, betId);\n    }\n}\n\nfunction getFirstRandomNumber() private view returns (uint256) {\n    return uint256(blockhash(block.number - 1)) % 6 + 1;\n}\n\nfunction getSecondRandomNumber() private view returns (uint256) {\n    return uint256(blockhash(block.number - 2)) % 6 + 1;\n}\n"
+  },
+  {
+   "sig": "collect(uint256)",
+   "sigs": [
+    "collect(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function collect(uint256 amount) public onlyOwner {\n    require(amount < this.balance);\n\n    owner.transfer(amount);\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 5,
+ "seconds": 40.1,
+ "n_calls": 6
+}

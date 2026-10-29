@@ -1,0 +1,82 @@
+{
+ "id": "b04_contract_191",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract IERC20 is ERC20 {\n\n}\n\ncontract ERC20 {\n    using SafeMath for uint256;\n    string private _name;\n    string private _symbol;\n    uint8 private _decimals;\n    address private _owner;\n    mapping (address => uint256) private _balances;\n    mapping (address => mapping (address => uint256)) private _allowed;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n\n    constructor(string name, string symbol, uint8 decimals, address owner) public {\n        _name = name;\n        _symbol = symbol;\n        _decimals = decimals;\n        _owner = owner;\n    }\n\n    function totalSupply() public view returns (uint256) {\n        return _totalSupply;\n    }\n\n    function balanceOf(address who) public view returns (uint256) {\n        return _balances[who];\n    }\n\n    function allowance(address owner, address spender) public view returns (uint256) {\n        return _allowed[owner][spender];\n    }\n\n    function transfer(address to, uint256 value) public returns (bool) {\n        require(value <= _balances[msg.sender]);\n        _transfer(msg.sender, to, value);\n        return true;\n    }\n\n    function approve(address spender, uint256 value) public returns (bool) {\n        require(spender != address(0));\n        _allowed[msg.sender][spender] = value;\n        emit Approval(msg.sender, spender, value);\n        return true;\n    }\n\n    function transferFrom(address from, address to, uint256 value) public returns (bool) {\n        require(value <= _balances[from]);\n        require(value <= _allowed[from][msg.sender]);\n        _allowed[from][msg.sender] = _allowed[from][msg.sender].sub(value);\n        _transfer(from, to, value);\n        emit Approval(from, msg.sender, _allowed[from][msg.sender]);\n        return true;\n    }\n\n    function increaseAllowance(address spender, uint addedValue) public returns (bool) {\n        require(spender != address(0));\n        _allowed[msg.sender][spender] = _allowed[msg.sender][spender].add(addedValue);\n        emit Approval(msg.sender, spender, _allowed[msg.sender][spender]);\n        return true;\n    }\n\n    function decreaseAllowance(address spender, uint subtractedValue) public returns (bool) {\n        require(spender != address(0));\n        _allowed[msg.sender][spender] = _allowed[msg.sender][spender].sub(subtractedValue);\n        emit Approval(msg.sender, spender, _allowed[msg.sender][spender]);\n        return true;\n    }\n\n    function _transfer(address from, address to, uint256 value) internal {\n        require(to != address(0));\n        _balances[from] = _balances[from].sub(value);\n        _balances[to] = _balances[to].add(value);\n        emit Transfer(from, to, value);\n    }\n\n    function _mint(address account, uint256 value) internal {\n        require(account != address(0));\n        _totalSupply = _totalSupply.add(value);\n        _balances[account] = _balances[account].add(value);\n        emit Transfer(address(0), account, value);\n    }\n\n    function _burn(address account, uint256 value) internal {\n        require(account != address(0));\n        require(value <= _balances[account]);\n        _totalSupply = _totalSupply.sub(value);\n        _balances[account] = _balances[account].sub(value);\n        emit Transfer(account, address(0), value);\n    }\n\n    function _burnFrom(address account, uint256 value) internal {\n        require(value <= _allowed[account][msg.sender]);\n        _allowed[account][msg.sender] = _allowed[account][msg.sender].sub(value);\n        _burn(account, value);\n        emit Approval(account, msg.sender, _allowed[account][msg.sender]);\n    }\n\n    function name() public view returns (string) {\n        return _name;\n    }\n\n    function symbol() public view returns (string) {\n        return _symbol;\n    }\n\n    function decimals() public view returns (uint8) {\n        return _decimals;\n    }\n\n    function owner() public view returns (address) {\n        return _owner;\n    }\n}\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n\n        if (a == 0) {\n            return 0;\n        }\n\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract CrowdSale {\n    IERC20 contrI;\n    ERC20 contr;\n    address admin;\n    address custodian;\n    uint256 fundingGoal;\n    bool goalReached;\n    uint256 startTime;\n    uint256 endTime;\n    mapping(address => uint256) public balanceOf;\n    uint256 totalRaised;\n    modifier onlyAdmin() {\n        require(msg.sender == admin);\n        _;\n    }\n    modifier onlyCustodian() {\n        require(msg.sender == custodian);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "viewMyContribution(bool)+checkGoalReached()+endOfRewards(bool)",
+   "sigs": [
+    "viewMyContribution(bool)",
+    "checkGoalReached()",
+    "endOfRewards(bool)"
+   ],
+   "ok": true,
+   "solidity": "function viewMyContribution(bool show) public view returns (uint256) {\n    if(show == true && goalReached == true) {\n        return balanceOf[msg.sender];\n    } else {\n        return 0;\n    }\n}\n\nfunction checkGoalReached() public {\n    if(now < endTime) {\n        if(goalReached == true) {\n            if(totalRaised >= fundingGoal) {\n                goalReached = true;\n                emit GoalReached(admin, totalRaised);\n                goalReached = false;\n            }\n        }\n    }\n}\n\nfunction endOfRewards(bool yesNo) public onlyCustodian {\n    goalReached = yesNo;\n}\n"
+  },
+  {
+   "sig": "setFundingGoal(uint256,bool)+viewAllControls(bool)",
+   "sigs": [
+    "setFundingGoal(uint256,bool)",
+    "viewAllControls(bool)"
+   ],
+   "ok": true,
+   "solidity": "function setFundingGoal(uint256 newFundingGoalInWei, bool reset) public onlyCustodian returns (bool success) {\n    if ((goalReached == false) && (reset == true)) {\n        fundingGoal = newFundingGoalInWei.mul(1 ether);\n        goalReached = true;\n    }\n    return true;\n}\n\nfunction viewAllControls(bool show) public onlyCustodian returns (address, address, uint256, uint256, uint256) {\n    if (show == true) {\n        return (contr.owner(), custodian, startTime, endTime, fundingGoal);\n    } else {\n        return (address(0), address(0), 0, 0, 0);\n    }\n}\n"
+  },
+  {
+   "sig": "setContrAddr(address,address)+unlockFundrBal(bool)",
+   "sigs": [
+    "setContrAddr(address,address)",
+    "unlockFundrBal(bool)"
+   ],
+   "ok": true,
+   "solidity": "function setContrAddr(address newContrI, address newContr) public onlyCustodian returns(bool success){\n    contrI = IERC20(newContrI);\n    contr = ERC20(newContr);\n    return true;\n}\n\nfunction unlockFundrBal(bool unlock) public onlyCustodian returns(bool success){\n    if(now >= startTime){\n        totalRaised = uint256(unlock ? 1 : 0);\n        return true;\n    }else{\n        return false;\n    }\n}\n"
+  },
+  {
+   "sig": "withdrawFund(uint256,bool)",
+   "sigs": [
+    "withdrawFund(uint256,bool)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawFund(uint256 amount, bool isFinal) public onlyCustodian returns (bool success) {\n    if ((goalReached && msg.sender == contr.owner()) || (!goalReached && totalRaised == 0)) {\n        if (isFinal) {\n            amount = endTime.sub(startTime);\n        }\n        require(this.balance >= amount);\n        endTime = endTime.add(amount);\n        success = contr.transfer(admin, amount);\n        require(success == true);\n    } else {\n        return false;\n    }\n}\n"
+  },
+  {
+   "sig": "transferOr(address)+startOrHoldCrowdSale(bool,bool,bool,uint256,bool)+endOfRewardsConfirmed(bool)",
+   "sigs": [
+    "transferOr(address)",
+    "startOrHoldCrowdSale(bool,bool,bool,uint256,bool)",
+    "endOfRewardsConfirmed(bool)"
+   ],
+   "ok": true,
+   "solidity": "function transferOr(address newCustodian) public onlyCustodian {\n    custodian = newCustodian;\n}\n\nfunction startOrHoldCrowdSale(\n    bool start,\n    bool hold,\n    bool reset,\n    uint256 durationInHours,\n    bool lockFunds\n) public onlyCustodian returns (bool success) {\n    if (start == true) {\n        endTime = now + (durationInHours * 60 * 60);\n    }\n    if (hold == true) {\n        goalReached = false;\n        totalRaised = 0;\n        balanceOf[custodian] = 0;\n    }\n    if (reset == true) {\n        goalReached = false;\n        endTime = 0;\n        startTime = 0;\n    }\n    return true;\n}\n\nfunction endOfRewardsConfirmed(bool confirmed) public onlyCustodian {\n    if (goalReached == true && confirmed == true) selfdestruct(custodian);\n}\n"
+  },
+  {
+   "sig": "viewCrowdSaleLive(bool,bool)",
+   "sigs": [
+    "viewCrowdSaleLive(bool,bool)"
+   ],
+   "ok": true,
+   "solidity": "function viewCrowdSaleLive(bool showDetails, bool showTimeLeft) public view returns (uint256, uint256, uint256, uint256, uint256, uint256, bool) {\n    uint256 timeLeft;\n    if ((showDetails == true) && (goalReached == true)) {\n        if (startTime < now) {\n            timeLeft = (endTime - now) / 60;\n        }\n    } else {\n        timeLeft = 0;\n    }\n    return (\n        contr.balanceOf(this),\n        contrI.balanceOf(this),\n        totalRaised,\n        fundingGoal,\n        startTime,\n        endTime,\n        (timeLeft > 0 ? true : false)\n    );\n}\n"
+  },
+  {
+   "sig": "safeWithdrawal()",
+   "sigs": [
+    "safeWithdrawal()"
+   ],
+   "ok": true,
+   "solidity": "function safeWithdrawal() public {\n    if(now >= endTime && (goalReached || totalRaised == fundingGoal) && msg.sender != custodian) {\n        uint256 amount = balanceOf[msg.sender];\n        balanceOf[msg.sender] = 0;\n        if(amount > 0) {\n            require(address(this).balance >= amount);\n            msg.sender.transfer(amount);\n            emit Withdrawal(msg.sender, amount, 0);\n            totalRaised = totalRaised.add(amount);\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    require((msg.sender == custodian) && ((goalReached == false) && (endTime == 0)));\n    contribute();\n}\n\nfunction contribute() internal {\n    uint256 tokenAmount = contrI.balanceOf(this);\n    require(tokenAmount == 1);\n    uint256 amountToTransfer = msg.value.sub(tokenAmount.mul(10**18).div(1 ether));\n\n    if(amountToTransfer > 0){\n        require(withdrawTokens(amountToTransfer, msg.sender) == 1);\n    }\n\n    uint256 weiAmount = msg.value;\n    uint256 tokens = getTokens(weiAmount);\n    balanceOf[msg.sender] = balanceOf[msg.sender].add(tokens);\n    totalRaised = totalRaised.add(tokens);\n    emit TokensPurchased(msg.sender, tokens, 1);\n}\n\nfunction withdrawTokens(uint256 _amount, address _to) internal returns (uint256) {\n    require(_to != address(0));\n    require(_amount > 0);\n    require(balanceOf[_to] >= _amount);\n    balanceOf[_to] = balanceOf[_to].sub(_amount);\n    contr.transfer(_to, _amount);\n    emit FundTransferred(_to, _amount);\n    return 1;\n}\n\nfunction getTokens(uint256 _value) internal view returns (uint256) {\n    require(_value <= _value);\n    return _value.sub(_value.mul(10**18).div(1 ether));\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "balanceOf(address)"
+ ],
+ "n_functions": 14,
+ "seconds": 105.8,
+ "n_calls": 9
+}

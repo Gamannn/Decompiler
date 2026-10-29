@@ -1,0 +1,109 @@
+{
+ "id": "b01_contract_009",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract ERC20 is StandardToken {\n\n    function () public;\n\n    function transfer(address to, uint256 value) public returns (bool success);\n\n    function transferFrom(address from, address to, uint256 value) public returns (bool success);\n\n    function approve(address spender, uint256 value) public returns (bool success);\n\n    function allowance(address owner, address spender) public constant returns (uint256 remaining);\n\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n\n}\n\ncontract StandardToken is ERC20, SafeMath {\n\n    function transfer(address _to, uint256 _value) public returns (bool success) {\n\n        require(_value > 0 && balances[msg.sender] >= _value);\n\n        balances[msg.sender] = safeSub(balances[msg.sender], _value);\n        balances[_to] = safeAdd(balances[_to], _value);\n        emit Transfer(msg.sender, _to, _value);\n        return true;\n    }\n\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n\n        require(_value > 0 && balances[_from] >= _value && allowed[_from][msg.sender] >= _value);\n\n        balances[_to] = safeAdd(balances[_to], _value);\n        balances[_from] = safeSub(balances[_from], _value);\n        allowed[_from][msg.sender] = safeSub(allowed[_from][msg.sender], _value);\n        emit Transfer(_from, _to, _value);\n        return true;\n    }\n\n    function balanceOf(address _owner) public constant returns (uint256 balance) {\n        return balances[_owner];\n    }\n\n    function approve(address _spender, uint256 _value) public returns (bool success) {\n        allowed[msg.sender][_spender] = _value;\n        emit Approval(msg.sender, _spender, _value);\n        return true;\n    }\n\n    function allowance(address _owner, address _spender) public constant returns (uint256 remaining) {\n      return allowed[_owner][_spender];\n    }\n\n    mapping(address => uint256) balances;\n\n    mapping (address => mapping (address => uint256)) allowed;\n\n    uint256 public totalSupply;\n\n}\n\ncontract SafeMath {\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\ncontract EtherToken {\n    string public constant name = \"Ether Token\";\n    string public constant symbol = \"ETH\";\n    uint8 public constant decimals = 18;\n    string public constant version = \"H0.1\";\n    bytes32 public constant contractId = 0x75b86bc24f77738576716a36431588ae768d80d077231d1661c2bea674c6373a;\n    address public accessPolicy;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    uint256 public totalSupply;\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n    modifier only(bytes32 role) {\n        require(AccessController(accessPolicy).test(msg.sender, role));\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool success) {\n    require(transferAllowed(msg.sender));\n\n    if (_value != 0 && allowance[msg.sender][_spender] != 0) revert();\n\n    allowance[msg.sender][_spender] = _value;\n    emit Approval(msg.sender, _spender, _value);\n    return true;\n}\n\nfunction transferAllowed(address who) internal view returns (bool) {\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    var allowanceAmount = allowance[_from][msg.sender];\n\n    if (allowanceAmount != 0) {\n        allowance[_from][msg.sender] -= _value;\n    } else {\n        revert();\n    }\n\n    require(balanceOf[_from] >= _value);\n\n    _transfer(_from, _to, _value);\n    return true;\n}\n\nfunction _transfer(address _from, address _to, uint256 _value) internal {\n    require(_to != address(0));\n\n    balanceOf[_from] = safeSub(balanceOf[_from], _value);\n    balanceOf[_to] = safeAdd(balanceOf[_to], _value);\n    emit Transfer(_from, _to, _value);\n}\n"
+  },
+  {
+   "sig": "withdraw(uint256)",
+   "sigs": [
+    "withdraw(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(uint256 amount) public {\n    withdrawTo(msg.sender, amount);\n}\n\nfunction withdrawTo(address to, uint256 amount) only('Withdraw') public {\n    require(amount <= balanceOf[msg.sender]);\n    balanceOf[msg.sender] = safeSub(balanceOf[msg.sender], amount);\n    totalSupply = safeSub(totalSupply, amount);\n    emit Withdrawal(to, amount);\n    emit Transfer(msg.sender, 0, amount);\n}\n\nfunction safeSub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction Withdrawal(address indexed _to, uint256 _amount) public;\n"
+  },
+  {
+   "sig": "setAccessPolicy(address,address)",
+   "sigs": [
+    "setAccessPolicy(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function setAccessPolicy(address newAccessPolicy, address newAccessController) public only(contractId) {\n    require(newAccessPolicy != address(0));\n    require(newAccessController != address(0));\n\n    accessPolicy = newAccessPolicy;\n    AccessController(newAccessController).addRole(msg.sender, contractId);\n}\n"
+  },
+  {
+   "sig": "withdrawAndSend(address,uint256)",
+   "sigs": [
+    "withdrawAndSend(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawAndSend(address _to, uint256 _amount) payable public {\n    require(msg.value >= _amount, \"NF_ET_NO_DEPOSIT\");\n    if (_amount < msg.value) {\n        depositInternal(msg.value - _amount);\n    }\n    emit Withdrawal(msg.sender, _amount);\n    _to.transfer(_amount);\n}\n\nfunction depositInternal(uint256 _amount) internal {\n    require(balanceOf[msg.sender] >= _amount);\n    balanceOf[msg.sender] = safeSub(balanceOf[msg.sender], _amount);\n    totalSupply = safeSub(totalSupply, _amount);\n    emit Deposit(msg.sender, _amount);\n    emit Transfer(msg.sender, 0x0, _amount);\n}\n"
+  },
+  {
+   "sig": "depositAndTransfer(address,uint256,bytes)",
+   "sigs": [
+    "depositAndTransfer(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "contract ContractReceiver {\n\n    struct TKN {\n        address sender;\n        uint value;\n        bytes data;\n        bytes4 sig;\n    }\n\n    function tokenFallback(address _from, uint _value, bytes _data) public;\n}\n\nfunction depositAndTransfer(address _to, uint _value, bytes _data) payable public {\n    deposit();\n    transferTo(_to, _value);\n    if (_to.call.value(this.balance)(_data)) {}\n}\n\nfunction transferTo(address _to, uint _value) internal returns (bool success) {\n    require(_to != address(0));\n\n    balanceOf[msg.sender] = safeSub(balanceOf[msg.sender], _value);\n    balanceOf[_to] = safeAdd(balanceOf[_to], _value);\n    emit Transfer(msg.sender, _to, _value);\n\n    if (isContract(_to)) {\n        ContractReceiver receiver = ContractReceiver(_to);\n        receiver.tokenFallback(msg.sender, _value, new bytes(0));\n    }\n    return true;\n}\n\nfunction isContract(address _addr) constant internal returns (bool is_contract) {\n    uint length;\n    assembly {\n\n        length := extcodesize(_addr)\n    }\n    return (length>0);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool success) {\n    doTransfer(msg.sender, _to, _value);\n    return true;\n}\n\nfunction doTransfer(address _from, address _to, uint256 _value) private {\n    require(_to != address(0));\n\n    balanceOf[_from] = safeSub(balanceOf[_from], _value);\n    balanceOf[_to] = safeAdd(balanceOf[_to], _value);\n    emit Transfer(_from, _to, _value);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256,bytes)",
+   "sigs": [
+    "transfer(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "contract ContractReceiver {\n\n    struct TKN {\n        address sender;\n        uint value;\n        bytes data;\n        bytes4 sig;\n    }\n\n    function tokenFallback(address _from, uint _value, bytes _data) public;\n}\n\nfunction transfer(address _to, uint _value, bytes _data) public returns (bool success) {\n    _transfer(msg.sender, _to, _value);\n    if(isContract(_to)) {\n        ContractReceiver receiver = ContractReceiver(_to);\n        receiver.tokenFallback(msg.sender, _value, _data);\n    }\n    return true;\n}\n\nfunction isContract(address _addr) private view returns (bool is_contract) {\n    uint length;\n    assembly {\n\n        length := extcodesize(_addr)\n    }\n    return (length>0);\n}\n\nfunction _transfer(address _from, address _to, uint _value) private {\n    require(_to != 0x0);\n    require(validAddress(_from));\n    require(balanceOf[_from] >= _value);\n    require(balanceOf[_to] + _value > balanceOf[_to]);\n\n    uint previousBalances = balanceOf[_from] + balanceOf[_to];\n\n    balanceOf[_from] = safeSub(balanceOf[_from], _value);\n    balanceOf[_to] = safeAdd(balanceOf[_to], _value);\n    emit Transfer(_from, _to, _value);\n\n    assert(balanceOf[_from] + balanceOf[_to] == previousBalances);\n}\n\nfunction validAddress(address addr) private pure returns (bool) {\n    require(addr != 0x0);\n    return true;\n}\n"
+  },
+  {
+   "sig": "approveAndCall(address,uint256,bytes)",
+   "sigs": [
+    "approveAndCall(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "contract ApproveAndCallFallBack {\n    function receiveApproval(address from, uint256 value, address token, bytes data) public;\n}\n\nfunction approveAndCall(address _spender, uint256 _value, bytes _extraData) public returns (bool success) {\n    require(approve(_spender, _value));\n\n    ApproveAndCallFallBack(_spender).receiveApproval(msg.sender, _value, this, _extraData);\n    return true;\n}\n"
+  },
+  {
+   "sig": "deposit()",
+   "sigs": [
+    "deposit()"
+   ],
+   "ok": true,
+   "solidity": "function deposit() payable public {\n    balanceOf[msg.sender] = safeAdd(balanceOf[msg.sender], msg.value);\n    totalSupply = safeAdd(totalSupply, msg.value);\n    emit Transfer(0x0, msg.sender, msg.value);\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal pure returns(uint256) {\n    uint256 z = x + y;\n    assert((z >= x) && (z >= y));\n    return z;\n}\n"
+  },
+  {
+   "sig": "reclaim(address)",
+   "sigs": [
+    "reclaim(address)"
+   ],
+   "ok": true,
+   "solidity": "function reclaim(address _token) external {\n    require(_token != address(0));\n    claimTokens(_token, msg.sender);\n}\n\nfunction claimTokens(ERC20 _token, address _claimant) only(contractId) public {\n    if (_claimant == address(0)) {\n        _claimant = msg.sender;\n        _token.transfer(_claimant, this.balance);\n    } else {\n        _token.transfer(_claimant, _token.balanceOf(this));\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "version()",
+  "balanceOf(address)",
+  "contractId()",
+  "symbol()",
+  "allowance(address,address)",
+  "accessPolicy()"
+ ],
+ "n_functions": 11,
+ "seconds": 104.6,
+ "n_calls": 12
+}

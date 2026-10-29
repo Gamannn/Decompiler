@@ -1,0 +1,154 @@
+{
+ "id": "b05_contract_124",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract AithaneToken {\n    using SafeMath for uint256;\n    string public constant name = \"Aithane Token\";\n    string public constant symbol = \"ATH\";\n    uint8 public constant decimals = 18;\n    uint256 public totalSupply = 1000000000 * 1 ether;\n    bool public transferable = false;\n    mapping(address => uint256) public balances;\n    mapping(address => mapping(address => uint256)) public allowed;\n    address public owner;\n    uint256 public startDate;\n    uint256 public endDate;\n    uint256 public saleCap;\n    address public wallet;\n    uint256 public weiRaised;\n    uint256 public threshold;\n    bool public extended = false;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    buyTokens(msg.sender);\n}\n\nfunction buyTokens(address beneficiary) internal {\n    require(acceptingInvestments());\n    uint256 tokens = rate(now, msg.value);\n    require(tokens >= minPurchase());\n\n    balances[beneficiary] = balances[beneficiary].add(tokens);\n    balances[this] = balances[this].sub(tokens);\n\n    Transfer(this, beneficiary, tokens);\n    weiRaised = weiRaised.add(msg.value);\n}\n\nfunction acceptingInvestments() internal view returns(bool) {\n    return now >= startDate && now <= endDate && capNotReached();\n}\n\nfunction rate(uint256 time, uint256 amount) internal view returns(uint256) {\n    return amount.mul(getRateAt(time));\n}\n\nfunction minPurchase() internal pure returns(uint256) {\n    return 1 ether;\n}\n\nfunction capNotReached() internal view returns(bool) {\n    return totalSupply.sub(balances[this]) > 0;\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool) {\n    require((_value == 0) || (allowed[msg.sender][_spender] == 0));\n    allowed[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n    allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n    _transfer(_from, _to, _value);\n    return true;\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n    require(transferable);\n\n    balances[_from] = balances[_from].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    Transfer(_from, _to, _value);\n}\n"
+  },
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() external {\n    require(msg.sender == owner);\n    wallet.transfer(this.balance);\n}\n"
+  },
+  {
+   "sig": "burn(uint256)",
+   "sigs": [
+    "burn(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burn(uint256 _value) public returns (bool) {\n    balances[msg.sender] = balances[msg.sender].sub(_value);\n    totalSupply = totalSupply.sub(_value);\n    Burn(msg.sender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "finalize()",
+   "sigs": [
+    "finalize()"
+   ],
+   "ok": true,
+   "solidity": "function finalize() external onlyOwner {\n    require(isFinalizable());\n    balances[owner] = balances[owner].add(balances[0xbeef]);\n    balances[0xbeef] = 0;\n    transferable = true;\n}\n\nfunction isFinalizable() internal view returns (bool) {\n    return now >= startDate && now <= endDate && getRateAt(now) > 0;\n}\n"
+  },
+  {
+   "sig": "saleActive()",
+   "sigs": [
+    "saleActive()"
+   ],
+   "ok": true,
+   "solidity": "function saleActive() public view returns(bool) {\n    return now >= startDate && now <= endDate && getRateAt(now) > 0;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public view returns (uint256 balance) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "burnFrom(address,uint256)",
+   "sigs": [
+    "burnFrom(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burnFrom(address _from, uint256 _value) public returns (bool) {\n    allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n    balances[_from] = balances[_from].sub(_value);\n    totalSupply = totalSupply.sub(_value);\n    Burn(_from, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool) {\n    require(transferable);\n\n    balances[msg.sender] = balances[msg.sender].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    Transfer(msg.sender, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "getRateAt(uint256)",
+   "sigs": [
+    "getRateAt(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getRateAt(uint256 time) public view returns (uint256 rate) {\n    if(time < startDate){\n        return 0;\n    } else if(time < startDate + 1 weeks){\n        return 10000;\n    } else {\n        return 2500;\n    }\n}\n"
+  },
+  {
+   "sig": "push(address,uint256)",
+   "sigs": [
+    "push(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function push(address _to, uint256 _value) external onlyOwner {\n    require(balances[wallet] >= _value);\n\n    balances[wallet] = balances[wallet].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    Transfer(wallet, _to, _value);\n}\n"
+  },
+  {
+   "sig": "approveAndCall(address,uint256,bytes)",
+   "sigs": [
+    "approveAndCall(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "interface tokenRecipient { function receiveApproval(address _from, uint256 _value, address _token, bytes _extraData) public; }\n\nfunction approveAndCall(address _spender, uint256 _value, bytes _extraData)\npublic\nreturns (bool success) {\n    tokenRecipient spender = tokenRecipient(_spender);\n    if (approve(_spender, _value)) {\n        spender.receiveApproval(msg.sender, _value, this, _extraData);\n        return true;\n    }\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) public view returns (uint256 remaining) {\n  return allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "extendSaleTime()",
+   "sigs": [
+    "extendSaleTime()"
+   ],
+   "ok": true,
+   "solidity": "function extendSaleTime () public onlyOwner {\n\trequire(!saleActive());\n\tuint256 remainingTokens = getRateAt(now);\n\trequire((endDate + 1 weeks) < startDate);\n\n\textended = true;\n\tendDate += 1 weeks;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n  if (newOwner != address(0)) {\n    owner = newOwner;\n  }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "saleCap()",
+  "startDate()",
+  "totalSupply()",
+  "balances(address)",
+  "decimals()",
+  "weiRaised()",
+  "threshold()",
+  "wallet()",
+  "allowed(address,address)",
+  "extended()",
+  "owner()",
+  "transferable()",
+  "symbol()",
+  "endDate()"
+ ],
+ "n_functions": 16,
+ "seconds": 91.2,
+ "n_calls": 17
+}

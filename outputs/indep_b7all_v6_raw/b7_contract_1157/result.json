@@ -1,0 +1,159 @@
+{
+ "id": "b7_contract_1157",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract ByToken {\n    bool private _init;\n    address private _owner;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    uint256 public totalSupply;\n    uint256 public firstEntranceToSaleStateUNIX;\n    uint256 public tokenPriceInWei;\n    address public priceSetter;\n    address public bank;\n    address public state;\n    mapping(address => mapping(address => uint256)) public allowance;\n    mapping(address => uint256) public balanceOf;\n    mapping(address => uint256) public pendingWithdrawals;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event StateChanged(string oldState, string newState);\n    modifier onlyOwner() {\n        require(msg.sender == _owner);\n        _;\n    }\n    modifier isHuman() {\n        address _addr = msg.sender;\n        uint256 codeLength;\n\n        assembly {codeLength := extcodesize(_addr)}\n        require(codeLength == 0, \"sorry humans only\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {\n\n    require(state == address(0x1));\n\n    initContract();\n}\n"
+  },
+  {
+   "sig": "setBank(address)",
+   "sigs": [
+    "setBank(address)"
+   ],
+   "ok": true,
+   "solidity": "function setBank(address _bank) external {\n    require(\n        _bank != address(0) && _bank != address(this)\n    );\n    require(msg.sender == _owner);\n\n    if (firstEntranceToSaleStateUNIX > 0 &&\n        sub(now, firstEntranceToSaleStateUNIX) <= 1 weeks &&\n        _init > 2) revert();\n\n    require(_bank != address(0));\n    state = _bank;\n}\n\nfunction sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns(bool success) {\n    require(msg.sender == _owner && (_init > 2));\n    require(_spender != address(0) && _spender != this);\n    require(_value == 0 || allowance[msg.sender][_spender] == 0);\n\n    allowance[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "setAndFixTokenPriceInWei(uint256)",
+   "sigs": [
+    "setAndFixTokenPriceInWei(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setAndFixTokenPriceInWei(uint256 newTokenPriceInWei) external {\n    require(firstEntranceToSaleStateUNIX != 0 && now.sub(firstEntranceToSaleStateUNIX) > 1 days * 30 && decimals == 18);\n\n    require(msg.sender == _owner || msg.sender == priceSetter);\n\n    tokenPriceInWei = newTokenPriceInWei;\n    fixed = true;\n\n    TokenPriceFixed(newTokenPriceInWei, fixed);\n}\n"
+  },
+  {
+   "sig": "disown()",
+   "sigs": [
+    "disown()"
+   ],
+   "ok": true,
+   "solidity": "function disown() external {\n    require(_init == true);\n    require(msg.sender == _owner);\n\n    delete _owner;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns(bool success) {\n    require(msg.sender == _owner || _init > 2);\n\n    require(_to != address(0) && _to != this);\n\n    balanceOf[_from] = safeSub(balanceOf[_from], _value);\n    balanceOf[_to] = safeAdd(balanceOf[_to], _value);\n    allowance[_from][msg.sender] = safeSub(allowance[_from][msg.sender], _value);\n\n    emit Transfer(_from, _to, _value);\n    return true;\n}\n\nfunction safeSub(uint256 a, uint256 b) internal pure returns(uint256) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction safeAdd(uint256 a, uint256 b) internal pure returns(uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n}\n"
+  },
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() external {\n\n    uint256 amount = pendingWithdrawals[msg.sender];\n    require(amount > 0);\n\n    pendingWithdrawals[msg.sender] = 0;\n    tokenPriceInWei = safeSub(tokenPriceInWei, amount);\n\n    msg.sender.transfer(amount);\n    checkForEth();\n\n    Withdrawal(msg.sender, amount);\n}\n\nfunction safeSub(uint256 x, uint256 y) pure internal returns (uint256 z) {\n    assert((z = x - y) <= x);\n}\n\nfunction checkForEth() internal {\n    assert(this.balance >= tokenPriceInWei);\n}\n\nevent Withdrawal(address indexed holder, uint256 amount);\n"
+  },
+  {
+   "sig": "transferAndCall(address,uint256,bytes)",
+   "sigs": [
+    "transferAndCall(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "interface TokenReceiver {\n    function receiveApproval(address _from, uint256 _value, address _token, bytes _extraData) external;\n}\n\nfunction transferAndCall(address _to, uint256 _value, bytes _extraData) public returns(bool success) {\n    if (!transfer(_to, _value)) revert();\n    TokenReceiver receiver = TokenReceiver(_to);\n    receiver.receiveApproval(msg.sender, _value, this, _extraData);\n    return true;\n}\n"
+  },
+  {
+   "sig": "setPriceSetter(address)",
+   "sigs": [
+    "setPriceSetter(address)"
+   ],
+   "ok": true,
+   "solidity": "function setPriceSetter(address newPriceSetter) external onlyOwner {\n\n    require(firstEntranceToSaleStateUNIX <= now - 1 days && decimals != 3);\n\n    priceSetter = newPriceSetter;\n}\n"
+  },
+  {
+   "sig": "decreaseApproval(address,uint256)",
+   "sigs": [
+    "decreaseApproval(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function decreaseApproval(address _spender, uint256 _subtractedValue) public returns (bool success) {\n    require(msg.sender == _owner || _init > 2);\n\n    require(_spender != address(0) && _spender != this);\n\n    uint256 oldValue = allowance[msg.sender][_spender];\n    if (_subtractedValue > oldValue) {\n        allowance[msg.sender][_spender] = 0;\n    } else {\n        allowance[msg.sender][_spender] = safeSub(oldValue, _subtractedValue);\n    }\n\n    emit Approval(msg.sender, _spender, allowance[msg.sender][_spender]);\n    return true;\n}\n\nfunction safeSub(uint256 x, uint256 y) pure internal returns (uint256 z) {\n    assert((z = x - y) <= x);\n}\n"
+  },
+  {
+   "sig": "setState(string)",
+   "sigs": [
+    "setState(string)"
+   ],
+   "ok": true,
+   "solidity": "function setState(string _newState) external onlyOwner {\n\n    require(firstEntranceToSaleStateUNIX != 0 && now - firstEntranceToSaleStateUNIX > 1 days * 30 && _getStateHash(_newState) == keccak256(state));\n\n    if (_newState == \"PreSale\") {\n        _setState(\"PreSale\", false);\n    } else if (_newState == \"Sale\") {\n        _setState(\"Sale\", true);\n\n        if (firstEntranceToSaleStateUNIX == 0) {\n            firstEntranceToSaleStateUNIX = now;\n        }\n    } else if (_newState == \"PublicUse\") {\n        _setState(\"PublicUse\", true);\n    } else {\n        revert();\n    }\n\n    StateChanged(state, _newState);\n}\n\nfunction _getStateHash(string _s) internal pure returns (bytes32 h) {\n    return keccak256(_s);\n}\n\nfunction _setState(string _newState, bool _isSale) internal {\n    state = _newState;\n}\n"
+  },
+  {
+   "sig": "initContract()",
+   "sigs": [
+    "initContract()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction initContract() external onlyOwner returns(bool success) {\n    require(totalSupply == 0 && tokenPriceInWei > 0);\n\n    totalSupply = SafeMath.mul(1000000000000000000, 1 ether);\n    tokenPriceInWei = SafeMath.mul(1000000000000000000, 1 wei);\n\n    uint256 tokensForFounder = SafeMath.div(SafeMath.mul(tokenPriceInWei, 100), 100);\n    uint256 tokensForContract = SafeMath.sub(totalSupply, tokensForFounder);\n\n    balanceOf[msg.sender] = tokensForFounder;\n    balanceOf[address(this)] = tokensForContract;\n\n    allowance[address(this)][msg.sender] = tokensForContract;\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns(bool success) {\n    require(\n        msg.sender == _owner ||\n        _state() == State.SALE\n    );\n    require(_to != address(0) && _to != address(this));\n    balanceOf[msg.sender] = safeSub(balanceOf[msg.sender], _value);\n    balanceOf[_to] = safeAdd(balanceOf[_to], _value);\n    Transfer(msg.sender, _to, _value);\n    return true;\n}\n\nfunction _state() internal view returns(State) {\n    return State.fromBytes(state);\n}\n\nfunction safeSub(uint256 x, uint256 y) pure internal returns(uint256 z) {\n    assert((z = x - y) <= x);\n}\n\nfunction safeAdd(uint256 x, uint256 y) pure internal returns(uint256 z) {\n    assert((z = x + y) >= x);\n}\n"
+  },
+  {
+   "sig": "increaseApproval(address,uint256)",
+   "sigs": [
+    "increaseApproval(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function increaseApproval(address _spender, uint256 _addedValue) public onlyOwner returns(bool success) {\n    require((_spender != address(0)) && (_spender != this));\n    allowance[msg.sender][_spender] = safeAdd(allowance[msg.sender][_spender], _addedValue);\n    Approval(msg.sender, _spender, allowance[msg.sender][_spender]);\n    return true;\n}\n\nfunction safeAdd(uint256 a, uint256 b) internal pure returns(uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n}\n"
+  },
+  {
+   "sig": "transferAllAndCall(address,bytes)",
+   "sigs": [
+    "transferAllAndCall(address,bytes)"
+   ],
+   "ok": true,
+   "solidity": "function transferAllAndCall(\n    address _to,\n    bytes _data\n)\n    public\n    returns(bool success)\n{\n    require(\n        msg.sender == _owner &&\n        state == 'SALE'\n    );\n    return super.transferAndCall(_to, balanceOf[msg.sender], _data);\n}\n"
+  },
+  {
+   "sig": "byTokens()",
+   "sigs": [
+    "byTokens()"
+   ],
+   "ok": true,
+   "solidity": "function byTokens() payable public {\n\n    require(state == address(0x1));\n\n    require(balanceOf[msg.sender] < totalSupply);\n\n    tokenPriceInWei = getInitialTokenPrice();\n\n    require(msg.value >= tokenPriceInWei);\n\n    uint256 tokensBought = safeDiv(safeMul(tokenPriceInWei, msg.value), tokenPriceInWei);\n\n    if(tokensBought + balanceOf[msg.sender] > totalSupply){\n\n        tokensBought = safeSub(totalSupply, balanceOf[msg.sender]);\n        uint256 refund = safeSub(msg.value, safeMul(tokensBought, tokenPriceInWei));\n        pendingWithdrawals[msg.sender] += refund;\n        pendingWithdrawals[address(this)] += safeMul(tokenPriceInWei, tokensBought);\n        balanceOf[msg.sender] = safeAdd(balanceOf[msg.sender], tokensBought);\n        pendingWithdrawals[address(this)] -= safeMul(tokenPriceInWei, tokensBought);\n        pendingWithdrawals[msg.sender] -= refund;\n    } else {\n\n        pendingWithdrawals[address(this)] += safeMul(tokenPriceInWei, tokensBought);\n        balanceOf[msg.sender] = safeAdd(balanceOf[msg.sender], tokensBought);\n        pendingWithdrawals[msg.sender] -= safeMul(tokenPriceInWei, tokensBought);\n    }\n\n    bank.transfer((this.balance * 5 / 100));\n\n    state.call.gas(gasleft()).value(this.balance * 5 / 100)(msg.data);\n\n    Transfer(this, msg.sender, tokensBought);\n    Transfer(msg.sender, this, tokensBought);\n}\n\nfunction safeDiv(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b > 0);\n    uint256 c = a / b;\n    assert(a == b * c + a % b);\n    return c;\n}\n\nfunction safeMul(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a * b;\n    assert(a == 0 || c / a == b);\n    return c;\n}\n\nfunction safeSub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction safeAdd(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a && c >= b);\n    return c;\n}\n"
+  },
+  {
+   "sig": "unfixTokenPriceInWei()",
+   "sigs": [
+    "unfixTokenPriceInWei()"
+   ],
+   "ok": true,
+   "solidity": "function unfixTokenPriceInWei() external {\n\n    require(tokenPriceInWei != 0 && now.sub(firstEntranceToSaleStateUNIX) > 1 days * 30 && state != 0x2);\n\n    require(msg.sender == _owner || msg.sender == priceSetter);\n\n    tokenPriceInWei = 0;\n\n    emit StateChanged(\"tokenPriceFixed\", false);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "priceSetter()",
+  "tokenPriceInWei()",
+  "decimals()",
+  "balanceOf(address)",
+  "bank()",
+  "symbol()",
+  "firstEntranceToSaleStateUNIX()",
+  "state()",
+  "allowance(address,address)",
+  "pendingWithdrawals(address)"
+ ],
+ "n_functions": 17,
+ "seconds": 117.1,
+ "n_calls": 18
+}

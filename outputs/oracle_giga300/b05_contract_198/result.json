@@ -1,0 +1,202 @@
+{
+ "id": "b05_contract_198",
+ "skeleton": "pragma solidity 0.4.15;\n\ncontract KickTheCoin {\n    address houseAddress;\n    address creator;\n    address owner;\n    address airDroper;\n    address lastPlayerToKickTheCoin;\n    uint kickerCount;\n    address firstKicker;\n    address secondKicker;\n    uint costToKickTheCoin;\n    uint numberOfBlocksPerKick;\n    uint targetBlockNumber;\n    bool isSundown;\n    uint sundownGraceTargetBlock;\n    uint gameIndex;\n    uint currentValue;\n    mapping(address => uint) shares;\n    event LatestKicker(uint curGameIndex, address kicker, uint curVal, uint targetBlockNum);\n    event FirstKicker(uint curGameIndex, address kicker, uint curVal);\n    event SecondKicker(uint curGameIndex, address kicker, uint curVal);\n    event Withdraw(address kicker, uint curVal);\n    event Winner(uint curGameIndex, address winner, uint curVal);\n    modifier onlyBy(address _account)\n    {\n        require(msg.sender == _account);\n        _;\n    }\n    modifier onlyByOwnerAndOnlyIfGameIsNotActive() {\n        require(msg.sender == owner && !isGameActive());\n        _;\n    }\n    modifier onlyDuringNormalOperations() {\n        require(!isSundown);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "isGameActive()",
+   "sigs": [
+    "isGameActive()"
+   ],
+   "ok": true,
+   "solidity": "function isGameActive()\npublic\nconstant\nreturns (bool)\n{\n    return targetBlockNumber >= block.number;\n}\n"
+  },
+  {
+   "sig": "getCurrentValue()",
+   "sigs": [
+    "getCurrentValue()"
+   ],
+   "ok": true,
+   "solidity": "function getCurrentValue()\npublic\nconstant\nreturns (uint)\n{\n    if (isGameActive()) {\n        return currentValue;\n    } else {\n        return 0;\n    }\n}\n"
+  },
+  {
+   "sig": "sundown()",
+   "sigs": [
+    "sundown()"
+   ],
+   "ok": true,
+   "solidity": "function sundown()\npublic\nonlyByOwnerAndOnlyIfGameIsNotActive()\n{\n    isSundown = true;\n    sundownGraceTargetBlock = block.number + 100000;\n}\n"
+  },
+  {
+   "sig": "changeHouseAddress(address)",
+   "sigs": [
+    "changeHouseAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeHouseAddress(address _newHouseAddress)\npublic\nonlyBy(owner)\n{\n    houseAddress = _newHouseAddress;\n}\n"
+  },
+  {
+   "sig": "getTargetBlockNumber()",
+   "sigs": [
+    "getTargetBlockNumber()"
+   ],
+   "ok": true,
+   "solidity": "function getTargetBlockNumber()\npublic\nconstant\nreturns (uint)\n{\n    return targetBlockNumber;\n}\n"
+  },
+  {
+   "sig": "getLastKicker()",
+   "sigs": [
+    "getLastKicker()"
+   ],
+   "ok": true,
+   "solidity": "function getLastKicker()\npublic\nconstant\nreturns (address)\n{\n    if (isGameActive()) {\n        return lastPlayerToKickTheCoin;\n    } else {\n        return address(0);\n    }\n}\n"
+  },
+  {
+   "sig": "changeAirDroper(address)",
+   "sigs": [
+    "changeAirDroper(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeAirDroper(address _airDroper)\npublic\nonlyBy(owner)\n{\n    airDroper = _airDroper;\n}\n"
+  },
+  {
+   "sig": "getGameIndex()",
+   "sigs": [
+    "getGameIndex()"
+   ],
+   "ok": true,
+   "solidity": "function getGameIndex()\npublic\nconstant\nreturns (uint)\n{\n    return gameIndex;\n}\n"
+  },
+  {
+   "sig": "clear()",
+   "sigs": [
+    "clear()"
+   ],
+   "ok": true,
+   "solidity": "function clear()\npublic\n{\n    if (isSundown &&\n    sundownGraceTargetBlock != 0 &&\n    sundownGraceTargetBlock < block.number) {\n        houseAddress.transfer(this.balance);\n    }\n}\n"
+  },
+  {
+   "sig": "changeGameParameters(uint256,uint256)",
+   "sigs": [
+    "changeGameParameters(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changeGameParameters(uint _costToKickTheCoin, uint _numberOfBlocksPerKick)\npublic\nonlyByOwnerAndOnlyIfGameIsNotActive()\n{\n    costToKickTheCoin = _costToKickTheCoin;\n    numberOfBlocksPerKick = _numberOfBlocksPerKick;\n}\n"
+  },
+  {
+   "sig": "getCurrentBlockNumber()",
+   "sigs": [
+    "getCurrentBlockNumber()"
+   ],
+   "ok": true,
+   "solidity": "function getCurrentBlockNumber()\npublic\nconstant\nreturns (uint)\n{\n    return block.number;\n}\n"
+  },
+  {
+   "sig": "getSundownGraceTargetBlock()",
+   "sigs": [
+    "getSundownGraceTargetBlock()"
+   ],
+   "ok": true,
+   "solidity": "function getSundownGraceTargetBlock()\npublic\nconstant\nreturns (uint)\n{\n    return sundownGraceTargetBlock;\n}\n"
+  },
+  {
+   "sig": "getBlocksLeftInCurrentKick()",
+   "sigs": [
+    "getBlocksLeftInCurrentKick()"
+   ],
+   "ok": true,
+   "solidity": "function getBlocksLeftInCurrentKick()\npublic\nconstant\nreturns (uint)\n{\n    if (targetBlockNumber < block.number) {\n        return 0;\n    }\n    return targetBlockNumber - block.number;\n}\n"
+  },
+  {
+   "sig": "kickTheCoin()",
+   "sigs": [
+    "kickTheCoin()"
+   ],
+   "ok": true,
+   "solidity": "function kickTheCoin()\npublic\npayable\nonlyDuringNormalOperations()\n{\n    require(msg.value == costToKickTheCoin);\n\n    if (hasWinner()) {\n        storeWinnerShare();\n        initGame();\n    }\n\n    kickerCount += 1;\n    processKick();\n    lastPlayerToKickTheCoin = msg.sender;\n    targetBlockNumber = block.number + numberOfBlocksPerKick;\n\n    LatestKicker(gameIndex, msg.sender, currentValue, targetBlockNumber);\n}\n\nfunction storeWinnerShare()\nprivate\n{\n    var share = currentValue;\n    currentValue = 0;\n    shares[lastPlayerToKickTheCoin] += share;\n    if (share > 0) {\n        Winner(gameIndex, lastPlayerToKickTheCoin, share);\n    }\n}\n\nfunction initGame()\nprivate\n{\n    gameIndex += 1;\n    targetBlockNumber = 0;\n    currentValue = 0;\n    kickerCount = 0;\n    firstKicker = address(0);\n    secondKicker = address(0);\n    lastPlayerToKickTheCoin = address(0);\n}\n\nfunction processKick()\nprivate\n{\n    if (kickerCount == 1) {\n        currentValue = msg.value;\n        firstKicker = msg.sender;\n        FirstKicker(gameIndex, msg.sender, currentValue);\n    } else if (kickerCount == 2) {\n        currentValue += msg.value;\n        secondKicker = msg.sender;\n        SecondKicker(gameIndex, msg.sender, currentValue);\n    } else {\n\n        currentValue += (msg.value * 950)/1000;\n        setShares();\n    }\n}\n\nfunction setShares()\nprivate\n{\n\n    shares[houseAddress] += (msg.value * 10)/1000;\n\n    shares[firstKicker] += (msg.value * 25)/1000;\n\n    shares[secondKicker] += (msg.value * 15)/1000;\n}\n"
+  },
+  {
+   "sig": "withdrawShares()",
+   "sigs": [
+    "withdrawShares()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawShares()\npublic\n{\n    if (hasWinner()) {\n        storeWinnerShare();\n        initGame();\n    }\n    pullShares(msg.sender);\n}\n\nfunction storeWinnerShare()\nprivate\n{\n    var share = currentValue;\n    currentValue = 0;\n    shares[lastPlayerToKickTheCoin] += share;\n    if (share > 0) {\n        Winner(gameIndex, lastPlayerToKickTheCoin, share);\n    }\n}\n\nfunction initGame()\nprivate\n{\n    gameIndex += 1;\n    targetBlockNumber = 0;\n    currentValue = 0;\n    kickerCount = 0;\n    firstKicker = address(0);\n    secondKicker = address(0);\n    lastPlayerToKickTheCoin = address(0);\n}\n"
+  },
+  {
+   "sig": "checkShares(address)",
+   "sigs": [
+    "checkShares(address)"
+   ],
+   "ok": true,
+   "solidity": "function checkShares(address shareHolder)\npublic\nconstant\nreturns (uint)\n{\n    return shares[shareHolder];\n}\n"
+  },
+  {
+   "sig": "hasWinner()",
+   "sigs": [
+    "hasWinner()"
+   ],
+   "ok": true,
+   "solidity": "function hasWinner()\npublic\nconstant\nreturns (bool)\n{\n    return currentValue > 0 && !isGameActive();\n}\n"
+  },
+  {
+   "sig": "getCostToKick()",
+   "sigs": [
+    "getCostToKick()"
+   ],
+   "ok": true,
+   "solidity": "function getCostToKick()\npublic\nconstant\nreturns (uint)\n{\n    return costToKickTheCoin;\n}\n"
+  },
+  {
+   "sig": "changeOwner(address)",
+   "sigs": [
+    "changeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeOwner(address _newOwner)\npublic\nonlyBy(owner)\n{\n    owner = _newOwner;\n}\n"
+  },
+  {
+   "sig": "gameIsSundown()",
+   "sigs": [
+    "gameIsSundown()"
+   ],
+   "ok": true,
+   "solidity": "function gameIsSundown()\npublic\nconstant\nreturns (bool)\n{\n    return isSundown;\n}\n"
+  },
+  {
+   "sig": "airDrop(address)",
+   "sigs": [
+    "airDrop(address)"
+   ],
+   "ok": true,
+   "solidity": "function airDrop(address player)\npublic\npayable\nonlyBy(airDroper)\n{\n    player.transfer(1);\n    if (msg.value > 1) {\n        msg.sender.transfer(msg.value - 1);\n    }\n}\n"
+  },
+  {
+   "sig": "getNumberOfBlocksPerKick()",
+   "sigs": [
+    "getNumberOfBlocksPerKick()"
+   ],
+   "ok": true,
+   "solidity": "function getNumberOfBlocksPerKick()\npublic\nconstant\nreturns (uint)\n{\n    return numberOfBlocksPerKick;\n}\n"
+  },
+  {
+   "sig": "pullShares(address)",
+   "sigs": [
+    "pullShares(address)"
+   ],
+   "ok": true,
+   "solidity": "function pullShares(address shareHolder)\npublic\n{\n    var share = shares[shareHolder];\n    if (share == 0) {\n        return;\n    }\n\n    shares[shareHolder] = 0;\n    shareHolder.transfer(share);\n    Withdraw(shareHolder, share);\n}\n"
+  },
+  {
+   "sig": "sunrise()",
+   "sigs": [
+    "sunrise()"
+   ],
+   "ok": true,
+   "solidity": "function sunrise()\npublic\nonlyByOwnerAndOnlyIfGameIsNotActive()\n{\n    isSundown = false;\n    sundownGraceTargetBlock = 0;\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 24,
+ "seconds": 0.0,
+ "n_calls": 24
+}

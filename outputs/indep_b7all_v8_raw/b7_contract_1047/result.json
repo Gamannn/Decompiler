@@ -1,0 +1,125 @@
+{
+ "id": "b7_contract_1047",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract APISToken {\n    using SafeMath for uint256;\n    string constant public name = \"APIST\";\n    string constant public symbol = \"APIST\";\n    uint8 constant public decimals = 18;\n    uint256 public totalSupply;\n    mapping(address => uint256) public balanceOf;\n    mapping(address => mapping(address => uint256)) public allowance;\n    address public owner;\n    address public newOwner;\n    mapping(address => WalletLockInfo) public lockedWalletInfo;\n    mapping(address => bool) public manoContracts;\n    struct WalletLockInfo {\n      uint256 receiveUntilBlock;\n      uint256 sendUntilBlock;\n      bool receiveLocked;\n      bool sendLocked;\n    }\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed _owner, address indexed spender, uint256 value);\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    event Burn(address indexed burner, uint256 value);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier onlyManoContract() {\n      require(manoContracts[msg.sender]);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "walletLockBoth(address,uint256)+approve(address,uint256)",
+   "sigs": [
+    "walletLockBoth(address,uint256)",
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function walletLockBoth(address _wallet, uint256 _lockDurationInBlocks) external onlyOwner {\n  walletLock(_wallet, _lockDurationInBlocks, true, true);\n}\n\nfunction approve(address _spender, uint256 _value) public returns (bool success) {\n    allowance[msg.sender][_spender] = _value;\n    emit Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    require(_to != address(0));\n    require(_value <= balanceOf[_from]);\n    require(_value <= allowance[_from][msg.sender]);\n\n    balanceOf[_from] = balanceOf[_from].sub(_value);\n    balanceOf[_to] = balanceOf[_to].add(_value);\n\n    allowance[_from][msg.sender] = allowance[_from][msg.sender].sub(_value);\n\n    Transfer(_from, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "walletLockBothForever(address)+burn(uint256)",
+   "sigs": [
+    "walletLockBothForever(address)",
+    "burn(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function walletLockBothForever(address _wallet) external onlyOwner {\n  walletLock(_wallet, 1, true, true);\n}\n\nfunction burn(uint256 _value) public {\n    require(balanceOf[msg.sender] >= _value);\n    require(_value <= totalSupply);\n\n    balanceOf[msg.sender] -= _value;\n    totalSupply -= _value;\n    Burn(msg.sender, _value);\n}\n"
+  },
+  {
+   "sig": "decreaseApproval(address,uint256)",
+   "sigs": [
+    "decreaseApproval(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function decreaseApproval(address _spender, uint _subtractedValue) public returns (bool success) {\n    uint oldValue = allowance[msg.sender][_spender];\n    if (_subtractedValue > oldValue) {\n        allowance[msg.sender][_spender] = 0;\n    } else {\n        allowance[msg.sender][_spender] = oldValue.sub(_subtractedValue);\n    }\n    Approval(msg.sender, _spender, allowance[msg.sender][_spender]);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferAndLockForever(address,uint256)",
+   "sigs": [
+    "transferAndLockForever(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferAndLockForever(address _to, uint256 _value) public onlyOwner {\n  require(super.transfer(_to, _value));\n  walletLockBothForever(_to);\n}\n"
+  },
+  {
+   "sig": "walletLock(address,uint256,bool,bool)+isWalletLocked_Receive(address)",
+   "sigs": [
+    "walletLock(address,uint256,bool,bool)",
+    "isWalletLocked_Receive(address)"
+   ],
+   "ok": true,
+   "solidity": "function walletLock(address _walletAddress, uint256 _untilBlock, bool _receiveLocked, bool _sendLocked) external onlyOwner {\n  require(_walletAddress != address(0));\n  if (_untilBlock > 0 && !_receiveLocked && !_sendLocked) {\n    return;\n  }\n\n  lockedWalletInfo[_walletAddress] = WalletLockInfo({\n    receiveUntilBlock: _untilBlock,\n    sendUntilBlock: _untilBlock,\n    receiveLocked: _receiveLocked,\n    sendLocked: _sendLocked\n  });\n\n  if (_untilBlock > 0) {\n    emit WalletLockEvent(_walletAddress, _untilBlock, _receiveLocked, _sendLocked);\n  } else {\n    emit WalletUnlockEvent(_walletAddress);\n  }\n}\n\nfunction isWalletLocked_Receive(address _walletAddress) view public returns(bool, uint256) {\n  require(_walletAddress != address(0));\n\n  uint256 untilBlock = lockedWalletInfo[_walletAddress].receiveUntilBlock;\n  bool locked = untilBlock > now && lockedWalletInfo[_walletAddress].receiveLocked == true;\n\n  return (locked, untilBlock);\n}\n"
+  },
+  {
+   "sig": "acceptOwnership()+registerManoContract(address,bool)",
+   "sigs": [
+    "acceptOwnership()",
+    "registerManoContract(address,bool)"
+   ],
+   "ok": true,
+   "solidity": "function acceptOwnership() public {\n    require(msg.sender == newOwner);\n    OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n    newOwner = address(0);\n}\n\nfunction registerManoContract(address _manoContractAddress, bool _isWhitelisted) external onlyOwner {\n  manoContracts[_manoContractAddress] = _isWhitelisted;\n  emit LogRegisterManoContract(_manoContractAddress, _isWhitelisted);\n}\n\nevent LogRegisterManoContract(address indexed manoContractAddress, bool isWhitelisted);\n"
+  },
+  {
+   "sig": "transferAndLockUntil(address,uint256,uint256)",
+   "sigs": [
+    "transferAndLockUntil(address,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferAndLockUntil(address _to, uint256 _value, uint256 _untilBlock) external onlyOwner {\n  require(!isWalletLocked_Send(_to));\n  super.transferAndLockUntil(_to, _value, _untilBlock);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool success) {\n  require(_to != address(this));\n\n  if (manoContracts[msg.sender] || manoContracts[_to]) {\n    return super.transfer(_to, _value);\n  } else {\n    if (lockedWalletInfo[msg.sender].sendUntilBlock > now && lockedWalletInfo[msg.sender].sendLocked == true) {\n      emit Transfer(msg.sender, _to, _value);\n      return false;\n    } else if (lockedWalletInfo[_to].receiveUntilBlock > now && lockedWalletInfo[_to].receiveLocked == true) {\n      emit Transfer(msg.sender, _to, _value);\n      return false;\n    } else {\n      return super.transfer(_to, _value);\n    }\n  }\n}\n"
+  },
+  {
+   "sig": "walletUnlock(address)+increaseApproval(address,uint256)",
+   "sigs": [
+    "walletUnlock(address)",
+    "increaseApproval(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function walletUnlock(address _wallet) external onlyOwner {\n  walletLock(_wallet, 0, false, false);\n}\n\nfunction increaseApproval(address _spender, uint _addedValue) public returns (bool success) {\n    allowance[msg.sender][_spender] = allowance[msg.sender][_spender].add(_addedValue);\n    Approval(msg.sender, _spender, allowance[msg.sender][_spender]);\n    return true;\n}\n"
+  },
+  {
+   "sig": "isMyWalletLocked_Receive()+isWalletLocked_Send(address)",
+   "sigs": [
+    "isMyWalletLocked_Receive()",
+    "isWalletLocked_Send(address)"
+   ],
+   "ok": true,
+   "solidity": "function isMyWalletLocked_Receive() external view returns(bool, uint256) {\n  return isWalletLocked_Receive(msg.sender);\n}\n\nfunction isWalletLocked_Receive(address _wallet) public view returns(bool, uint256) {\n  WalletLockInfo storage info = lockedWalletInfo[_wallet];\n  if(info.receiveUntilBlock > now && info.receiveLocked == true) {\n    return (true, info.receiveUntilBlock);\n  } else {\n    return (false, info.receiveUntilBlock);\n  }\n}\n\nfunction isWalletLocked_Send(address _wallet) public view returns(bool, uint256) {\n  if(_wallet == 0x0) revert();\n  WalletLockInfo storage info = lockedWalletInfo[_wallet];\n  if(info.sendUntilBlock > now && info.sendLocked == true) {\n    return (true, info.sendUntilBlock);\n  } else {\n    return (false, info.sendUntilBlock);\n  }\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)+isMyWalletLocked_Send()",
+   "sigs": [
+    "transferOwnership(address)",
+    "isMyWalletLocked_Send()"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address _newOwner) public onlyOwner {\n    require(_newOwner != address(0));\n    OwnershipTransferred(owner, _newOwner);\n    newOwner = _newOwner;\n}\n\nfunction isMyWalletLocked_Send() external view returns(bool, uint256) {\n  return isWalletLocked_Send(msg.sender);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "symbol()",
+  "fallback()",
+  "totalSupply()",
+  "decimals()",
+  "manoContracts(address)",
+  "balanceOf(address)",
+  "owner()",
+  "lockedWalletInfo(address)",
+  "newOwner()",
+  "allowance(address,address)"
+ ],
+ "n_functions": 19,
+ "seconds": 79.2,
+ "n_calls": 13
+}

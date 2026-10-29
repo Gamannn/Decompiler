@@ -1,0 +1,229 @@
+{
+ "id": "b7_contract_1204",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ExpyToken {\n    using SafeMath for uint256;\n    string public constant name = \"Expy Token\";\n    string public constant symbol = \"EXY\";\n    uint8 public constant decimals = 18;\n    uint256 public constant totalSupply = 1000000000 * 1 ether;\n    uint256 public circulatingSupply;\n    mapping(address => uint256) balances;\n    mapping(address => mapping(address => uint256)) allowed;\n    mapping(address => bool) public IS_SIGNATORY;\n    bool public paused = false;\n    address public pauseProposer;\n    address public bountyAddress;\n    address public companyAddress;\n    address public partnerAddress;\n    uint256 public INIT_DATE;\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n    event Pause();\n    event Unpause();\n    modifier onlySignatory() {\n        require(IS_SIGNATORY[msg.sender]);\n        _;\n    }\n    modifier whenNotPaused() {\n      require(!paused);\n      _;\n    }\n    modifier whenPaused() {\n      require(paused);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "getCompanyAllocation(uint256)",
+   "sigs": [
+    "getCompanyAllocation(uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface IERC20Token {\n    function transfer(address _to, uint256 _amount) external returns (bool success);\n\n    function transferFrom(address _from, address _to, uint256 _amount) external returns (bool success);\n}\n\nfunction getCompanyAllocation(uint256 _allocationID) public view returns (uint256 amount, uint256 date, uint8 status, address beneficiary) {\n    IERC20Token tokenContract = IERC20Token(companyAddress);\n    (amount, date, status, beneficiary) = tokenContract.getAllocation(_allocationID);\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _amount) public returns (bool success) {\n    allowed[msg.sender][_spender] = _amount;\n    Approval(msg.sender, _spender, _amount);\n    return true;\n}\n"
+  },
+  {
+   "sig": "getRemainingCompanyTokensAllocation()",
+   "sigs": [
+    "getRemainingCompanyTokensAllocation()"
+   ],
+   "ok": true,
+   "solidity": "interface IPartnerAllocation {\n    function getRemainingTokens() external view returns (uint256);\n}\n\nfunction getRemainingCompanyTokensAllocation() external view returns (uint256) {\n    return IPartnerAllocation(companyAddress).getRemainingTokens();\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _amount) public returns (bool success) {\n    require(_to != address(0));\n    require(balances[_from] >= _amount);\n    require(allowed[_from][msg.sender] >= _amount);\n\n    balances[_from] -= _amount;\n    allowed[_from][msg.sender] -= _amount;\n    balances[_to] += _amount;\n\n    emit Transfer(_from, _to, _amount);\n    emit Transfer(_from, _to, _amount);\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "approveBountyTransfer(address)",
+   "sigs": [
+    "approveBountyTransfer(address)"
+   ],
+   "ok": true,
+   "solidity": "function approveBountyTransfer(address _spender) external onlySignatory {\n    BountyInterface bountyContract = BountyInterface(bountyAddress);\n\n    uint256 remainingTokens = getRemainingBountyTokens();\n\n    bool success = bountyContract.approve(_spender, 0);\n    require(success);\n\n    success = bountyContract.approve(_spender, remainingTokens);\n    require(success);\n}\n"
+  },
+  {
+   "sig": "getRemainingPartnerTokensAllocation()",
+   "sigs": [
+    "getRemainingPartnerTokensAllocation()"
+   ],
+   "ok": true,
+   "solidity": "interface PartnerInterface {\n    function getRemainingTokensAllocation() external view returns (uint256);\n}\n\nfunction getRemainingPartnerTokensAllocation() public view returns (uint256) {\n    return PartnerInterface(partnerAddress).getRemainingTokensAllocation();\n}\n"
+  },
+  {
+   "sig": "claimTokens()",
+   "sigs": [
+    "claimTokens()"
+   ],
+   "ok": true,
+   "solidity": "function claimTokens() external {\n    require(now > INIT_DATE + 1 years);\n\n    uint256 remainingTokens = totalSupply.sub(circulatingSupply);\n\n    balances[companyAddress] = balances[companyAddress].add(remainingTokens.mul(1).div(10));\n    balances[bountyAddress] = balances[bountyAddress].add(remainingTokens.mul(1).div(10));\n    balances[partnerAddress] = balances[partnerAddress].add(remainingTokens.mul(1).div(10));\n\n    circulatingSupply = circulatingSupply.add(remainingTokens.mul(7).div(10));\n}\n"
+  },
+  {
+   "sig": "rejectCompanyAllocation(address)",
+   "sigs": [
+    "rejectCompanyAllocation(address)"
+   ],
+   "ok": true,
+   "solidity": "function rejectCompanyAllocation(address _companyAddress) external onlySignatory {\n    CompanyAllocationProposal(_companyAddress).reject();\n}\n"
+  },
+  {
+   "sig": "getRemainingBountyTokens()",
+   "sigs": [
+    "getRemainingBountyTokens()"
+   ],
+   "ok": true,
+   "solidity": "function getRemainingBountyTokens() public view returns (uint256 remainingTokens) {\n    return getRemainingTokens(1000000 * 1 ether);\n}\n\nfunction getRemainingTokens(uint256 tokensToAllocate) internal view returns (uint256 remainingTokens) {\n    return totalSupply.sub(tokensToAllocate).sub(circulatingSupply);\n}\n"
+  },
+  {
+   "sig": "proposeBountyTransfer(address,uint256)",
+   "sigs": [
+    "proposeBountyTransfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function proposeBountyTransfer(address _recipient, uint256 _amount) external onlySignatory {\n    require(msg.data.length == 4 + 32 + 32);\n\n    BountyTransferProposal(_recipient, _amount);\n}\n\nevent BountyTransferProposal(address recipient, uint256 amount);\n"
+  },
+  {
+   "sig": "approvePartnerAllocation(address)",
+   "sigs": [
+    "approvePartnerAllocation(address)"
+   ],
+   "ok": true,
+   "solidity": "function approvePartnerAllocation(address _partner) external onlySignatory {\n    PartnerAllocation pa = PartnerAllocation(partnerAddress);\n    pa.approve(_partner);\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public view returns (uint256 balance) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "proposeCompanyAllocation(address,uint256)",
+   "sigs": [
+    "proposeCompanyAllocation(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function proposeCompanyAllocation(address _beneficiary, uint256 _amount) external onlySignatory {\n    require(msg.data.length == 4 + 32 + 32);\n\n    CompanyAllocationProposal(companyAddress).propose(_beneficiary, _amount);\n}\n"
+  },
+  {
+   "sig": "rejectPartnerAllocation(address)",
+   "sigs": [
+    "rejectPartnerAllocation(address)"
+   ],
+   "ok": true,
+   "solidity": "function rejectPartnerAllocation(address _partner) external onlySignatory {\n    PartnerToken(_partner).rejectAllocation();\n}\n"
+  },
+  {
+   "sig": "proposePartnerAllocation(address,uint256)",
+   "sigs": [
+    "proposePartnerAllocation(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract PartnerContract {\n    function allocateToPartner(address beneficiary, uint256 tokenAmount) external;\n}\n\nfunction proposePartnerAllocation(address beneficiary, uint256 tokenAmount) public onlySignatory {\n    PartnerContract partnerContract = PartnerContract(partnerAddress);\n    partnerContract.allocateToPartner(beneficiary, tokenAmount);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _amount) external whenNotPaused returns (bool success) {\n    return super.transfer(_to, _amount);\n}\n"
+  },
+  {
+   "sig": "erc20TokenTransfer(address,address)",
+   "sigs": [
+    "erc20TokenTransfer(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function erc20TokenTransfer(address _tokenContract, address _to) external onlySignatory {\n    ERC20Interface token = ERC20Interface(_tokenContract);\n\n    token.transfer(_to, token.balanceOf(this));\n}\n"
+  },
+  {
+   "sig": "rejectBountyTransfer(address)",
+   "sigs": [
+    "rejectBountyTransfer(address)"
+   ],
+   "ok": true,
+   "solidity": "function rejectBountyTransfer(address _recipient) external onlySignatory {\n    BountyInterface(bountyAddress).reject(_recipient);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256,bytes)",
+   "sigs": [
+    "transfer(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "interface ERC20Interface {\n    function transfer(address to, uint256 value) external returns (bool success);\n    function transferFrom(address from, address to, uint256 value) external returns (bool success);\n    function approve(address spender, uint256 value) external returns (bool success);\n    function allowance(address owner, address spender) external constant returns (uint256 remaining);\n\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n}\n\nfunction transfer(address _to, uint256 _value, bytes _data) public whenNotPaused returns (bool success) {\n    return super.transfer(_to, _value, _data);\n}\n"
+  },
+  {
+   "sig": "proposePauseChange(bool)",
+   "sigs": [
+    "proposePauseChange(bool)"
+   ],
+   "ok": true,
+   "solidity": "function proposePauseChange(bool newPauseState) external onlySignatory {\n    require(paused != newPauseState);\n    require(pauseProposer == 0x0);\n\n    pauseProposer = msg.sender;\n}\n"
+  },
+  {
+   "sig": "approveCompanyAllocation(address)",
+   "sigs": [
+    "approveCompanyAllocation(address)"
+   ],
+   "ok": true,
+   "solidity": "interface CompanyAllocationInterface {\n    function proposeAllocation(address beneficiary, uint256 value) external;\n    function rejectAllocation(address beneficiary) external;\n    function approveAllocation(address beneficiary) external;\n}\n\nfunction approveCompanyAllocation(address beneficiary) public onlySignatory {\n    CompanyAllocationInterface(companyAddress).approveAllocation(beneficiary);\n}\n"
+  },
+  {
+   "sig": "approvePauseChange(bool)",
+   "sigs": [
+    "approvePauseChange(bool)"
+   ],
+   "ok": true,
+   "solidity": "function approvePauseChange(bool _newPauseState) external onlySignatory {\n    require(paused != _newPauseState);\n    require(pauseProposer != 0x0);\n    require(msg.sender != pauseProposer);\n\n    paused = _newPauseState;\n    emit Pause();\n}\n"
+  },
+  {
+   "sig": "getPartnerAllocation(uint256)",
+   "sigs": [
+    "getPartnerAllocation(uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface IERC20Token {\n    function transfer(address _to, uint256 _amount) external returns (bool success);\n\n    function transferFrom(address _from, address _to, uint256 _amount) external returns (bool success);\n}\n\nfunction getPartnerAllocation(uint256 _allocationId) public view returns (\n    uint256 amount,\n    address beneficiary,\n    uint256 date,\n    uint256 duration,\n    uint256 status\n) {\n    IERC20Token tokenContract = IERC20Token(partnerAddress);\n    return tokenContract.getAllocation(_allocationId);\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) public view returns (uint256 remaining) {\n    return allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "getBountyTransfers(uint256)",
+   "sigs": [
+    "getBountyTransfers(uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface BountyInterface {\n    function proposeBountyTransfer(address beneficiary, uint256 value) external;\n    function rejectBountyTransfer(address beneficiary) external;\n    function approveBountyTransfer(address beneficiary) external;\n    function getBountyTransfers(uint256 page) external view returns (\n        uint256 count,\n        address[] beneficiaries,\n        uint256[] values,\n        uint256 status,\n        uint256 timestamp,\n        uint256 page\n    );\n}\n\nfunction getBountyTransfers(uint256 page) public view returns (\n    uint256 count,\n    address[] beneficiaries,\n    uint256[] values,\n    uint256 status,\n    uint256 timestamp,\n    uint256 page\n) {\n    return BountyInterface(bountyAddress).getBountyTransfers(page);\n}\n"
+  },
+  {
+   "sig": "rejectPauseChange(bool)",
+   "sigs": [
+    "rejectPauseChange(bool)"
+   ],
+   "ok": true,
+   "solidity": "function rejectPauseChange(bool _newState) external onlySignatory {\n    require(paused != _newState);\n    paused = false;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "pauseProposer()",
+  "name()",
+  "IS_SIGNATORY(address)",
+  "totalSupply()",
+  "decimals()",
+  "paused()",
+  "circulatingSupply()",
+  "symbol()",
+  "INIT_DATE()"
+ ],
+ "n_functions": 26,
+ "seconds": 104.3,
+ "n_calls": 27
+}

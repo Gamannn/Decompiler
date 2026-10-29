@@ -1,0 +1,29 @@
+{
+ "id": "b04_contract_163",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract Wallet {\n    address public returnUserAccountAddress;\n    uint256 nonce;\n    uint256 public returnWalletTxCount;\n}\n",
+ "functions": [
+  {
+   "sig": "callTx(bytes,address,uint256,bytes)",
+   "sigs": [
+    "callTx(bytes,address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "interface UserAccountInterface {\n\n    function addTransaction(\n        address _to,\n        uint256 _value,\n        bytes _data\n    )\n        external\n        returns(bool);\n\n    function getNonce()\n        external\n        view\n        returns(uint256);\n}\n\nfunction callTx(\n    bytes memory _txBytes,\n    address _to,\n    uint256 _value,\n    bytes memory _data\n)\n    public\n    payable\n    returns(bool success)\n{\n    require(_txBytes.length > 0);\n    require(_to != address(0));\n    require(_data.length <= 2**16 - 1);\n\n    bytes memory txData = abi.encodePacked(\n        _to,\n        _value,\n        _data\n    );\n\n    UserAccountInterface userAccount = UserAccountInterface(returnUserAccountAddress);\n    bool result = userAccount.addTransaction.value(msg.value)(\n        _to,\n        _value,\n        txData\n    );\n    if(result){\n        emit TxCalledEvent(\n            msg.sender,\n            _to,\n            _value,\n            txData\n        );\n        returnWalletTxCount += 1;\n        return true;\n    } else {\n        emit TxFailedEvent(\n            msg.sender,\n            _to,\n            _value,\n            txData\n        );\n        return false;\n    }\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable external {\n\n    if(msg.value > 0){\n        emit LogDeposit(msg.sender,msg.value);\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "returnUserAccountAddress()",
+  "returnWalletTxCount()"
+ ],
+ "n_functions": 2,
+ "seconds": 20.5,
+ "n_calls": 3
+}

@@ -1,0 +1,81 @@
+{
+ "id": "b02_contract_062",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract RampInstantEthEscrows {\n    using SafeMath for uint256;\n    address public owner;\n    string constant public VERSION = \"0.3.1\";\n    Status public status = Status.ACTIVE;\n    mapping (address=>bool) oracles;\n    uint16 public ASSET_TYPE;\n    bytes32 constant public ASSET_DATA = 0x0;\n    enum Status {INACTIVE, SETUP, ACTIVE, CLOSED}\n    mapping(bytes32=>uint32) timestamps;\n    uint256 escrowDuration;\n    event LogCreate(\n        address _escrow,\n        address _buyer,\n        address _receiver,\n        bytes _assetData,\n        bytes32 _paymentHash,\n        uint8 _r,\n        bytes32 _s,\n        bytes32 _v\n    );\n    event LogRelease(\n        address _escrow,\n        address _buyer,\n        address _receiver,\n        bytes _assetData,\n        bytes32 _paymentHash,\n        uint8 _r,\n        bytes32 _s,\n        bytes32 _v\n    );\n    event LogClaim(\n        address _escrow,\n        address _buyer,\n        address _receiver,\n        bytes _assetData,\n        bytes32 _paymentHash,\n        uint8 _r,\n        bytes32 _s,\n        bytes32 _v\n    );\n    event LogReturnFunds(\n        address _escrow,\n        address _buyer,\n        address _receiver,\n        bytes _assetData,\n        bytes32 _paymentHash\n    );\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier onlyActive {\n        require(status == Status.ACTIVE);\n        _;\n    }\n    modifier onlyOracle(address _oracle) {\n        require(oracles[_oracle]);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "create(address,bytes,bytes32,uint8,bytes32,bytes32)",
+   "sigs": [
+    "create(address,bytes,bytes32,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function create(\n    address _buyer,\n    bytes _assetData,\n    bytes32 _paymentHash,\n    uint8 _r,\n    bytes32 _s,\n    bytes32 _v\n) external payable onlyActive onlyOracle(msg.sender) returns(bool) {\n    bytes32 paymentHash = keccak256(abi.encodePacked(_buyer, msg.sender, this, _paymentHash));\n    validateSwap(paymentHash);\n\n    timestamps[paymentHash] = uint32(block.timestamp);\n    emit LogCreate(\n        address(this),\n        _buyer,\n        msg.sender,\n        _assetData,\n        _paymentHash,\n        _r,\n        _s,\n        _v\n    );\n    return true;\n}\n\nfunction validateSwap(bytes32 _paymentHash) private view {\n    require(timestamps[_paymentHash] == 0, \"swap already exists\");\n}\n"
+  },
+  {
+   "sig": "setStatus(uint8)+revokeOracle(address)",
+   "sigs": [
+    "setStatus(uint8)",
+    "revokeOracle(address)"
+   ],
+   "ok": true,
+   "solidity": "function setStatus(Status _status) public onlyOwner {\n    emit LogStatusChange(status, _status);\n    status = _status;\n}\n\nfunction LogStatusChange(Status oldStatus, Status newStatus);\n\nfunction revokeOracle(address _oldOracle) public onlyOwner {\n    oracles[_oldOracle] = false;\n}\n"
+  },
+  {
+   "sig": "setBuyer(address,address,address,bytes,bytes32)",
+   "sigs": [
+    "setBuyer(address,address,address,bytes,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function setBuyer(\n    address _buyer,\n    address _receiver,\n    address _oracle,\n    bytes _assetData,\n    bytes32 _paymentHash\n) public onlyActive onlyOracle(_oracle) {\n    bytes32 hash = keccak256(abi.encodePacked(\n        _buyer,\n        _receiver,\n        _oracle,\n        _assetData,\n        _paymentHash\n    ));\n    validate(hash, _buyer);\n    validate(hash, _receiver);\n\n    timestamps[hash] = 0;\n    timestamps[hash] = 1;\n    emit LogSetBuyer(_buyer, _receiver);\n}\n\nfunction validate(bytes32 _hash, address _addr) private {\n    require(timestamps[_hash] == 1, \"swap already claimed or invalid\");\n}\n\nfunction logSetBuyer(address _buyer, address _receiver) external;\n"
+  },
+  {
+   "sig": "getSwapStatus(address,address,address,bytes,bytes32)",
+   "sigs": [
+    "getSwapStatus(address,address,address,bytes,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function getSwapStatus(\n    address _buyer,\n    address _receiver,\n    address _witness,\n    bytes _assetData,\n    bytes32 _paymentHash\n) view public returns(uint32) {\n    return timestamps[keccak256(_buyer, _receiver, _witness, _assetData, _paymentHash)];\n}\n"
+  },
+  {
+   "sig": "release(address,address,address,bytes,bytes32)",
+   "sigs": [
+    "release(address,address,address,bytes,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "interface Escrow {\n    function assetType() external view returns (\n        uint16 _assetType,\n        bytes32 _assetData\n    );\n\n    function balanceOf(address _owner) external view returns (uint256);\n\n    function transferFrom(address _from, address _to, uint256 _value) external returns (bool);\n}\n\nfunction release(\n    address _buyer,\n    address _receiver,\n    address _escrow,\n    bytes _assetData,\n    bytes32 _paymentHash\n) public onlyActive {\n    require(\n        msg.sender == _buyer ||\n        msg.sender == _receiver ||\n        oracles[msg.sender],\n        \"invalid caller\"\n    );\n\n    bytes32 key = keccak256(abi.encodePacked(_buyer, _receiver, _escrow, _assetData, _paymentHash));\n    validateSwap(key, _assetData);\n    timestamps[key] = 0;\n\n    Escrow escrow = Escrow(_escrow);\n    require(escrow.transferFrom(_buyer, _receiver, escrow.balanceOf(_buyer)), \"failed to send asset to receiver\");\n    emit LogRelease(_escrow, _buyer, _receiver, _assetData, _paymentHash);\n}\n\nfunction validateSwap(bytes32 _key, bytes _assetData) private {\n    require(timestamps[_key] > 0, \"swap undefined or invalid\");\n\n    uint256 timestamp = timestamps[_key];\n    require(block.timestamp >= timestamp, \"swap expired\");\n\n    (uint16 assetType, bytes32 assetData) = parseAssetData(_assetData);\n    require(assetType == ASSET_TYPE, \"wrong asset type\");\n    require(assetData == ASSET_DATA, \"wrong asset data\");\n}\n\nfunction parseAssetData(bytes _assetData) private pure returns (uint16 assetType, bytes32 assetData) {\n    assembly {\n        assetType := mload(add(_assetData, 2))\n        assetData := mload(add(_assetData, 34))\n    }\n}\n"
+  },
+  {
+   "sig": "returnFunds(address,address,address,bytes,bytes32)",
+   "sigs": [
+    "returnFunds(address,address,address,bytes,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "interface Escrow {\n    function assetType() external view returns (\n        uint16 _assetType,\n        bytes32 _assetData\n    );\n\n    function balanceOf(address _owner) external view returns (uint256);\n\n    function transferFrom(address _from, address _to, uint256 _value) external returns (bool);\n}\n\nfunction returnFunds(\n    address _escrow,\n    address _buyer,\n    address _receiver,\n    bytes _assetData,\n    bytes32 _paymentHash\n) public\n    onlyActive\n{\n    require(\n        msg.sender == _buyer ||\n        msg.sender == _receiver ||\n        oracles[msg.sender],\n        \"invalid caller\"\n    );\n\n    bytes32 key = keccak256(abi.encodePacked(_escrow, _buyer, _receiver, _assetData, _paymentHash));\n    validate(key);\n\n    uint32 timestamp = timestamps[key];\n    timestamps[key] = 0;\n\n    Escrow escrow = Escrow(_escrow);\n    require(escrow.transferFrom(_receiver, _buyer, escrow.balanceOf(_receiver)), \"failed to send asset to sender\");\n\n    emit LogReturnFunds(_escrow, _buyer, _receiver, _assetData, _paymentHash);\n}\n\nfunction validate(bytes32 _key) private {\n    require(\n        timestamps[_key].add(escrowDuration) > now || timestamps[_key] == 1,\n        \"swap not expired or invalid\"\n    );\n}\n"
+  },
+  {
+   "sig": "approveOracle(address)",
+   "sigs": [
+    "approveOracle(address)"
+   ],
+   "ok": true,
+   "solidity": "function approveOracle(address _oracle) external onlyOwner {\n    oracles[_oracle] = true;\n}\n"
+  },
+  {
+   "sig": "claim(address,address,address,bytes,bytes32,uint8,bytes32,bytes32)",
+   "sigs": [
+    "claim(address,address,address,bytes,bytes32,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function claim(\n    address _buyer,\n    address _receiver,\n    address _oracle,\n    bytes _assetData,\n    bytes32 _paymentHash,\n    uint8 _r,\n    bytes32 _s,\n    bytes32 _v\n) external onlyActive onlyOracle(_oracle) {\n\n    bytes32 swapSecret = keccak256(abi.encodePacked(\n        _buyer,\n        _receiver,\n        _paymentHash,\n        _assetData\n    ));\n\n    uint32 timestamp = timestamps[swapSecret];\n    if (timestamp == 0) {\n        finalizeSwap(_buyer, _receiver, _assetData, _paymentHash, _r, _s, _v);\n    } else {\n        cancelSwap(_buyer, _receiver, _assetData, _paymentHash, _r, _s, _v);\n    }\n}\n\nfunction finalizeSwap(\n    address _buyer,\n    address _receiver,\n    bytes _assetData,\n    bytes32 _paymentHash,\n    uint8 _r,\n    bytes32 _s,\n    bytes32 _v\n) private {\n    require(timestamps[keccak256(abi.encodePacked(_buyer, _receiver, _paymentHash, _assetData))] == 0, \"swap already claimed or invalid\");\n\n    bytes32 secret = keccak256(abi.encodePacked(_v, _r, _s));\n    require(secret == _paymentHash, \"invalid recovery signature\");\n\n    timestamps[keccak256(abi.encodePacked(_buyer, _receiver, _paymentHash, _assetData))] = uint32(now + escrowDuration);\n\n    emit LogClaim(_buyer, _receiver, _assetData, _paymentHash, _r, _s, _v);\n}\n\nfunction cancelSwap(\n    address _buyer,\n    address _receiver,\n    bytes _assetData,\n    bytes32 _paymentHash,\n    uint8 _r,\n    bytes32 _s,\n    bytes32 _v\n) private {\n    require(timestamps[keccak256(abi.encodePacked(_buyer, _receiver, _paymentHash, _assetData))] != 0, \"swap already exists\");\n\n    bytes32 secret = keccak256(abi.encodePacked(_v, _r, _s));\n    require(secret == _paymentHash, \"invalid recovery signature\");\n\n    timestamps[keccak256(abi.encodePacked(_buyer, _receiver, _paymentHash, _assetData))] = 0;\n\n    emit LogReturnFunds(_buyer, _receiver, _assetData, _paymentHash);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "status()",
+  "ASSET_TYPE()",
+  "owner()",
+  "fallback()",
+  "VERSION()"
+ ],
+ "n_functions": 9,
+ "seconds": 102.9,
+ "n_calls": 9
+}

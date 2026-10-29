@@ -1,0 +1,64 @@
+{
+ "id": "b04_contract_147",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ICO {\n    using SafeMath for uint256;\n    mapping(address => uint256) investments;\n    mapping(address => uint256) withdrawals;\n    mapping(address => uint256) balances;\n    uint256 public minimum = 1 ether;\n    uint256 public step = 1000000000000000000;\n    address public ownerWallet;\n    address public owner;\n    address public bountyManager;\n    address public referral;\n    event Invest(address investor, uint256 amount);\n    event Withdraw(address investor, uint256 amount);\n}\n",
+ "functions": [
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() public returns(bool){\n    require(withdrawals[msg.sender] > 0);\n\n    uint256 balance = getBalance(msg.sender);\n    if(this.balance > balance){\n\n        if(balance > 0){\n            balances[msg.sender] = balances[msg.sender].add(balance);\n            msg.sender.transfer(balance);\n            emit Withdraw(msg.sender, balance);\n            return true;\n        }else{\n            return false;\n        }\n    }else{\n        return false;\n    }\n}\n"
+  },
+  {
+   "sig": "checkInvestments(address)",
+   "sigs": [
+    "checkInvestments(address)"
+   ],
+   "ok": true,
+   "solidity": "function checkInvestments(address _investor) public view returns (uint256) {\n    return investments[_investor];\n}\n"
+  },
+  {
+   "sig": "checkWithdrawals(address)",
+   "sigs": [
+    "checkWithdrawals(address)"
+   ],
+   "ok": true,
+   "solidity": "function checkWithdrawals(address _investor) public view returns (uint256) {\n    return withdrawals[_investor];\n}\n"
+  },
+  {
+   "sig": "checkBalance()",
+   "sigs": [
+    "checkBalance()"
+   ],
+   "ok": true,
+   "solidity": "function checkBalance() public view returns (uint256) {\n    return getBalance(msg.sender);\n}\n"
+  },
+  {
+   "sig": "getBalance(address)",
+   "sigs": [
+    "getBalance(address)"
+   ],
+   "ok": true,
+   "solidity": "function getBalance(address _investor) public view returns (uint256) {\n    uint256 secondsPassed = now.sub(investments[_investor]);\n    uint256 percent = secondsPassed.div(3600*24).mul(step);\n    uint256 interestRate = percent.mul(investments[_investor]).div(100);\n    uint256 total = percent.add(interestRate);\n\n    return total.sub(withdrawals[_investor]);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    require(msg.value >= minimum);\n\n    if (investments[msg.sender] > 0){\n        if (checkBalance()){\n            withdrawals[msg.sender] = withdrawals[msg.sender].add(balances[msg.sender]);\n            msg.sender.transfer(balances[msg.sender]);\n            emit Withdraw(msg.sender, balances[msg.sender]);\n            balances[msg.sender] = 0;\n        }\n    }\n\n    investments[msg.sender] = investments[msg.sender].add(msg.value);\n    balances[msg.sender] = balances[msg.sender].add(msg.value.div(100));\n    ownerWallet.transfer(msg.value.mul(1).div(100));\n    referral.transfer(msg.value.mul(1).div(100));\n\n    emit Invest(msg.sender, msg.value);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "minimum()",
+  "owner()",
+  "ownerWallet()",
+  "bountyManager()",
+  "step()"
+ ],
+ "n_functions": 6,
+ "seconds": 40.4,
+ "n_calls": 7
+}

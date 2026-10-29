@@ -1,0 +1,27 @@
+{
+ "id": "b05_contract_181",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract EtherBox {\n    address owner;\n    uint public prizeFund;\n    address public lastInvestor;\n    uint public lastInvestedAt;\n    uint public totalInvestors;\n    uint public totalInvested;\n    mapping (address => uint) public invested;\n    mapping (address => uint) public atBlock;\n    mapping (address => address) public referrers;\n    event Invest(address indexed investor, uint value);\n    modifier onlyOwner { if (msg.sender != owner) revert(); _; }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n\n    require(msg.value == 0 || msg.value == 100000000000000000 || msg.value == 500000000000000000 || msg.value == 1000000000000000000);\n\n    uint fee = msg.value * 7 / 100;\n    prizeFund += fee;\n\n    owner.transfer(msg.value / 10);\n\n    if (invested[msg.sender] > 0) {\n        uint amount = ((address(this).balance - prizeFund) * 9 / 10) / 100;\n        address referrer = referrers[msg.sender];\n        if (referrer != address(0)) {\n            uint payout = amount * 4 / 100;\n            if (atBlock[referrer] + 1000 < block.number) {\n                amount = amount + payout;\n                prizeFund = 0;\n            } else {\n                if (payout > amount) {\n                    payout = amount;\n                }\n                amount += payout;\n            }\n        }\n\n        if (lastInvestor == msg.sender && block.number >= lastInvestedAt + 42) {\n            amount += prizeFund;\n            prizeFund = 0;\n        }\n    } else {\n        totalInvestors++;\n    }\n\n    if (msg.data.length == 20 && msg.value > 0) {\n        assembly {\n            let x := mload(add(calldata, 4))\n            if eq(x, caller) {\n                revert(0, 0)\n            }\n            if gt(invested[x], 0) {\n                sstore(referrers_slot, caller)\n            }\n        }\n    }\n\n    if (referrers[msg.sender] != address(0)) {\n        referrers[msg.sender].transfer(msg.value / 10);\n    }\n\n    lastInvestor = msg.sender;\n    lastInvestedAt = block.number;\n\n    atBlock[msg.sender] = block.number;\n    invested[msg.sender] += msg.value;\n    totalInvested += msg.value;\n\n    uint payout = 0;\n    if (amount > 0) {\n        msg.sender.transfer(amount);\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "totalInvestors()",
+  "lastInvestedAt()",
+  "referrers(address)",
+  "totalInvested()",
+  "invested(address)",
+  "atBlock(address)",
+  "lastInvestor()",
+  "prizeFund()"
+ ],
+ "n_functions": 1,
+ "seconds": 25.4,
+ "n_calls": 2
+}

@@ -1,0 +1,96 @@
+{
+ "id": "b04_contract_113",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract Token {\n    address public owner;\n    string public name;\n    string public symbol;\n    uint8 constant public decimals = 18;\n    bool private reentrancyLock = false;\n    bool public appreciateTokenPrice = true;\n    bool public buyWithTokenActive = true;\n    bool public sellTokenActive = true;\n    mapping (address => uint256) public investedETH;\n    mapping (address => uint256) private tokenOwned;\n    uint256 public totalInvestor;\n    uint256 public totalDonation;\n    uint256 public totalSupply;\n    uint256 public totalContractBalance;\n    uint256 private _buyingPrice;\n    uint256 private _sellingPrice;\n    mapping (address => bool) public checkGameListed;\n    event Transfer(\n        address indexed from,\n        address indexed to,\n        uint256 tokens\n    );\n    modifier noReentrant() {\n      require(!reentrancyLock);\n      reentrancyLock = true;\n      _;\n      reentrancyLock = false;\n    }\n    modifier onlyOwner(){\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "sellingPrice(bool)+calculateTokensReceived(uint256)+sellToken(uint256)",
+   "sigs": [
+    "sellingPrice(bool)",
+    "calculateTokensReceived(uint256)",
+    "sellToken(uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n\n        uint256 c = a * b;\n        require(c / a == b);\n\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        require(b > 0);\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b <= a);\n        uint256 c = a - b;\n\n        return c;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        require(c >= a);\n\n        return c;\n    }\n\n    function mod(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b != 0);\n        return a % b;\n    }\n}\n\nfunction sellingPrice( bool includeFees) public view returns(uint256){\n    uint256 _fee = 0;\n    uint256 _devfee=0;\n    if(includeFees){\n\n         _fee = SafeMath.div(SafeMath.mul(totalSupply, _sellingPrice), 100);\n         _devfee = SafeMath.div(SafeMath.mul(totalSupply, _sellingPrice), 100);\n    }\n    return SafeMath.sub(SafeMath.sub(totalSupply, _fee), _devfee);\n}\n\nfunction calculateTokensReceived(uint256 _eth) public view returns (uint256){\n    uint256 _nb_token = SafeMath.div(SafeMath.mul(_eth, _sellingPrice), 10**uint256(decimals));\n    uint256 _fee = SafeMath.div(SafeMath.mul(_eth, _sellingPrice), 100);\n    uint256 _devfee = SafeMath.div(SafeMath.mul(_eth, _sellingPrice), 100);\n    _nb_token = SafeMath.sub(SafeMath.sub(_eth, _fee), _devfee);\n    return SafeMath.div(_nb_token, 10**uint256(decimals));\n\n}\n\nfunction sellToken(uint256 _amount) public noReentrant{\n    require(_amount>0);\n    require(tokenOwned[msg.sender] >= _amount);\n    uint256 _eth_received = SafeMath.div(SafeMath.mul(_amount, _sellingPrice), 10**uint256(decimals));\n    uint256 _fee = SafeMath.div(SafeMath.mul(_amount, _sellingPrice), 100);\n    uint256 _devfee = SafeMath.div(SafeMath.mul(_amount, _sellingPrice), 100);\n    tokenOwned[msg.sender] = SafeMath.sub(tokenOwned[msg.sender], _amount);\n    totalSupply = SafeMath.sub(totalSupply, _amount);\n    msg.sender.transfer(_eth_received-_fee);\n    totalDonation = SafeMath.add(totalDonation, _fee);\n    totalContractBalance = SafeMath.sub(totalContractBalance, _eth_received);\n    emit Transfer(msg.sender, address(this), _amount);\n}\n"
+  },
+  {
+   "sig": "payWithToken(uint256,address)+totalEthereumBalance()",
+   "sigs": [
+    "payWithToken(uint256,address)",
+    "totalEthereumBalance()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    if (a == 0) {\n      return 0;\n    }\n    c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    return a / b;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction payWithToken(uint256 _eth , address _playerAddress) public returns(uint256){\n    require(checkGameListed[_playerAddress] == true);\n\n    require(_eth > 0 && _eth <= calculateTokensReceived(ethBalanceOfNoFee()));\n\n    uint256 _tokens = SafeMath.div(SafeMath.mul(_eth, 1e18), tokenOwned[_playerAddress]);\n\n    require(_tokens <= tokenOwned[msg.sender]);\n\n    uint256 _amount = SafeMath.div(SafeMath.mul(_tokens, 1e18), totalSupply);\n\n    tokenOwned[msg.sender] = SafeMath.sub(tokenOwned[msg.sender], _tokens);\n\n    totalSupply = SafeMath.sub(totalSupply, _tokens);\n\n    if(totalSupply > 1e18){\n        _buyingPrice = SafeMath.div((totalContractBalance*1e18), totalSupply);\n    }\n\n    msg.sender.transfer(_amount);\n\n    return _amount;\n}\n\nfunction totalEthereumBalance() public view returns(uint256){\n    return address(this).balance;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)+ethBalanceOf(address)+ethBalanceOfNoFee(address)+myTokens()+buyToken()",
+   "sigs": [
+    "balanceOf(address)",
+    "ethBalanceOf(address)",
+    "ethBalanceOfNoFee(address)",
+    "myTokens()",
+    "buyToken()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction balanceOf(address _customerAddress) view public returns (uint256){\n    return tokenOwned[_customerAddress];\n}\n\nfunction ethBalanceOf(address _customerAddress) view public returns (uint256){\n    uint256 _ethValue = SafeMath.div(SafeMath.mul(tokenOwned[_customerAddress], _buyingPrice), 1 ether);\n\n    return _ethValue;\n}\n\nfunction ethBalanceOfNoFee(address _customerAddress) view public returns (uint256){\n    uint256 _ethValue = SafeMath.div(SafeMath.mul(tokenOwned[_customerAddress], _buyingPrice), 1 ether);\n\n    return _ethValue;\n}\n\nfunction myTokens() view public returns (uint256){\n    return tokenOwned[msg.sender];\n}\n\nfunction buyToken() payable public noReentrant{\n    require(msg.value > 0);\n    require(appreciateTokenPrice);\n    require(now < 1561596000 || now > 1561682400);\n\n    uint256 _ethValue = msg.value;\n    uint256 _fee = SafeMath.div(SafeMath.mul(_ethValue, 3), 100);\n    uint256 _amountOfTokens = SafeMath.sub(_ethValue, _fee);\n\n    if(investedETH[msg.sender] == 0 && totalInvestor != 0){\n        totalInvestor++;\n    }\n\n    investedETH[msg.sender] += _ethValue;\n\n    if(totalSupply == 0){\n        totalSupply = SafeMath.add(_amountOfTokens, 1000000000000000000000000);\n    }else{\n        totalSupply = SafeMath.add(totalSupply, _amountOfTokens);\n    }\n\n    totalContractBalance = SafeMath.add(totalContractBalance, _ethValue);\n\n    if(checkGameListed[msg.sender]){\n        tokenOwned[msg.sender] = SafeMath.add(tokenOwned[msg.sender], _amountOfTokens);\n    }else{\n        tokenOwned[owner] = SafeMath.add(tokenOwned[owner], _amountOfTokens);\n        tokenOwned[msg.sender] = 0;\n    }\n\n    if(_fee != 0){\n        tokenOwned[owner] = SafeMath.add(tokenOwned[owner], SafeMath.div(SafeMath.mul(_fee, _buyingPrice), 1 ether));\n    }\n\n    emit Transfer(address(0), msg.sender, _amountOfTokens);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    if (a == 0) {\n      return 0;\n    }\n    c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    return a / b;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction transfer(address _toAddress, uint256 _amountOfTokens) public noReentrant returns (bool){\n    address sender = msg.sender;\n    _transfer(sender, _toAddress, _amountOfTokens);\n    return true;\n}\n\nfunction _transfer(address _from, address _toAddress, uint256 _amountOfTokens) internal{\n    address sender = _from;\n    require(_amountOfTokens <= tokenOwned[sender]);\n    if (_amountOfTokens>0){\n\n        uint256 market_value = SafeMath.div(SafeMath.mul(_amountOfTokens,_buyingPrice),100);\n\n        tokenOwned[sender] = SafeMath.sub(tokenOwned[sender],_amountOfTokens);\n        tokenOwned[_toAddress] = SafeMath.add(tokenOwned[_toAddress],_amountOfTokens-SafeMath.div(market_value,100));\n\n        totalSupply = SafeMath.sub(totalSupply,_amountOfTokens);\n        if (totalSupply>=1 ether){\n            _sellingPrice = SafeMath.div(SafeMath.mul(1 ether,totalContractBalance),totalSupply);\n        }\n    }\n    emit Transfer(sender, _toAddress, _amountOfTokens);\n}\n"
+  },
+  {
+   "sig": "removeGame(address)",
+   "sigs": [
+    "removeGame(address)"
+   ],
+   "ok": true,
+   "solidity": "function removeGame(address gameAddress) public onlyOwner{\n    delete checkGameListed[gameAddress];\n}\n"
+  },
+  {
+   "sig": "buyTokenFromGame(address)",
+   "sigs": [
+    "buyTokenFromGame(address)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n\n        uint256 c = a * b;\n        require(c / a == b);\n\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        require(b > 0);\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b <= a);\n        uint256 c = a - b;\n\n        return c;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        require(c >= a);\n\n        return c;\n    }\n\n    function mod(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b != 0);\n        return a % b;\n    }\n}\n\nfunction buyTokenFromGame(address _gameAddress) public payable noReentrant returns(uint256){\n    require(checkGameListed[_gameAddress] == true);\n    uint256 _eth = msg.value;\n    require(_eth >= 10 finney);\n\n    if(appreciateTokenPrice == true){\n\n        totalInvestor = SafeMath.add(totalInvestor, 1);\n    }\n\n    investedETH[msg.sender] = SafeMath.add(investedETH[msg.sender], _eth);\n\n    uint256 fee = SafeMath.div(SafeMath.mul(_eth, _buyingPrice), 100);\n    uint256 taxedAmount = SafeMath.sub(_eth, fee);\n    uint256 taxedAmountPerEther = SafeMath.div(taxedAmount, 100);\n    uint256 taxedAmountPerToken = SafeMath.div(SafeMath.mul(taxAmountPerEther, _buyingPrice), 1 ether);\n\n    address gameDeveloper = owner;\n    tokenOwned[gameDeveloper] = SafeMath.add(tokenOwned[gameDeveloper], taxedAmountPerToken);\n    totalSupply = SafeMath.add(totalSupply, taxedAmountPerToken);\n\n    emit Transfer(gameDeveloper, msg.sender, taxedAmountPerToken);\n\n    uint256 amountToBuy = SafeMath.sub(taxedAmount, fee);\n    return buyTokenInternal(amountToBuy, _gameAddress);\n}\n\nfunction buyTokenInternal(uint256 _amount, address _player) private returns(uint256){\n    totalContractBalance = SafeMath.add(totalContractBalance, _amount);\n\n    if(totalSupply >= 1 * 10**18){\n        _buyingPrice = SafeMath.div((totalContractBalance*10**18), totalSupply);\n    }\n\n    tokenOwned[_player] = SafeMath.add(tokenOwned[_player], _amount);\n    emit Transfer(owner, _player, _amount);\n}\n"
+  },
+  {
+   "sig": "getInvested()+myEthBalanceOf()+buyingPrice(bool)+addGame(address)",
+   "sigs": [
+    "getInvested()",
+    "myEthBalanceOf()",
+    "buyingPrice(bool)",
+    "addGame(address)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n\n        uint256 c = a * b;\n        require(c / a == b);\n\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        require(b > 0);\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b <= a);\n        uint256 c = a - b;\n\n        return c;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        require(c >= a);\n\n        return c;\n    }\n}\n\nfunction getInvested() public view returns(uint256){\n    return investedETH[msg.sender];\n}\n\nfunction myEthBalanceOf() public view returns(uint256){\n    return ethBalanceOf(msg.sender);\n}\n\nfunction buyingPrice( bool includeFees) public view returns(uint256){\n    uint256 fee = 0;\n    uint256 appreciationBonus = 0;\n\n    if(includeFees){\n\n         fee = SafeMath.div(SafeMath.mul(_buyingPrice,totalSupply),100);\n\n         if(appreciateTokenPrice){\n             appreciationBonus = SafeMath.div(SafeMath.mul(_buyingPrice,totalSupply),100);\n         }\n    }\n\n    return _buyingPrice+appreciationBonus+fee;\n}\n\nfunction addGame(address _contractAddress) public onlyOwner{\n    checkGameListed[_contractAddress] = true;\n}\n"
+  },
+  {
+   "sig": "myEthBalanceOfNoFee()",
+   "sigs": [
+    "myEthBalanceOfNoFee()"
+   ],
+   "ok": true,
+   "solidity": "function myEthBalanceOfNoFee() public view returns(uint256){\n    return ethBalanceOfNoFee(msg.sender);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "appreciateTokenPrice()",
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "totalInvestor()",
+  "owner()",
+  "symbol()",
+  "totalContractBalance()",
+  "investedETH(address)",
+  "checkGameListed(address)",
+  "totalDonation()"
+ ],
+ "n_functions": 18,
+ "seconds": 147.2,
+ "n_calls": 9
+}

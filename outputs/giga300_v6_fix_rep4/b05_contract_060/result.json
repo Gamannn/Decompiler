@@ -1,0 +1,94 @@
+{
+ "id": "b05_contract_060",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract EtherLotto {\n    address public owner;\n    string constant public _onlyAdmin_GetGameInformation = \"Only Admin can Get Game Information\";\n    string constant public _onlyAdmin_SetMinEntriesRequiredPerGame = \"Only Admin can Set Min Entries Required Per Game\";\n    string constant public _onlyAdmin_ToggleGame = \"Only Admin can Toggle Game\";\n    string constant public _onlyAdmin_destroy = \"Only Admin can Destroy Contract\";\n    bool private gameActive = true;\n    uint256 private minEntriesRequiredPerGame = 1;\n    uint256 private minEntryInWei = 0.001 ether;\n    address[] public getNumberOfBets;\n    mapping(address => uint256) private betMap;\n    uint256 private gameRunCounter = 0;\n    uint256 private totalPotSize = 0;\n    uint256 private potSize = 0;\n    uint256 private winningNumber = 0;\n    bool private isWinnerFound = false;\n    bool private isGameEnded = false;\n    bool private isGameStarted = false;\n    uint256 private adminFee = 0.001 ether;\n    event LogNewGame(\n        uint256 gameId,\n        uint256 minEntriesRequiredPerGame,\n        uint256 minEntryInWei,\n        uint256 totalPotSize,\n        uint256 winningNumber\n    );\n    event LogPlaceBet(\n        address indexed playerAddress,\n        uint256 amount,\n        uint256 gameId\n    );\n    event LogWinningNumbers(\n        uint256 gameId,\n        uint256 winningNumber\n    );\n    event LogWinner(\n        address winnerAddress,\n        uint256 amountWon\n    );\n    modifier onlyOwner()\n    {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier onlyAdmin()\n    {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier onlyWhenGameIsActive()\n    {\n        require(gameActive);\n        _;\n    }\n    modifier onlyWhenGameIsNotActive()\n    {\n        require(!gameActive);\n        _;\n    }\n    modifier onlyWhenGameHasStarted()\n    {\n        require(isGameStarted);\n        _;\n    }\n    modifier onlyWhenGameHasNotStarted()\n    {\n        require(!isGameStarted);\n        _;\n    }\n    modifier onlyWhenGameHasEnded()\n    {\n        require(isGameEnded);\n        _;\n    }\n    modifier onlyWhenGameHasNotEnded()\n    {\n        require(!isGameEnded);\n        _;\n    }\n    modifier onlyWhenWinnerFound()\n    {\n        require(isWinnerFound);\n        _;\n    }\n    modifier onlyWhenWinnerNotFound()\n    {\n        require(!isWinnerFound);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "minEntryInWei()",
+   "sigs": [
+    "minEntryInWei()"
+   ],
+   "ok": true,
+   "solidity": "function minEntryInWei()\npublic\nview\nreturns (uint256)\n{\n    return adminFee;\n}\n"
+  },
+  {
+   "sig": "minEntriesRequiredPerGame()",
+   "sigs": [
+    "minEntriesRequiredPerGame()"
+   ],
+   "ok": true,
+   "solidity": "function minEntriesRequiredPerGame()\npublic\nview\nreturns (uint256)\n{\n    return minEntriesRequiredPerGame;\n}\n"
+  },
+  {
+   "sig": "_onlyAdmin_Destroy()",
+   "sigs": [
+    "_onlyAdmin_Destroy()"
+   ],
+   "ok": true,
+   "solidity": "function _onlyAdmin_Destroy()\npublic\nonlyAdmin\n{\n    msg.sender.transfer(potSize);\n\n    selfdestruct(owner);\n}\n"
+  },
+  {
+   "sig": "_onlyAdmin_SetMinEntriesRequiredPerGame(uint256)",
+   "sigs": [
+    "_onlyAdmin_SetMinEntriesRequiredPerGame(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function _onlyAdmin_SetMinEntriesRequiredPerGame(uint256 newMinEntriesRequiredPerGame)\npublic\nonlyAdmin\nreturns(bool success)\n{\n    winningNumber = newMinEntriesRequiredPerGame;\n    return true;\n}\n"
+  },
+  {
+   "sig": "potSize()",
+   "sigs": [
+    "potSize()"
+   ],
+   "ok": true,
+   "solidity": "function potSize()\npublic\nview\nreturns (uint256)\n{\n    return potSize;\n}\n"
+  },
+  {
+   "sig": "_onlyAdmin_ToggleGame()",
+   "sigs": [
+    "_onlyAdmin_ToggleGame()"
+   ],
+   "ok": true,
+   "solidity": "function _onlyAdmin_ToggleGame()\npublic\nonlyAdmin\nreturns(bool)\n{\n    if (gameActive == false)\n    {\n        gameActive = true;\n    }\n    else\n    {\n        gameActive = false;\n    }\n\n    return gameActive;\n}\n"
+  },
+  {
+   "sig": "gameRunCounter()",
+   "sigs": [
+    "gameRunCounter()"
+   ],
+   "ok": true,
+   "solidity": "function gameRunCounter()\npublic\nview\nreturns (uint256)\n{\n    return gameRunCounter;\n}\n"
+  },
+  {
+   "sig": "_onlyAdmin_setMinBetAmountInWei(uint256)",
+   "sigs": [
+    "_onlyAdmin_setMinBetAmountInWei(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function _onlyAdmin_setMinBetAmountInWei(uint256 newMinBetAmountInWei)\npublic\nonlyAdmin\nreturns(bool success)\n{\n    adminFee = newMinBetAmountInWei;\n    return true;\n}\n"
+  },
+  {
+   "sig": "placeBet()",
+   "sigs": [
+    "placeBet()"
+   ],
+   "ok": true,
+   "solidity": "function placeBet()\npublic\npayable\nonlyWhenGameHasNotStarted()\nreturns(bool success)\n{\n    emit LogPlaceBet(msg.sender, msg.value, gameRunCounter);\n\n    assert(msg.value >= minEntryInWei);\n\n    minEntryInWei = uint256(block.blockhash(minEntriesRequiredPerGame)) & 0xFFFFFFFF;\n\n    emit LogPlaceBet(msg.sender, msg.value, block.number);\n\n    getNumberOfBets.push(msg.sender);\n\n    emit LogPlaceBet(msg.sender, msg.value, block.number);\n\n    totalPotSize += msg.value;\n\n    if (isGameEnded)\n    {\n\n        if (getNumberOfBets.length < minEntriesRequiredPerGame)\n        {\n            emit LogNewGame(++gameRunCounter, minEntriesRequiredPerGame, minEntryInWei, totalPotSize, winningNumber);\n        }\n\n        else\n        {\n            emit LogNoWinner();\n        }\n    }\n\n    return true;\n}\n\nfunction assert(bool assertion) internal pure\n{\n    if (!assertion)\n    {\n        revert();\n    }\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function ()\npublic\npayable\n{\n    if (isGameStarted && msg.value >= minEntryInWei)\n    {\n\n        emit LogPlaceBet(msg.sender, msg.value, block.number);\n\n        minEntryInWei = uint256(blockhash(minEntriesRequiredPerGame)) & 0xFFFFFFFF;\n\n        emit LogPlaceBet(msg.sender, msg.value, block.number);\n\n        minEntriesRequiredPerGame = block.number;\n\n        getNumberOfBets.push(msg.sender);\n\n        emit LogPlaceBet(msg.sender, msg.value, block.number);\n\n        totalPotSize += msg.value;\n    } else\n    {\n        emit LogPlaceBet(msg.sender, msg.value, block.number);\n    }\n\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "owner()",
+  "_onlyAdmin_GetGameInformation()",
+  "getNumberOfBets()"
+ ],
+ "n_functions": 10,
+ "seconds": 59.6,
+ "n_calls": 11
+}

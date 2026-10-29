@@ -1,0 +1,26 @@
+{
+ "id": "b05_contract_184",
+ "skeleton": "pragma solidity ^0.4.25;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract EtherDividendSystem {\n    using SafeMath for uint;\n    address constant public marketingAddress = 0x7DBBD1640A99AD6E7B08660C0D89C55EC93E0896;\n    mapping(address => uint) public userDepositedWei;\n    mapping(address => uint) public userWithdrewWei;\n    mapping(address => uint) public userReferralsWei;\n    mapping(address => uint) public userDividendsWei;\n    uint public totalDepositedWei;\n    uint public totalWithdrewWei;\n    event Deposit(\n        address indexed user,\n        uint amount,\n        uint time\n    );\n    event Withdraw(\n        address indexed user,\n        uint amount,\n        uint time\n    );\n    modifier isHuman() {\n        address _addr = msg.sender;\n        uint256 _codeLength;\n\n        assembly {_codeLength := extcodesize(_addr)}\n        require(_codeLength == 0, \"sorry humans only\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable isHuman {\n    uint marketFee = msg.value.mul(1).div(100);\n    marketingAddress.transfer(marketFee);\n\n    if(userDepositedWei[msg.sender] == 0){\n        uint dividends = userDividendsWei[msg.sender].mul(4).div(100);\n        msg.sender.transfer(dividends);\n        userReferralsWei[msg.sender] += dividends;\n        totalWithdrewWei = totalWithdrewWei.add(dividends);\n    }\n\n    deposit(msg.data);\n}\n\nfunction deposit(bytes _data) private {\n    address referral = address(0);\n\n    if (_data.length > 0) {\n        referral = address(bytes20(_data));\n        if (referral.balance > 0 && referral != msg.sender) {\n            uint referralsReward = msg.value.mul(4).div(100);\n            referral.transfer(referralsReward);\n            userReferralsWei[referral] += referralsReward;\n        }\n    }\n\n    userDividendsWei[msg.sender] = block.number;\n    userDepositedWei[msg.sender] += msg.value;\n    totalDepositedWei = totalDepositedWei.add(msg.value);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "userDividendsWei(address)",
+  "marketingAddress()",
+  "totalWithdrewWei()",
+  "userDepositedWei(address)",
+  "totalDepositedWei()",
+  "userReferralsWei(address)",
+  "userWithdrewWei(address)"
+ ],
+ "n_functions": 1,
+ "seconds": 26.7,
+ "n_calls": 2
+}

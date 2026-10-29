@@ -1,0 +1,90 @@
+{
+ "id": "b05_contract_028",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC20 is Ownable {\n    using SafeMath for uint256;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    uint256 public totalSupply;\n    mapping(address => uint256) balances;\n    mapping(address => mapping(address => uint256)) allowed;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n\n    function balanceOf(address _owner) public view returns (uint256 balance) {\n        return balances[_owner];\n    }\n\n    function allowance(address _owner, address _spender) public view returns (uint256 remaining) {\n        return allowed[_owner][_spender];\n    }\n\n    function transfer(address _to, uint256 _value) public returns (bool success) {\n        require(_value > 0 && balances[msg.sender] >= _value);\n        balances[msg.sender].sub(_value);\n        balances[_to].add(_value);\n        emit Transfer(msg.sender, _to, _value);\n        return true;\n    }\n\n    function approve(address _spender, uint256 _value) public returns (bool success) {\n        require(_value > 0);\n        allowed[msg.sender][_spender] = _value;\n        emit Approval(msg.sender, _spender, _value);\n        return true;\n    }\n\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n        require(_value > 0 && balances[_from] >= _value && allowed[_from][msg.sender] >= _value);\n        balances[_from].sub(_value);\n        balances[_to].add(_value);\n        allowed[_from][msg.sender].sub(_value);\n        emit Transfer(_from, _to, _value);\n        return true;\n    }\n}\n\ncontract Sale {\n    using SafeMath for uint256;\n    address public owner;\n    uint256 public tokenReward;\n    uint256 public saleFee;\n    address public relayContractAddress;\n    address public tokenContractAddress;\n    uint256 public version;\n    address public withdrawAddress;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setRelayContractAddress(address)",
+   "sigs": [
+    "setRelayContractAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function setRelayContractAddress(address _newAddress) public onlyOwner {\n    require(_newAddress != address(0));\n    relayContractAddress = _newAddress;\n}\n"
+  },
+  {
+   "sig": "makeSale(uint256)",
+   "sigs": [
+    "makeSale(uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract Relay is TokenProxy {\n    constructor(address _logic, address _data) public TokenProxy(_logic, _data) {}\n}\n\ncontract TokenProxy is Proxy {\n    constructor(address _logic, address _data) public {\n        assembly {\n            let ptr := mload(0x40)\n            calldatacopy(ptr, 0, calldatasize)\n            let result := delegatecall(gas, _logic, ptr, calldatasize, 0, 0)\n            returndatacopy(ptr, 0, returndatasize)\n\n            switch result\n            case 0 { revert(ptr, returndatasize) }\n            default { return(ptr, returndatasize) }\n        }\n    }\n\n    function () external payable {\n        this.delegateCallToImplementation(msg.data);\n    }\n\n    function delegateCallToImplementation(bytes memory data) internal {\n        assembly {\n            let ptr := mload(0x40)\n            calldatacopy(ptr, 0, calldatasize)\n            let result := delegatecall(gas, sload(logicSlot()), ptr, calldatasize, 0, 0)\n            returndatacopy(ptr, 0, returndatasize)\n\n            switch result\n            case 0 { revert(ptr, returndatasize) }\n            default { return(ptr, returndatasize) }\n        }\n    }\n\n    function logicSlot() internal constant returns (bytes32) {\n        return 0x720ed642;\n    }\n}\n\ncontract Proxy {\n    bytes32 constant internal logicSlot = 0x720ed642;\n\n    function sload(bytes32 slot) internal constant returns (bytes32) {\n        assembly {\n            let value := sload(slot)\n            return value\n        }\n    }\n}\n\nfunction makeSale(uint256 _amount) public payable {\n    require(relayContractAddress != address(0));\n    require(tokenContractAddress != address(0));\n    require(withdrawAddress != address(0));\n\n    uint256 fee = msg.value.mul(saleFee).div(100);\n    uint256 amount = msg.value.sub(fee);\n\n    require(amount >= fee);\n\n    Relay r = Relay(tokenContractAddress);\n    require(r.owner() == address(this));\n    require(r.token() == address(0));\n    require(r.startTime() == block.timestamp);\n    require(r.amount() == _amount);\n\n    r.buy.value(amount)(msg.sender, block.timestamp, _amount, address(0));\n    withdrawAddress.transfer(fee);\n}\n"
+  },
+  {
+   "sig": "setWithdrawAddress(address)",
+   "sigs": [
+    "setWithdrawAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function setWithdrawAddress(address _withdrawAddress) external onlyOwner {\n    require(_withdrawAddress != address(0));\n    withdrawAddress = _withdrawAddress;\n}\n"
+  },
+  {
+   "sig": "setTokenReward(uint256)",
+   "sigs": [
+    "setTokenReward(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setTokenReward(uint256 _tokenReward) public onlyOwner {\n    tokenReward = _tokenReward;\n}\n"
+  },
+  {
+   "sig": "withdrawEther()",
+   "sigs": [
+    "withdrawEther()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawEther() external {\n    require(msg.sender == withdrawAddress);\n    withdrawAddress.transfer(address(this).balance);\n}\n"
+  },
+  {
+   "sig": "setTokenContractAddress(address)",
+   "sigs": [
+    "setTokenContractAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function setTokenContractAddress(address _tokenContractAddress) public onlyOwner {\n    require(_tokenContractAddress != address(0));\n    tokenContractAddress = _tokenContractAddress;\n}\n"
+  },
+  {
+   "sig": "setSaleFee(uint256)",
+   "sigs": [
+    "setSaleFee(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setSaleFee(uint256 _saleFee) public onlyOwner {\n    saleFee = _saleFee;\n}\n"
+  },
+  {
+   "sig": "transferAnyERC20Token(address,uint256)",
+   "sigs": [
+    "transferAnyERC20Token(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferAnyERC20Token(address _tokenAddress, uint256 _tokens) onlyOwner public returns (bool success) {\n    return ERC20(_tokenAddress).transfer(owner, _tokens);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n    require(newOwner != address(0));\n    emit OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "version()",
+  "tokenReward()",
+  "tokenContractAddress()",
+  "owner()",
+  "relayContractAddress()",
+  "fallback()",
+  "saleFee()"
+ ],
+ "n_functions": 9,
+ "seconds": 71.8,
+ "n_calls": 10
+}

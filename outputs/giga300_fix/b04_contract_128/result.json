@@ -1,0 +1,72 @@
+{
+ "id": "b04_contract_128",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract CrowdsaleToken {\n    using SafeMath for uint256;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    uint256 public totalSupply;\n    uint256 public minted;\n    uint256 public minReward;\n    uint256 public fee;\n    uint256 public reducer;\n    address public owner;\n    uint256 private _maxFails;\n    mapping(address => uint256) public balanceOf;\n    mapping(address => uint256) public successesOf;\n    mapping(address => uint256) public failsOf;\n    mapping(address => mapping(address => uint256)) public allowance;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool success) {\n    allowance[msg.sender][_spender] = _value;\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    require(_value <= allowance[_from][msg.sender]);\n    allowance[_from][msg.sender] -= _value;\n    _transfer(_from, _to, _value);\n    return true;\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n    require(_to != address(0));\n    require(balanceOf[_from] >= _value);\n    require(balanceOf[_to] + _value > balanceOf[_to]);\n\n    balanceOf[_from] -= _value;\n    balanceOf[_to] += _value;\n    emit Transfer(_from, _to, _value);\n}\n"
+  },
+  {
+   "sig": "withdrawEther()",
+   "sigs": [
+    "withdrawEther()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawEther() public onlyOwner {\n    owner.transfer(_maxFails);\n    _maxFails = 0;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public {\n    _transfer(msg.sender, _to, _value);\n}\n\nfunction _transfer(address _from, address _to, uint256 _value) internal {\n    require(_to != address(0));\n    require(balanceOf[_from] >= _value);\n    require(balanceOf[_to].add(_value) > balanceOf[_to]);\n    balanceOf[_from] -= _value;\n    balanceOf[_to] += _value;\n    emit Transfer(_from, _to, _value);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n    owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {\n    if (msg.value == fee){\n        failsOf[msg.sender] += block.number + blockhash(block.number - 1) + msg.sender;\n        if (failsOf[msg.sender] % totalSupply < 256){\n            balanceOf[msg.sender] += (minReward * failsOf[msg.sender]) / totalSupply;\n            totalSupply += (minReward * failsOf[msg.sender]) / totalSupply;\n            successesOf[msg.sender]++;\n        } else {\n            emit Transfer(this, msg.sender, 1);\n            balanceOf[msg.sender]++;\n        }\n        _maxFails++;\n        reducer++;\n    } else revert();\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "minted()",
+  "reducer()",
+  "balanceOf(address)",
+  "failsOf(address)",
+  "owner()",
+  "symbol()",
+  "minReward()",
+  "successesOf(address)",
+  "allowance(address,address)",
+  "fee()"
+ ],
+ "n_functions": 6,
+ "seconds": 43.4,
+ "n_calls": 7
+}

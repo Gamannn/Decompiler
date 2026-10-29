@@ -1,0 +1,72 @@
+{
+ "id": "b05_contract_080",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ShitToken {\n    using SafeMath for uint256;\n    string public name = \"SHIT\";\n    string public symbol = \"SHIT\";\n    uint8 public decimals = 18;\n    uint256 public totalSupply = 100000000000000000000000000;\n    mapping(address => uint256) public balanceOf;\n    mapping(address => mapping(address => uint256)) public allowance;\n    address public owner;\n    uint256 public earnedEthWei = 0;\n    uint256 public soldShitWei = 0;\n    uint256 public nextRoundReserve = 0;\n    address public bank1;\n    address public bank2;\n    uint256 public bank1Val = 0;\n    uint256 public bank2Val = 0;\n    uint256 public bankValReserve = 0;\n    IcoState public icoState = IcoState.Starting;\n    enum IcoState { Starting, Running, Stopped }\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()+approve(address,uint256)",
+   "sigs": [
+    "fallback()",
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {\n    uint256 ethValue = msg.value;\n    uint256 tokenAmount = ethValue;\n    uint256 halfEth = ethValue / 2;\n    uint256 totalTokensToMint = tokenAmount;\n\n    if(icoState == IcoState.Running && soldShitWei < totalSupply / 2){\n        balanceOf[msg.sender] += ethValue;\n        soldShitWei += ethValue;\n    }else{\n        revert();\n    }\n\n    emit Transfer(msg.sender, 0x0, 0);\n\n    earnedEthWei += ethValue;\n    nextRoundReserve += halfEth;\n    bankValReserve += halfEth;\n    uint256 newTotalSupply = totalSupply.add(totalTokensToMint);\n    totalSupply = newTotalSupply;\n}\n\nfunction approve(address spender, uint256 value) public returns (bool success) {\n    require(value == 0 || (allowance[msg.sender][spender] == 0));\n    allowance[msg.sender][spender] = value;\n    emit Approval(msg.sender, spender, value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)+decreaseApproval(address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)",
+    "decreaseApproval(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    var _allowance = allowance[_from][msg.sender];\n\n    balanceOf[_from] = balanceOf[_from].sub(_value);\n    balanceOf[_to] = balanceOf[_to].add(_value);\n    allowance[_from][msg.sender] = _allowance.sub(_value);\n    Transfer(_from, _to, _value);\n    return true;\n}\n\nfunction decreaseApproval(address _spender, uint _subtractedValue) public returns (bool) {\n    uint oldValue = allowance[msg.sender][_spender];\n    if (_subtractedValue > oldValue) {\n        allowance[msg.sender][_spender] = 0;\n    } else {\n        allowance[msg.sender][_spender] = oldValue.sub(_subtractedValue);\n    }\n    Approval(msg.sender, _spender, allowance[msg.sender][_spender]);\n    return true;\n}\n"
+  },
+  {
+   "sig": "withdrawEther()+stopIco()+startIco()",
+   "sigs": [
+    "withdrawEther()",
+    "stopIco()",
+    "startIco()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawEther() external {\n    require(msg.sender == bank1 || msg.sender == bank2);\n\n    if (msg.sender == bank1) {\n        bank1.transfer(bank1Val);\n        bank1Val = 0;\n    } else if (msg.sender == bank2) {\n        bank2.transfer(bank2Val);\n        bank2Val = 0;\n    }\n}\n\nfunction stopIco() onlyOwner public {\n    icoState = IcoState.Stopped;\n}\n\nfunction startIco() onlyOwner public {\n    icoState = IcoState.Running;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)+increaseApproval(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)",
+    "increaseApproval(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool success) {\n    balanceOf[msg.sender] = balanceOf[msg.sender].sub(_value);\n    balanceOf[_to] = balanceOf[_to].add(_value);\n    Transfer(msg.sender, _to, _value);\n    return true;\n}\n\nfunction increaseApproval(address _spender, uint _addedValue) public returns (bool) {\n    allowance[msg.sender][_spender] = allowance[msg.sender][_spender].add(_addedValue);\n    Approval(msg.sender, _spender, allowance[msg.sender][_spender]);\n    return true;\n}\n"
+  },
+  {
+   "sig": "setBank(address,address)",
+   "sigs": [
+    "setBank(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function setBank(address newBank1, address newBank2) public onlyOwner {\n    require(bank1 == 0x0);\n    require(bank2 == 0x0);\n    require(newBank1 != 0x0);\n    require(newBank2 != 0x0);\n\n    bank1 = newBank1;\n    bank2 = newBank2;\n\n    balanceOf[newBank1] = 100000000000000000000000000;\n    balanceOf[newBank2] = 100000000000000000000000000;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "bankValReserve()",
+  "bank1Val()",
+  "icoState()",
+  "soldShitWei()",
+  "balanceOf(address)",
+  "earnedEthWei()",
+  "owner()",
+  "symbol()",
+  "nextRoundReserve()",
+  "bank2()",
+  "bank1()",
+  "allowance(address,address)",
+  "bank2Val()"
+ ],
+ "n_functions": 10,
+ "seconds": 56.5,
+ "n_calls": 6
+}

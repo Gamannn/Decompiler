@@ -1,0 +1,43 @@
+{
+ "id": "b05_contract_029",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC20 is Ownable {\n    using SafeMath for uint256;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    uint256 public totalSupply;\n    mapping(address => uint256) balances;\n    mapping (address => mapping (address => uint256)) allowed;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    function transfer(address _to, uint256 _value) public returns (bool);\n    function balanceOf(address _owner) public view returns (uint256 balance);\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool);\n    function approve(address _spender, uint256 _value) public returns (bool);\n    function allowance(address _owner, address _spender) public view returns (uint256 remaining);\n}\n\ncontract Crowdsale {\n    using SafeMath for uint256;\n    address public beneficiary;\n    uint public softCap;\n    uint public hardCap;\n    uint public amountRaised;\n    uint public deadline;\n    uint public price;\n    ERC20 public tokenReward;\n    mapping(address => uint256) public balanceOf;\n    bool fundingGoalReached = false;\n    bool crowdsaleClosed = false;\n    event GoalReached(address recipient, uint totalAmountRaised);\n    event FundTransfer(address backer, uint amount, bool isContribution);\n    modifier afterDeadline() { if (now >= deadline) _; }\n}\n",
+ "functions": [
+  {
+   "sig": "checkGoalReached()",
+   "sigs": [
+    "checkGoalReached()"
+   ],
+   "ok": true,
+   "solidity": "function checkGoalReached() public afterDeadline {\n    if(amountRaised >= softCap){\n        fundingGoalReached = true;\n        emit GoalReached(beneficiary, amountRaised);\n    }\n    crowdsaleClosed = true;\n}\n"
+  },
+  {
+   "sig": "safeWithdrawal()",
+   "sigs": [
+    "safeWithdrawal()"
+   ],
+   "ok": true,
+   "solidity": "function safeWithdrawal() public afterDeadline {\n    uint amount;\n    if (!fundingGoalReached) {\n        amount = balanceOf[msg.sender];\n        balanceOf[msg.sender] = 0;\n        if (amount > 0) {\n            if (msg.sender.send(amount)) {\n                emit FundTransfer(msg.sender, amount, false);\n            } else {\n                balanceOf[msg.sender] = amount;\n            }\n        }\n    }\n\n    if (fundingGoalReached && beneficiary == msg.sender) {\n        if (beneficiary.send(amountRaised)) {\n            emit FundTransfer(beneficiary, amountRaised, false);\n        } else {\n\n            fundingGoalReached = false;\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {\n    require(!crowdsaleClosed);\n    require(hardCap > amountRaised);\n\n    balanceOf[msg.sender] += msg.value;\n    amountRaised += msg.value;\n\n    tokenReward.transfer(msg.sender, msg.value * 10 ** uint256(decimals) * price);\n    emit FundTransfer(msg.sender, msg.value, true);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "deadline()",
+  "beneficiary()",
+  "tokenReward()",
+  "balanceOf(address)",
+  "amountRaised()",
+  "softCap()",
+  "price()",
+  "hardCap()"
+ ],
+ "n_functions": 3,
+ "seconds": 37.6,
+ "n_calls": 4
+}

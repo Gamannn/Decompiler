@@ -1,0 +1,165 @@
+{
+ "id": "b7_contract_1044",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract ELIXToken {\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    uint public startTime;\n    uint public totalSupply;\n    bool public balanceImportsComplete;\n    bool public genesisImportsComplete;\n    bool public freezeProhibited;\n    bool public frozen;\n    address public devAddress;\n    bool public ELIXAddressSet;\n    address public ELIXAddress;\n    mapping (address => bool) public numRewardsAvailableSetForChildAddress;\n    mapping (address => bool) public isNewParent;\n    mapping (address => address) public returnChildForParentNew;\n    mapping (address => bool) public returnIsParentAddress;\n    mapping (address => uint) public burnAmountAllowed;\n    mapping (address => mapping (address => uint)) balances;\n    mapping (address => uint) public numRewardsAvailable;\n    bool private lockBalanceChanges;\n    event Transfer(address indexed _from, address indexed _to, uint _value);\n    event Approval(address indexed _owner, address indexed _spender, uint _value);\n    modifier onlyDev() { if(msg.sender != devAddress) revert(); _; }\n    modifier onlyIfNotFrozen { if(frozen) revert(); _; }\n    modifier onlyIfNotLocked { if(lockBalanceChanges) revert(); _; }\n    modifier onlyIfBalanceImportsCompleted { if(!balanceImportsComplete) revert(); _; }\n    modifier onlyIfGenesisImportsCompleted { if(!genesisImportsComplete) revert(); _; }\n    modifier onlyIfNotProhibitedToFreeze { if(freezeProhibited) revert(); _; }\n}\n",
+ "functions": [
+  {
+   "sig": "freezeTransfers()",
+   "sigs": [
+    "freezeTransfers()"
+   ],
+   "ok": true,
+   "solidity": "function freezeTransfers() external onlyDev {\n    if(!freezeProhibited) {\n        frozen = true;\n    }\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint _amount) returns (bool success) {\n    balances[msg.sender][_spender] = _amount;\n    Approval(msg.sender, _spender, _amount);\n    return true;\n}\n"
+  },
+  {
+   "sig": "importAmountForAddresses(uint256[],address[])",
+   "sigs": [
+    "importAmountForAddresses(uint256[],address[])"
+   ],
+   "ok": true,
+   "solidity": "function importAmountForAddresses(uint[] amount, address[] addresses) onlyDev external {\n    if(genesisImportsComplete) return;\n    for (uint i = 0; i < amount.length; i++) {\n        numRewardsAvailable[addresses[i]] += amount[i];\n        totalSupply += amount[i];\n    }\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint _amount) public returns (bool success) {\n    if (!freezeProhibited) {\n\n        if (numRewardsAvailable[_from] >= _amount && balances[_from][msg.sender] >= _amount && _amount > 0 && numRewardsAvailable[_to] + _amount <= numRewardsAvailable[_to]) {\n\n            numRewardsAvailable[_from] -= _amount;\n            balances[_from][msg.sender] -= _amount;\n\n            if (_to == ELIXAddress) {\n                createReward(_from, _amount);\n            }\n\n            numRewardsAvailable[_to] += _amount;\n            return true;\n        }\n    } else {\n        return false;\n    }\n}\n\nfunction createReward(address _child, uint _amount) private {\n    if (isNewParent[_child]) {\n        return;\n    }\n\n    if (returnIsParentAddress[_child]) {\n        return;\n    }\n\n    if (numRewardsAvailableSetForChildAddress[_child]) {\n        return;\n    }\n\n    if (numRewardsAvailable[_child] < _amount) {\n        return;\n    }\n\n    if (numRewardsAvailable[returnChildForParentNew[_child]] < _amount) {\n        return;\n    }\n\n    if (_amount > 0) {\n        numRewardsAvailableSetForChildAddress[_child] = true;\n        numRewardsAvailable[returnChildForParentNew[_child]] -= _amount;\n        numRewardsAvailable[_child] -= _amount;\n        numRewardsAvailable[returnChildForParentNew[_child]] += _amount;\n        numRewardsAvailable[_child] += _amount;\n    }\n}\n"
+  },
+  {
+   "sig": "removeAmountForAddresses(uint256[],address[])",
+   "sigs": [
+    "removeAmountForAddresses(uint256[],address[])"
+   ],
+   "ok": true,
+   "solidity": "function removeAmountForAddresses(uint[] amountToRemove, address[] addresses) external onlyDev onlyIfGenesisImportsCompleted {\n    for (uint i = 0; i < amountToRemove.length; i++) {\n        numRewardsAvailable[addresses[i]] -= amountToRemove[i];\n        totalSupply -= amountToRemove[i];\n    }\n}\n"
+  },
+  {
+   "sig": "setNumRewardsAvailableForAddresses(uint256[],address[])",
+   "sigs": [
+    "setNumRewardsAvailableForAddresses(uint256[],address[])"
+   ],
+   "ok": true,
+   "solidity": "function setNumRewardsAvailableForAddresses(uint[] amount, address[] childAddress) public onlyDev onlyIfNotLocked {\n    for (uint i = 0; i < childAddress.length; i++) {\n        numRewardsAvailable[childAddress[i]] = amount[i];\n    }\n}\n"
+  },
+  {
+   "sig": "returnAmountOfELIXAddressCanProduce(address)",
+   "sigs": [
+    "returnAmountOfELIXAddressCanProduce(address)"
+   ],
+   "ok": true,
+   "solidity": "function returnAmountOfELIXAddressCanProduce(address _parentAddress) constant returns (uint amount) { return burnAmountAllowed[_parentAddress]; }\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) constant returns (uint balance) {\n    return numRewardsAvailable[_owner];\n}\n"
+  },
+  {
+   "sig": "lockBalanceChanges()",
+   "sigs": [
+    "lockBalanceChanges()"
+   ],
+   "ok": true,
+   "solidity": "function lockBalanceChanges() external onlyDev {\n\tlockBalanceChanges = true;\n}\n"
+  },
+  {
+   "sig": "importGenesisPairs(address[],address[])",
+   "sigs": [
+    "importGenesisPairs(address[],address[])"
+   ],
+   "ok": true,
+   "solidity": "function importGenesisPairs(address[] parentAddresses, address[] childAddresses) external onlyDev onlyIfGenesisImportsCompleted {\n    for (uint i = 0; i < parentAddresses.length; i++) {\n        address parentAddress = parentAddresses[i];\n        address childAddress = childAddresses[i];\n\n        isNewParent[childAddress] = true;\n        returnChildForParentNew[parentAddress] = childAddress;\n        numRewardsAvailable[childAddress] += 1 ether;\n        totalSupply += 1 ether;\n        numRewardsAvailableSetForChildAddress[childAddress] = true;\n    }\n}\n"
+  },
+  {
+   "sig": "removeFromTotalSupply(uint256)",
+   "sigs": [
+    "removeFromTotalSupply(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function removeFromTotalSupply(uint _amount) external onlyDev {\n    if(!genesisImportsComplete) {\n        totalSupply -= _amount;\n    }\n}\n"
+  },
+  {
+   "sig": "prohibitFreeze()",
+   "sigs": [
+    "prohibitFreeze()"
+   ],
+   "ok": true,
+   "solidity": "function prohibitFreeze() external onlyDev {\n    freezeProhibited = true;\n}\n"
+  },
+  {
+   "sig": "setELIXAddress(address)",
+   "sigs": [
+    "setELIXAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function setELIXAddress(address newELIXAddress) external {\n    if(tx.origin == devAddress) {\n        if(!ELIXAddressSet) {\n            ELIXAddressSet = true;\n            ELIXAddress = newELIXAddress;\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint _amount) external onlyIfNotFrozen {\n\n    if(_to == ELIXAddress && !isNewParent[_to]) {\n\n        if(numRewardsAvailable[msg.sender] < _amount) revert();\n\n        numRewardsAvailable[msg.sender] -= _amount;\n\n        Transfer(msg.sender, _to, _amount);\n\n    } else {\n\n        if(balances[msg.sender] < _amount) revert();\n        balances[msg.sender] -= _amount;\n        balances[_to] += _amount;\n\n        Transfer(msg.sender, _to, _amount);\n    }\n\n}\n"
+  },
+  {
+   "sig": "returnChildAddressForParent(address)",
+   "sigs": [
+    "returnChildAddressForParent(address)"
+   ],
+   "ok": true,
+   "solidity": "contract ParentContractInterface {\n    function returnChildAddressForParent(address parentAddress) external constant returns (address childAddress);\n}\n\nfunction returnChildAddressForParent(address parentAddress) external constant returns (address childAddress) {\n    ParentContractInterface parentContract = ParentContractInterface(ELIXAddress);\n    childAddress = parentContract.returnChildAddressForParent(parentAddress);\n}\n"
+  },
+  {
+   "sig": "lockGenesisImports()",
+   "sigs": [
+    "lockGenesisImports()"
+   ],
+   "ok": true,
+   "solidity": "function lockGenesisImports() external {\n    if(origin == devAddress) {\n        genesisImportsComplete = true;\n    }\n}\n"
+  },
+  {
+   "sig": "manuallySetNumRewardsAvailableForChildAddress(address,uint256)",
+   "sigs": [
+    "manuallySetNumRewardsAvailableForChildAddress(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function manuallySetNumRewardsAvailableForChildAddress(address childAddress, uint amount) public onlyDev {\n    if(!numRewardsAvailableSetForChildAddress[childAddress]) {\n        numRewardsAvailable[childAddress] = amount;\n        numRewardsAvailableSetForChildAddress[childAddress] = true;\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "returnChildForParentNew(address)",
+  "frozen()",
+  "name()",
+  "numRewardsAvailable(address)",
+  "totalSupply()",
+  "decimals()",
+  "devAddress()",
+  "freezeProhibited()",
+  "returnIsParentAddress(address)",
+  "numRewardsAvailableSetForChildAddress(address)",
+  "ELIXAddressSet()",
+  "ELIXAddress()",
+  "isNewParent(address)",
+  "burnAmountAllowed(address)",
+  "startTime()",
+  "symbol()",
+  "genesisImportsComplete()",
+  "balanceImportsComplete()"
+ ],
+ "n_functions": 17,
+ "seconds": 67.2,
+ "n_calls": 18
+}

@@ -1,0 +1,116 @@
+{
+ "id": "b05_contract_087",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract TotleProxy {\n    using SafeMath for uint256;\n    address public owner;\n    Airswap airSwap;\n    WETH weth;\n    Totle totle;\n    event OwnershipTransferred(\n      address indexed previousOwner,\n      address indexed newOwner\n    );\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setTotle(address)",
+   "sigs": [
+    "setTotle(address)"
+   ],
+   "ok": true,
+   "solidity": "function setTotle(address _totle) external onlyOwner {\n    require(_totle != address(0));\n    totle = Totle(_totle);\n}\n"
+  },
+  {
+   "sig": "airSwap()",
+   "sigs": [
+    "airSwap()"
+   ],
+   "ok": true,
+   "solidity": "function airSwap() public view returns (Airswap) {\n    return airSwap;\n}\n"
+  },
+  {
+   "sig": "weth()",
+   "sigs": [
+    "weth()"
+   ],
+   "ok": true,
+   "solidity": "function weth() public view returns(WETH) {\n    return weth;\n}\n"
+  },
+  {
+   "sig": "getAvailableAmount(address[8],uint256[6],uint256,uint8,bytes32,bytes32)",
+   "sigs": [
+    "getAvailableAmount(address[8],uint256[6],uint256,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function getAvailableAmount(\n  address[8] _addresses,\n  uint256[6] _values,\n  uint256 _minPrice,\n  uint8 _v,\n  bytes32 _r,\n  bytes32 _s\n) public view returns (uint256 availableAmount) {\n  return _values[5];\n}\n"
+  },
+  {
+   "sig": "performSell(address[8],uint256[6],uint256,uint256,uint8,bytes32,bytes32)",
+   "sigs": [
+    "performSell(address[8],uint256[6],uint256,uint256,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function performSell(\n    address[8] _addresses,\n    uint256[6] _values,\n    uint256 _minEthReceived,\n    uint256 _maxGasPrice,\n    uint8 _v,\n    bytes32 _r,\n    bytes32 _s\n) public payable returns (bool success) {\n    address maker = _addresses[0];\n    address taker = msg.sender;\n    address tokenMaker = _addresses[1];\n    address tokenTaker = _addresses[2];\n    uint256 amountMaker = _values[0];\n    uint256 amountTaker = _values[1];\n\n    require(validateOrder(maker, amountMaker, tokenMaker, tokenTaker, amountTaker, address(totele), 0, 0));\n\n    Totle.Order memory order = Totle.Order({\n        maker: maker,\n        nonce: 0,\n        expiry: 0,\n        tokenGet: tokenTaker,\n        amountGet: amountTaker,\n        tokenGive: tokenMaker,\n        amountGive: amountMaker\n    });\n\n    Totle.Totals memory totals = Totle.Totals(0, 0);\n\n    Totle.SignedTotals signedTotals = Totle.SignedTotals(totals, 0);\n\n    Totle.Signature memory signature = Totle.Signature(_v, _r, _s);\n\n    Totle.Totals memory result = totle.matchOrders(order, signedTotals, signature);\n\n    require(result.totalsGiven == amountMaker);\n\n    weth.deposit.value(amountMaker)();\n    weth.transferFrom(taker, address(weth), amountMaker);\n    weth.approve(address(airSwap), amountMaker);\n    airSwap.swap(\n        order,\n        signedTotals,\n        signature,\n        address(weth),\n        _maxGasPrice\n    );\n\n    require(weth.balanceOf(address(this)) >= _minEthReceived);\n\n    weth.withdraw(weth.balanceOf(address(this)));\n    taker.transfer(weth.balanceOf(address(this)));\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "withdrawToken(address,uint256)",
+   "sigs": [
+    "withdrawToken(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20Basic {\n  function totalSupply() public view returns (uint256);\n  function balanceOf(address who) public view returns (uint256);\n  function transfer(address to, uint256 value) public returns (bool);\n  event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\nfunction withdrawToken(address tokenAddress, uint256 amount) external onlyOwner returns(bool){\n  return ERC20Basic(tokenAddress).transfer(owner,amount);\n}\n"
+  },
+  {
+   "sig": "totle()",
+   "sigs": [
+    "totle()"
+   ],
+   "ok": true,
+   "solidity": "function totle() public view returns (Totle) {\n    return totle;\n}\n"
+  },
+  {
+   "sig": "performBuy(address[8],uint256[6],uint256,uint256,uint8,bytes32,bytes32)",
+   "sigs": [
+    "performBuy(address[8],uint256[6],uint256,uint256,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function performBuy(\n    address[8] _addresses,\n    uint256[6] _values,\n    uint256 _minEthReceived,\n    uint256 _maxTokensToBurn,\n    uint8 _v,\n    bytes32 _r,\n    bytes32 _s\n) public payable returns (bool success) {\n    address maker = _addresses[0];\n    address taker = msg.sender;\n    address tokenMaker = _addresses[1];\n    address tokenTaker = _addresses[2];\n    uint256 amountMaker = _values[0];\n    uint256 amountTaker = _values[1];\n\n    require(validateOrder(maker, amountMaker, tokenMaker, tokenTaker, amountTaker, address(airSwap), address(weth), address(totele)));\n\n    uint256 ethReceived = 0;\n\n    if (tokenMaker != address(weth)) {\n        require(tokenMaker.call(bytes4(keccak256(\"approve(address,uint256)\")), address(airSwap), amountMaker));\n        (success, ) = address(airSwap).call.value(_values[2])(bytes4(keccak256(\"buy((address,uint256,address,address,uint256),(address,uint256),uint8,bytes32,bytes32)\")),\n            (maker, amountMaker, tokenMaker, tokenTaker, amountTaker),\n            (taker, amountTaker),\n            _v,\n            _r,\n            _s\n        );\n\n        ethReceived = address(this).balance.sub(_values[2]);\n    } else {\n        require(weth.deposit.value(amountTaker)());\n        require(tokenMaker.call(bytes4(keccak256(\"approve(address,uint256)\")), address(airSwap), amountMaker));\n\n        (success, ) = address(airSwap).call(bytes4(keccak256(\"buy((address,uint256,address,address,uint256),(address,uint256),uint8,bytes32,bytes32)\")),\n            (maker, amountMaker, tokenMaker, tokenTaker, amountTaker),\n            (taker, amountTaker),\n            _v,\n            _r,\n            _s\n        );\n\n        ethReceived = address(this).balance.sub(_values[2]);\n\n        require(weth.withdraw(ethReceived));\n    }\n\n    require(ethReceived >= _minEthReceived);\n\n    if (amountTaker < _maxTokensToBurn) {\n        require(totele.burnTokens(tokenTaker, _maxTokensToBurn.sub(amountTaker)));\n    }\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "validateOrder(address,uint256,address,address,uint256,address,uint256,uint256)",
+   "sigs": [
+    "validateOrder(address,uint256,address,address,uint256,address,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function validateOrder(\n    address makerToken,\n    uint256 makerTokenAmount,\n    address takerToken,\n    address maker,\n    uint256 nonce,\n    address taker,\n    uint256 expiry,\n    uint256 salt\n) public view returns(bool) {\n    return airSwap.validateOrder(\n        makerToken,\n        makerTokenAmount,\n        takerToken,\n        maker,\n        nonce,\n        taker,\n        expiry,\n        salt\n    );\n}\n"
+  },
+  {
+   "sig": "withdrawETH(uint256)",
+   "sigs": [
+    "withdrawETH(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawETH(uint amount) external onlyOwner returns(bool){\n    owner.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n  require(newOwner != address(0));\n  emit OwnershipTransferred(owner, newOwner);\n  owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {}\n"
+  },
+  {
+   "sig": "approveToken(address,uint256)",
+   "sigs": [
+    "approveToken(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approveToken(address tokenAddress, uint256 amount) external onlyOwner {\n    require(tokenAddress.call(bytes4(keccak256(\"approve(address,uint256)\")), airSwap, amount));\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "owner()"
+ ],
+ "n_functions": 13,
+ "seconds": 83.2,
+ "n_calls": 14
+}

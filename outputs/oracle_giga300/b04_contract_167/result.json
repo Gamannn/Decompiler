@@ -1,0 +1,114 @@
+{
+ "id": "b04_contract_167",
+ "skeleton": "pragma solidity ^0.4.21;\n\ncontract PoCGame {\n    address private whale;\n    uint256 betLimit;\n    uint difficulty;\n    uint private randomSeed;\n    address owner;\n    mapping(address => uint256) timestamps;\n    mapping(address => uint256) wagers;\n    bool openToPublic;\n    uint256 totalDonated;\n    event Wager(uint256 amount, address depositer);\n    event Win(uint256 amount, address paidTo);\n    event Lose(uint256 amount, address loser);\n    event Donate(uint256 amount, address paidTo, address donator);\n    event DifficultyChanged(uint256 currentDifficulty);\n    event BetLimitChanged(uint256 currentBetLimit);\n    modifier onlyOwner()\n    {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier isOpenToPublic()\n    {\n        require(openToPublic);\n        _;\n    }\n    modifier onlyRealPeople()\n    {\n          require (msg.sender == tx.origin);\n        _;\n    }\n    modifier  onlyPlayers()\n    {\n        require (wagers[msg.sender] > 0);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "ethBalance()",
+   "sigs": [
+    "ethBalance()"
+   ],
+   "ok": true,
+   "solidity": "function ethBalance()\npublic\nview\nreturns (uint256)\n{\n    return address(this).balance;\n}\n"
+  },
+  {
+   "sig": "currentDifficulty()",
+   "sigs": [
+    "currentDifficulty()"
+   ],
+   "ok": true,
+   "solidity": "function currentDifficulty()\npublic\nview\nreturns (uint256)\n{\n    return difficulty;\n}\n"
+  },
+  {
+   "sig": "wager()",
+   "sigs": [
+    "wager()"
+   ],
+   "ok": true,
+   "solidity": "function wager()\nisOpenToPublic()\nonlyRealPeople()\npayable\npublic\n{\n\n    require(msg.value == betLimit);\n\n    timestamps[msg.sender] = block.number;\n    wagers[msg.sender] = msg.value;\n    emit Wager(msg.value, msg.sender);\n}\n"
+  },
+  {
+   "sig": "winnersPot()",
+   "sigs": [
+    "winnersPot()"
+   ],
+   "ok": true,
+   "solidity": "function winnersPot()\npublic\nview\nreturns (uint256)\n{\n    return address(this).balance / 2;\n}\n"
+  },
+  {
+   "sig": "play()",
+   "sigs": [
+    "play()"
+   ],
+   "ok": true,
+   "solidity": "function play()\nisOpenToPublic()\nonlyRealPeople()\nonlyPlayers()\npublic\n{\n    uint256 blockNumber = timestamps[msg.sender];\n    if(blockNumber < block.number)\n    {\n        timestamps[msg.sender] = 0;\n        wagers[msg.sender] = 0;\n\n        uint256 winningNumber = uint256(keccak256(abi.encodePacked(blockhash(blockNumber),  msg.sender)))%difficulty +1;\n\n        if(winningNumber == difficulty / 2)\n        {\n            payout(msg.sender);\n        }\n        else\n        {\n\n            loseWager(betLimit / 2);\n        }\n    }\n    else\n    {\n        revert();\n    }\n}\n\nfunction payout(address winner)\ninternal\n{\n    uint256 ethToTransfer = address(this).balance / 2;\n\n    winner.transfer(ethToTransfer);\n    emit Win(ethToTransfer, winner);\n}\n\nfunction loseWager(uint256 amount)\ninternal\n{\n    whale.call.value(amount)(bytes4(keccak256(\"donate()\")));\n    totalDonated += amount;\n    emit Lose(amount, msg.sender);\n}\n"
+  },
+  {
+   "sig": "currentBetLimit()",
+   "sigs": [
+    "currentBetLimit()"
+   ],
+   "ok": true,
+   "solidity": "function currentBetLimit()\npublic\nview\nreturns (uint256)\n{\n    return betLimit;\n}\n"
+  },
+  {
+   "sig": "AdjustBetAmounts(uint256)",
+   "sigs": [
+    "AdjustBetAmounts(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function AdjustBetAmounts(uint256 amount)\nonlyOwner()\npublic\n{\n    betLimit = amount;\n\n    emit BetLimitChanged(betLimit);\n}\n"
+  },
+  {
+   "sig": "transferAnyERC20Token(address,address,uint256)",
+   "sigs": [
+    "transferAnyERC20Token(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20Interface\n{\n    function transfer(address to, uint256 tokens) public returns (bool success);\n}\n\nfunction transferAnyERC20Token(address tokenAddress, address tokenOwner, uint tokens)\npublic\nonlyOwner()\nreturns (bool success)\n{\n    return ERC20Interface(tokenAddress).transfer(tokenOwner, tokens);\n}\n"
+  },
+  {
+   "sig": "hasPlayerWagered(address)",
+   "sigs": [
+    "hasPlayerWagered(address)"
+   ],
+   "ok": true,
+   "solidity": "function hasPlayerWagered(address player)\npublic\nview\nreturns (bool)\n{\n    if(wagers[player] > 0)\n    {\n        return true;\n    }\n    else\n    {\n        return false;\n    }\n\n}\n"
+  },
+  {
+   "sig": "donate()",
+   "sigs": [
+    "donate()"
+   ],
+   "ok": true,
+   "solidity": "function donate()\nisOpenToPublic()\npublic\npayable\n{\n    donateToWhale(msg.value);\n}\n\nfunction donateToWhale(uint256 amount)\ninternal\n{\n    whale.call.value(amount)(bytes4(keccak256(\"donate()\")));\n    totalDonated += amount;\n    emit Donate(amount, whale, msg.sender);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function() public payable { }\n"
+  },
+  {
+   "sig": "AdjustDifficulty(uint256)",
+   "sigs": [
+    "AdjustDifficulty(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function AdjustDifficulty(uint256 amount)\nonlyOwner()\npublic\n{\n    difficulty = amount;\n\n    emit DifficultyChanged(difficulty);\n}\n"
+  },
+  {
+   "sig": "OpenToThePublic()",
+   "sigs": [
+    "OpenToThePublic()"
+   ],
+   "ok": true,
+   "solidity": "function OpenToThePublic()\nonlyOwner()\npublic\n{\n    openToPublic = true;\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 13,
+ "seconds": 0.0,
+ "n_calls": 13
+}

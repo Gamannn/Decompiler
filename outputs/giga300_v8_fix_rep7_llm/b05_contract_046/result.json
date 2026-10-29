@@ -1,0 +1,27 @@
+{
+ "id": "b05_contract_046",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract Payout is TokenSale {\n\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n\n    modifier onlyAfterDeadline() {\n        require(now > deadline);\n        _;\n    }\n\n    modifier onlyBeforeDeadline() {\n        require(now <= deadline);\n        _;\n    }\n\n    modifier onlyPayoutEnabled() {\n        require(payoutEnabled);\n        _;\n    }\n\n    modifier onlyTokenPurchaseEnabled() {\n        require(tokenPurchaseEnabled);\n        _;\n    }\n\n    modifier onlyCreator() {\n        require(msg.sender == creator);\n        _;\n    }\n\n    address public owner;\n\n    uint256 private constant MIN_TOKEN_PRICE = 0.001 ether;\n\n    uint256 private constant MAX_TOKEN_PRICE = 0.01 ether;\n\n    uint256 private constant TOKENS_PER_ETH = 10000;\n\n    uint256 private constant MIN_PAYOUT_AMOUNT = 0.001 ether;\n\n    uint256 private constant MIN_PAYOUT_INTERVAL = 1 days;\n\n    bool public payoutEnabled = false;\n\n    bool public tokenPurchaseEnabled = true;\n\n    mapping(address => uint256) payouts;\n\n    mapping(address => uint256) lastPayoutTime;\n\n    function Payout(address _creator, address _tokenContract, uint256 _deadline) public payable {\n        require(_creator != address(0));\n        require(_tokenContract != address(0));\n\n        require(_deadline > now);\n\n        require(this.balance >= MIN_PAYOUT_AMOUNT);\n\n        creator = _creator;\n        tokenContract = ERC20(_tokenContract);\n        deadline = _deadline;\n    }\n\n    function () external payable {\n        buyTokens(msg.sender);\n    }\n\n    function buyTokens(address beneficiary) public onlyTokenPurchaseEnabled payable returns (bool success) {\n        require(beneficiary != address(0));\n\n        require(msg.value >= MIN_PAYOUT_AMOUNT);\n\n        uint256 tokensToBuy = msg.value * TOKENS_PER_ETH / tokenPrice;\n\n        if (!tokenContract.transferFrom(creator, this, tokensToBuy)) {\n            revert();\n        }\n\n        payouts[beneficiary] += msg.value;\n\n        return true;\n    }\n\n    function payout() public onlyPayoutEnabled onlyAfterDeadline returns (bool success) {\n        require(payouts[msg.sender] > 0);\n\n        require(lastPayoutTime[msg.sender] + MIN_PAYOUT_INTERVAL < now);\n\n        uint256 amountToPay = payouts[msg.sender];\n\n        payouts[msg.sender] = 0;\n\n        lastPayoutTime[msg.sender] = now;\n\n        if (!msg.sender.send(amountToPay)) {\n            payouts[msg.sender] = amountToPay;\n            return false;\n        }\n\n        return true;\n    }\n\n    function setPrice(uint256 newTokenPrice) public onlyCreator onlyTokenPurchaseEnabled {\n        require(newTokenPrice >= MIN_TOKEN_PRICE && newTokenPrice <= MAX_TOKEN_PRICE);\n\n        tokenPrice = newTokenPrice;\n    }\n\n    function setDeadline(uint256 newDeadline) public onlyCreator onlyTokenPurchaseEnabled {\n        require(newDeadline > now);\n\n        deadline = newDeadline;\n    }\n}\n\ncontract ERC20 is ERC20Basic {\n  function allowance(address owner, address spender) public view returns (uint256);\n  function transferFrom(address from, address to, uint256 value) public returns (bool);\n  function approve(address spender, uint256 value) public returns (bool);\n  event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract ERC20Basic {\n  uint256 public totalSupply;\n  function balanceOf(address who) public view returns (uint256);\n  function transfer(address to, uint256 value) public returns (bool);\n  event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract TokenSale {\n    address public creator;\n    ERC20 public tokenContract;\n    uint256 public tokenPrice;\n    uint256 public deadline;\n}\n",
+ "functions": [
+  {
+   "sig": "payout()+setPrice(uint256)+buyTokens(address)+setDeadline(uint256)",
+   "sigs": [
+    "payout()",
+    "setPrice(uint256)",
+    "buyTokens(address)",
+    "setDeadline(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function payout() public onlyPayoutEnabled onlyAfterDeadline {\n    owner.transfer(this.balance);\n}\n\nfunction setPrice(uint256 newTokenPrice) public onlyCreator {\n    tokenPrice = newTokenPrice;\n}\n\nfunction buyTokens(address beneficiary) public onlyTokenPurchaseEnabled payable {\n    require(beneficiary != address(0));\n\n    require(msg.value >= MIN_PAYOUT_AMOUNT);\n\n    uint256 tokensToBuy = msg.value * TOKENS_PER_ETH / tokenPrice;\n\n    if (!tokenContract.transferFrom(creator, this, tokensToBuy)) {\n        revert();\n    }\n\n    payouts[beneficiary] += msg.value;\n}\n\nfunction setDeadline(uint256 newDeadline) public onlyCreator {\n    deadline = newDeadline;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "deadline()",
+  "tokenContract()",
+  "tokenPrice()",
+  "fallback()",
+  "creator()"
+ ],
+ "n_functions": 4,
+ "seconds": 36.7,
+ "n_calls": 2
+}

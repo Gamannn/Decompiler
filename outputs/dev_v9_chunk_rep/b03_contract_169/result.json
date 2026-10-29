@@ -1,0 +1,47 @@
+{
+ "id": "b03_contract_169",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract EtherSkeptic {\n    string public name = \"Ether Skeptic\";\n    uint8 public decimals = 18;\n    string public symbol = \"ETHSKP\";\n    address public _owner;\n    address public dev = msg.sender;\n    uint256 payRate = 10 finney;\n    uint256 constant MAX_UINT = 2**256 - 1;\n    uint256 public tokens = 0;\n    uint256 public _totalSupply = 0;\n    mapping(address => uint256) public balanceOf;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    modifier onlyOwner {\n        require(msg.sender == _owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "updateTokenBalance(uint256)+changeOwner(address)+transfer(address,uint256)",
+   "sigs": [
+    "updateTokenBalance(uint256)",
+    "changeOwner(address)",
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function updateTokenBalance(uint256 newBalance) public onlyOwner {\n    _totalSupply = add(_totalSupply, newBalance);\n}\n\nfunction add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    c = a + b;\n    require(c >= a);\n}\n\nfunction changeOwner(address newOwner) public onlyOwner {\n    _owner = newOwner;\n}\n\nfunction transfer(address _to, uint256 _value) public {\n\n    require(balanceOf[msg.sender] >= _value);\n\n    bytes memory empty;\n    balanceOf[msg.sender] = SafeMath.safeSub(balanceOf[msg.sender], _value);\n    balanceOf[_to] = SafeMath.safeAdd(balanceOf[_to], _value);\n    emit Transfer(msg.sender, _to, _value);\n}\n\nfunction safeSub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction safeMul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n}\n\nfunction safeDiv(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a / b;\n    return c;\n}\n\nfunction safeAdd(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256,bytes)+safeWithdrawal(address,uint256)+changePayRate(uint256)",
+   "sigs": [
+    "transfer(address,uint256,bytes)",
+    "safeWithdrawal(address,uint256)",
+    "changePayRate(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value, bytes _data) public {\n\n    require(balanceOf[msg.sender] >= _value);\n\n    address codeAddr = _to;\n    uint codeLength;\n\n    assembly {\n        codeLength := extcodesize(codeAddr)\n    }\n\n    balanceOf[msg.sender] = SafeMath.safeSub(balanceOf[msg.sender], _value);\n    balanceOf[_to] = SafeMath.safeAdd(balanceOf[_to], _value);\n\n    if(codeLength>0 && !_to.send(payRate * 1 ether)) {\n        revert();\n    }\n\n    emit Transfer( msg.sender, _to, _value);\n}\n\nfunction safeWithdrawal(address _receiver, uint256 _amount) onlyOwner public {\n    uint amount = _amount * 1 ether;\n    require(amount * 1 ether < this.balance);\n    _receiver.transfer(amount * 1 ether);\n}\n\nfunction changePayRate(uint256 newRate) onlyOwner public {\n    require(newRate >= 0);\n    payRate = newRate;\n}\n\nfunction safeSub(uint256 x, uint256 y) internal pure returns (uint256) {\n  assert(x >= y);\n  return x - y;\n}\n\nfunction safeMul(uint256 x, uint256 y) internal pure returns (uint256) {\n  uint256 z = x * y;\n  assert((x == 0) || (z / x == y));\n  return z;\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal pure returns (uint256) {\n  uint256 z = x + y;\n  assert(z >= x);\n  return z;\n}\n\nfunction assert(bool assertion) internal pure {\n  if (!assertion) {\n    revert();\n  }\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {\n    updateTokenBalance(0);\n    require(msg.value > 0);\n    uint256 amount = msg.value / 1 ether * payRate;\n    require(_totalSupply >= tokens + amount);\n    _totalSupply = safeSub(_totalSupply, amount);\n    balanceOf[msg.sender] = safeAdd(balanceOf[msg.sender], amount);\n    emit Transfer(this, msg.sender, amount);\n}\n\nfunction safeSub(uint256 x, uint256 y) internal pure returns (uint256) {\n    assert(x >= y);\n    return x - y;\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal pure returns (uint256 z) {\n    assert((z = x + y) >= x);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "decimals()",
+  "_totalSupply()",
+  "balanceOf(address)",
+  "dev()",
+  "symbol()",
+  "tokens()",
+  "_owner()"
+ ],
+ "n_functions": 7,
+ "seconds": 40.8,
+ "n_calls": 4
+}

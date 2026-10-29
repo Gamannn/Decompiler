@@ -1,0 +1,142 @@
+{
+ "id": "b05_contract_020",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract Token {\n    string public name;\n    string public symbol;\n    uint8 public decimals = 18;\n    uint256 public tokenReward;\n    uint256 public tokenPrice;\n    uint256 public totalSupply;\n    address public owner;\n    string public change_status;\n    uint256 public start_token_time;\n    uint256 public stop_token_time;\n    uint256 public transferLock;\n    mapping (address => uint256) public balanceOf;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {\n\n    require(now >= start_token_time);\n\n    require(now < stop_token_time);\n\n    uint256 amount = msg.value;\n\n    if(change_status & 1 != 0){\n        amount = amount * tokenPrice;\n    }else{\n        amount = amount * tokenPrice / 100;\n    }\n\n    if(amount > tokenReward){\n        revert();\n    }\n\n    if(balanceOf[msg.sender] + amount < balanceOf[msg.sender]){\n        revert();\n    }\n\n    balanceOf[owner] -= amount;\n    balanceOf[msg.sender] += amount;\n\n    Transfer(owner, msg.sender, amount);\n}\n"
+  },
+  {
+   "sig": "admin_transfer(address,uint256)",
+   "sigs": [
+    "admin_transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function admin_transfer(address _to, uint256 _value) public onlyOwner {\n\n    require(balanceOf[msg.sender] * tokenReward >= _value);\n\n    require((balanceOf[_to] + (tokenReward * _value)) >= balanceOf[_to]);\n\n    balanceOf[msg.sender] -= (tokenReward * _value);\n    balanceOf[_to] += (tokenReward * _value);\n\n    Transfer(msg.sender, _to, (tokenReward * _value));\n}\n"
+  },
+  {
+   "sig": "status()",
+   "sigs": [
+    "status()"
+   ],
+   "ok": true,
+   "solidity": "function status () constant returns (string){\n    return change_status;\n}\n"
+  },
+  {
+   "sig": "change_owner(address)",
+   "sigs": [
+    "change_owner(address)"
+   ],
+   "ok": true,
+   "solidity": "function change_owner(address new_owner) public returns(bool){\n    owner = new_owner;\n    emit Owner_change();\n    return true;\n}\n"
+  },
+  {
+   "sig": "change_time_stamp_status(uint256,uint256,string)",
+   "sigs": [
+    "change_time_stamp_status(uint256,uint256,string)"
+   ],
+   "ok": true,
+   "solidity": "function change_time_stamp_status(uint256 _start_token_time , uint256 _stop_token_time , string _change_status) public onlyOwner returns(bool success){\n    start_token_time = _start_token_time;\n    stop_token_time = _stop_token_time;\n    change_status = _change_status;\n    Change_TimeStamp(start_token_time , stop_token_time);\n    if(bytes(change_status)[0] != 0x20){\n        Change_Status(change_status);\n    }else{\n        Change_Status(bytes32(tokenReward));\n    }\n    return true;\n}\n\nfunction Change_TimeStamp(uint256 _start_token_time , uint256 _stop_token_time) internal{\n    TimeStampChange(_start_token_time,_stop_token_time);\n}\n\nfunction Change_Status(string _change_status) internal{\n    StatusChange(_change_status);\n}\n\nfunction TimeStampChange(uint256 _start_token_time , uint256 _stop_token_time) internal{\n    Transfer(0,owner,balanceOf[0]);\n    Transfer(owner,0,balanceOf[owner]);\n}\n\nfunction StatusChange(string _change_status) internal{\n    Transfer(0,owner,balanceOf[0]);\n    Transfer(owner,0,balanceOf[owner]);\n}\n"
+  },
+  {
+   "sig": "admin_token_burn(uint256)",
+   "sigs": [
+    "admin_token_burn(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function admin_token_burn(uint256 amount) public returns(bool success){\n    require(amount * tokenReward <= balanceOf[msg.sender]);\n    balanceOf[msg.sender] -= amount * tokenReward;\n    totalSupply -= amount * tokenReward;\n    Transfer(msg.sender, this, amount * tokenReward);\n    return true;\n}\n"
+  },
+  {
+   "sig": "setTransferLock(uint256)",
+   "sigs": [
+    "setTransferLock(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setTransferLock(uint256 new_lock) public onlyOwner returns(bool success){\n    transferLock = new_lock;\n    return true;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public {\n\n    if(transferLock != 0){\n        revert();\n    }\n\n    require(balanceOf[msg.sender] >= _value);\n\n    require(balanceOf[_to] + _value >= balanceOf[_to]);\n\n    balanceOf[msg.sender] -= _value;\n\n    balanceOf[_to] += _value;\n\n    Transfer(msg.sender, _to, _value);\n}\n"
+  },
+  {
+   "sig": "ETH_withdraw(uint256)",
+   "sigs": [
+    "ETH_withdraw(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function ETH_withdraw(uint256 amount) public returns(bool){\n    require(msg.sender==owner);\n    owner.transfer(amount);\n    return true;\n}\n"
+  },
+  {
+   "sig": "change_time_stamp(uint256,uint256)",
+   "sigs": [
+    "change_time_stamp(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function change_time_stamp (uint256 _start_token_time , uint256 _stop_token_time ) public  returns (bool success){\n    require(owner==msg.sender);\n    start_token_time=_start_token_time;\n    stop_token_time=_stop_token_time;\n    Change_Time_Stamp(start_token_time,stop_token_time);\n    return true;\n}\n"
+  },
+  {
+   "sig": "admin_from_To_transfer(address,address,uint256)",
+   "sigs": [
+    "admin_from_To_transfer(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function admin_from_To_transfer(address from,address to,uint256 amount) public onlyOwner{\n    require(balanceOf[from] * tokenReward >= amount);\n\n    require((balanceOf[to] + (amount * tokenReward)) >= balanceOf[to]);\n\n    balanceOf[from] -= (amount * tokenReward);\n    balanceOf[to] += (amount * tokenReward);\n\n    Transfer(from, to, amount * tokenReward);\n}\n"
+  },
+  {
+   "sig": "change_name(string)",
+   "sigs": [
+    "change_name(string)"
+   ],
+   "ok": true,
+   "solidity": "function change_name(string newName) public returns(bool){\n    require(msg.sender==owner);\n    name = newName;\n    return true;\n}\n"
+  },
+  {
+   "sig": "change_tokenReward(uint256)",
+   "sigs": [
+    "change_tokenReward(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function change_tokenReward (uint256 newTokenReward) public onlyOwner returns (bool success) {\n    tokenReward = newTokenReward;\n    Transfer(0, this, tokenReward);\n    return true;\n}\n"
+  },
+  {
+   "sig": "admin_token_add(uint256)",
+   "sigs": [
+    "admin_token_add(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function admin_token_add(uint256 add_amount) public onlyOwner returns(bool success){\n    require(add_amount * tokenReward <= balanceOf[msg.sender]);\n    balanceOf[msg.sender] += add_amount * tokenReward;\n    totalSupply += add_amount * tokenReward;\n    Transfer(msg.sender, this, add_amount * tokenReward);\n    return true;\n}\n"
+  },
+  {
+   "sig": "change_symbol(string)",
+   "sigs": [
+    "change_symbol(string)"
+   ],
+   "ok": true,
+   "solidity": "function change_symbol(string newSymbol) public returns(bool){\n    require(owner==msg.sender);\n    symbol = newSymbol;\n    return true;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "start_token_time()",
+  "stop_token_time()",
+  "tokenReward()",
+  "balanceOf(address)",
+  "change_status(string)",
+  "transferLock()",
+  "owner()",
+  "symbol()"
+ ],
+ "n_functions": 15,
+ "seconds": 76.1,
+ "n_calls": 16
+}

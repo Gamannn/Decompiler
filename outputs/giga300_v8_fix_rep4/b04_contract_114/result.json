@@ -1,0 +1,39 @@
+{
+ "id": "b04_contract_114",
+ "skeleton": "pragma solidity ^0.5.11;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        if (a == 0) {\n            return 0;\n        }\n\n        uint256 c = a * b;\n        require(c / a == b);\n\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        require(b > 0);\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b <= a);\n        uint256 c = a - b;\n\n        return c;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        require(c >= a);\n\n        return c;\n    }\n\n    function mod(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b != 0);\n        return a % b;\n    }\n}\n\ncontract TokenERC20 {\n    using SafeMath for uint256;\n    address private _owner;\n    address private _newOwner;\n    uint256 public totalSupply;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    uint256 constant public rate = 10**18;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    modifier onlyOwner() {\n        require(msg.sender == _owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)+transferFrom(address,address,uint256)+acceptOwnership()",
+   "sigs": [
+    "approve(address,uint256)",
+    "transferFrom(address,address,uint256)",
+    "acceptOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function approve(address spender, uint256 value) external returns (bool success) {\n    allowance[msg.sender][spender] = value;\n    emit Approval(msg.sender, spender, value);\n    return true;\n}\n\nfunction transferFrom(address from, address to, uint256 value) external returns (bool success) {\n    require(value <= balanceOf[from]);\n    require(value <= allowance[from][msg.sender]);\n    require(value > 0);\n    require(balanceOf[to] + value > balanceOf[to]);\n\n    balanceOf[from] -= value;\n    allowance[from][msg.sender] -= value;\n    balanceOf[to] += value;\n    emit Transfer(from, to, value);\n    return true;\n}\n\nfunction acceptOwnership() public {\n    if (msg.sender == _newOwner) {\n        _owner = _newOwner;\n    }\n}\n"
+  },
+  {
+   "sig": "changeOwner(address)+transfer(address,uint256)+sell(uint256)+fallback()",
+   "sigs": [
+    "changeOwner(address)",
+    "transfer(address,uint256)",
+    "sell(uint256)",
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function changeOwner(address newOwner) external onlyOwner {\n    _newOwner = newOwner;\n}\n\nfunction transfer(address to, uint256 value) external returns (bool success) {\n    require(value <= balanceOf[msg.sender] && value > 0 && balanceOf[to] + value > balanceOf[to]);\n    balanceOf[msg.sender] -= value;\n    balanceOf[to] += value;\n    emit Transfer(msg.sender, to, value);\n    return true;\n}\n\nfunction sell(uint256 amount) external returns(bool success){\n    require(amount > 0 && amount <= balanceOf[msg.sender] && amount*block.number <= address(this).balance);\n    balanceOf[msg.sender] -= amount;\n    totalSupply -= amount;\n    uint256 weiAmount = amount*block.number/100;\n    msg.sender.transfer(amount*block.number - weiAmount);\n    _owner.transfer(weiAmount);\n    return true;\n}\n\nfunction () payable external {\n    totalSupply += msg.value/rate;\n    balanceOf[msg.sender] += msg.value/rate;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "totalSupply()",
+  "rate()",
+  "decimals()",
+  "balanceOf(address)",
+  "symbol()",
+  "allowance(address,address)",
+  "name()"
+ ],
+ "n_functions": 7,
+ "seconds": 34.6,
+ "n_calls": 3
+}

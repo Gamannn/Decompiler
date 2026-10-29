@@ -1,0 +1,32 @@
+{
+ "id": "b01_contract_003",
+ "skeleton": "pragma solidity ^0.5.1;\n\ncontract DGDHolderBurner {\n    uint256 public weiPerNanoDGD;\n    bool public isInitialized;\n    address private _owner;\n    DGDToken public dgdTokenContract;\n    struct BurnData {\n        uint256 nanoDGDAmount;\n        uint256 weiAmount;\n        uint256 timestamp;\n    }\n    mapping(address => BurnData[]) private _burnData;\n    event Initialized(\n      uint256 weiPerNanoDGD,\n      address indexed owner\n    );\n    event Burned(\n      address indexed burner,\n      uint256 nanoDGDAmount,\n      uint256 weiAmount,\n      uint256 timestamp\n    );\n    modifier onlyOwner() {\n      require(msg.sender == _owner);\n      _;\n    }\n    modifier initialized {\n      require(isInitialized);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "owner()+init(uint256,address)+fallback()",
+   "sigs": [
+    "owner()",
+    "init(uint256,address)",
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function owner() external view returns (address) {\n  return _owner;\n}\n\nfunction init(uint256 newWeiPerNanoDGD, address newDGDTokenAddress) public onlyOwner returns (bool success) {\n  require(!isInitialized, \"contract is already initialized\");\n  require(newWeiPerNanoDGD > 0, \"rate cannot be zero\");\n  require(newDGDTokenAddress != address(0), \"contract address cannot be zero\");\n\n  weiPerNanoDGD = newWeiPerNanoDGD;\n  dgdTokenContract = DGDToken(newDGDTokenAddress);\n\n  isInitialized = true;\n  emit Initialized(weiPerNanoDGD, msg.sender);\n  return true;\n}\n\nfunction () external payable {}\n"
+  },
+  {
+   "sig": "burn()",
+   "sigs": [
+    "burn()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction burn()\n    public\n    initialized\n    returns(bool)\n{\n    uint256 nanoDGDAmount = dgdTokenContract.balanceOf(msg.sender);\n\n    uint256 weiAmount = SafeMath.mul(nanoDGDAmount, weiPerNanoDGD);\n\n    require(address(this).balance >= weiAmount, \"Transfer from Ether failed\");\n\n    dgdTokenContract.burnFrom(msg.sender, nanoDGDAmount);\n\n    msg.sender.transfer(weiAmount);\n\n    emit Burned(msg.sender, nanoDGDAmount, weiAmount, block.timestamp);\n\n    return true;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "weiPerNanoDGD()",
+  "isInitialized()",
+  "dgdTokenContract()"
+ ],
+ "n_functions": 4,
+ "seconds": 28.4,
+ "n_calls": 3
+}

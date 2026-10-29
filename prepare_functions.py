@@ -364,6 +364,44 @@ def chunk_input(header: str, skeleton: str, items: list) -> str:
         parts += helps
     return '\n'.join(parts)
 
+_HELPERS_HDR = '// ---- Private helpers called by th'
+
+
+def trim_prompt(text: str, over: int, ntok) -> str:
+    """Shrink a prompt by `over` tokens, cheapest context first.
+
+    Records were previously DROPPED whole when prompt+completion exceeded the cap, losing about
+    9% of them -- systematically the largest functions, i.e. the hard cases we then tested on.
+    Measurement showed why that was the wrong remedy: in an over-length record the prompt is 92%
+    of the length and the answer is only 289 tokens at the median. The answers already fit; the
+    INPUT is what overflows.
+
+    Trimming the prompt is safe in a way truncating a target never is. A clipped completion
+    teaches the model to stop early, which corrupts the label; a clipped prompt just gives the
+    model less context to work from. So we cut, in order:
+      1. the private-helpers block, which is supplementary by construction (median 4,576 tokens)
+      2. the tail of the function's own TAC, as a last resort before giving up
+
+    Returns the trimmed prompt, or None if even that cannot get under the cap.
+    """
+    i = text.find(_HELPERS_HDR)
+    if i != -1:
+        cut = text[:i].rstrip() + '\n// ---- (private helpers omitted: prompt budget) ----\n'
+        if ntok(text) - ntok(cut) >= over:
+            return cut
+        text, over = cut, over - (ntok(text) - ntok(cut))
+    # still over: drop TAC lines from the end, which is where the least-reachable code sits
+    lines = text.split('\n')
+    lo, hi = 0, len(lines)
+    while lo < hi:                      # binary search the longest prefix that fits
+        mid = (lo + hi + 1) // 2
+        if ntok('\n'.join(lines[:mid])) <= ntok(text) - over: lo = mid
+        else: hi = mid - 1
+    if lo < len(lines) * 0.4:
+        return None                     # more than 60% of the prompt would go; not worth keeping
+    return '\n'.join(lines[:lo]) + '\n// ---- (TAC truncated: prompt budget) ----'
+
+
 def skeleton_input(header: str, getter_tacs: list) -> str:
     getter_text = '\n'.join(getter_tacs)
     if len(getter_text) > 16000:
@@ -545,15 +583,31 @@ def main():
     ap.add_argument('--tokenizer-json', default=None, help='path to a HF tokenizer.json for token stats')
     ap.add_argument('--max-tokens', type=int, default=None, help='drop pairs longer than this (approx, prompt+completion)')
     ap.add_argument('--chunk-chars', type=int, default=0, help='pack several functions per example within this char budget (0 = one per example)')
+    ap.add_argument('--trim-prompt', action='store_true',
+                    help='before discarding an over-length record, shrink its PROMPT: drop the '
+                         'private-helpers block, then truncate the TAC tail. Never touches the '
+                         'completion -- a clipped target teaches the model to stop early.')
+    ap.add_argument('--pin-val', default=None,
+                    help='json list of contract ids to use as the validation split verbatim. '
+                         'Needed when merging corpora: the shuffle is over the contract list, so '
+                         'adding contracts silently moves the dev set and breaks comparability '
+                         'with every earlier round.')
+    ap.add_argument('--exclude', default=None,
+                    help='json list of contract ids to leave out entirely (cross-corpus '
+                         'duplicates, or anything that would contaminate the dev set)')
     ap.add_argument('--chunk-tokens', type=int, default=0, help='pack several functions per example, measured with --tokenizer-json (0 = off)')
     a = ap.parse_args()
 
     ds, out = Path(a.dataset), Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     rows = list(csv.DictReader(open(ds / '_index.csv')))
+    excluded = set(json.load(open(a.exclude))) if a.exclude else set()
     stats, seen_src, contracts = Counter(), set(), []
     for r in rows:
-        cid = r['global_id']; d = ds / 'dataset' / cid
+        # Batch 6 onward name the column 'id'; giga700 and giga300 call it 'global_id'.
+        cid = r.get('global_id') or r['id']
+        if cid in excluded: stats['contract_excluded'] += 1; continue
+        d = ds / 'dataset' / cid
         if r['status'] != 'OK': stats['contract_status_not_ok'] += 1; continue
         if r['proxy'] == 'Y': stats['contract_proxy'] += 1; continue
         sol = (d / 'source.sol').read_text(errors='ignore')
@@ -597,15 +651,31 @@ def main():
         keep = []
         for rec in [c['skeleton']] + c['functions']:
             n = ntok(rec)
+            if a.max_tokens and n > a.max_tokens and a.trim_prompt:
+                one = lambda t: (len(tok.encode(t).ids) if tok else len(t) // 3)
+                cut = trim_prompt(rec['prompt'][1]['content'], n - a.max_tokens + 16, one)
+                if cut is not None:
+                    rec['prompt'][1]['content'] = cut
+                    n = ntok(rec)
+                    if n <= a.max_tokens:
+                        stats['trimmed_to_fit_' + rec['kind']] += 1
             if a.max_tokens and n > a.max_tokens:
                 stats[f'dropped_over_{a.max_tokens}_' + rec['kind']] += 1; continue
             lens[rec['kind']].append(n); keep.append(rec)
         c['records'] = keep
 
     # split by contract
-    random.Random(a.seed).shuffle(contracts)
-    n_val = max(1, int(len(contracts) * a.val_frac))
-    val, train = contracts[:n_val], contracts[n_val:]
+    if a.pin_val:
+        pinned = set(json.load(open(a.pin_val)))
+        val = [c for c in contracts if c['skeleton']['contract'] in pinned]
+        train = [c for c in contracts if c['skeleton']['contract'] not in pinned]
+        missing = pinned - {c['skeleton']['contract'] for c in val}
+        print(f'pinned val: {len(val)} of {len(pinned)} requested'
+              + (f'  MISSING {len(missing)}: {sorted(missing)[:5]}' if missing else ''), flush=True)
+    else:
+        random.Random(a.seed).shuffle(contracts)
+        n_val = max(1, int(len(contracts) * a.val_frac))
+        val, train = contracts[:n_val], contracts[n_val:]
     def dump(name, cs):
         n = 0
         with open(out / f'{name}.jsonl', 'w') as f:

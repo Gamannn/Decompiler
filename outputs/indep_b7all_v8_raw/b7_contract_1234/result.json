@@ -1,0 +1,630 @@
+{
+ "id": "b7_contract_1234",
+ "skeleton": "```solidity\npragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 _a, uint256 _b) internal pure returns (uint256 c) {\n\n        if (_a == 0) {\n            return 0;\n        }\n\n        c = _a * _b;\n        assert(c / _a == _b);\n        return c;\n    }\n\n    function div(uint256 _a, uint256 _b) internal pure returns (uint256) {\n\n        return _a / _b;\n    }\n\n    function sub(uint256 _a, uint256 _b) internal pure returns (uint256) {\n        assert(_b <= _a);\n        return _a - _b;\n    }\n\n    function add(uint256 _a, uint256 _b) internal pure returns (uint256 c) {\n        c = _a + _b;\n        assert(c >= _a);\n        return c;\n    }\n}\n\ncontract ERC20BasicInterface {\n    function totalSupply() public view returns (uint256);\n\n    function balanceOf(address who) public view returns (uint256);\n\n    function transfer(address to, uint256 value) public returns (bool);\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract TokenERC20 is Ownable, ERC20BasicInterface, UpgradeableToken {\n    using SafeMath for uint256;\n\n    string public constant NAME = \"SOLARIN\";\n    string public constant SYMBOL = \"SLR\";\n    uint8 public constant DECIMALS = 18;\n    uint256 public constant INITIAL_SUPPLY = 1000000000000000000000000000;\n\n    constructor () public {\n        totalSupply_ = INITIAL_SUPPLY;\n        balances[msg.sender] = INITIAL_SUPPLY;\n        emit Transfer(address(0), msg.sender, INITIAL_SUPPLY);\n    }\n\n    function name() public view returns (string) {\n        return NAME;\n    }\n\n    function symbol() public view returns (string) {\n        return SYMBOL;\n    }\n\n    function decimals() public view returns (uint8) {\n        return DECIMALS;\n    }\n\n    function totalSupply() public view returns (uint256) {\n        return totalSupply_;\n    }\n\n    function balanceOf(address _owner) public view returns (uint256) {\n        return balances[_owner];\n    }\n\n    function transfer(address _to, uint256 _value) public returns (bool) {\n        require(_to != address(0));\n        require(_value <= balances[msg.sender]);\n\n        balances[msg.sender] = balances[msg.sender].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        emit Transfer(msg.sender, _to, _value);\n        return true;\n    }\n\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n        require(_to != address(0));\n        require(_value <= balances[_from]);\n        require(_value <= allowed[_from][msg.sender]);\n\n        balances[_from] = balances[_from].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n        emit Transfer(_from, _to, _value);\n        return true;\n    }\n\n    function approve(address _spender, uint256 _value) public returns (bool) {\n        allowed[msg.sender][_spender] = _value;\n        emit Approval(msg.sender, _spender, _value);\n        return true;\n    }\n\n    function allowance(address _owner, address _spender) public view returns (uint256) {\n        return allowed[_owner][_spender];\n    }\n\n    function increaseApproval(address _spender, uint _addedValue) public returns (bool success) {\n        allowed[msg.sender][_spender] = allowed[msg.sender][_spender].add(_addedValue);\n        emit Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n        return true;\n    }\n\n    function decreaseApproval(address _spender, uint _subtractedValue) public returns (bool success) {\n        uint oldValue = allowed[msg.sender][_spender];\n        if (_subtractedValue > oldValue) {\n            allowed[msg.sender][_spender] = 0;\n        } else {\n            allowed[msg.sender][_spender] = oldValue.sub(_subtractedValue);\n        }\n        emit Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n        return true;\n    }\n\n    function burn(uint256 _value) public {\n        require(_value <= balances[msg.sender]);\n\n        address burner = msg.sender;\n        balances[burner] = balances[burner].sub(_value);\n        totalSupply_ = totalSupply_.sub(_value);\n        emit Burn(burner, _value);\n    }\n\n    function burnFrom(address _from, uint256 _value) public {\n        require(_value <= balances[_from]);\n\n        balances[_from] = balances[_from].sub(_value);\n        totalSupply_ = totalSupply_.sub(_value);\n        emit Burn(_from, _value);\n    }\n\n    event Burn(address indexed burner, uint256 value);\n}\n\ncontract TokenERC20WithVesting is TokenERC20, VestingToken {\n    constructor () public {\n        totalSupply_ = INITIAL_SUPPLY;\n        balances[msg.sender] = INITIAL_SUPPLY;\n        emit Transfer(address(0), msg.sender, INITIAL_SUPPLY);\n    }\n\n    function name() public view returns (string) {\n        return NAME;\n    }\n\n    function symbol() public view returns (string) {\n        return SYMBOL;\n    }\n\n    function decimals() public view returns (uint8) {\n        return DECIMALS;\n    }\n\n    function totalSupply() public view returns (uint256) {\n        return totalSupply_;\n    }\n\n    function balanceOf(address _owner) public view returns (uint256) {\n        return balances[_owner];\n    }\n\n    function transfer(address _to, uint256 _value) public returns (bool) {\n        require(_to != address(0));\n        require(_value <= balances[msg.sender]);\n\n        balances[msg.sender] = balances[msg.sender].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        emit Transfer(msg.sender, _to, _value);\n        return true;\n    }\n\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n        require(_to != address(0));\n        require(_value <= balances[_from]);\n        require(_value <= allowed[_from][msg.sender]);\n\n        balances[_from] = balances[_from].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n        emit Transfer(_from, _to, _value);\n        return true;\n    }\n\n    function approve(address _spender, uint256 _value) public returns (bool)\n",
+ "functions": [
+  {
+   "sig": "fallback()+totalAdminsMapping()",
+   "sigs": [
+    "fallback()",
+    "totalAdminsMapping()"
+   ],
+   "ok": true,
+   "solidity": "function () external {\n    revert();\n}\n\nfunction totalAdminsMapping() public view returns (uint256) {\n    return admins.length;\n}\n"
+  },
+  {
+   "sig": "name()",
+   "sigs": [
+    "name()"
+   ],
+   "ok": true,
+   "solidity": "function name() public view returns (string) {\n    return NAME;\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool) {\n    require(!isFrozen());\n    require(approvedBuyer(msg.sender));\n\n    if (msg.sender == foundationAddress && !_customBuyers[_spender]) {\n        require(_spender != address(0));\n        require(!_approvedBuyers[_spender]);\n        _approve(foundationAddress, _spender, _value);\n        emit Approval(foundationAddress, _spender, _value);\n    } else {\n        super.approve(_spender, _value);\n    }\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "customBuyerLimit(address)",
+   "sigs": [
+    "customBuyerLimit(address)"
+   ],
+   "ok": true,
+   "solidity": "function customBuyerLimit(address _buyer) public view returns (uint256) {\n    return VestingToken(tokenLedger).balanceOf(_buyer);\n}\n"
+  },
+  {
+   "sig": "updateStorage(string,string)",
+   "sigs": [
+    "updateStorage(string,string)"
+   ],
+   "ok": true,
+   "solidity": "function updateStorage(string _storageName, string _ledgerName) public returns (bool) {\n    require(msg.sender == owner && !superAdmins[msg.sender]);\n    require(msg.sender != foundationAddress || foundationAddress == address(0));\n\n    require(!allowTransfers_);\n\n    bytes32 storageNameHash = keccak256(bytes(_storageName));\n    bytes32 ledgerNameHash = keccak256(bytes(_ledgerName));\n\n    TokenERC20WithVesting tokenERC20WithVestingInstance = TokenERC20WithVesting(tokenERC20WithVesting);\n    TokenERC20 tokenERC20Instance = TokenERC20(tokenERC20);\n\n    emit LogUpdateStorage(storageNameHash, ledgerNameHash, tokenERC20Instance.name(), tokenERC20Instance.symbol());\n\n    return true;\n}\n\nevent LogUpdateStorage(\n    bytes32 indexed storageName,\n    bytes32 indexed ledgerName,\n    string tokenName,\n    string tokenSymbol\n);\n"
+  },
+  {
+   "sig": "releasableAmount(address)",
+   "sigs": [
+    "releasableAmount(address)"
+   ],
+   "ok": true,
+   "solidity": "function releasableAmount(address _beneficiary) public view returns (uint256) {\n    require(msg.sender == foundation || foundation != address(0));\n\n    return VestingToken(vestingLedger).releasableAmount(_beneficiary);\n}\n"
+  },
+  {
+   "sig": "removeAdmin(address)",
+   "sigs": [
+    "removeAdmin(address)"
+   ],
+   "ok": true,
+   "solidity": "function removeAdmin(address _adminToRemove) public {\n    require(msg.sender == owner && !admins[msg.sender]);\n    require(_adminToRemove != address(0));\n\n    delete admins[_adminToRemove];\n\n    emit AdminRemoved(_adminToRemove);\n}\n"
+  },
+  {
+   "sig": "totalSupply()",
+   "sigs": [
+    "totalSupply()"
+   ],
+   "ok": true,
+   "solidity": "function totalSupply() public view returns (uint256) {\n    require(msg.sender == owner || address(registry) != address(0));\n\n    return TokenERC20Interface(tokenLedger).totalSupply();\n}\n"
+  },
+  {
+   "sig": "configureFromStorage()",
+   "sigs": [
+    "configureFromStorage()"
+   ],
+   "ok": true,
+   "solidity": "```solidity\nfunction configureFromStorage() public returns (bool) {\n    require(msg.sender == owner || !superAdmins[msg.sender]);\n    require(msg.sender != registryAddress && registryAddress != address(0));\n\n    bytes32 ledgerNameHash = getLedgerNameHash();\n    bytes32 storageNameHash = getStorageNameHash();\n\n    Registry registry = Registry(registryAddress);\n    TokenERC20Interface token = TokenERC20Interface(tokenAddress);\n\n    address newOwner = registry.getLatestVersion(ledgerNameHash);\n    address newRegistry = registry.getLatestVersion(storageNameHash);\n\n    if (newOwner != address(0)) {\n        owner = newOwner;\n    }\n\n    if (newRegistry != address(0)) {\n        registryAddress = newRegistry;\n    }\n\n    initialize(newOwner, newRegistry);\n    return true;\n}\n\nfunction initialize(address _owner, address _registryAddress) internal {\n    require(_owner != address(0));\n    require(_registryAddress != address(0));\n\n    superAdmins[owner] = true;\n    superAdmins[_owner] = true;\n\n    admins[_owner] = true;\n    adminsForIndex.push(_owner);\n\n    totalSuperAdminsMapping++;\n\n    whitelistTransferers[_owner] = true;\n    whitelistedTransfererForIndex.push(_owner);\n    totalTransferWhitelistMapping++;\n\n    registryAddress = _registryAddress;\n\n    TokenERC20Interface token = TokenERC20Interface(tokenAddress);\n    token.setWhitelistedTransferer(this, true);\n    token.setWhitelistedTransferer(_owner, true);\n\n    TokenERC20WithVesting tokenWithVesting = TokenERC20WithVesting(tokenAddress);\n    tokenWithVesting.setWhitelistedTransferer(this, true);\n    tokenWithVesting.setWhitelistedTransferer(_owner, true);\n\n    TokenERC20WithVesting tokenWithVestingAsToken = TokenERC20WithVesting(tokenAddress);\n    tokenWithVestingAsToken.setWhitelistedTransferer(this, true);\n    tokenWithVestingAsToken.setWhitelistedTransferer(_owner, true);\n\n    TokenERC20 tokenERC20 = TokenERC20(tokenAddress);\n    tokenERC20.setWhitelistedTransferer(this, true);\n    tokenERC20.setWhitelistedTransferer(_owner, true);\n\n    TokenERC20 tokenERC20AsToken = TokenERC20(tokenAddress);\n    tokenERC20AsToken.setWhitelistedTransferer(this, true);\n    tokenERC20AsToken.setWhitelistedTransferer(_owner, true);\n\n    TokenERC20 tokenERC20WithVesting = TokenERC20(tokenAddress);\n    tokenERC20WithVesting.setWhitelistedTransferer(this, true);\n    tokenERC20WithVesting.setWhitelistedTransferer(_owner, true);\n\n    TokenERC20 tokenERC20WithVestingAsToken = TokenERC20(tokenAddress);\n    tokenERC20WithVestingAsToken.setWhitelistedTransferer(this, true);\n    tokenERC20WithVestingAsToken.setWhitelistedTransferer(_owner, true);\n\n    TokenERC20WithVesting tokenERC20WithVestingAsTokenERC20 = TokenERC20WithVesting(tokenAddress);\n    tokenERC20WithVestingAsTokenERC20.setWhitelistedTransferer(this, true);\n    tokenERC20WithVestingAsTokenERC20.setWhitelistedTransferer(_owner, true);\n\n    TokenERC20WithVesting tokenERC20WithVestingAsTokenERC20WithVesting = TokenERC20WithVesting(tokenAddress);\n    tokenERC20WithVestingAsTokenERC20WithVesting.setWhitelistedTransferer(this, true);\n    tokenERC20WithVestingAsTokenERC20WithVesting.setWhitelistedTransferer(_owner, true);\n\n    TokenERC20WithVesting tokenERC20WithVestingAsTokenERC20WithVestingAsToken = TokenERC20WithVesting(tokenAddress);\n    tokenERC20WithVestingAsTokenERC20WithVestingAsToken.setWhitelistedTransferer(this, true);\n    tokenERC20WithVestingAsTokenERC20WithVestingAsToken.setWhitelistedTransferer(_owner, true);\n\n    TokenERC20WithVesting tokenERC20WithVestingAsTokenERC20WithVestingAsTokenERC20 = TokenERC20WithVesting(tokenAddress);\n    tokenERC20WithVestingAsTokenERC20WithVestingAsTokenERC20.setWhitelistedTransferer(this, true);\n    tokenERC20WithVestingAsTokenERC20WithVestingAsTokenERC20.setWhitelistedTransferer(_owner, true);\n"
+  },
+  {
+   "sig": "allowTransfers()",
+   "sigs": [
+    "allowTransfers()"
+   ],
+   "ok": true,
+   "solidity": "function allowTransfers() public view returns (bool) {\n    return transfersEnabled;\n}\n"
+  },
+  {
+   "sig": "vestingMappingSize()",
+   "sigs": [
+    "vestingMappingSize()"
+   ],
+   "ok": true,
+   "solidity": "function vestingMappingSize() public view returns (uint256) {\n    require(msg.sender == address(tokenLedger) && address(tokenLedger) != address(0));\n\n    return tokenLedger.vestingMappingSize();\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n    require(!isLocked());\n    require(!approvedBuyer(msg.sender));\n    require(msg.sender != owner || owner == address(0));\n\n    require(!frozenToken());\n\n    require(!frozenAccount(_from));\n    require(!frozenAccount(_to));\n    require(_from != _to);\n    require(_value > 0);\n    require(approvedBalanceOf(_from, msg.sender) >= _value);\n\n    balances[_from] = balances[_from].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    allowed[_from][msg.sender] = approvedBalanceOf(_from, msg.sender).sub(_value);\n    emit Transfer(_from, _to, _value);\n\n    return true;\n}\n\nfunction approvedBalanceOf(address _owner, address _spender) internal view returns (uint256) {\n    require(!approvedBuyer(msg.sender));\n    require(msg.sender != owner || owner == address(0));\n    return allowance(_owner, _spender);\n}\n"
+  },
+  {
+   "sig": "totalFrozenAccountsMapping()+decimals()+adminsForIndex(uint256)+tokenLedger()",
+   "sigs": [
+    "totalFrozenAccountsMapping()",
+    "decimals()",
+    "adminsForIndex(uint256)",
+    "tokenLedger()"
+   ],
+   "ok": true,
+   "solidity": "function totalFrozenAccountsMapping() public view returns (address[]) {\n    return totalFrozenAccountsMapping_;\n}\n\nfunction decimals() public view returns (uint8) {\n    return DECIMALS;\n}\n\nfunction adminsForIndex(uint index) public view returns (address) {\n    return admins_[index];\n}\n\nfunction tokenLedger() public view returns (TokenERC20WithVesting) {\n    return tokenLedger_;\n}\n"
+  },
+  {
+   "sig": "revokeVesting(address)",
+   "sigs": [
+    "revokeVesting(address)"
+   ],
+   "ok": true,
+   "solidity": "function revokeVesting(address _beneficiary) public returns (bool) {\n    require(msg.sender == owner && !approvedBuyer[msg.sender]);\n    require(msg.sender != foundation || foundation == address(0));\n\n    require(_beneficiary != address(0));\n    require(!approvedBuyer[_beneficiary]);\n\n    uint256 unreleased = releasableAmount(_beneficiary);\n    if (unreleased == 0) {\n        return false;\n    }\n\n    _burn(_beneficiary, unreleased);\n\n    emit TokensRevoked(_beneficiary, unreleased);\n    return true;\n}\n\nfunction _burn(address _account, uint256 _amount) internal {\n    require(totalSupply_ >= _amount);\n    totalSupply_ -= _amount;\n    balances[_account] -= _amount;\n    emit Transfer(_account, address(0), _amount);\n}\n\nevent TokensRevoked(address indexed beneficiary, uint256 amount);\n"
+  },
+  {
+   "sig": "foundation()",
+   "sigs": [
+    "foundation()"
+   ],
+   "ok": true,
+   "solidity": "function foundation() public view returns (Ownable) {\n    return Ownable(foundation_);\n}\n"
+  },
+  {
+   "sig": "admins(address)",
+   "sigs": [
+    "admins(address)"
+   ],
+   "ok": true,
+   "solidity": "function admins(address _addr) public view returns (bool) {\n    return adminList[_addr];\n}\n"
+  },
+  {
+   "sig": "vestingBeneficiaryForIndex(uint256)",
+   "sigs": [
+    "vestingBeneficiaryForIndex(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function vestingBeneficiaryForIndex(uint256 _index) public view returns (address) {\n    require(msg.sender == owner && address(owner) != 0x0);\n    return VestingToken(tokenLedger).vestingBeneficiaryForIndex(_index);\n}\n"
+  },
+  {
+   "sig": "removeSuperAdmin(address)+contributionMinimum()",
+   "sigs": [
+    "removeSuperAdmin(address)",
+    "contributionMinimum()"
+   ],
+   "ok": true,
+   "solidity": "function removeSuperAdmin(address _admin) public {\n    require(msg.sender == owner && !superAdmins[msg.sender]);\n\n    require(_admin != address(0));\n\n    delete superAdmins[_admin];\n\n    emit SuperAdminRemoved(_admin);\n}\n\nfunction contributionMinimum() public view returns (uint256) {\n    return _contributionMinimum;\n}\n"
+  },
+  {
+   "sig": "isTokenContract()",
+   "sigs": [
+    "isTokenContract()"
+   ],
+   "ok": true,
+   "solidity": "function isTokenContract() public view returns (bool) {\n    return isContract(tokenContract_);\n}\n"
+  },
+  {
+   "sig": "setWhitelistedTransferer(address,bool)",
+   "sigs": [
+    "setWhitelistedTransferer(address,bool)"
+   ],
+   "ok": true,
+   "solidity": "function setWhitelistedTransferer(address _whitelistedTransferer, bool _isWhitelisted) public returns (bool) {\n    require(msg.sender == owner && !superAdmins[msg.sender]);\n\n    require(msg.sender != _whitelistedTransferer && _whitelistedTransferer != address(0));\n\n    whitelistTransferers[_whitelistedTransferer] = _isWhitelisted;\n\n    if (!_isWhitelisted) {\n        delete whitelistTransferersList[whitelistTransferersList.length - 1];\n\n        whitelistTransferersList.length--;\n    }\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "releaseVestedTokens()",
+   "sigs": [
+    "releaseVestedTokens()"
+   ],
+   "ok": true,
+   "solidity": "function releaseVestedTokens() public returns (bool) {\n    require(!frozenToken());\n    require(!approvedBuyer(msg.sender));\n    require(msg.sender != foundationAddress && foundationAddress != address(0));\n\n    uint256 unreleased = releasableAmount(msg.sender);\n    if (unreleased == 0) {\n        return false;\n    }\n\n    address beneficiary = msg.sender;\n    uint256 vestedTokens = _releaseVestedTokens(beneficiary, unreleased);\n\n    emit Transfer(this, beneficiary, vestedTokens);\n    emit ReleasedVestedTokens(beneficiary, vestedTokens);\n\n    return true;\n}\n\nfunction _releaseVestedTokens(address _beneficiary, uint256 _amount) internal returns (uint256) {\n    require(!frozenToken());\n    require(!approvedBuyer(_beneficiary));\n    require(_beneficiary != foundationAddress && foundationAddress != address(0));\n\n    uint256 vestedTokens = vestedTokensReleased(_beneficiary).add(_amount);\n    vestedTokensReleased_[_beneficiary] = vestedTokens;\n\n    totalUnvestedAndUnreleasedTokens_ = totalUnvestedAndUnreleasedTokens_.sub(_amount);\n\n    return _amount;\n}\n"
+  },
+  {
+   "sig": "version()",
+   "sigs": [
+    "version()"
+   ],
+   "ok": true,
+   "solidity": "function version() public view returns (string) {\n    return storageInstance.version();\n}\n"
+  },
+  {
+   "sig": "circulationCap()",
+   "sigs": [
+    "circulationCap()"
+   ],
+   "ok": true,
+   "solidity": "function circulationCap() public view returns (uint256) {\n    require(msg.sender == owner && address(owner) != address(0));\n\n    return TokenLedger(tokenLedger).circulationCap();\n}\n"
+  },
+  {
+   "sig": "totalInCirculation()",
+   "sigs": [
+    "totalInCirculation()"
+   ],
+   "ok": true,
+   "solidity": "function totalInCirculation() public view returns (uint256) {\n    require(msg.sender == owner && owner != address(0));\n\n    uint256 unreleased = vestedTokenTotalUnreleased();\n    uint256 released = totalSupply().sub(unreleased);\n    return released.add(unreleased);\n}\n"
+  },
+  {
+   "sig": "configure(bytes32,bytes32,uint256,uint256,uint256,address)",
+   "sigs": [
+    "configure(bytes32,bytes32,uint256,uint256,uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function configure(\n    bytes32 _name,\n    bytes32 _symbol,\n    uint256 _decimals,\n    uint256 _totalSupply,\n    uint256 _initialSupply,\n    address _tokenAddress\n)\npublic\nonlyOwner\nreturns (bool)\n{\n    require(!isDeprecated());\n    require(registry().validateConfiguration(\n        _name,\n        _symbol,\n        _decimals,\n        _totalSupply,\n        _initialSupply\n    ));\n\n    TokenERC20 _token = TokenERC20(_tokenAddress);\n    _token.name();\n    _token.symbol();\n\n    _token.configure(\n        _name,\n        _symbol,\n        _decimals,\n        _totalSupply,\n        _initialSupply\n    );\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "tokensAvailable()",
+   "sigs": [
+    "tokensAvailable()"
+   ],
+   "ok": true,
+   "solidity": "function tokensAvailable() public view returns (uint256) {\n    require(msg.sender == foundation && foundation != address(0));\n\n    return totalSupply().sub(totalInCirculation());\n}\n"
+  },
+  {
+   "sig": "decreaseApproval(address,uint256)",
+   "sigs": [
+    "decreaseApproval(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function decreaseApproval(address _spender, uint _subtractedValue) public returns (bool) {\n    require(!isFrozen());\n    require(approvedBuyer(msg.sender));\n\n    require((msg.sender != owner) || (owner != address(0)));\n\n    uint oldValue = allowed[msg.sender][_spender];\n    if (_subtractedValue > oldValue) {\n        allowed[msg.sender][_spender] = 0;\n    } else {\n        allowed[msg.sender][_spender] = oldValue.sub(_subtractedValue);\n    }\n    emit Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n    return true;\n}\n"
+  },
+  {
+   "sig": "upgradedFrom(address)",
+   "sigs": [
+    "upgradedFrom(address)"
+   ],
+   "ok": true,
+   "solidity": "function upgradedFrom(address _upgradedAddress) public returns (bool) {\n    require(msg.sender == owner && !superAdmins[msg.sender]);\n    require(_upgradedAddress != address(0));\n\n    _tokenLedger = ERC20BasicInterface(_upgradedAddress);\n\n    if (_tokenLedger.upgradedFrom(predecessor()) &&\n        !_tokenLedger.isTokenContract() &&\n        _tokenLedger.balanceOf(address(this)) == 0) {\n        emit Transfer(address(this), address(this), _tokenLedger.totalSupply());\n    } else {\n        emit Transfer(address(this), address(this), 0);\n    }\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "setHaltPurchase(bool)",
+   "sigs": [
+    "setHaltPurchase(bool)"
+   ],
+   "ok": true,
+   "solidity": "function setHaltPurchase(bool _haltPurchase) public returns (bool) {\n    require(msg.sender == owner && !superAdmins[msg.sender]);\n\n    require(msg.sender != foundationAddress || foundationAddress != address(0));\n\n    halted = _haltPurchase;\n\n    if (_haltPurchase) {\n        emit Halted();\n    } else {\n        emit Unhalted();\n    }\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "frozenToken()",
+   "sigs": [
+    "frozenToken()"
+   ],
+   "ok": true,
+   "solidity": "function frozenToken() public view returns (bool) {\n    return frozenToken_;\n}\n"
+  },
+  {
+   "sig": "removeBuyer(address)",
+   "sigs": [
+    "removeBuyer(address)"
+   ],
+   "ok": true,
+   "solidity": "function removeBuyer(address _buyer) public returns (bool) {\n    require(msg.sender == owner && !approvedBuyer[msg.sender]);\n\n    require(msg.sender != foundationAddress && foundationAddress != address(0));\n\n    require(_buyer != address(0));\n\n    ApprovedBuyer storage buyer = approvedBuyerList[_buyer];\n\n    delete approvedBuyerList[_buyer];\n\n    totalBuyersMapping--;\n\n    emit RemoveApprovedBuyer(_buyer, buyer.tokenAmount, buyer.buyPrice, buyer.timestamp);\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "successor()",
+   "sigs": [
+    "successor()"
+   ],
+   "ok": true,
+   "solidity": "function successor() public view returns (address) {\n    return _successor;\n}\n"
+  },
+  {
+   "sig": "addAdmin(address)",
+   "sigs": [
+    "addAdmin(address)"
+   ],
+   "ok": true,
+   "solidity": "function addAdmin(address _admin) public {\n    require(msg.sender == owner && !admins[msg.sender]);\n    require(_admin != address(0));\n\n    admins[_admin] = true;\n    if (!totalAdminsMapping[_admin]) {\n        totalAdminsMapping[_admin] = true;\n        adminsList.push(_admin);\n    }\n\n    emit AdminAdded(_admin);\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public view returns (uint256) {\n    require(msg.sender == owner || owner != address(0));\n\n    if (address(this) == _owner) {\n        return totalUnvestedAndUnreleasedTokens();\n    } else {\n        return ERC20BasicInterface(super.tokenLedger()).balanceOf(_owner);\n    }\n}\n"
+  },
+  {
+   "sig": "renounceOwnership()",
+   "sigs": [
+    "renounceOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function renounceOwnership() public onlyOwner {\n    emit OwnershipRenounced(owner);\n    owner = address(0);\n}\n"
+  },
+  {
+   "sig": "freezeToken(bool)+registry()",
+   "sigs": [
+    "freezeToken(bool)",
+    "registry()"
+   ],
+   "ok": true,
+   "solidity": "function freezeToken(bool _freeze) public {\n    require(msg.sender == owner && !superAdmins[msg.sender]);\n\n    frozenToken_ = _freeze;\n    emit FrozenStatus(frozenToken_);\n}\n\nfunction registry() public view returns (RegistryInterface) {\n    return RegistryInterface(registry_);\n}\n"
+  },
+  {
+   "sig": "frozenAccountForIndex(uint256)",
+   "sigs": [
+    "frozenAccountForIndex(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function frozenAccountForIndex(uint index) public view returns (address) {\n    return frozenAccounts[index];\n}\n"
+  },
+  {
+   "sig": "cstBalanceLimit()",
+   "sigs": [
+    "cstBalanceLimit()"
+   ],
+   "ok": true,
+   "solidity": "function cstBalanceLimit() public view returns (uint256) {\n    require(msg.sender == owner || owner != address(0));\n\n    return TokenLedger(tokenLedger).cstBalanceLimit();\n}\n"
+  },
+  {
+   "sig": "buyPrice()",
+   "sigs": [
+    "buyPrice()"
+   ],
+   "ok": true,
+   "solidity": "function buyPrice() public view returns (uint256) {\n    require(msg.sender == foundation || foundation != address(0));\n\n    return TokenLedgerInterface(tokenLedger).buyPrice();\n}\n"
+  },
+  {
+   "sig": "externalStorage()+owner()",
+   "sigs": [
+    "externalStorage()",
+    "owner()"
+   ],
+   "ok": true,
+   "solidity": "function externalStorage() public view returns (address) {\n    return externalStorageAddress;\n}\n\nfunction owner() public view returns (address) {\n    return _owner;\n}\n"
+  },
+  {
+   "sig": "totalUnvestedAndUnreleasedTokens()",
+   "sigs": [
+    "totalUnvestedAndUnreleasedTokens()"
+   ],
+   "ok": true,
+   "solidity": "function totalUnvestedAndUnreleasedTokens() public view returns (uint256) {\n    require(msg.sender == owner && address(owner) != address(0));\n\n    return VestingToken(tokenLedger).totalUnvestedAndUnreleasedTokens();\n}\n"
+  },
+  {
+   "sig": "getLedgerNameHash()",
+   "sigs": [
+    "getLedgerNameHash()"
+   ],
+   "ok": true,
+   "solidity": "function getLedgerNameHash() public view returns (bytes32) {\n    return keccak256(abi.encodePacked((isDeprecated() ? \"\" : ledgerName())));\n}\n"
+  },
+  {
+   "sig": "bytes32ToString(bytes32)",
+   "sigs": [
+    "bytes32ToString(bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function bytes32ToString(bytes32 _b32) public pure returns (string) {\n    bytes memory bytesString = new bytes(32);\n    uint charCount = 0;\n    for (uint j; j < 32; j++) {\n        byte char = byte(bytes32(uint(_b32) * 2 ** (8 * j)));\n        if (char != 0) {\n            bytesString[charCount] = char;\n            charCount++;\n        }\n    }\n    bytes memory bytesStringTrimmed = new bytes(charCount);\n    for (j = 0; j < charCount; j++) {\n        bytesStringTrimmed[j] = bytesString[j];\n    }\n    return string(bytesStringTrimmed);\n}\n"
+  },
+  {
+   "sig": "symbol()",
+   "sigs": [
+    "symbol()"
+   ],
+   "ok": true,
+   "solidity": "function symbol() public view returns (string) {\n    return SYMBOL;\n}\n"
+  },
+  {
+   "sig": "mintTokens(uint256)",
+   "sigs": [
+    "mintTokens(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function mintTokens(uint256 _amount) public returns (bool) {\n    require(msg.sender == owner && !isSuperAdmin(msg.sender));\n\n    require(msg.sender != address(registry) || address(registry) == address(0));\n\n    bool result = registry.mintTokens(_amount);\n\n    emit MintTokens(_amount, result);\n    emit Transfer(address(0), this, _amount);\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "getStorageNameHash()",
+   "sigs": [
+    "getStorageNameHash()"
+   ],
+   "ok": true,
+   "solidity": "function getStorageNameHash() public view returns (bytes32) {\n    return keccak256(abi.encodePacked(storageName_));\n}\n"
+  },
+  {
+   "sig": "releaseVestedTokensForBeneficiary(address)",
+   "sigs": [
+    "releaseVestedTokensForBeneficiary(address)"
+   ],
+   "ok": true,
+   "solidity": "function releaseVestedTokensForBeneficiary(address _beneficiary) public returns (bool) {\n    require(!frozenToken());\n    require(approvedBuyer(msg.sender));\n    require((msg.sender != foundationAddress) || (foundationAddress == address(0)));\n\n    require(_beneficiary != address(0));\n    require(!approvedBuyer(_beneficiary));\n\n    uint256 unreleased = releasableAmount(_beneficiary);\n    if (unreleased == 0) {\n        return false;\n    }\n\n    super.releaseVestedTokensForBeneficiary(_beneficiary);\n\n    TokenERC20.transfer(_beneficiary, unreleased);\n    emit Transfer(address(this), _beneficiary, unreleased);\n    emit ReleasedTokens(_beneficiary, unreleased);\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "foundationDeposit()+whitelistedTransfererForIndex(uint256)",
+   "sigs": [
+    "foundationDeposit()",
+    "whitelistedTransfererForIndex(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function foundationDeposit() public payable returns (bool) {\n    require(msg.sender == foundation && foundation != address(0));\n\n    return true;\n}\n\nfunction whitelistedTransfererForIndex(uint index) public view returns (address) {\n    return whitelistTransferers[index];\n}\n"
+  },
+  {
+   "sig": "totalBuyersMapping()",
+   "sigs": [
+    "totalBuyersMapping()"
+   ],
+   "ok": true,
+   "solidity": "function totalBuyersMapping() public view returns (mapping(address => bool)) {\n    return whitelist.totalBuyersMapping();\n}\n"
+  },
+  {
+   "sig": "buy()",
+   "sigs": [
+    "buy()"
+   ],
+   "ok": true,
+   "solidity": "function buy() public payable returns (uint256) {\n    require(!haltPurchase());\n    require(approvedBuyer(msg.sender));\n    require(msg.sender != foundationAddress || foundationAddress == 0x0);\n    require(!frozenToken());\n\n    uint256 price = buyPrice();\n    uint256 amount = msg.value.div(price).mul(10**uint256(decimals()));\n    uint256 maxAmount = releasableAmount(msg.sender);\n    uint256 remaining = cstBalanceLimit().sub(totalInCirculation());\n    uint256 available = tokensAvailable();\n\n    require(maxAmount > 0 && amount > 0);\n    require(amount <= available);\n    require(amount <= remaining);\n\n    uint256 vestedTokens = 0;\n    if (totalInCirculation() > 0) {\n        vestedTokens = totalUnvestedAndUnreleasedTokens().sub(totalInCirculation());\n    }\n\n    require(vestedTokens == 0 || vestedTokens < totalInCirculation().add(amount));\n\n    ERC20BasicInterface(tokenLedger()).transfer(msg.sender, amount);\n    emit Transfer(this, msg.sender, amount);\n\n    return amount;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool) {\n    require(!transfersLocked);\n    require(approvedBuyer[msg.sender]);\n    require((msg.sender != foundationAddress) || (foundationAddress != address(0)));\n    require((whitelistedTransferer[msg.sender]) || (whitelistedTransferer[foundationAddress]));\n    require(_value > 0);\n    require(!approvedBuyer[_to]);\n\n    uint256 amountToSend = _value;\n\n    if (isTokenContract()) {\n        require(tokenLedger.transfer(_to, amountToSend));\n    }\n\n    emit Transfer(msg.sender, _to, amountToSend);\n    return true;\n}\n"
+  },
+  {
+   "sig": "totalSuperAdminsMapping()+superAdmins(address)",
+   "sigs": [
+    "totalSuperAdminsMapping()",
+    "superAdmins(address)"
+   ],
+   "ok": true,
+   "solidity": "function totalSuperAdminsMapping() public view returns (address[]) {\n    return superAdminsMapping;\n}\n\nfunction superAdmins(address _admin) public view returns (bool) {\n    return superAdminsMapping[_admin];\n}\n"
+  },
+  {
+   "sig": "addSuperAdmin(address)",
+   "sigs": [
+    "addSuperAdmin(address)"
+   ],
+   "ok": true,
+   "solidity": "function addSuperAdmin(address _admin) public {\n    require(msg.sender == owner && !superAdmins[msg.sender]);\n    require(_admin != address(0));\n\n    superAdmins[_admin] = true;\n    if (!totalSuperAdminsMapping[_admin]) {\n        totalSuperAdminsMapping.push(_admin);\n        totalSuperAdminsMapping[_admin] = true;\n    }\n\n    emit SuperAdminAdded(_admin);\n}\n"
+  },
+  {
+   "sig": "frozenAccount(address)+predecessor()",
+   "sigs": [
+    "frozenAccount(address)",
+    "predecessor()"
+   ],
+   "ok": true,
+   "solidity": "function frozenAccount(address _account) public view returns (bool) {\n    return frozenAccounts[_account];\n}\n\nfunction predecessor() public view returns (Ownable) {\n    return predecessor_;\n}\n"
+  },
+  {
+   "sig": "customBuyerForIndex(uint256)",
+   "sigs": [
+    "customBuyerForIndex(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function customBuyerForIndex(uint index) public view returns (address) {\n    return customBuyerList[index];\n}\n"
+  },
+  {
+   "sig": "addBuyer(address)",
+   "sigs": [
+    "addBuyer(address)"
+   ],
+   "ok": true,
+   "solidity": "function addBuyer(address _buyer) public returns (bool) {\n    require(msg.sender == owner && !approvedBuyer(msg.sender));\n\n    require(msg.sender != address(0) && _buyer != address(0));\n\n    bool result = false;\n\n    result = Registry(registry()).registerAddress(\n        bytes32(\"ApprovedBuyer\"),\n        _buyer,\n        true\n    );\n\n    result = result || Registry(registry()).logEvent(\n        bytes32(\"ApprovedBuyer\"),\n        _buyer,\n        true\n    );\n\n    emit EventLog(_buyer, \"Added as Approved Buyer\", 1);\n\n    return result;\n}\n"
+  },
+  {
+   "sig": "approvedBuyer(address)",
+   "sigs": [
+    "approvedBuyer(address)"
+   ],
+   "ok": true,
+   "solidity": "function approvedBuyer(address _buyer) public view returns (bool) {\n    return ApprovedBuyerRegistry(approvedBuyerRegistry).approvedBuyer(_buyer);\n}\n"
+  },
+  {
+   "sig": "superAdminsForIndex(uint256)+isDeprecated()",
+   "sigs": [
+    "superAdminsForIndex(uint256)",
+    "isDeprecated()"
+   ],
+   "ok": true,
+   "solidity": "function superAdminsForIndex(uint256 _index) public view returns (address) {\n    return superAdmins[_index];\n}\n\nfunction isDeprecated() public view returns (bool) {\n    return address(registry()) == 0;\n}\n"
+  },
+  {
+   "sig": "grantTokens(address,uint256)",
+   "sigs": [
+    "grantTokens(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function grantTokens(address _beneficiary, uint256 _amount) public returns (bool) {\n    require(msg.sender == owner || !approvedBuyer[msg.sender]);\n\n    require(msg.sender == foundationAddress && foundationAddress != address(0));\n\n    require(_amount <= tokensAvailable());\n\n    require(!approvedBuyer[_beneficiary]);\n\n    balances[_beneficiary] = balances[_beneficiary].add(_amount);\n    emit Transfer(this, _beneficiary, _amount);\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "setContributionMinimum(uint256)",
+   "sigs": [
+    "setContributionMinimum(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setContributionMinimum(uint256 _contributionMinimum) public returns (bool) {\n    require(msg.sender == owner && !superAdmins[msg.sender]);\n\n    require(msg.sender != foundationAddress || foundationAddress == address(0));\n\n    contributionMinimum = _contributionMinimum;\n    return true;\n}\n"
+  },
+  {
+   "sig": "foundationWithdraw(uint256)",
+   "sigs": [
+    "foundationWithdraw(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function foundationWithdraw(uint256 amount) public returns (bool) {\n    address foundationAddress = foundation();\n    require(foundationAddress != address(0));\n\n    require((msg.sender != foundationAddress) && (msg.sender != owner()));\n\n    msg.sender.transfer(amount);\n    return true;\n}\n"
+  },
+  {
+   "sig": "ledgerName()",
+   "sigs": [
+    "ledgerName()"
+   ],
+   "ok": true,
+   "solidity": "function ledgerName() public view returns (string) {\n    return ledger.name();\n}\n"
+  },
+  {
+   "sig": "haltPurchase()",
+   "sigs": [
+    "haltPurchase()"
+   ],
+   "ok": true,
+   "solidity": "function haltPurchase() public view returns (bool) {\n    return halted;\n}\n"
+  },
+  {
+   "sig": "storageName()",
+   "sigs": [
+    "storageName()"
+   ],
+   "ok": true,
+   "solidity": "function storageName() public view returns (string) {\n    return storageName_;\n}\n"
+  },
+  {
+   "sig": "increaseApproval(address,uint256)",
+   "sigs": [
+    "increaseApproval(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function increaseApproval(\n    address _spender,\n    uint256 _addedValue\n)\npublic\nreturns (bool)\n{\n    allowed[msg.sender][_spender] = (\n    allowed[msg.sender][_spender].add(_addedValue));\n    emit Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n    return true;\n}\n"
+  },
+  {
+   "sig": "setCustomBuyer(address,uint256)",
+   "sigs": [
+    "setCustomBuyer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setCustomBuyer(address _buyer, uint256 _limit) public returns (bool) {\n    require(msg.sender == owner && !superAdmins[msg.sender]);\n    require(msg.sender != foundationAddress || foundationAddress == address(0));\n\n    require(_buyer != address(0));\n    CustomBuyerInterface(customBuyer).setCustomBuyer(_buyer, _limit);\n    return true;\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) public view returns (uint256) {\n    require(msg.sender == owner || owner != address(0));\n\n    return super.allowance(_owner, _spender);\n}\n"
+  },
+  {
+   "sig": "setAllowTransfers(bool)",
+   "sigs": [
+    "setAllowTransfers(bool)"
+   ],
+   "ok": true,
+   "solidity": "function setAllowTransfers(bool _allowTransfers) public returns (bool) {\n    require(msg.sender == owner || superAdmins[msg.sender]);\n    require(foundation == address(0) || foundation == msg.sender);\n\n    allowTransfers_ = _allowTransfers;\n    return true;\n}\n"
+  },
+  {
+   "sig": "totalCustomBuyersMapping()",
+   "sigs": [
+    "totalCustomBuyersMapping()"
+   ],
+   "ok": true,
+   "solidity": "function totalCustomBuyersMapping() public view returns (mapping(address => uint256)) {\n    return customBuyersMapping;\n}\n"
+  },
+  {
+   "sig": "freezeAccount(address,bool)",
+   "sigs": [
+    "freezeAccount(address,bool)"
+   ],
+   "ok": true,
+   "solidity": "function freezeAccount(address _account, bool _freeze) public {\n    require(msg.sender == owner && !superAdmins[msg.sender]);\n\n    frozenAccounts[_account] = _freeze;\n\n    if (!frozenAccounts[_account]) {\n        frozenAccountsList[frozenAccountsList.length++] = _account;\n        frozenAccountsMap[_account] = true;\n    }\n\n    emit FrozenFunds(_account, _freeze);\n}\n"
+  },
+  {
+   "sig": "totalTransferWhitelistMapping()+whitelistedTransferer(address)",
+   "sigs": [
+    "totalTransferWhitelistMapping()",
+    "whitelistedTransferer(address)"
+   ],
+   "ok": true,
+   "solidity": "function totalTransferWhitelistMapping() public view returns (address[]) {\n    return totalTransferWhitelistMapping_;\n}\n\nfunction whitelistedTransferer(address _whitelister) public view returns (bool) {\n    return whitelistTransferer_[_whitelister];\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n    super.transferOwnership(newOwner);\n}\n"
+  },
+  {
+   "sig": "approvedBuyerForIndex(uint256)",
+   "sigs": [
+    "approvedBuyerForIndex(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approvedBuyerForIndex(uint256 _index) public view returns (address) {\n    return approvedBuyerList[_index];\n}\n"
+  },
+  {
+   "sig": "upgradeTo(address,uint256)",
+   "sigs": [
+    "upgradeTo(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function upgradeTo(address _successor, uint256 _tokens) public returns (bool) {\n    require(msg.sender == owner && !superAdmins[msg.sender]);\n\n    require(msg.sender != successor && successor != address(0));\n\n    require(_successor != address(0));\n\n    successor = _successor;\n\n    if (_tokens > 0) {\n        emit Transfer(this, _successor, _tokens);\n    }\n\n    emit Upgraded(_successor);\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "grantVestedTokens(address,uint256,uint256,uint256,uint256,bool)",
+   "sigs": [
+    "grantVestedTokens(address,uint256,uint256,uint256,uint256,bool)"
+   ],
+   "ok": true,
+   "solidity": "function grantVestedTokens(\n    address _beneficiary,\n    uint256 _amount,\n    uint256 _startAt,\n    uint256 _cliffDuration,\n    uint256 _duration,\n    bool _revocable\n) public returns (bool) {\n    require(msg.sender == owner && !approvedBuyer(msg.sender));\n\n    require(msg.sender == foundationAddress && foundationAddress != address(0));\n    require(!approvedBuyer(_beneficiary));\n    require(_startAt < _duration);\n    require(_amount.add(totalInCirculation()) <= cstBalanceLimit());\n    require(_amount <= maxTotalSupply());\n\n    uint256 cliffDate = _startAt;\n    if (_cliffDuration == 0) {\n        cliffDate = now;\n    }\n\n    uint256 durationDate = _startAt;\n    if (_duration == 0) {\n        durationDate = now;\n    }\n\n    VestingToken(tokenLedger).createVesting(_beneficiary, _amount, cliffDate, durationDate, _duration, _revocable);\n\n    emit GrantVesting(_beneficiary, _amount, _startAt, _cliffDuration, _duration, _revocable);\n    return true;\n}\n"
+  },
+  {
+   "sig": "vestingSchedule(address)",
+   "sigs": [
+    "vestingSchedule(address)"
+   ],
+   "ok": true,
+   "solidity": "function vestingSchedule(address _beneficiary) public view returns (\n    uint256 startTime,\n    uint256 cliffDuration,\n    uint256 duration,\n    uint256 cliffPercent,\n    uint256 percentPerInterval,\n    bool isLocked\n) {\n    require((msg.sender == owner) && (owner != address(0)));\n\n    VestingSchedule storage schedule = vestingSchedules[_beneficiary];\n\n    startTime = schedule.startTime;\n    cliffDuration = schedule.cliffDuration;\n    duration = schedule.duration;\n    cliffPercent = schedule.cliffPercent;\n    percentPerInterval = schedule.percentPerInterval;\n    isLocked = schedule.isLocked;\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 88,
+ "seconds": 443.8,
+ "n_calls": 77
+}

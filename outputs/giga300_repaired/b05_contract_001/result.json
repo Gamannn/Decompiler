@@ -1,0 +1,162 @@
+{
+ "id": "b05_contract_001",
+ "skeleton": "pragma solidity ^0.5.0;\n\nlibrary SafeMath {\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        require(c >= a, \"SafeMath: addition overflow\");\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        return sub(a, b, \"SafeMath: subtraction overflow\");\n    }\n\n    function sub(uint256 a, uint256 b, string memory errorMessage) internal pure returns (uint256) {\n        require(b <= a, errorMessage);\n        uint256 c = a - b;\n\n        return c;\n    }\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        if (a == 0) {\n            return 0;\n        }\n\n        uint256 c = a * b;\n        require(c / a == b, \"SafeMath: multiplication overflow\");\n\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n        return div(a, b, \"SafeMath: division by zero\");\n    }\n\n    function div(uint256 a, uint256 b, string memory errorMessage) internal pure returns (uint256) {\n\n        require(b > 0, errorMessage);\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function mod(uint256 a, uint256 b) internal pure returns (uint256) {\n        return mod(a, b, \"SafeMath: modulo by zero\");\n    }\n\n    function mod(uint256 a, uint256 b, string memory errorMessage) internal pure returns (uint256) {\n        require(b != 0, errorMessage);\n        return a % b;\n    }\n}\n\ncontract Resolver is Ownable {\n    using SafeMath for uint256;\n    address payable private _beneficiary;\n    address private _defaultResolver;\n    uint256 private _namefee;\n    address private _changeDomainOwner;\n    uint256 private _namekeyfee;\n    uint256 private _topicfee;\n    bytes32 private _myRootNode;\n    event NameRegistered(bytes32 indexed labelhash, address indexed owner);\n    event TopicRegistered(bytes32 indexed topichash, address indexed owner);\n    event LabelKeyRegistered(bytes32 indexed labelhash, bytes32 indexed keyhash, bytes32 indexed valuehash);\n    modifier onlyBeneficiary() {\n        require(msg.sender == _beneficiary, \"Only beneficiary can call this function.\");\n        _;\n    }\n    modifier onlyDefaultResolver() {\n        require(msg.sender == _defaultResolver, \"Only default resolver can call this function.\");\n        _;\n    }\n    modifier onlyChangeDomainOwner() {\n        require(msg.sender == _changeDomainOwner, \"Only change domain owner can call this function.\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "sweepToken(address)",
+   "sigs": [
+    "sweepToken(address)"
+   ],
+   "ok": true,
+   "solidity": "interface ERC20Interface {\n    function transfer(address to, uint256 tokens) external returns (bool success);\n}\n\nfunction sweepToken(address tokenAddress) public onlyBeneficiary {\n    ERC20Interface(tokenAddress).transfer(_beneficiary, ERC20Interface(tokenAddress).balanceOf(address(this)));\n}\n"
+  },
+  {
+   "sig": "setNameKeyFee(uint256)",
+   "sigs": [
+    "setNameKeyFee(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setNameKeyFee(uint256 newfee) external onlyChangeDomainOwner {\n    _namekeyfee = newfee;\n}\n"
+  },
+  {
+   "sig": "changeDomainOwner(address)",
+   "sigs": [
+    "changeDomainOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeDomainOwner(address newowner) external onlyChangeDomainOwner {\n    ENS(newowner).setSubnodeOwner(_myRootNode, \"\", msg.sender);\n}\n"
+  },
+  {
+   "sig": "registerLabelAndKey(string,bytes32,bytes32,address)",
+   "sigs": [
+    "registerLabelAndKey(string,bytes32,bytes32,address)"
+   ],
+   "ok": true,
+   "solidity": "function registerLabelAndKey(\n    string memory label,\n    bytes32 keyhash,\n    bytes32 valuehash,\n    address owner\n) public payable {\n    require(msg.value >= _namekeyfee);\n\n    bytes32 labelhash = keccak256(bytes(label));\n    _registerLabel(labelhash, owner);\n    _registerLabelKey(labelhash, keyhash, valuehash);\n}\n\nfunction _registerLabel(bytes32 labelhash, address owner) internal {\n    require(ENS().recordExists(_myRootNode, labelhash));\n\n    emit NameRegistered(labelhash, owner);\n}\n\nfunction _registerLabelKey(bytes32 labelhash, bytes32 keyhash, bytes32 valuehash) internal {\n    bytes32 topichash = keccak256(abi.encodePacked(keyhash, labelhash));\n    ENS().setSubnodeRecord(_myRootNode, labelhash, address(this), block.timestamp.add(31536000));\n    Resolver(resolver()).setAddr(topichash, msg.sender);\n    emit LabelKeyRegistered(labelhash, keyhash, valuehash);\n}\n"
+  },
+  {
+   "sig": "theENS()",
+   "sigs": [
+    "theENS()"
+   ],
+   "ok": true,
+   "solidity": "function theENS() public view returns (address payable) {\n    return _beneficiary;\n}\n"
+  },
+  {
+   "sig": "beneficiary()",
+   "sigs": [
+    "beneficiary()"
+   ],
+   "ok": true,
+   "solidity": "function beneficiary() public view returns (address payable) {\n    return _beneficiary;\n}\n"
+  },
+  {
+   "sig": "registerTopic(string,address)",
+   "sigs": [
+    "registerTopic(string,address)"
+   ],
+   "ok": true,
+   "solidity": "function registerTopic(string memory topic, address owner) external payable {\n    require(msg.value >= _topicfee, \"Insufficient funds sent.\");\n    bytes32 topichash = keccak256(bytes(topic));\n    _registerTopic(topichash, owner);\n}\n\nfunction _registerTopic(bytes32 topichash, address owner) internal {\n    Registrar registrar = Registrar(_defaultResolver);\n    require(registrar.ownerOf(topichash) == address(0x0), \"Topic already registered.\");\n\n    registrar.mint(topichash, msg.sender);\n\n    emit TopicRegistered(topichash, owner);\n}\n"
+  },
+  {
+   "sig": "setResolver(address)",
+   "sigs": [
+    "setResolver(address)"
+   ],
+   "ok": true,
+   "solidity": "function setResolver(address newresolver) external onlyChangeDomainOwner {\n    _defaultResolver = newresolver;\n}\n"
+  },
+  {
+   "sig": "namekeyfee()",
+   "sigs": [
+    "namekeyfee()"
+   ],
+   "ok": true,
+   "solidity": "function namekeyfee() public view returns (uint256) {\n    return _namekeyfee;\n}\n"
+  },
+  {
+   "sig": "namefee()",
+   "sigs": [
+    "namefee()"
+   ],
+   "ok": true,
+   "solidity": "function namefee() public view returns (uint256) {\n    return _namefee;\n}\n"
+  },
+  {
+   "sig": "defaultResolver()",
+   "sigs": [
+    "defaultResolver()"
+   ],
+   "ok": true,
+   "solidity": "function defaultResolver() public view returns (address) {\n    return _defaultResolver;\n}\n"
+  },
+  {
+   "sig": "sweepEther()",
+   "sigs": [
+    "sweepEther()"
+   ],
+   "ok": true,
+   "solidity": "function sweepEther() external {\n    _beneficiary.transfer(address(this).balance);\n}\n"
+  },
+  {
+   "sig": "setNameFee(uint256)",
+   "sigs": [
+    "setNameFee(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setNameFee(uint256 newfee) external onlyBeneficiary {\n    _namefee = newfee;\n}\n"
+  },
+  {
+   "sig": "setTopicFee(uint256)",
+   "sigs": [
+    "setTopicFee(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setTopicFee(uint256 newfee) external onlyBeneficiary {\n    _topicfee = newfee;\n}\n"
+  },
+  {
+   "sig": "topicfee()",
+   "sigs": [
+    "topicfee()"
+   ],
+   "ok": true,
+   "solidity": "function topicfee() public view returns (uint256) {\n    return _topicfee;\n}\n"
+  },
+  {
+   "sig": "registerLabel(string,address)",
+   "sigs": [
+    "registerLabel(string,address)"
+   ],
+   "ok": true,
+   "solidity": "function registerLabel(string memory label, address owner) external payable {\n    require(msg.value >= _namefee, \"Insufficient funds sent.\");\n    bytes32 labelhash = keccak256(bytes(label));\n    _registerLabel(labelhash, owner);\n    emit NameRegistered(labelhash, owner);\n}\n\nfunction _registerLabel(bytes32 labelhash, address owner) internal {\n    require(ENS().recordExists(_myRootNode, labelhash), \"Record does not exist.\");\n    ENS().setSubnodeOwner(_myRootNode, labelhash, msg.sender);\n\n    Resolver(resolver()).setAddr(labelhash, owner);\n}\n"
+  },
+  {
+   "sig": "changeBeneficiary(address)",
+   "sigs": [
+    "changeBeneficiary(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeBeneficiary(address payable newBeneficiary) external onlyChangeDomainOwner {\n    _beneficiary = newBeneficiary;\n}\n"
+  },
+  {
+   "sig": "myRootNode()",
+   "sigs": [
+    "myRootNode()"
+   ],
+   "ok": true,
+   "solidity": "function myRootNode() public view returns (bytes32) {\n    return _myRootNode;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 19,
+ "seconds": 93.1,
+ "n_calls": 20
+}

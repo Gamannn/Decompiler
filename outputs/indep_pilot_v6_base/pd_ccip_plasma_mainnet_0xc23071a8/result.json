@@ -1,0 +1,74 @@
+{
+ "id": "pd_ccip_plasma_mainnet_0xc23071a8",
+ "skeleton": "pragma solidity ^0.8;\n\ncontract TokenConfig is Ownable {\n\n    constructor () {}\n\n    function typeAndVersion() external pure returns (string memory) {\n        return \"TokenConfig@1\";\n    }\n\n    function getPool(address tokenAddress) external view returns (address) {\n        return _getPool(tokenAddress);\n    }\n\n    function _getPool(address tokenAddress) internal view returns (address) {\n        return pools[tokenAddress];\n    }\n\n    mapping(address => address) public pools;\n}\n\ncontract Pool {\n    constructor () {}\n}\n\ncontract TokenConfigRegistry {\n    address private _owner;\n    TokenConfig private _tokenConfig;\n    mapping(address => Pool) private _pools;\n    address[] private _poolAddresses;\n    mapping(address => uint256) private _poolIndex;\n    uint256 private _nextPoolId;\n    mapping(uint256 => Pool) private _idToPool;\n    event OwnershipTransferred(\n      address indexed previousOwner,\n      address indexed newOwner\n    );\n    modifier onlyOwner() {\n      require(isOwner(), \"Ownable: caller is not the owner\");\n      _;\n    }\n    modifier onlyTokenConfig() {\n        require(msg.sender == address(_tokenConfig), \"onlyTokenConfig\");\n        _;\n    }\n    function owner() public view returns (address) {\n      return _owner;\n    }\n    function getPool(address tokenAddress) public view returns (address) {\n        return _pools[tokenAddress];\n    }\n    function getPools(address[] calldata tokenAddresses) public view returns (address[] memory) {\n        address[] memory result = new address[](tokenAddresses.length);\n        for (uint i = 0; i < tokenAddresses.length; i++) {\n            result[i] = _pools[tokenAddresses[i]];\n        }\n        return result;\n    }\n    function setPool(address tokenAddress, address poolAddress) public onlyTokenConfig {\n        if (_pools[tokenAddress] != address(0)) {\n            delete _poolIndex[_pools[tokenAddress]];\n        }\n        _pools[tokenAddress] = poolAddress;\n        if (_poolIndex[poolAddress] == 0) {\n            _poolIndex[poolAddress] = _poolAddresses.length + 1;\n            _poolAddresses.push(poolAddress);\n        }\n    }\n    function getTokenConfig(address tokenAddress) public view returns (address) {\n        return _tokenConfig;\n    }\n    function typeAndVersion() external pure returns (string memory) {\n        return \"TokenConfigRegistry@1\";\n    }\n    function nextPoolId() public view returns (uint256) {\n        return _nextPoolId;\n    }\n    function poolCount() public view returns (uint256) {\n        return _poolAddresses.length;\n    }\n    function poolAt(uint256 index) public view returns (address) {\n        return _poolAddresses[index];\n    }\n    function idToPool(uint256 id) public view returns (address) {\n        return _idToPool[id];\n    }\n    function poolToId(address pool) public view returns (uint256) {\n        return _poolIndex[pool];\n    }\n    function acceptOwnership() public virtual onlyOwner {\n      emit OwnershipTransferred(owner(), msg.sender);\n      _transferOwnership(msg.sender);\n    }\n    function transferOwnership(address newOwner) public virtual onlyOwner {\n      require(newOwner != address(0));\n      emit OwnershipTransferred(owner(), newOwner);\n      _transferOwnership(newOwner);\n    }\n    function _transferOwnership(address newOwner) internal {\n      _owner = newOwner;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "getTokenConfig(address)",
+   "sigs": [
+    "getTokenConfig(address)"
+   ],
+   "ok": true,
+   "solidity": "function getTokenConfig(address tokenAddress) public view returns (address, address, address) {\n    return (\n        _tokenConfig,\n        _pools[tokenAddress],\n        _tokenConfig.pools(tokenAddress)\n    );\n}\n"
+  },
+  {
+   "sig": "getPool(address)",
+   "sigs": [
+    "getPool(address)"
+   ],
+   "ok": true,
+   "solidity": "function getPool(address tokenAddress) public view returns (address) {\n    return _pools[tokenAddress];\n}\n"
+  },
+  {
+   "sig": "owner()",
+   "sigs": [
+    "owner()"
+   ],
+   "ok": true,
+   "solidity": "function owner() public view returns (address) {\n    return _tokenConfig.owner();\n}\n"
+  },
+  {
+   "sig": "acceptOwnership()",
+   "sigs": [
+    "acceptOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function acceptOwnership() public override onlyOwner {\n  emit OwnershipTransferred(owner(), msg.sender);\n  _transferOwnership(msg.sender);\n}\n"
+  },
+  {
+   "sig": "getPools(address[])",
+   "sigs": [
+    "getPools(address[])"
+   ],
+   "ok": true,
+   "solidity": "function getPools(address[] calldata tokenAddresses) external view returns (address[] memory) {\n    address[] memory result = new address[](tokenAddresses.length);\n    for (uint i = 0; i < tokenAddresses.length; i++) {\n        result[i] = _pools[tokenAddresses[i]];\n    }\n    return result;\n}\n"
+  },
+  {
+   "sig": "setPool(address,address)",
+   "sigs": [
+    "setPool(address,address)"
+   ],
+   "ok": true,
+   "solidity": "```solidity\ninterface IERC20 {\n    function totalSupply() external view returns (uint256);\n\n    function balanceOf(address account) external view returns (uint256);\n\n    function transfer(address recipient, uint256 amount) external returns (bool);\n\n    function allowance(address owner, address spender) external view returns (uint256);\n\n    function approve(address spender, uint256 amount) external returns (bool);\n\n    function transferFrom(address sender, address recipient, uint256 amount) external returns (bool);\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\nfunction setPool(address tokenAddress, address poolAddress) external onlyTokenConfig {\n    Pool existingPool = _pools[tokenAddress];\n    if (existingPool != address(0)) {\n        delete _poolIndex[existingPool];\n    }\n    _pools[tokenAddress] = poolAddress;\n    if (_poolIndex[poolAddress] == 0) {\n        _poolIndex[poolAddress] = _poolAddresses.length + 1;\n        _poolAddresses.push(poolAddress);\n    }\n    emit PoolSet(tokenAddress, existingPool, poolAddress);\n}\n\nfunction _requireNonZeroAddress(address _address) internal pure {\n    require(_address != address(0), \"A zero address is not allowed.\");\n}\n\nfunction _requireInterfaceSupport(IERC165 _contract, bytes4 _interfaceID) internal view {\n    require(_contract.supportsInterface(_interfaceID), \"The queried interface is not supported.\");\n}\n\nfunction _requireContractSupportsInterface(address _contract, bytes4 _interfaceID) internal view {\n    _requireNonZeroAddress(_contract);\n    _requireInterfaceSupport(IERC165(_contract), _interfaceID);\n}\n\nfunction _requireSupportedInterfaces(address _contract, bytes4[] memory _interfaceIDs) internal view {\n    for (uint256 i = 0; i < _interfaceIDs.length; i++) {\n        _requireInterfaceSupport(IERC165(_contract), _interfaceIDs[i]);\n    }\n}\n\nfunction _requireSupportedInterfaces(address _contract, InterfaceIds _interfaceIDs) internal view {\n    _requireSupportedInterfaces(_contract, _interfaceIDs.all());\n}\n\nfunction _requireSupportedInterfaces(address _contract, InterfaceIds _interfaceIDs, bytes4[] memory _additionalInterfaceIDs) internal view {\n    _requireSupportedInterfaces(_contract, _interfaceIDs);\n    _requireSupportedInterfaces(_contract, _additionalInterfaceIDs);\n}\n\nfunction _requireSupportedInterfaces(address _contract, InterfaceIds _interfaceIDs, bytes4[] memory _additionalInterfaceIDs, bytes4[] memory _additionalAdditionalInterfaceIDs) internal view {\n    _requireSupportedInterfaces(_contract, _interfaceIDs);\n    _requireSupportedInterfaces(_contract, _additionalInterfaceIDs);\n    _requireSupportedInterfaces(_contract, _additionalAdditionalInterfaceIDs);\n}\n\nfunction _requireSupportedInterfaces(address _contract, InterfaceIds _interfaceIDs, bytes4[] memory _additionalInterfaceIDs, bytes4[] memory _additionalAdditionalInterfaceIDs, bytes4[] memory _additionalAdditionalAdditionalInterfaceIDs) internal view {\n    _requireSupportedInterfaces(_contract, _interfaceIDs);\n    _requireSupportedInterfaces(_contract, _additionalInterfaceIDs);\n    _requireSupportedInterfaces(_contract, _additionalAdditionalInterfaceIDs);\n    _requireSupportedInterfaces(_contract, _additionalAdditionalAdditionalInterfaceIDs);\n}\n\nfunction _requireSupportedInterfaces(address _contract, InterfaceIds _interfaceIDs, bytes4[] memory _additionalInterfaceIDs, bytes4[] memory _additionalAdditionalInterfaceIDs, bytes4[] memory _additionalAdditionalAdditionalInterfaceIDs, bytes4[] memory _additionalAdditionalAdditionalAdditionalInterfaceIDs) internal view {\n    _requireSupportedInterfaces(_contract, _interfaceIDs);\n    _requireSupportedInterfaces(_contract, _additionalInterfaceIDs);\n    _requireSupportedInterfaces(_contract, _additionalAdditionalInterfaceIDs);\n    _requireSupportedInterfaces(_contract, _additionalAdditionalAdditionalInterfaceIDs);\n    _requireSupportedInterfaces(_contract, _additionalAdditionalAdditionalAdditionalInterfaceIDs);\n}\n\nfunction _requireSupportedInterfaces(address _contract, InterfaceIds _interfaceIDs, bytes4[] memory _additionalInterfaceIDs, bytes4[] memory _additionalAdditionalInterfaceIDs, bytes4[] memory _additionalAdditionalAdditionalInterfaceIDs, bytes4[] memory _additionalAdditionalAdditionalAdditionalInterfaceIDs, bytes4[] memory _additionalAdditionalAdditionalAdditionalAdditionalInterfaceIDs) internal view {\n    _requireSupportedInterfaces(_contract, _interfaceIDs);\n    _requireSupportedInterfaces(_contract, _additionalInterfaceIDs);\n    _requireSupportedInterfaces(_contract, _additionalAdditionalInterfaceIDs);\n    _requireSupportedInterfaces(_contract, _additionalAdditionalAdditionalInterfaceIDs);\n    _requireSupportedInterfaces(_contract, _additionalAdditionalAdditionalAdditionalInterfaceIDs);\n    _requireSupportedInterfaces(_contract, _additionalAdditionalAdditionalAdditionalAdditionalInterfaceIDs);\n}\n\nfunction _requireSupportedInterfaces(address _contract, InterfaceIds _interfaceIDs, bytes4[] memory _additional\n"
+  },
+  {
+   "sig": "typeAndVersion()",
+   "sigs": [
+    "typeAndVersion()"
+   ],
+   "ok": true,
+   "solidity": "function typeAndVersion() external pure override returns (string memory) {\n    return \"TokenAdminRegistry@1.5.0\";\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public virtual override onlyOwner {\n  require(newOwner != address(0));\n  emit OwnershipTransferred(owner(), newOwner);\n  _transferOwnership(newOwner);\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 8,
+ "seconds": 71.6,
+ "n_calls": 9
+}

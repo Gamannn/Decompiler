@@ -1,0 +1,82 @@
+{
+ "id": "b05_contract_068",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract VerifyToken {\n    function totalSupply() public constant returns (uint);\n    function balanceOf(address tokenOwner) public constant returns (uint balance);\n    function allowance(address tokenOwner, address spender) public constant returns (uint remaining);\n    function transfer(address to, uint tokens) public returns (bool success);\n    function approve(address spender, uint tokens) public returns (bool success);\n    function transferFrom(address from, address to, uint tokens) public returns (bool success);\n    bool public activated;\n\n    event Transfer(address indexed from, address indexed to, uint tokens);\n    event Approval(address indexed tokenOwner, address indexed spender, uint tokens);\n}\n\ncontract AutomatedExchange {\n    uint256 PSN=100000000000000;\n    uint256 PSNH=50000000000000;\n    address vrfAddress=0x96357e75B7Ccb1a7Cf10Ac6432021AEa7174c803;\n    VerifyToken vrfcontract=VerifyToken(vrfAddress);\n    event BoughtToken(uint tokens,uint eth,address indexed to);\n    event SoldToken(uint tokens,uint eth,address indexed to);\n}\n",
+ "functions": [
+  {
+   "sig": "receiveApproval(address,uint256,address,bytes)",
+   "sigs": [
+    "receiveApproval(address,uint256,address,bytes)"
+   ],
+   "ok": true,
+   "solidity": "function receiveApproval(address from, uint256 tokens, address token, bytes data) public{\n\n    require(vrfcontract.activated());\n    require(msg.sender==vrfAddress);\n    uint256 tokenValue=calculateTokenSell(tokens);\n    vrfcontract.transferFrom(from,this,tokens);\n    from.transfer(tokenValue);\n    emit SoldToken(tokens,tokenValue,from);\n}\n"
+  },
+  {
+   "sig": "calculateTokenSell(uint256)",
+   "sigs": [
+    "calculateTokenSell(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function calculateTokenSell(uint256 tokens) public view returns(uint256){\n    return calculateTrade(tokens,vrfcontract.balanceOf(this),this.balance);\n}\n"
+  },
+  {
+   "sig": "buyTokens()",
+   "sigs": [
+    "buyTokens()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction buyTokens() public payable{\n    require(vrfcontract.activated());\n    uint256 tokensBought=calculateTokenBuy(msg.value,SafeMath.sub(this.balance,msg.value));\n    vrfcontract.transfer(msg.sender,tokensBought);\n    emit BoughtToken(tokensBought,msg.value,msg.sender);\n}\n"
+  },
+  {
+   "sig": "calculateTokenBuySimple(uint256)",
+   "sigs": [
+    "calculateTokenBuySimple(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function calculateTokenBuySimple(uint256 eth) public view returns(uint256){\n    return calculateTokenBuy(eth,this.balance);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () public payable {}\n"
+  },
+  {
+   "sig": "getBalance()",
+   "sigs": [
+    "getBalance()"
+   ],
+   "ok": true,
+   "solidity": "function getBalance() public view returns(uint256){\n    return this.balance;\n}\n"
+  },
+  {
+   "sig": "calculateTrade(uint256,uint256,uint256)",
+   "sigs": [
+    "calculateTrade(uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction calculateTrade(uint256 rt,uint256 rs, uint256 bs) public view returns(uint256){\n\n    return SafeMath.div(SafeMath.mul(PSN,bs),SafeMath.add(PSNH,SafeMath.div(SafeMath.add(SafeMath.mul(PSN,rs),SafeMath.mul(PSNH,rt)),rt)));\n}\n"
+  },
+  {
+   "sig": "getTokenBalance()",
+   "sigs": [
+    "getTokenBalance()"
+   ],
+   "ok": true,
+   "solidity": "function getTokenBalance() public view returns(uint256){\n    return vrfcontract.balanceOf(this);\n}\n"
+  },
+  {
+   "sig": "calculateTokenBuy(uint256,uint256)",
+   "sigs": [
+    "calculateTokenBuy(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function calculateTokenBuy(uint256 eth,uint256 contractBalance) public view returns(uint256){\n    return calculateTrade(eth,contractBalance,vrfcontract.balanceOf(this));\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 9,
+ "seconds": 0.0,
+ "n_calls": 9
+}

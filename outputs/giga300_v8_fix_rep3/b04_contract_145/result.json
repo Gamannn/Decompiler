@@ -1,0 +1,43 @@
+{
+ "id": "b04_contract_145",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract FundariaToken is StandardToken {\n\n    string public constant name = \"Fundaria\";\n    string public constant symbol = \"FDR\";\n    uint8 public constant decimals = 18;\n    uint256 public constant INITIAL_SUPPLY = 10000000 * (10 ** uint256(decimals));\n\n    address public minter;\n\n    modifier onlyMinter {\n        if (msg.sender != minter) throw;\n        _;\n    }\n\n    function FundariaToken() {\n        totalSupply = INITIAL_SUPPLY;\n        balances[msg.sender] = INITIAL_SUPPLY;\n    }\n\n    function mintTokens(address receiver, uint amount) onlyMinter returns (bool success) {\n        require(receiver != 0x0);\n        require(amount > 0);\n\n        balances[receiver] += amount;\n        totalSupply += amount;\n\n        return true;\n    }\n}\n\ncontract StandardToken is BaseToken {\n\n    event Transfer(address indexed from, address indexed to, uint value);\n    event Approval(address indexed owner, address indexed spender, uint value);\n\n    function transfer(address _to, uint _value) returns (bool success) {\n        if (balances[msg.sender] >= _value && balances[_to] + _value > balances[_to]) {\n            balances[msg.sender] -= _value;\n            balances[_to] += _value;\n            Transfer(msg.sender, _to, _value);\n            return true;\n        } else { return false; }\n    }\n\n    function transferFrom(address _from, address _to, uint _value) returns (bool success) {\n        if (balances[_from] >= _value && allowed[_from][msg.sender] >= _value && balances[_to] + _value > balances[_to]) {\n            balances[_to] += _value;\n            balances[_from] -= _value;\n            allowed[_from][msg.sender] -= _value;\n            Transfer(_from, _to, _value);\n            return true;\n        } else { return false; }\n    }\n\n    function balanceOf(address _owner) constant returns (uint balance) {\n        return balances[_owner];\n    }\n\n    function approve(address _spender, uint _value) returns (bool success) {\n        allowed[msg.sender][_spender] = _value;\n        Approval(msg.sender, _spender, _value);\n        return true;\n    }\n\n    function allowance(address _owner, address _spender) constant returns (uint remaining) {\n      return allowed[_owner][_spender];\n    }\n\n    mapping(address => uint) balances;\n    mapping (address => mapping (address => uint)) allowed;\n}\n\ncontract BaseToken {\n\n    uint256 public totalSupply;\n\n    function totalSupply() constant returns (uint256 supply) {}\n\n    function balanceOf(address _owner) constant returns (uint256 balance) {}\n\n    function transfer(address _to, uint256 _value) returns (bool success) {}\n\n    function transferFrom(address _from, address _to, uint256 _value) returns (bool success) {}\n\n    function approve(address _spender, uint256 _value) returns (bool success) {}\n\n    function allowance(address _owner, address _spender) constant returns (uint256 remaining) {}\n}\n\ncontract BonusManager {\n    mapping (address => uint) public ownedBonus;\n    mapping (address => int) public investorsAccounts;\n    uint public finalTimestampOfBonusPeriod;\n    address private registeringContractAddress;\n    address public fundariaTokenBuyAddress;\n    address private bonusPoolAddress;\n    modifier onlyRegisteringContract {\n        if (msg.sender != registeringContractAddress) throw;\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setFinalTimestampOfBonusPeriod(uint256)+fillInvestorAccountWithBonus(address)",
+   "sigs": [
+    "setFinalTimestampOfBonusPeriod(uint256)",
+    "fillInvestorAccountWithBonus(address)"
+   ],
+   "ok": true,
+   "solidity": "function setFinalTimestampOfBonusPeriod(uint newFinalTimestampOfBonusPeriod) external {\n    if (msg.sender == bonusPoolAddress) {\n        if (finalTimestampOfBonusPeriod == 0 || newFinalTimestampOfBonusPeriod < finalTimestampOfBonusPeriod) {\n            finalTimestampOfBonusPeriod = newFinalTimestampOfBonusPeriod;\n        }\n    }\n}\n\nfunction fillInvestorAccountWithBonus(address investorAccountAddress) external {\n    if (ownedBonus[msg.sender] > 0) {\n        if ((investorsAccounts[investorAccountAddress] != -1) &&\n            (investorsAccounts[investorAccountAddress] > 0)) {\n\n            uint bonusToSend = ownedBonus[msg.sender];\n\n            ownedBonus[msg.sender] = 0;\n\n            if (investorsAccounts[investorAccountAddress] == -1) {\n                investorsAccounts[investorAccountAddress] = 0;\n            }\n\n            investorsAccounts[investorAccountAddress] += bonusToSend;\n\n            Transfer(msg.sender, investorAccountAddress, bonusToSend);\n            investorAccountAddress.transfer(bonusToSend);\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "withdrawBonus()+setRegisteringContractAddress(address)+setOwnedBonus()+registerInvestorAccount(address)",
+   "sigs": [
+    "withdrawBonus()",
+    "setRegisteringContractAddress(address)",
+    "setOwnedBonus()",
+    "registerInvestorAccount(address)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawBonus() {\n    if (ownedBonus[msg.sender] > 0) {\n        if (now > finalTimestampOfBonusPeriod) {\n            uint amountToWithdraw = ownedBonus[msg.sender];\n            ownedBonus[msg.sender] = 0;\n            Withdrawal(msg.sender, amountToWithdraw);\n            msg.sender.transfer(amountToWithdraw);\n        }\n    }\n}\n\nfunction setRegisteringContractAddress(address newRegisteringContractAddress) external {\n    if (registeringContractAddress == msg.sender) {\n        registeringContractAddress = newRegisteringContractAddress;\n    }\n}\n\nfunction setOwnedBonus() payable {\n    if (fundariaTokenBuyAddress == msg.sender) {\n        ownedBonus[tx.origin] += msg.value;\n    }\n}\n\nfunction registerInvestorAccount(address investorAccountAddress) {\n    if (bonusPoolAddress == msg.sender || registeringContractAddress == msg.sender) {\n        investorsAccounts[investorAccountAddress] = -1;\n    }\n}\n"
+  },
+  {
+   "sig": "setFundariaTokenBuyAddress(address)",
+   "sigs": [
+    "setFundariaTokenBuyAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function setFundariaTokenBuyAddress(address newFundariaTokenBuyAddress) {\n    if (msg.sender == bonusPoolAddress) {\n        fundariaTokenBuyAddress = newFundariaTokenBuyAddress;\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "ownedBonus(address)",
+  "investorsAccounts(address)",
+  "finalTimestampOfBonusPeriod()",
+  "fundariaTokenBuyAddress()"
+ ],
+ "n_functions": 7,
+ "seconds": 48.1,
+ "n_calls": 4
+}

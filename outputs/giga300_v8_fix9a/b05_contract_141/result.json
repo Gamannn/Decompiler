@@ -1,0 +1,54 @@
+{
+ "id": "b05_contract_141",
+ "skeleton": "pragma solidity ^0.4.25;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract DiamondFundInterface {\n\tfunction balanceOf(address _investor) public view returns (uint256);\n\tfunction reinvest() public;\n\tfunction withdraw() public;\n}\n\ncontract DiamondStake {\n    using SafeMath for uint256;\n    mapping (address => uint256) public checkInvestments;\n    mapping (address => uint256) public checkReferral;\n    mapping (address => uint256) public checkWithdrawals;\n    mapping (address => uint256) public getBalance;\n    uint256 public step = 100;\n    uint256 public minimum = 1 ether / 100;\n    uint256 public stakingRequirement = 1 ether;\n    DiamondFundInterface public diamondDividendAddr = DiamondFundInterface(0xB00E0A0F0B00E0A0F0B00E0A0F0B00E0A0F0B00E);\n    address public owner;\n    event Invest(address investor, uint256 amount);\n    event Withdraw(address investor, uint256 amount);\n    modifier onlyOwner()\n    {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() public returns(bool)\n{\n\trequire(checkReferral[msg.sender] > 0);\n\n\tuint256 balance = getBalance(msg.sender);\n\n\tif (balance < address(this).balance)\n\t{\n\t\tif (balance > 0)\n\t\t{\n\n\t\t\tgetBalance[msg.sender] = getBalance[msg.sender].add(balance);\n\t\t\tmsg.sender.transfer(balance);\n\t\t\temit Withdraw(msg.sender, balance);\n\t\t}\n\t\treturn true;\n\t}\n\telse\n\t{\n\t\treturn false;\n\t}\n}\n"
+  },
+  {
+   "sig": "bounty()+checkBalance()+transferOwnership(address)",
+   "sigs": [
+    "bounty()",
+    "checkBalance()",
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function bounty()\npublic\n{\n\tuint256 _amount = getBalance[msg.sender];\n\tif (_amount >= minimum && _amount < address(this).balance)\n\t{\n\t\tgetBalance[msg.sender] = 0;\n\t\tmsg.sender.transfer(_amount);\n\t\temit Withdraw(msg.sender, _amount);\n\t}\n}\n\nfunction checkBalance()\npublic\nview\nreturns (uint256)\n{\n\treturn getRemainings(msg.sender);\n}\n\nfunction getRemainings(address _addr) internal view returns (uint256) {\n\tuint256 minutesCount = now.sub(checkReferral[_addr]).div(1 minutes);\n\tuint256 percentDay = SafeMath.div(step, 60);\n\tuint256 different = SafeMath.mul(percentDay, checkInvestments[_addr]);\n\tuint256 rate = SafeMath.div(different, 100);\n\tuint256 withdrawal = SafeMath.sub(rate, checkWithdrawals[_addr]);\n\n\treturn withdrawal;\n}\n\nfunction transferOwnership(address newOwner) public onlyOwner {\n\trequire(newOwner != address(0));\n\temit OwnershipTransferred(owner, newOwner);\n\towner = newOwner;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable\n{\n    invest(address(0));\n}\n"
+  },
+  {
+   "sig": "invest(address)",
+   "sigs": [
+    "invest(address)"
+   ],
+   "ok": true,
+   "solidity": "function invest(address _referral) public payable\n{\n\trequire(msg.value >= minimum);\n\n\tif (_referral != msg.sender && _referral != address(0) && checkInvestments[_referral] >= stakingRequirement)\n\t\tcheckReferral[msg.sender] = now;\n\n\tif (checkInvestments[msg.sender] > 0)\n\t\twithdraw();\n\n\tcheckInvestments[msg.sender] = checkInvestments[msg.sender].add(msg.value);\n\tgetBalance[msg.sender] = getBalance[msg.sender].add(msg.value);\n\tcheckReferral[owner] = now;\n\n\tdiamondDividendAddr.reinvest.value(msg.value.mul(step).div(100))();\n\temit Invest(msg.sender, msg.value);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "minimum()",
+  "stakingRequirement()",
+  "checkInvestments(address)",
+  "owner()",
+  "checkWithdrawals(address)",
+  "diamondDividendAddr()",
+  "step()",
+  "getBalance(address)",
+  "checkReferral(address)"
+ ],
+ "n_functions": 6,
+ "seconds": 43.9,
+ "n_calls": 5
+}

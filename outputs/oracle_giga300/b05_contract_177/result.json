@@ -1,0 +1,121 @@
+{
+ "id": "b05_contract_177",
+ "skeleton": "pragma solidity 0.5.4;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract DailyLucky {\n    using SafeMath for uint;\n    address public owner;\n    address public pendingOwner;\n    mapping(uint => address) public winners;\n    mapping(uint => uint) public balances;\n    uint bet = 0.001 ether;\n    uint startTime = 1551700800;\n    uint roundTime = 3600;\n    address payable public wallet;\n    address payable public jackpot;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier onlyPendingOwner() {\n        require(msg.sender == pendingOwner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    setBet(msg.sender);\n}\n"
+  },
+  {
+   "sig": "getGain(uint256)",
+   "sigs": [
+    "getGain(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getGain(uint _round) public {\n require(_round < now.sub(startTime).div(roundTime));\n    require(msg.sender == getWinner(_round));\n\n\tuint gain = balances[_round];\n\tbalances[_round] = 0;\n\n    address(msg.sender).transfer(gain);\n}\n"
+  },
+  {
+   "sig": "getRoundBalance(uint256)",
+   "sigs": [
+    "getRoundBalance(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getRoundBalance(uint _round) public view returns (uint) {\n    return balances[_round];\n}\n"
+  },
+  {
+   "sig": "getWinner(uint256)",
+   "sigs": [
+    "getWinner(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getWinner(uint _round) public view returns (address) {\n    if (winners[_round] != address(0)) return winners[_round];\n    else return owner;\n}\n"
+  },
+  {
+   "sig": "claimOwnership()",
+   "sigs": [
+    "claimOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function claimOwnership() onlyPendingOwner public {\n    emit OwnershipTransferred(owner, pendingOwner);\n    owner = pendingOwner;\n    pendingOwner = address(0);\n}\n"
+  },
+  {
+   "sig": "changeRoundTime(uint256)",
+   "sigs": [
+    "changeRoundTime(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changeRoundTime(uint _time) onlyOwner public {\n    roundTime = _time;\n}\n"
+  },
+  {
+   "sig": "getRoundByTime(uint256)",
+   "sigs": [
+    "getRoundByTime(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getRoundByTime(uint _time) public view returns (uint) {\n    return _time.sub(startTime).div(roundTime);\n}\n"
+  },
+  {
+   "sig": "changeStartTime(uint256)",
+   "sigs": [
+    "changeStartTime(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changeStartTime(uint _time) onlyOwner public {\n    startTime = _time;\n}\n"
+  },
+  {
+   "sig": "changeWallet(address)",
+   "sigs": [
+    "changeWallet(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeWallet(address payable _wallet) onlyOwner public {\n    wallet = _wallet;\n}\n"
+  },
+  {
+   "sig": "getCurrentRound()",
+   "sigs": [
+    "getCurrentRound()"
+   ],
+   "ok": true,
+   "solidity": "function getCurrentRound() public view returns (uint) {\n    return now.sub(startTime).div(roundTime);\n}\n"
+  },
+  {
+   "sig": "setBet(address)",
+   "sigs": [
+    "setBet(address)"
+   ],
+   "ok": true,
+   "solidity": "function setBet(address _player) public payable {\n    require(msg.value >= bet);\n\n    uint currentRound = now.sub(startTime).div(roundTime);\n\n    uint amount = msg.value;\n    uint toWallet = amount.mul(20).div(100);\n    uint toNextRound = amount.mul(15).div(100);\n    uint toSuperJackpot = amount.mul(15).div(100);\n\n    winners[currentRound] = _player;\n\n    balances[currentRound] = balances[currentRound].add(amount).sub(toWallet).sub(toNextRound).sub(toSuperJackpot);\n    balances[currentRound.add(1)] = balances[currentRound.add(1)].add(toNextRound);\n\n    jackpot.transfer(toSuperJackpot);\n    wallet.transfer(toWallet);\n}\n"
+  },
+  {
+   "sig": "changeJackpot(address)",
+   "sigs": [
+    "changeJackpot(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeJackpot(address payable _jackpot) onlyOwner public {\n    jackpot = _jackpot;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) onlyOwner public {\n    pendingOwner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "balances(uint256)",
+  "wallet()",
+  "jackpot()",
+  "owner()",
+  "winners(uint256)",
+  "pendingOwner()"
+ ],
+ "n_functions": 13,
+ "seconds": 0.0,
+ "n_calls": 13
+}

@@ -1,0 +1,156 @@
+{
+ "id": "b05_contract_015",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\nfunction mul(uint256 a, uint256 b) internal pure returns (uint256) {\nif (a == 0) {\nreturn 0;\n}\n\nuint256 c = a * b;\nrequire(c / a == b);\n\nreturn c;\n}\nfunction div(uint256 a, uint256 b) internal pure returns (uint256) {\nrequire(b > 0);\nuint256 c = a / b;\nreturn c;\n}\nfunction sub(uint256 a, uint256 b) internal pure returns (uint256) {\nrequire(b <= a);\nuint256 c = a - b;\n\nreturn c;\n}\nfunction add(uint256 a, uint256 b) internal pure returns (uint256) {\nuint256 c = a + b;\nrequire(c >= a);\n\nreturn c;\n}\nfunction mod(uint256 a, uint256 b) internal pure returns (uint256) {\nrequire(b != 0);\nreturn a % b;\n}\n}\n\ncontract FixedSupplyToken {\n    using SafeMath for uint;\n    address public owner;\n    address public newOwner;\n    string public symbol;\n    string public  name;\n    uint8 public decimals;\n    uint _totalSupply;\n    bool public crowdsaleEnabled;\n    uint public ethPerToken;\n    uint public bonusMinEth;\n    uint public bonusPct;\n    mapping(address => uint) balances;\n    mapping(address => mapping(address => uint)) allowed;\n    event Transfer(address indexed from, address indexed to, uint tokens);\n    event Approval(address indexed tokenOwner, address indexed spender, uint tokens);\n    event OwnershipTransferred(address indexed _from, address indexed _to);\n    event Burn(address indexed from, uint256 value);\n    event Bonus(address indexed from, uint256 value);\n    modifier onlyOwner {\n    require(msg.sender == owner);\n    _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () public payable {\nrequire(crowdsaleEnabled);\nuint ethValue = msg.value;\nuint tokens = ethValue.mul(ethPerToken);\nif(bonusPct > 0 && ethValue >= bonusMinEth){\nuint bonus = tokens.div(100).mul(bonusPct);\nemit Bonus(msg.sender, bonus);\ntokens = tokens.add(bonus);\n}\nbalances[owner] = balances[owner].sub(tokens);\nbalances[msg.sender] = balances[msg.sender].add(tokens);\nemit Transfer(owner, msg.sender, tokens);\n}\n"
+  },
+  {
+   "sig": "disableCrowdsale()",
+   "sigs": [
+    "disableCrowdsale()"
+   ],
+   "ok": true,
+   "solidity": "function disableCrowdsale() public onlyOwner{\ncrowdsaleEnabled = false;\n}\n"
+  },
+  {
+   "sig": "setBonus(uint256,uint256)",
+   "sigs": [
+    "setBonus(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setBonus(uint _bonusPct, uint _minEth) public onlyOwner {\nbonusMinEth = _minEth;\nbonusPct = _bonusPct;\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address spender, uint tokens) public returns (bool success) {\nallowed[msg.sender][spender] = tokens;\nemit Approval(msg.sender, spender, tokens);\nreturn true;\n}\n"
+  },
+  {
+   "sig": "totalSupply()",
+   "sigs": [
+    "totalSupply()"
+   ],
+   "ok": true,
+   "solidity": "function totalSupply() public view returns (uint) {\nreturn _totalSupply.sub(balances[address(0)]);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address from, address to, uint tokens) public returns (bool success) {\nbalances[from] = balances[from].sub(tokens);\nallowed[from][msg.sender] = allowed[from][msg.sender].sub(tokens);\nbalances[to] = balances[to].add(tokens);\nemit Transfer(from, to, tokens);\nreturn true;\n}\n"
+  },
+  {
+   "sig": "withdraw(uint256)",
+   "sigs": [
+    "withdraw(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(uint _amount) onlyOwner public {\nrequire(_amount > 0);\nrequire(_amount <= address(this).balance);\n\nowner.transfer(_amount);\n}\n"
+  },
+  {
+   "sig": "enableCrowdsale()",
+   "sigs": [
+    "enableCrowdsale()"
+   ],
+   "ok": true,
+   "solidity": "function enableCrowdsale() public onlyOwner{\ncrowdsaleEnabled = true;\n}\n"
+  },
+  {
+   "sig": "burn(uint256)",
+   "sigs": [
+    "burn(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burn(uint256 _value) public onlyOwner {\nrequire(_value > 0);\nrequire(_value <= balances[msg.sender]);\n\naddress burner = msg.sender;\nbalances[burner] = balances[burner].sub(_value);\n_totalSupply = _totalSupply.sub(_value);\n\nemit Burn(burner, _value);\n}\n"
+  },
+  {
+   "sig": "setTokenPrice(uint256)",
+   "sigs": [
+    "setTokenPrice(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setTokenPrice(uint _ethPerToken) public onlyOwner{\nethPerToken = _ethPerToken;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address tokenOwner) public view returns (uint balance) {\nreturn balances[tokenOwner];\n}\n"
+  },
+  {
+   "sig": "acceptOwnership()",
+   "sigs": [
+    "acceptOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function acceptOwnership() public {\nrequire(msg.sender == newOwner);\nemit OwnershipTransferred(owner, newOwner);\nowner = newOwner;\nnewOwner = address(0);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address to, uint tokens) public returns (bool success) {\nbalances[msg.sender] = balances[msg.sender].sub(tokens);\nbalances[to] = balances[to].add(tokens);\nemit Transfer(msg.sender, to, tokens);\nreturn true;\n}\n"
+  },
+  {
+   "sig": "approveAndCall(address,uint256,bytes)",
+   "sigs": [
+    "approveAndCall(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "contract ApproveAndCallFallBack {\nfunction receiveApproval(address from, uint256 tokens, address token, bytes data) public;\n}\n\nfunction approveAndCall(address spender, uint tokens, bytes data) public returns (bool success) {\nallowed[msg.sender][spender] = tokens;\nemit Approval(msg.sender, spender, tokens);\nApproveAndCallFallBack(spender).receiveApproval(msg.sender, tokens, this, data);\nreturn true;\n}\n"
+  },
+  {
+   "sig": "transferAnyERC20Token(address,uint256)",
+   "sigs": [
+    "transferAnyERC20Token(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferAnyERC20Token(address tokenAddress, uint tokens) public onlyOwner returns (bool success) {\nreturn ERC20Interface(tokenAddress).transfer(owner, tokens);\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address tokenOwner, address spender) public view returns (uint remaining) {\nreturn allowed[tokenOwner][spender];\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address _newOwner) public onlyOwner {\nnewOwner = _newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "crowdsaleEnabled()",
+  "decimals()",
+  "bonusPct()",
+  "bonusMinEth()",
+  "owner()",
+  "symbol()",
+  "ethPerToken()",
+  "newOwner()"
+ ],
+ "n_functions": 17,
+ "seconds": 0.0,
+ "n_calls": 17
+}

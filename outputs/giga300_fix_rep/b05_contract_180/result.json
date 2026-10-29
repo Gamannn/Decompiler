@@ -1,0 +1,77 @@
+{
+ "id": "b05_contract_180",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Token is StandardToken, Ownable {\n    using SafeMath for uint256;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    uint256 public totalSupply;\n    address owner;\n    bool mintingFinished = false;\n    event Mint(address indexed to, uint256 amount);\n    modifier canMint() {\n        require(!mintingFinished);\n        _;\n    }\n    function Token(string _name, string _symbol, uint8 _decimals, uint256 _totalSupply, address _owner) public {\n        name = _name;\n        symbol = _symbol;\n        decimals = _decimals;\n        totalSupply = _totalSupply;\n        owner = _owner;\n        balances[_owner] = totalSupply;\n    }\n    function mint(address _to, uint256 _amount) onlyOwner canMint public returns (bool) {\n        balances[_to] = balances[_to].add(_amount);\n        totalSupply = totalSupply.add(_amount);\n        emit Mint(_to, _amount);\n        return true;\n    }\n    function finishMinting() onlyOwner public returns (bool) {\n        mintingFinished = true;\n        return true;\n    }\n}\n\ncontract StandardToken is ERC20, BasicToken {\n\n    mapping (address => mapping (address => uint256)) allowed;\n\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n        var _allowance = allowed[_from][msg.sender];\n\n        balances[_to] = balances[_to].add(_value);\n        balances[_from] = balances[_from].sub(_value);\n        allowed[_from][msg.sender] = _allowance.sub(_value);\n        Transfer(_from, _to, _value);\n        return true;\n    }\n\n    function approve(address _spender, uint256 _value) public returns (bool) {\n\n        require((_value == 0) || (allowed[msg.sender][_spender] == 0));\n\n        allowed[msg.sender][_spender] = _value;\n        Approval(msg.sender, _spender, _value);\n        return true;\n    }\n\n    function allowance(address _owner, address _spender) public view returns (uint256 remaining) {\n        return allowed[_owner][_spender];\n    }\n\n}\n\ncontract ERC20 is ERC20Basic {\n    function allowance(address owner, address spender) public view returns (uint256);\n    function transferFrom(address from, address to, uint256 value) public returns (bool);\n    function approve(address spender, uint256 value) public returns (bool);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract BasicToken is ERC20Basic {\n    using SafeMath for uint256;\n\n    mapping(address => uint256) balances;\n\n    function transfer(address _to, uint256 _value) public returns (bool) {\n        balances[msg.sender] = balances[msg.sender].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        Transfer(msg.sender, _to, _value);\n        return true;\n    }\n\n    function balanceOf(address _owner) public view returns (uint256 balance) {\n        return balances[_owner];\n    }\n\n}\n\ncontract ERC20Basic {\n    uint256 public totalSupply;\n    function balanceOf(address who) public view returns (uint256);\n    function transfer(address to, uint256 value) public returns (bool);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract OfertaCrowdsale {\n    using SafeMath for uint256;\n    address public beneficiary;\n    Token public token;\n    uint256 public tokenPrice;\n    uint256 public goalInEthers;\n    uint256 public deadline;\n    uint256 public amountRaised;\n    mapping(address => uint256) public balanceOf;\n    mapping(address => uint256) public tokenBalanceOf;\n    bool public crowdsaleClosed = false;\n    bool public goalReached = false;\n    event GoalReached(uint256 amountRaised);\n    event CrowdsaleClosed();\n    event FundTransfer(address backer, uint256 amount, bool isContribution);\n    modifier afterDeadline() { if (now >= deadline) _; }\n}\n",
+ "functions": [
+  {
+   "sig": "oferta()",
+   "sigs": [
+    "oferta()"
+   ],
+   "ok": true,
+   "solidity": "function oferta() public constant returns (string) {\n    return \"Oferta\";\n}\n"
+  },
+  {
+   "sig": "recalcFlags()",
+   "sigs": [
+    "recalcFlags()"
+   ],
+   "ok": true,
+   "solidity": "function recalcFlags() public afterDeadline {\n    if (token.balanceOf(this) > 0) {\n        crowdsaleClosed = true;\n    } else if (amountRaised < goalInEthers) {\n        crowdsaleClosed = false;\n    }\n}\n"
+  },
+  {
+   "sig": "transferRemainingTokens()",
+   "sigs": [
+    "transferRemainingTokens()"
+   ],
+   "ok": true,
+   "solidity": "function transferRemainingTokens() external afterDeadline {\n    require(msg.sender == beneficiary);\n\n    uint256 tokens = token.balanceOf(this);\n    token.transfer(beneficiary, tokens);\n}\n"
+  },
+  {
+   "sig": "recalcTokenPrice()",
+   "sigs": [
+    "recalcTokenPrice()"
+   ],
+   "ok": true,
+   "solidity": "function recalcTokenPrice() public {\n    uint256 tokenPriceWei = token.balanceOf(this).mul(1 ether);\n\n    if(tokenPriceWei > 10000000000000000000){\n        tokenPrice = 10000000000000000000;\n    } else if(tokenPriceWei > 5000000000000000000){\n        tokenPrice = 15000000000000000000;\n    }\n}\n"
+  },
+  {
+   "sig": "receiveApproval(address,uint256,address,bytes)",
+   "sigs": [
+    "receiveApproval(address,uint256,address,bytes)"
+   ],
+   "ok": true,
+   "solidity": "function receiveApproval(address _from, uint256 _tokens, address _token, bytes _data) public {\n    require(!crowdsaleClosed && !goalReached);\n\n    require(token == Token(_token));\n    require(balanceOf[_from] == tokenBalanceOf[_from]);\n    require(vedc > 0);\n\n    token.transferFrom(_from, this, _tokens);\n    tokenBalanceOf[_from] = token.balanceOf(this);\n    _from.transfer(vedc);\n    balanceOf[_from] = 0;\n    tokenBalanceOf[_from] = 0;\n    emit FundTransfer(_from, vedc, false);\n}\n"
+  },
+  {
+   "sig": "transferGainedEther()",
+   "sigs": [
+    "transferGainedEther()"
+   ],
+   "ok": true,
+   "solidity": "function transferGainedEther() external afterDeadline {\n    require(msg.sender == beneficiary);\n    beneficiary.transfer(this.balance);\n    emit FundTransfer(beneficiary, this.balance, false);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable external {\n    require(!crowdsaleClosed);\n\n    uint256 tokenAmount = msg.value.mul(tokenPrice).div(1 ether);\n\n    require(balanceOf[msg.sender] < tokenAmount);\n\n    amountRaised = amountRaised.add(msg.value);\n\n    balanceOf[msg.sender] += msg.value;\n    tokenBalanceOf[msg.sender] += tokenAmount;\n\n    token.transfer(msg.sender, tokenAmount);\n\n    recalcTokenPrice();\n\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "deadline()",
+  "beneficiary()",
+  "balanceOf(address)",
+  "amountRaised()",
+  "goalReached()",
+  "tokenPrice()",
+  "goalInEthers()",
+  "crowdsaleClosed()",
+  "tokenBalanceOf(address)",
+  "token()"
+ ],
+ "n_functions": 7,
+ "seconds": 80.9,
+ "n_calls": 8
+}

@@ -1,0 +1,79 @@
+{
+ "id": "b04_contract_164",
+ "skeleton": "pragma solidity ^0.6.0;\n\ninterface Minereum {\n  function Payment (  ) payable external;\n}\n\ncontract RNG\n{\n\taddress public owner;\n\tuint public periodStart;\n\tuint public periodEnd;\n\n\tconstructor(uint _periodStart, uint _periodEnd, address _owner) public\n\t{\n\t\towner = _owner;\n\t\tperiodStart = _periodStart;\n\t\tperiodEnd = _periodEnd;\n\t}\n\n\tfunction rng(uint max, uint systemNumber, uint maxNumber, address _sender) public view returns (uint[] memory, bool)\n\t{\n\t\trequire(msg.sender == owner);\n\n\t\tif (!(block.timestamp >= periodStart && block.timestamp <= periodEnd))\n\t\t\trevert('wrong timestamp');\n\n\t\tuint[] memory numbers = new uint[](max);\n        uint i = 0;\n        bool win = false;\n\n\t\twhile (i < max)\n        {\n\n\t\t\tnumbers[i] = uint256(uint256(keccak256(abi.encodePacked(block.timestamp, _sender, i)))%maxNumber);\n            if (numbers[i] == systemNumber)\n                win = true;\n            i++;\n        }\n\n\t\treturn (numbers, win);\n\t}\n}\n\ncontract MinereumLuckyDraw {\n    Minereum public mne;\n    RNG public rng;\n    uint public stakeHoldersfee = 50;\n    uint public percentWin = 80;\n    uint public mnefee = 500000000;\n    uint public ethfee = 10000000000000000;\n    uint public totalSentToStakeHolders = 0;\n    uint public totalPaidOut = 0;\n    uint public ticketsSold = 0;\n    address public owner = 0x0000000000000000000000000000000000000000;\n    uint public maxNumber = 1001;\n    uint public systemNumber = 323;\n    uint public previousEndPeriod = 1588447830 + 2629743;\n    address[] public winner;\n    uint[] public winnerTickets;\n    uint[] public winnerETHAmount;\n    uint[] public winnerTimestamp;\n    address[] public lost;\n    uint[] public lostTickets;\n    uint[] public lostTimestamp;\n    event Numbers(address indexed from, uint[] n, string m);\n}\n",
+ "functions": [
+  {
+   "sig": "updateFees(uint256,uint256,uint256)",
+   "sigs": [
+    "updateFees(uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function updateFees(uint _stakeHoldersfee, uint _mnefee, uint _ethfee) public\n{\n\tif (msg.sender == owner)\n\t{\n\t\tstakeHoldersfee = _stakeHoldersfee;\n\t\tmnefee = _mnefee;\n\t\tethfee = _ethfee;\n\t}\n\telse\n\t{\n\t\trevert();\n\t}\n}\n"
+  },
+  {
+   "sig": "transferFundsOut()",
+   "sigs": [
+    "transferFundsOut()"
+   ],
+   "ok": true,
+   "solidity": "function transferFundsOut() public\n{\n\tif (msg.sender == owner)\n\t{\n\t\taddress payable add = payable(msg.sender);\n\t\tuint contractBalance = address(this).balance;\n\t\tif (!add.send(contractBalance)) revert('Error While Executing Payment.');\n\t}\n\telse\n\t{\n\t\trevert();\n\t}\n}\n"
+  },
+  {
+   "sig": "BuyTickets(address,uint256[])",
+   "sigs": [
+    "BuyTickets(address,uint256[])"
+   ],
+   "ok": true,
+   "solidity": "function BuyTickets(address _sender, uint256[] memory _max) public payable returns (uint256)\n  {\nrequire(msg.sender == address(mne));\n\nif (block.timestamp > previousEndPeriod)\n{\n\n\trng = new RNG(previousEndPeriod, (previousEndPeriod + 2629743), address(this));\n}\n\nbool win = false;\n\nuint[] memory numbers = new uint[](_max[0]);\n\n(numbers, win) = rng.rng(_max[0], systemNumber, maxNumber, _sender);\n\nuint valueStakeHolder = msg.value * stakeHoldersfee / 100;\n\n      if (win)\n{\n\taddress payable add = payable(_sender);\n\tuint contractBalance = address(this).balance;\n\temit Numbers(msg.sender, numbers, \"You WON!\");\n\tuint winAmount = contractBalance * percentWin / 100;\n\tuint totalToPay = winAmount - stakeHoldersfee;\n\tif (!add.send(totalToPay)) revert('Error While Executing Payment.');\n\ttotalPaidOut += totalToPay;\n\twinner.push(_sender);\n\twinnerTickets.push(_max[0]);\n\twinnerETHAmount.push(totalToPay);\n\twinnerTimestamp.push(block.timestamp);\n}\n      else\n{\n\tlost.push(_sender);\n\tlostTickets.push(_max[0]);\n\tlostTimestamp.push(block.timestamp);\n          emit Numbers(msg.sender, numbers, \"Your numbers don't match the System Number! Try Again.\");\n}\nticketsSold += _max[0];\n\nuint totalEthfee = ethfee * _max[0];\nuint totalMneFee = mnefee * _max[0];\nif (msg.value < totalEthfee) revert('Not enough ETH.');\nmne.Payment.value(valueStakeHolder)();\ntotalSentToStakeHolders += valueStakeHolder;\n\nreturn totalMneFee;\n  }\n"
+  },
+  {
+   "sig": "updateMNEContract(address)",
+   "sigs": [
+    "updateMNEContract(address)"
+   ],
+   "ok": true,
+   "solidity": "function updateMNEContract(address _mneAddress) public\n{\n\tif (msg.sender == owner)\n\t{\n\t\tmne = Minereum(_mneAddress);\n\t}\n\telse\n\t{\n\t\trevert();\n\t}\n}\n"
+  },
+  {
+   "sig": "updateSystemNumber(uint256)",
+   "sigs": [
+    "updateSystemNumber(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function updateSystemNumber(uint _systemNumber) public\n{\n\tif (msg.sender == owner)\n\t{\n\t\tsystemNumber = _systemNumber;\n\t}\n\telse\n\t{\n\t\trevert();\n\t}\n}\n"
+  },
+  {
+   "sig": "updateMaxNumber(uint256)",
+   "sigs": [
+    "updateMaxNumber(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function updateMaxNumber(uint _maxNumber) public\n{\n\tif (msg.sender == owner)\n\t{\n\t\tmaxNumber = _maxNumber;\n\t}\n\telse\n\t{\n\t\trevert();\n\t}\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "totalPaidOut()",
+  "winner(uint256)",
+  "percentWin()",
+  "maxNumber()",
+  "lostTickets(uint256)",
+  "mnefee()",
+  "lost(uint256)",
+  "owner()",
+  "ticketsSold()",
+  "winnerETHAmount(uint256)",
+  "systemNumber()",
+  "lostTimestamp(uint256)",
+  "winnerTimestamp(uint256)",
+  "mne()",
+  "totalSentToStakeHolders()",
+  "ethfee()",
+  "rng()",
+  "winnerTickets(uint256)",
+  "stakeHoldersfee()",
+  "previousEndPeriod()"
+ ],
+ "n_functions": 6,
+ "seconds": 0.0,
+ "n_calls": 6
+}

@@ -1,0 +1,88 @@
+{
+ "id": "b05_contract_103",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract token {\n    function balanceOf( address who ) constant returns (uint value);\n    function transfer( address to, uint value) returns (bool ok);\n}\n\ncontract Exchange {\n    uint public priceInWei;\n    address public creator;\n    token public tokenExchanged;\n    bool public exchangeState = false;\n    uint public multiplier = 1000000000000000000;\n    event TokenTransfer(address _sender, uint _tokenAmount);\n    event TokenExchangeFailed(address _sender, uint _tokenAmount);\n    event EthFundTransfer(uint _ethAmount);\n    event TokenFundTransfer(uint _tokenAmount);\n    modifier isCreator() {\n        require(msg.sender == creator);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "drainEther()",
+   "sigs": [
+    "drainEther()"
+   ],
+   "ok": true,
+   "solidity": "function drainEther() isCreator() returns (bool success){\n  require(!exchangeState);\n  if ( creator.send(this.balance) ) {\n    EthFundTransfer(this.balance);\n    return true;\n  }\n  return false;\n}\n"
+  },
+  {
+   "sig": "startExchange()",
+   "sigs": [
+    "startExchange()"
+   ],
+   "ok": true,
+   "solidity": "function startExchange() isCreator() returns (bool result){\n  exchangeState = true;\n  return true;\n}\n"
+  },
+  {
+   "sig": "safeDiv(uint256,uint256)",
+   "sigs": [
+    "safeDiv(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function safeDiv(uint a, uint b) returns (uint) {\n  require(b > 0);\n  uint c = a / b;\n  require(a == b * c + a % b);\n  return c;\n}\n"
+  },
+  {
+   "sig": "setTokenPriceInWei(uint256)",
+   "sigs": [
+    "setTokenPriceInWei(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setTokenPriceInWei(uint _price) isCreator() returns (bool result){\n  require(!exchangeState);\n  priceInWei = _price;\n  return true;\n}\n"
+  },
+  {
+   "sig": "safeMul(uint256,uint256)",
+   "sigs": [
+    "safeMul(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function safeMul(uint a, uint b) returns (uint) {\n  if (a == 0) {\n    return 0;\n  } else {\n    uint c = a * b;\n    require(c / a == b);\n    return c;\n  }\n}\n"
+  },
+  {
+   "sig": "stopExchange()",
+   "sigs": [
+    "stopExchange()"
+   ],
+   "ok": true,
+   "solidity": "function stopExchange() isCreator() returns (bool result){\n  exchangeState = false;\n  return true;\n}\n"
+  },
+  {
+   "sig": "drainTokens()",
+   "sigs": [
+    "drainTokens()"
+   ],
+   "ok": true,
+   "solidity": "function drainTokens() isCreator() returns (bool success){\n  require(!exchangeState);\n  if ( tokenExchanged.transfer(creator, tokenExchanged.balanceOf(this) ) ) {\n    TokenFundTransfer(this.balance);\n    return true;\n  }\n  return false;\n}\n"
+  },
+  {
+   "sig": "removeContract()",
+   "sigs": [
+    "removeContract()"
+   ],
+   "ok": true,
+   "solidity": "function removeContract() public isCreator() {\n    require(!exchangeState);\n    selfdestruct(msg.sender);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable {\n    require(exchangeState);\n    uint _etherAmountInWei = msg.value;\n    uint _tokenAmount = safeDiv(safeMul(_etherAmountInWei, multiplier), priceInWei);\n    if ( _tokenAmount <= tokenExchanged.balanceOf(this) ){\n      tokenExchanged.transfer(msg.sender, _tokenAmount);\n      TokenTransfer(msg.sender, _tokenAmount);\n    } else {\n      TokenExchangeFailed(msg.sender, _tokenAmount);\n      throw;\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "creator()",
+  "exchangeState()",
+  "multiplier()",
+  "priceInWei()",
+  "tokenExchanged()"
+ ],
+ "n_functions": 9,
+ "seconds": 0.0,
+ "n_calls": 9
+}

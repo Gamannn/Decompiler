@@ -1,0 +1,122 @@
+{
+ "id": "b7_contract_1079",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Token is Ownable, Pausable {\n    using SafeMath for uint256;\n    address public controller;\n    mapping(address => bool) controllers;\n    string public motd;\n    uint256 public totalSupply;\n    bool public finalized = false;\n    mapping(address => uint256) balances;\n    mapping(address => mapping(address => uint256)) allowed;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    modifier onlyPayloadSize(uint numwords) {\n       assert(msg.data.length == numwords * 32 + 4);\n       _;\n    }\n    modifier onlyController() {\n      require(controllers[msg.sender] || msg.sender == owner);\n      _;\n    }\n    modifier canCall() {\n      require(!paused && !finalized);\n      _;\n    }\n    modifier canFinalize() {\n      require(finalized);\n      _;\n    }\n    modifier cannotFinalize() {\n      require(!finalized);\n      _;\n    }\n    modifier onlyOwnerOrController() {\n      require(owner == msg.sender || controllers[msg.sender]);\n      _;\n    }\n    function setController(address _controller) public onlyOwner {\n      controller = _controller;\n      controllers[_controller] = true;\n    }\n    function controllerApprove(address _owner, address _spender, uint256 _value) public onlyController returns (bool success) {\n      allowed[_owner][_spender] = _value;\n      emit Approval(_owner, _spender, _value);\n      return true;\n    }\n    function controllerTransfer(address _from, address _to, uint256 _value) public onlyController returns (bool success) {\n      balances[_from] = balances[_from].sub(_value);\n      balances[_to] = balances[_to].add(_value);\n      emit Transfer(_from, _to, _value);\n      return true;\n    }\n    function transfer(address _to, uint256 _value) canCall public returns (bool success) {\n      return super.transfer(_to, _value);\n    }\n    function transferFrom(address _from, address _to, uint256 _value) canCall public returns (bool success) {\n      return super.transferFrom(_from, _to, _value);\n    }\n    function approve(address _spender, uint256 _value) canCall public returns (bool success) {\n      return super.approve(_spender, _value);\n    }\n    function allowance(address _owner, address _spender) public constant returns (uint256 remaining) {\n      return allowed[_owner][_spender];\n    }\n    function balanceOf(address _owner) public constant returns (uint256 balance) {\n      return balances[_owner];\n    }\n    function burn(uint256 _value) public returns (bool success) {\n      require(balances[msg.sender] >= _value);\n      balances[msg.sender] = balances[msg.sender].sub(_value);\n      totalSupply = totalSupply.sub(_value);\n      emit Transfer(msg.sender, address(0), _value);\n      return true;\n    }\n    function finalize() public onlyOwner canFinalize {\n      finalized = true;\n    }\n    function setMotd(string _motd) public onlyOwner {\n      motd = _motd;\n    }\n}\n\ncontract ERC20Basic {\n    function totalSupply() public view returns (uint256);\n    function balanceOf(address who) public view returns (uint256);\n    function transfer(address to, uint256 value) public returns (bool);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract Pausable is Ownable {\n    event Pause();\n    event Unpause();\n\n    bool public paused = false;\n\n    modifier whenNotPaused() {\n      require(!paused);\n      _;\n    }\n\n    modifier whenPaused() {\n      require(paused);\n      _;\n    }\n\n    function pause() onlyOwner whenNotPaused public {\n      paused = true;\n      emit Pause();\n    }\n\n    function unpause() onlyOwner whenPaused public {\n      paused = false;\n      emit Unpause();\n    }\n}\n\ncontract Ownable {\n    address public owner;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    constructor() public {\n        owner = msg.sender;\n    }\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    function transferOwnership(address newOwner) public onlyOwner {\n        require(newOwner != address(0));\n        emit OwnershipTransferred(owner, newOwner);\n        owner = newOwner;\n    }\n}\n\ncontract MotivCoinToken is Token {\n    string public constant NAME = \"Motiv Coin\";\n    string public constant SYMBOL = \"MOTV\";\n    uint8 public constant DECIMALS = 8;\n    uint256 public constant INITIAL_SUPPLY = 1000000000 * (10 ** uint256(DECIMALS));\n    constructor() public {\n      totalSupply = INITIAL_SUPPLY;\n      balances[msg.sender] = totalSupply;\n      emit Transfer(address(0), msg.sender, totalSupply);\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "name()",
+   "sigs": [
+    "name()"
+   ],
+   "ok": true,
+   "solidity": "function name() public pure returns (string _name) {\n  return \"Education\";\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool success) {\n  require((_value == 0) || (allowed[msg.sender][_spender] == 0));\n\n  return super.approve(_spender, _value);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)+decimals()+unpause()",
+   "sigs": [
+    "transferFrom(address,address,uint256)",
+    "decimals()",
+    "unpause()"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public whenNotPaused returns (bool success) {\n  return super.transferFrom(_from, _to, _value);\n}\n\nfunction decimals() public constant returns (uint8 decimalPlaces) {\n  return DECIMALS;\n}\n\nfunction unpause() onlyOwner whenPaused public {\n  paused = false;\n}\n"
+  },
+  {
+   "sig": "burn(uint256)+finalize()",
+   "sigs": [
+    "burn(uint256)",
+    "finalize()"
+   ],
+   "ok": true,
+   "solidity": "function burn(uint256 _value) public whenNotPaused {\n  super.burn(_value);\n}\n\nfunction finalize() public onlyOwner {\n  finalized = true;\n}\n"
+  },
+  {
+   "sig": "setMotd(string)",
+   "sigs": [
+    "setMotd(string)"
+   ],
+   "ok": true,
+   "solidity": "function setMotd(string _motd) public onlyOwner {\n  motd = _motd;\n}\n"
+  },
+  {
+   "sig": "decreaseApproval(address,uint256)",
+   "sigs": [
+    "decreaseApproval(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function decreaseApproval(address _spender, uint _subtractedValue) public whenNotPaused returns (bool success) {\n  return super.decreaseApproval(_spender, _subtractedValue);\n}\n"
+  },
+  {
+   "sig": "claimTokens(address,address)+balanceOf(address)",
+   "sigs": [
+    "claimTokens(address,address)",
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function claimTokens(ERC20Basic token, address _to) public onlyOwner returns (bool success) {\n  return token.transfer(_to, token.balanceOf(this));\n}\n\nfunction balanceOf(address _owner) public constant returns (uint256 balance) {\n  return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "acceptOwnership()+pause()+controllerApprove(address,address,uint256)+setController(address)",
+   "sigs": [
+    "acceptOwnership()",
+    "pause()",
+    "controllerApprove(address,address,uint256)",
+    "setController(address)"
+   ],
+   "ok": true,
+   "solidity": "function acceptOwnership() public {\n  if (msg.sender == controller) {\n    owner = controller;\n  }\n}\n\nfunction pause() onlyOwner public {\n  paused = true;\n}\n\nfunction controllerApprove(address _owner, address _spender, uint256 _value) public onlyController {\n  emit Approval(_owner, _spender, _value);\n}\n\nfunction setController(address _controller) public onlyOwner cannotFinalize {\n  controller = _controller;\n}\n"
+  },
+  {
+   "sig": "symbol()+controllerTransfer(address,address,uint256)+changeOwner(address)",
+   "sigs": [
+    "symbol()",
+    "controllerTransfer(address,address,uint256)",
+    "changeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function symbol() public view returns (string) {\n  return SYMBOL;\n}\n\nfunction controllerTransfer(address _from, address _to, uint256 _value) public onlyOwner {\n  super.controllerTransfer(_from, _to, _value);\n}\n\nfunction changeOwner(address _newOwner) public onlyOwner {\n  owner = _newOwner;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public onlyPayloadSize(2) returns (bool success) {\n  return super.transfer(_to, _value);\n}\n"
+  },
+  {
+   "sig": "increaseApproval(address,uint256)",
+   "sigs": [
+    "increaseApproval(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function increaseApproval(address _spender, uint _addedValue) public returns (bool success) {\n  return super.increaseApproval(_spender, _addedValue);\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) public constant returns (uint256 remaining) {\n  return super.allowance(_owner, _spender);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "totalSupply()",
+  "motd()",
+  "paused()",
+  "owner()",
+  "finalized()",
+  "controller()"
+ ],
+ "n_functions": 21,
+ "seconds": 80.9,
+ "n_calls": 13
+}

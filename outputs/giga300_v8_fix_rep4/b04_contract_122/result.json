@@ -1,0 +1,59 @@
+{
+ "id": "b04_contract_122",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract TokenERC20 {\n    using SafeMath for uint256;\n    string public name;\n    string public symbol;\n    uint public decimals;\n    uint public totalSupply;\n    uint public _totalSupply;\n    uint public tokens;\n    uint public oneEth;\n    uint public icoEndDate;\n    address public owner;\n    bool public stopped;\n    address public ethFundMain;\n    mapping(address => uint) public balanceOf;\n    mapping(address => mapping(address => uint)) allowed;\n    event Transfer(address indexed from, address indexed to, uint value);\n    event Approval(address indexed owner, address indexed spender, uint value);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier stopInEmergency {\n        require(!stopped);\n        _;\n    }\n    modifier onlyInEmergency {\n        require(stopped);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()+approve(address,uint256)",
+   "sigs": [
+    "fallback()",
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {\n   require((msg.sender != owner && msg.value >= 0.001 ether) && now <= icoEndDate && stopped==false);\n\n   tokens = oneEth * msg.value / (10 ** decimals);\n   balanceOf[msg.sender] += tokens;\n   balanceOf[owner] -= tokens;\n   Transfer(owner, msg.sender, tokens);\n}\n\nfunction approve(address _spender, uint _value) public returns (bool success) {\n      require(_spender != 0x0);\ntokens = _value * (10 ** decimals);\n      allowed[msg.sender][_spender] = tokens;\n      Approval(msg.sender, _spender, tokens);\n      return true;\n  }\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)+drain()",
+   "sigs": [
+    "transferFrom(address,address,uint256)",
+    "drain()"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    require(_to != 0x0);\n    tokens = _value.mul(10 ** decimals);\n    require(balanceOf[_from] >= tokens && allowed[_from][msg.sender] >= tokens && tokens >= 0);\n    balanceOf[_from] -= tokens;\n    allowed[_from][msg.sender] -= tokens;\n    balanceOf[_to] += tokens;\n    Transfer(_from, _to, tokens);\n    return true;\n}\n\nfunction drain() external onlyOwner {\n    ethFundMain.transfer(this.balance);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)+ResumeICO()+PauseICO()",
+   "sigs": [
+    "transfer(address,uint256)",
+    "ResumeICO()",
+    "PauseICO()"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool success) {\nrequire(_to != owner);\n\ntokens = _value.mul(10 ** decimals);\n\nbalanceOf[msg.sender] += tokens;\nbalanceOf[owner] -= tokens;\nTransfer(owner, _to, tokens);\nreturn true;\n}\n\nfunction ResumeICO() external onlyOwner {\nstopped = false;\n}\n\nfunction PauseICO() external onlyOwner {\nstopped = true;\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) public constant returns (uint remaining) {\n      require( _owner != 0x0 && _spender != 0x0 );\n      return allowed[_owner][_spender];\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "oneEth()",
+  "totalSupply()",
+  "icoEndDate()",
+  "decimals()",
+  "_totalSupply()",
+  "ethFundMain()",
+  "balanceOf(address)",
+  "stopped()",
+  "owner()",
+  "symbol()",
+  "tokens()"
+ ],
+ "n_functions": 8,
+ "seconds": 36.3,
+ "n_calls": 5
+}

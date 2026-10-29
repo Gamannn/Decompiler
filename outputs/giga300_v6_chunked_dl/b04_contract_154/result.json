@@ -1,0 +1,26 @@
+{
+ "id": "b04_contract_154",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract DividendContract {\n    using SafeMath for uint256;\n    address constant public marketingAddress = 0x2DB7088799A5594a152C8DCF05976508E4EAa3E4;\n    mapping(address => uint256) public userDepositedWei;\n    mapping(address => uint256) public userWithdrewWei;\n    mapping(address => uint256) public userReferralsWei;\n    mapping(address => uint256) public userDividendsWei;\n    uint256 public totalDepositedWei;\n    uint256 public totalWithdrewWei;\n    event Deposit(address indexed sender, uint256 value);\n    event Withdraw(address indexed sender, uint256 value);\n    modifier isHuman() {\n        address _addr = msg.sender;\n        require (_addr != tx.origin || now > block.timestamp + 1 days);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    uint256 dividends = msg.value.mul(1500).div(10000);\n    uint256 taxedValue = msg.value.sub(dividends);\n\n    marketingAddress.transfer(taxedValue);\n\n    if(userDepositedWei[msg.sender] == 0){\n        uint256 amount = dividends.div(4);\n        msg.sender.transfer(amount);\n        userReferralsWei[msg.sender] += amount;\n        totalWithdrewWei = totalWithdrewWei.add(amount);\n    }\n\n    processFunds(msg.data);\n}\n\nfunction processFunds(bytes data) internal {\n    address referral = address(0);\n    assembly {\n        referral := mload(add(data, 0x20))\n    }\n\n    uint256 value = msg.value.mul(4).div(10000);\n\n    if(referral > 0 && referral != msg.sender){\n\n        referral.transfer(value);\n        userReferralsWei[referral] += value;\n    }\n\n    userDividendsWei[msg.sender] = block.number;\n    userDepositedWei[msg.sender] += msg.value;\n    totalDepositedWei = totalDepositedWei.add(msg.value);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "userDividendsWei(address)",
+  "marketingAddress()",
+  "totalWithdrewWei()",
+  "userDepositedWei(address)",
+  "totalDepositedWei()",
+  "userReferralsWei(address)",
+  "userWithdrewWei(address)"
+ ],
+ "n_functions": 1,
+ "seconds": 26.3,
+ "n_calls": 2
+}

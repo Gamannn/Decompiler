@@ -1,0 +1,206 @@
+{
+ "id": "b05_contract_099",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract ICO {\n    address public owner;\n    address public newOwner;\n    uint256 public totalSupply;\n    mapping (address => uint256) balances;\n    mapping (address => mapping (address => uint256)) allowed;\n    bool public __abortFuse;\n    bool public icoSuccessful;\n    bool public fundSucceeded;\n    bool public fundFailed;\n    address public deposito;\n    address public fundWallet;\n    uint256 public etherRaised;\n    mapping (address => bool) public kycAddresses;\n    mapping (address => uint256) public etherContributed;\n    string public name = \"CryptoPanda\";\n    string public symbol = \"CPND\";\n    uint8 constant public decimals = 18;\n    uint256 constant public START_DATE = 1505008800;\n    uint256 constant public FUNDING_PERIOD = 1531449600 - START_DATE;\n    uint256 constant public END_DATE = START_DATE + 2 * FUNDING_PERIOD;\n    uint256 constant public MIN_ETH_FUND = 100 finney / 175;\n    uint256 constant public MAX_ETH_FUND = 100 ether / 175;\n    uint256 constant public MIN_USD_FUND = 1;\n    uint256 constant public MAX_USD_FUND = 30000;\n    uint256 constant public USD_PER_ETH = 175;\n    uint256 constant public TOKENS_PER_ETH = 750;\n    uint256 constant public TOKENS_PER_USD = 2;\n    uint256 constant public KYC_ETH_LMT = 1 ether / 175;\n    uint256 constant public KYC_USD_LMT = 1000;\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier onlyPayloadSize(uint size) {\n        assert(msg.data.length >= size + 4);\n        _;\n    }\n    modifier onlyValidDate {\n        require(now >= START_DATE && now <= END_DATE);\n        _;\n    }\n    modifier onlyIcoSuccessful {\n        require(icoSuccessful);\n        _;\n    }\n    modifier onlyFundSucceeded {\n        require(fundSucceeded);\n        _;\n    }\n    modifier onlyFundFailed {\n        require(fundFailed);\n        _;\n    }\n    modifier onlyNewOwner {\n        require(msg.sender == newOwner);\n        _;\n    }\n    modifier onlyKycAddress {\n        require(kycAddresses[msg.sender]);\n        _;\n    }\n    modifier onlyEtherAboveMin {\n        require(msg.value >= MIN_ETH_FUND);\n        _;\n    }\n    modifier onlyEtherBelowMax {\n        require(this.balance + msg.value <= MAX_ETH_FUND);\n        _;\n    }\n    modifier onlyUsdAboveMin {\n        require(usdToEth(msg.value) >= MIN_USD_FUND);\n        _;\n    }\n    modifier onlyUsdBelowMax {\n        require(usdToEth(msg.value) <= MAX_USD_FUND);\n        _;\n    }\n    modifier onlyIfNotAborted {\n        require(!__abortFuse);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    purchase();\n}\n\nfunction purchase() public payable returns (bool success) {\n    require(!__abortFuse);\n    require(!isFinalised());\n    require(msg.value > 0);\n\n    if (!kycAddresses[msg.sender]) {\n        require(now < 1514736000);\n        require(ethToUsd(msg.value) <= KYC_USD_LMT);\n    }\n\n    var tokens = ethToTokens(msg.value);\n    fundWallet.transfer(msg.value);\n    balances[msg.sender] += tokens;\n    etherContributed[msg.sender] += msg.value;\n    etherRaised = safeAdd(etherRaised, msg.value);\n    require(etherRaised <= MAX_ETH_FUND);\n    return true;\n}\n\nfunction isFinalised() view internal returns (bool finalised) {\n    return !icoSuccessful && now > etherRaised && etherRaised >= MIN_ETH_FUND;\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal pure returns(uint256) {\n    uint256 z = x + y;\n    assert((z >= x) && (z >= y));\n    return z;\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _tokens) public onlyIfNotAborted returns (bool success) {\n\n    if (!icoSuccessful) throw;\n\n    allowed[msg.sender][_spender] = _tokens;\n    Approval(msg.sender, _spender, _tokens);\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _amount) public returns (bool success) {\n\n    if (__abortFuse) revert();\n\n    if (!icoSuccessful) revert();\n\n    if (!fundSucceeded && !fundFailed) return false;\n\n    if (fundSucceeded) {\n        if (_to == fundWallet) {\n            if (!deposito.send(_amount)) revert();\n        } else {\n            if (!deposito.send(_amount)) revert();\n        }\n    }\n\n    super.transferFrom(_from, _to, _amount);\n\n    if (fundFailed) {\n        if (!deposito.send(_amount)) revert();\n    }\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "abort()",
+   "sigs": [
+    "abort()"
+   ],
+   "ok": true,
+   "solidity": "function abort()\npublic\nonlyOwner\nreturns (bool success) {\n\n    require(!fundSucceeded);\n\n    __abortFuse = true;\n    return true;\n}\n"
+  },
+  {
+   "sig": "finaliseICO()",
+   "sigs": [
+    "finaliseICO()"
+   ],
+   "ok": true,
+   "solidity": "function finaliseICO() external onlyOwner returns (bool success) {\n    require(!icoSuccessful);\n\n    icoSuccessful = true;\n    if (!checkFinaliseConditions()) revert();\n    fundSucceeded = true;\n    Transfer(this, fundWallet, this.balance);\n    fundWallet.transfer(this.balance);\n    totalSupply = 0;\n    return true;\n}\n\nfunction checkFinaliseConditions() internal view returns (bool conditionsMet) {\n    if (etherRaised < MIN_ETH_FUND) return false;\n    if (now > END_DATE && etherRaised < MIN_ETH_FUND) return false;\n    return true;\n}\n"
+  },
+  {
+   "sig": "addKycAddress(address,bool)",
+   "sigs": [
+    "addKycAddress(address,bool)"
+   ],
+   "ok": true,
+   "solidity": "function addKycAddress(address _kycAddress, bool _isKycAddress) public onlyOwner returns (bool success) {\n    require(isIcoOpen());\n    kycAddresses[_kycAddress] = _isKycAddress;\n    KycAddressChanged(_kycAddress, _isKycAddress);\n    return true;\n}\n\nfunction isIcoOpen() view internal returns(bool open) {\n    if (fundSucceeded || fundFailed) {\n        return now > etherRaised;\n    } else {\n        return false;\n    }\n}\n"
+  },
+  {
+   "sig": "proxyPurchase(address)",
+   "sigs": [
+    "proxyPurchase(address)"
+   ],
+   "ok": true,
+   "solidity": "function proxyPurchase(address _kycAddress) public payable returns(bool success) {\n    require(!__abortFuse);\n    require(!icoSuccessful);\n    require(now > etherRaised);\n    require(msg.value > 0);\n\n    if (!kycAddresses[_kycAddress]) {\n        require(now < 1514736000 || etherContributed[_kycAddress] + msg.value <= KYC_ETH_LMT);\n    }\n\n    var tokens = ethToTokens(msg.value);\n    deposito.transferTokens(_kycAddress, tokens, fundWallet);\n    etherContributed[_kycAddress] += msg.value;\n    etherRaised = safeAdd(etherRaised, msg.value);\n    require(etherRaised <= MAX_ETH_FUND);\n    return true;\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal pure returns(uint256 z) {\n    assert((z = x + y) >= x);\n}\n"
+  },
+  {
+   "sig": "changedeposito(address)",
+   "sigs": [
+    "changedeposito(address)"
+   ],
+   "ok": true,
+   "solidity": "function changedeposito(address _deposito) public onlyOwner returns(bool success) {\n    deposito = _deposito;\n    return true;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) view public returns (uint256 balance) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "acceptOwnership()",
+   "sigs": [
+    "acceptOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function acceptOwnership() public returns (bool success) {\n    require(owner == msg.sender);\n    require(newOwner != address(0));\n    OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n    return true;\n}\n"
+  },
+  {
+   "sig": "destroy()",
+   "sigs": [
+    "destroy()"
+   ],
+   "ok": true,
+   "solidity": "function destroy() external onlyOwner {\n    require(!__abortFuse);\n    require(this.balance == 0);\n    selfdestruct(owner);\n}\n"
+  },
+  {
+   "sig": "ethToUsd(uint256)",
+   "sigs": [
+    "ethToUsd(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function ethToUsd(uint256 _eth) public pure returns (uint256) {\n    return mul(_eth, USD_PER_ETH);\n}\n\nfunction mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n        return 0;\n    }\n    uint256 c = a * b;\n    assert(a == 0 || c / a == b);\n    return c;\n}\n"
+  },
+  {
+   "sig": "ethToTokens(uint256)",
+   "sigs": [
+    "ethToTokens(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function ethToTokens(uint256 _eth) public pure returns (uint256) {\n    return usdToEth(_eth) * TOKENS_PER_USD / 100;\n}\n"
+  },
+  {
+   "sig": "changeOwner(address)",
+   "sigs": [
+    "changeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeOwner(address _newOwner) public onlyOwner returns (bool success) {\n    ChangeOwnerLog(_newOwner);\n    newOwner = _newOwner;\n    return true;\n}\n\nfunction ChangeOwnerLog(address _newOwner) private {}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool success) {\n    require(__abortFuse == false);\n\n    return super.transfer(_to, _value);\n}\n"
+  },
+  {
+   "sig": "usdToEth(uint256)",
+   "sigs": [
+    "usdToEth(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function usdToEth(uint256 _amount) public pure returns (uint256) {\n    return safeDiv(_amount * 1 ether, USD_PER_ETH);\n}\n\nfunction safeDiv(uint a, uint b) internal pure returns (uint) {\n    safeAssert(b > 0 && (a == 0 || a / b == a / b));\n    return a / b;\n}\n\nfunction safeAssert(bool assertion) internal pure {\n    if (!assertion) revert();\n}\n"
+  },
+  {
+   "sig": "transferAnyERC20Token(address,uint256)",
+   "sigs": [
+    "transferAnyERC20Token(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferAnyERC20Token(address tokenAddress, uint256 tokens) public onlyOwner returns (bool success) {\n    require(__abortFuse == false);\n\n    return ERC20Interface(tokenAddress).transfer(owner, tokens);\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) public constant returns (uint256 remaining) {\n    return allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "usdRaised()",
+   "sigs": [
+    "usdRaised()"
+   ],
+   "ok": true,
+   "solidity": "function usdRaised() public view returns (uint256) {\n    return ethToUsd(etherRaised);\n}\n"
+  },
+  {
+   "sig": "MAX_TOKENS()",
+   "sigs": [
+    "MAX_TOKENS()"
+   ],
+   "ok": true,
+   "solidity": "function MAX_TOKENS() public pure returns (uint256) {\n    return 30000 * 10 ** uint256(decimals);\n}\n"
+  },
+  {
+   "sig": "refund(address)",
+   "sigs": [
+    "refund(address)"
+   ],
+   "ok": true,
+   "solidity": "function refund(address _kycAddress) public returns(bool) {\n    require(__abortFuse);\n\n    if (!finaliseICO()) revert();\n\n    uint256 tokens = balances[_kycAddress];\n    uint256 etherAmount = etherContributed[_kycAddress];\n\n    balances[_kycAddress] = 0;\n    kycAddresses[_kycAddress] = false;\n\n    Transfer(_kycAddress, this, tokens);\n\n    if (tokens > 0) {\n        if (!msg.sender.send(tokens)) revert();\n    }\n\n    return true;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "START_DATE()",
+  "MAX_ETH_FUND()",
+  "END_DATE()",
+  "fundWallet()",
+  "fundSucceeded()",
+  "fundFailed()",
+  "__abortFuse()",
+  "MIN_ETH_FUND()",
+  "MAX_USD_FUND()",
+  "deposito()",
+  "icoSuccessful()",
+  "kycAddresses(address)",
+  "owner()",
+  "symbol()",
+  "KYC_ETH_LMT()",
+  "etherContributed(address)",
+  "MIN_USD_FUND()",
+  "USD_PER_ETH()",
+  "TOKENS_PER_ETH()",
+  "etherRaised()",
+  "KYC_USD_LMT()",
+  "newOwner()",
+  "TOKENS_PER_USD()",
+  "FUNDING_PERIOD()"
+ ],
+ "n_functions": 21,
+ "seconds": 143.8,
+ "n_calls": 22
+}

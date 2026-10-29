@@ -1,0 +1,112 @@
+{
+ "id": "b05_contract_147",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract CryptoToken {\n    address public owner;\n    uint256 public totalSupply;\n    bool public tokenIsFrozen;\n    bool public tokenMintingEnabled;\n    bool public contractLaunched;\n    bool public stakingStatus;\n    mapping (address => mapping (address => uint256)) allowed;\n    mapping (address => uint256) public balanceOf;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    uint256 public sellPrice;\n    uint256 public buyPrice;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setPrices(uint256,uint256)",
+   "sigs": [
+    "setPrices(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setPrices(uint256 newSellPrice, uint256 newBuyPrice) onlyOwner public {\n    sellPrice = newSellPrice;\n    buyPrice = newBuyPrice;\n}\n"
+  },
+  {
+   "sig": "launchContract()",
+   "sigs": [
+    "launchContract()"
+   ],
+   "ok": true,
+   "solidity": "function launchContract() public onlyOwner {\n    require(contractLaunched == false);\n\n    contractLaunched = true;\n    tokenMintingEnabled = true;\n    tokenIsFrozen = true;\n\n    Transfer(0, msg.sender, 1);\n}\n"
+  },
+  {
+   "sig": "balances(address)",
+   "sigs": [
+    "balances(address)"
+   ],
+   "ok": true,
+   "solidity": "function balances(address _owner) view public returns (uint256 balance) {\n    return balanceOf[_owner];\n}\n"
+  },
+  {
+   "sig": "tokenFactory(uint256)",
+   "sigs": [
+    "tokenFactory(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function tokenFactory(uint256 mintAmount) public onlyOwner returns (bool success) {\n\n    require(tokenMintingEnabled);\n\n    require(mintAmount > 0);\n\n    require(add(totalSupply, mintAmount) > totalSupply);\n\n    totalSupply = add(totalSupply, mintAmount);\n\n    balanceOf[msg.sender] = add(balanceOf[msg.sender], mintAmount);\n\n    Transfer(0, msg.sender, mintAmount);\n\n    return true;\n}\n\nfunction add(uint256 x, uint256 y) internal pure returns (uint256 z) {\n    assert((z = x + y) >= x);\n}\n"
+  },
+  {
+   "sig": "withdrawAll()",
+   "sigs": [
+    "withdrawAll()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawAll() public onlyOwner {\n    owner.transfer(this.balance);\n}\n"
+  },
+  {
+   "sig": "tokenBurner(uint256)",
+   "sigs": [
+    "tokenBurner(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function tokenBurner(uint256 _value) public onlyOwner returns (bool success) {\n    require(_value > 0);\n\n    require(balanceOf[msg.sender] > _value);\n\n    require(balanceOf[this] > _value);\n\n    totalSupply = SafeMath.safeSub(totalSupply,_value);\n\n    balanceOf[msg.sender] = SafeMath.safeSub(balanceOf[msg.sender],_value);\n\n    emit Transfer(msg.sender, address(0), _value);\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "buy()",
+   "sigs": [
+    "buy()"
+   ],
+   "ok": true,
+   "solidity": "function buy() payable public returns (uint amount){\n    amount = msg.value / buyPrice;\n    balanceOf[msg.sender] += amount;\n    balanceOf[owner] -= amount;\n    Transfer(msg.sender, owner, amount);\n    return amount;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool success) {\n\n    require(!tokenIsFrozen);\n\n    require(_value > 0);\n\n    require(_to != 0x0);\n\n    require(transferCheck(balanceOf[msg.sender], _value));\n\n    require(transferCheck(balanceOf[_to] + _value, 0));\n\n    balanceOf[msg.sender] = sub(balanceOf[msg.sender], _value);\n    balanceOf[_to] = add(balanceOf[_to], _value);\n    Transfer(msg.sender, _to, _value);\n    return true;\n}\n\nfunction sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n}\n\nfunction transferCheck(uint256 a, uint256 b) internal pure returns (bool) {\n    assert(b <= a);\n    return true;\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) view public returns (uint256 remaining) {\n    return allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "sell(uint256)",
+   "sigs": [
+    "sell(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function sell(uint256 amount) public returns (uint revenue) {\n\n    require(balanceOf[msg.sender] >= amount);\n\n    balanceOf[owner] = safeAdd(balanceOf[owner], amount);\n    balanceOf[msg.sender] = safeSub(balanceOf[msg.sender], amount);\n    revenue = safeMul(amount, sellPrice);\n    msg.sender.transfer(revenue);\n    Transfer(owner, msg.sender, amount);\n    return revenue;\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal pure returns(uint256) {\n    uint256 z = x + y;\n    assert((z >= x) && (z >= y));\n    return z;\n}\n\nfunction safeSub(uint256 x, uint256 y) internal pure returns(uint256) {\n    assert(x >= y);\n    uint256 z = x - y;\n    return z;\n}\n\nfunction safeMul(uint256 x, uint256 y) internal pure returns(uint256) {\n    uint256 z = x * y;\n    assert((x == 0) || (z / x == y));\n    return z;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner returns (bool success) {\n    if (msg.sender != owner) revert();\n    owner = newOwner;\n    return true;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "stakingStatus()",
+  "sellPrice()",
+  "balanceOf(address)",
+  "buyPrice()",
+  "owner()",
+  "symbol()",
+  "contractLaunched()",
+  "tokenIsFrozen()",
+  "tokenMintingEnabled()"
+ ],
+ "n_functions": 11,
+ "seconds": 64.7,
+ "n_calls": 12
+}

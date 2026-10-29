@@ -1,0 +1,96 @@
+{
+ "id": "b05_contract_170",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract GLXCoin {\n    using SafeMath for uint256;\n    uint256 public totalSupply;\n    mapping(address => uint256) balances;\n    mapping (address => mapping (address => uint256)) allowed;\n    address public owner;\n    string public constant name = \"GLXCoin\";\n    string public constant symbol = \"GLX\";\n    uint8 public constant decimals = 18;\n    bool public emergencyFlag = false;\n    uint256 public constant tokenPreSaleRate = 875;\n    uint256 public constant tokenCrowdsaleRate = 700;\n    uint256 public constant minTokenPurchaseAmount = 1 finney;\n    uint256 public constant tokenCreationPreSaleCap = 100000000000000000000000000;\n    uint256 public constant tokenCreationCap = 400000000000000000000000000;\n    string public version = 'v1';\n    uint256 public fundingStartBlock;\n    uint256 public fundingEndBlock;\n    uint256 public finalBlockNumber;\n    address public constant ethFundDeposit = 0xee9B66740ECF1A3E583E61b66C5B8563882B5D12;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event Mint(address indexed to, uint256 amount);\n    event Burn(address indexed burner, uint256 value);\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    buyToken();\n}\n"
+  },
+  {
+   "sig": "emergencyToggle()+approve(address,uint256)",
+   "sigs": [
+    "emergencyToggle()",
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function emergencyToggle() external onlyOwner {\n    emergencyFlag = !emergencyFlag;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n    var _allowance = allowed[_from][msg.sender];\n\n    if (balances[_from] >= _value && _allowance >= _value && _value > 0) {\n        balances[_to] += _value;\n        balances[_from] -= _value;\n        allowed[_from][msg.sender] -= _value;\n        Transfer(_from, _to, _value);\n        return true;\n    } else {\n        return false;\n    }\n}\n"
+  },
+  {
+   "sig": "mint(address,uint256)+preSaleBlockNumber()+balanceOf(address)",
+   "sigs": [
+    "mint(address,uint256)",
+    "preSaleBlockNumber()",
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function mint(address _to, uint256 _amount) onlyOwner public returns (bool) {\n    require(!emergencyFlag);\n\n    totalSupply = totalSupply.add(_amount);\n\n    require(totalSupply <= tokenCreationPreSaleCap);\n\n    balances[_to] += _amount;\n\n    Mint(_to, _amount);\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "changeEndBlock(uint256)+drain()",
+   "sigs": [
+    "changeEndBlock(uint256)",
+    "drain()"
+   ],
+   "ok": true,
+   "solidity": "function changeEndBlock(uint256 newFinalBlockNumber) external onlyOwner returns (uint256){\n    require(newFinalBlockNumber > fundingStartBlock);\n    finalBlockNumber = newFinalBlockNumber;\n}\n"
+  },
+  {
+   "sig": "buyToken()",
+   "sigs": [
+    "buyToken()"
+   ],
+   "ok": true,
+   "solidity": "function buyToken() external payable {\n    purchaseTokens();\n}\n\nfunction purchaseTokens() internal {\n    require(!emergencyFlag);\n\n    require(block.number <= fundingEndBlock);\n\n    require(msg.value >= minTokenPurchaseAmount);\n\n    uint256 tokensToMint = getTokenAmount(msg.value.mul(tokenPreSaleRate));\n\n    totalSupply = totalSupply.add(tokensToMint);\n\n    require(totalSupply <= tokenCreationPreSaleCap);\n\n    balances[msg.sender] += tokensToMint;\n\n    Mint(msg.sender, tokensToMint);\n}\n\nfunction getTokenAmount(uint256 weiAmount) internal view returns(uint256) {\n    if ((block.number < fundingStartBlock) && (totalSupply < tokenCreationPreSaleCap)) {\n        return(900);\n    } else {\n        return(700);\n    }\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)+allowance(address,address)",
+   "sigs": [
+    "transfer(address,uint256)",
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool) {\n    if (balances[msg.sender] >= _value && _value > 0) {\n        balances[msg.sender] -= _value;\n        balances[_to] += _value;\n        Transfer(msg.sender, _to, _value);\n        return true;\n    } else {\n        return false;\n    }\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) onlyOwner public {\n  if (newOwner != address(0)) {\n    owner = newOwner;\n  }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "tokenPreSaleRate()",
+  "decimals()",
+  "tokenCreationPreSaleCap()",
+  "version()",
+  "tokenCreationCap()",
+  "finalBlockNumber()",
+  "owner()",
+  "fundingEndBlock()",
+  "symbol()",
+  "minTokenPurchaseAmount()",
+  "ethFundDeposit()",
+  "emergencyFlag()",
+  "fundingStartBlock()",
+  "tokenCrowdsaleRate()"
+ ],
+ "n_functions": 13,
+ "seconds": 55.2,
+ "n_calls": 9
+}

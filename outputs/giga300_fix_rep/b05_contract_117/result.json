@@ -1,0 +1,53 @@
+{
+ "id": "b05_contract_117",
+ "skeleton": "pragma solidity ^0.4.18;\n\ninterface token {\n\n    function transferFrom(address _from, address _to, uint256 _value) external returns (bool success);\n}\n\ncontract Crowdsale {\n    address public beneficiary;\n    uint public fundingGoal;\n    uint public amountRaised;\n    uint public deadline;\n    uint public priceT1;\n    uint public priceT2;\n    uint public priceT3;\n    uint public priceT4;\n    token public tokenReward;\n    mapping(address => uint256) public balanceOf;\n    bool fundingGoalReached = false;\n    bool crowdsaleClosed = false;\n    event GoalReached(address recipient, uint totalAmountRaised);\n    event FundTransfer(address backer, uint amount, bool isContribution);\n    modifier afterStart(){\n        require(now >= startDate());\n        _;\n    }\n    modifier afterDeadline(){\n        require(now > deadline);\n        _;\n    }\n    modifier beforeDeadline(){\n        require(now <= deadline);\n        _;\n    }\n    modifier afterCrowdsaleClose(){\n        require(crowdsaleClosed);\n        _;\n    }\n    modifier beforeCrowdsaleClose(){\n        require(!crowdsaleClosed);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "checkGoalReached()",
+   "sigs": [
+    "checkGoalReached()"
+   ],
+   "ok": true,
+   "solidity": "function checkGoalReached() public afterDeadline{\n    if(amountRaised >= fundingGoal){\n        fundingGoalReached = true;\n        GoalReached(beneficiary, amountRaised);\n    }\n}\n"
+  },
+  {
+   "sig": "startDate()",
+   "sigs": [
+    "startDate()"
+   ],
+   "ok": true,
+   "solidity": "function startDate() public constant returns(uint){\n    return priceT1;\n}\n"
+  },
+  {
+   "sig": "safeWithdrawal()",
+   "sigs": [
+    "safeWithdrawal()"
+   ],
+   "ok": true,
+   "solidity": "function safeWithdrawal() public afterDeadline{\n    if (!fundingGoalReached){\n        uint amount = balanceOf[msg.sender];\n        balanceOf[msg.sender] = 0;\n        if (amount > 0){\n            if (msg.sender.send(amount)){\n                emit FundTransfer(msg.sender, amount, false);\n            } else {\n                balanceOf[msg.sender] = amount;\n            }\n        }\n    }\n\n    if (fundingGoalReached && beneficiary == msg.sender){\n        if (beneficiary.send(amountRaised)){\n            emit FundTransfer(beneficiary, amountRaised, false);\n        } else {\n\n            fundingGoalReached = false;\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public afterCrowdsaleClose{\n    uint amount = msg.value;\n    balanceOf[msg.sender] += amount;\n    amountRaised += amount;\n    if (now <= deadline + 1 weeks){\n        priceT1 = priceT1;\n    } else if (now <= deadline + 2 weeks){\n        priceT1 = priceT2;\n    }else if (now <= deadline + 3 weeks){\n        priceT1 = priceT3;\n    }else if (now <= deadline + 4 weeks){\n        priceT1 = priceT4;\n    }\n\n    tokenReward.transferFrom(beneficiary, msg.sender, amount / priceT1 * 1 ether);\n\n    emit FundTransfer(msg.sender, amount, true);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "deadline()",
+  "beneficiary()",
+  "priceT2()",
+  "tokenReward()",
+  "balanceOf(address)",
+  "fundingGoal()",
+  "amountRaised()",
+  "priceT1()",
+  "priceT4()",
+  "priceT3()"
+ ],
+ "n_functions": 4,
+ "seconds": 30.6,
+ "n_calls": 5
+}

@@ -1,0 +1,31 @@
+{
+ "id": "b03_contract_159",
+ "skeleton": "pragma solidity ^0.5.13;\n\ncontract Wallet {\n    mapping(address => uint16) public percentages;\n    mapping(address => uint256) public withdraws;\n    uint256 constant private balanceOf = 0;\n    event Withdraw(address indexed user, uint256 amount);\n    modifier isOwner() {\n        require(percentages[msg.sender] > 0, \"Only users with percentage can use this wallet\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()+withdraw()+balanceOf(address)",
+   "sigs": [
+    "fallback()",
+    "withdraw()",
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    balanceOf = msg.value + balanceOf;\n}\n\nfunction withdraw() external isOwner {\n    uint256 amount = percentages[msg.sender] * balanceOf / 10000;\n    require(amount > 0 && amount > withdraws[msg.sender], \"No funds to withdraw\");\n\n    amount -= withdraws[msg.sender];\n    withdraws[msg.sender] += amount;\n    msg.sender.transfer(amount);\n}\n\nfunction balanceOf(address user) external view returns(uint256) {\n    if (percentages[user] == 0) return 0;\n    uint256 amount = percentages[user] * balanceOf / 10000;\n    if (amount <= withdraws[user]) return 0;\n    return amount - withdraws[user];\n}\n"
+  },
+  {
+   "sig": "changeWallet(address)",
+   "sigs": [
+    "changeWallet(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeWallet(address newWallet) external isOwner {\n    require(newWallet != address(0), \"Zero address\");\n\n    percentages[newWallet] = percentages[msg.sender];\n    withdraws[newWallet] = withdraws[msg.sender];\n\n    delete percentages[msg.sender];\n    delete withdraws[msg.sender];\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "percentages(address)",
+  "withdraws(address)"
+ ],
+ "n_functions": 4,
+ "seconds": 13.6,
+ "n_calls": 3
+}

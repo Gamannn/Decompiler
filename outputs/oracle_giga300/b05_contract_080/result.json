@@ -1,0 +1,121 @@
+{
+ "id": "b05_contract_080",
+ "skeleton": "pragma solidity 0.4.25;\n\nlibrary IdeaUint {\n\n    function add(uint a, uint b) constant internal returns (uint result) {\n        uint c = a + b;\n\n        assert(c >= a);\n\n        return c;\n    }\n\n    function sub(uint a, uint b) constant internal returns (uint result) {\n        uint c = a - b;\n\n        assert(b <= a);\n\n        return c;\n    }\n\n    function mul(uint a, uint b) constant internal returns (uint result) {\n        uint c = a * b;\n\n        assert(a == 0 || c / a == b);\n\n        return c;\n    }\n\n    function div(uint a, uint b) constant internal returns (uint result) {\n        uint c = a / b;\n\n        return c;\n    }\n}\n\ncontract ShitCoin {\n    using IdeaUint for uint;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    uint public totalSupply;\n    mapping(address => uint) balances;\n    mapping(address => mapping(address => uint)) allowed;\n    address public owner;\n    uint public earnedEthWei;\n    uint public soldShitWei;\n    uint public nextRoundReserve;\n    address public bank1;\n    address public bank2;\n    uint public bank1Val;\n    uint public bank2Val;\n    uint public bankValReserve;\n    IcoStates public icoState;\n    enum IcoStates {\n        Coming,\n        Ico,\n        Done\n    }\n    event Transfer(address indexed _from, address indexed _to, uint _value);\n    event Approval(address indexed _owner, address indexed _spender, uint _value);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function() payable public {\n    uint tokens;\n    uint totalVal = msg.value + bankValReserve;\n    uint halfVal = totalVal / 2;\n\n    if (icoState == IcoStates.Ico && soldShitWei < (totalSupply / 2)) {\n\n        tokens = msg.value;\n        balances[msg.sender] += tokens;\n        soldShitWei += tokens;\n    } else {\n        revert();\n    }\n\n    emit Transfer(msg.sender, 0x0, tokens);\n    earnedEthWei += msg.value;\n\n    bank1Val += halfVal;\n    bank2Val += halfVal;\n    bankValReserve = totalVal - (halfVal * 2);\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint _value) public returns (bool success) {\n    require((_value == 0) || (allowed[msg.sender][_spender] == 0));\n\n    allowed[msg.sender][_spender] = _value;\n\n    emit Approval(msg.sender, _spender, _value);\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint _value) public returns (bool success) {\n    uint _allowance = allowed[_from][msg.sender];\n\n    balances[_from] = balances[_from].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    allowed[_from][msg.sender] = _allowance.sub(_value);\n\n    emit Transfer(_from, _to, _value);\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "decreaseApproval(address,uint256)",
+   "sigs": [
+    "decreaseApproval(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function decreaseApproval(address _spender, uint _subtractedValue) public returns (bool success) {\n    uint oldValue = allowed[msg.sender][_spender];\n\n    if (_subtractedValue > oldValue) {\n        allowed[msg.sender][_spender] = 0;\n    } else {\n        allowed[msg.sender][_spender] = oldValue.sub(_subtractedValue);\n    }\n\n    emit Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) constant public returns (uint balance) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "withdrawEther()",
+   "sigs": [
+    "withdrawEther()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawEther() public {\n    require(msg.sender == bank1 || msg.sender == bank2);\n\n    if (msg.sender == bank1) {\n        bank1.transfer(bank1Val);\n        bank1Val = 0;\n    }\n\n    if (msg.sender == bank2) {\n        bank2.transfer(bank2Val);\n        bank2Val = 0;\n    }\n}\n"
+  },
+  {
+   "sig": "stopIco()",
+   "sigs": [
+    "stopIco()"
+   ],
+   "ok": true,
+   "solidity": "function stopIco() public onlyOwner {\n    icoState = IcoStates.Done;\n}\n"
+  },
+  {
+   "sig": "startIco()",
+   "sigs": [
+    "startIco()"
+   ],
+   "ok": true,
+   "solidity": "function startIco() public onlyOwner {\n    icoState = IcoStates.Ico;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint _value) public returns (bool success) {\n    balances[msg.sender] = balances[msg.sender].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n\n    emit Transfer(msg.sender, _to, _value);\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "increaseApproval(address,uint256)",
+   "sigs": [
+    "increaseApproval(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function increaseApproval(address _spender, uint _addedValue) public returns (bool success) {\n    allowed[msg.sender][_spender] = allowed[msg.sender][_spender].add(_addedValue);\n\n    emit Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) constant public returns (uint remaining) {\n    return allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "setBank(address,address)",
+   "sigs": [
+    "setBank(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function setBank(address _bank1, address _bank2) public onlyOwner {\n    require(bank1 == address(0x0));\n    require(bank2 == address(0x0));\n    require(_bank1 != address(0x0));\n    require(_bank2 != address(0x0));\n\n    bank1 = _bank1;\n    bank2 = _bank2;\n\n    balances[bank1] = 25627 ether;\n    balances[bank2] = 25627 ether;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "bankValReserve()",
+  "bank1Val()",
+  "icoState()",
+  "soldShitWei()",
+  "earnedEthWei()",
+  "owner()",
+  "symbol()",
+  "nextRoundReserve()",
+  "bank2()",
+  "bank1()",
+  "bank2Val()"
+ ],
+ "n_functions": 12,
+ "seconds": 0.0,
+ "n_calls": 12
+}

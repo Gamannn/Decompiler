@@ -1,0 +1,27 @@
+{
+ "id": "b05_contract_181",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract InvestContract {\n    using SafeMath for uint256;\n    address owner;\n    uint256 public prizeFund;\n    address public lastInvestor;\n    uint256 public lastInvestedAt;\n    uint256 public totalInvested;\n    uint256 public totalInvestors;\n    mapping(address => uint256) public invested;\n    mapping(uint256 => uint256) public atBlock;\n    mapping(address => address) public referrers;\n    event Invest(address investor, uint256 amount, uint256 timestamp);\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    require(msg.value == 0.001 ether || msg.value == 0.01 ether || msg.value == 0.1 ether || msg.value == 1 ether);\n\n    prizeFund += msg.value * 7 / 100;\n\n    owner.transfer(msg.value / 10);\n\n    if (invested[msg.sender] > 0) {\n        uint256 percent = ((address(this).balance - prizeFund) * 9 / 10) / invested[msg.sender];\n        uint256 diff = percent * (block.number - atBlock[msg.sender]) / 6048000;\n\n        if (diff > percent) {\n            diff = percent;\n        }\n\n        uint256 value = diff;\n\n        if (lastInvestor == msg.sender && block.number < lastInvestedAt + 30 days) {\n            value = diff + invested[msg.sender];\n            prizeFund += value;\n            atBlock[msg.sender] = 0;\n        } else {\n            referrers[msg.sender] = lastInvestor;\n            invested[lastInvestor] += value / 10;\n        }\n\n        msg.sender.transfer(value);\n    } else {\n        totalInvestors += 1;\n    }\n\n    lastInvestor = msg.sender;\n    lastInvestedAt = block.number;\n    atBlock[msg.sender] = block.number;\n    invested[msg.sender] += msg.value;\n    totalInvested += msg.value;\n\n    emit Invest(msg.sender, msg.value, now);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "totalInvestors()",
+  "lastInvestedAt()",
+  "referrers(address)",
+  "totalInvested()",
+  "invested(address)",
+  "atBlock(address)",
+  "lastInvestor()",
+  "prizeFund()"
+ ],
+ "n_functions": 1,
+ "seconds": 29.9,
+ "n_calls": 2
+}

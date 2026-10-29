@@ -1,0 +1,28 @@
+{
+ "id": "b05_contract_166",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract EasyInvestForever {\n    mapping (address => uint256) public userDeposit;\n    mapping (address => uint256) public userTime;\n    mapping (address => uint256) public userWithdraw;\n    address public projectWallet = 0x4B0F6E6A4C990000000000000000000000000000;\n    uint256 constant public maxInvest = 1 ether;\n    uint256 constant public chargingTime = 1 days;\n    uint256 constant public percentDay = 1;\n    uint256 public countOfInvestments = 0;\n    uint256 public payoutAmount = 0;\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    if (a == 0) {\n      return 0;\n    }\n    c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    return a / b;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction () external payable {\n\tif(msg.value==maxInvest){\n\t\twithdraw();\n\t}else{\n\t\tinvest();\n\t}\n}\n\nfunction withdraw() internal {\n    require(userDeposit[msg.sender] > 0, \"Deposit not found\");\n    uint256 different = SafeMath.sub(SafeMath.div(SafeMath.mul((now - userTime[msg.sender]), userDeposit[msg.sender]), chargingTime), userWithdraw[msg.sender]);\n    require(different < userDeposit[msg.sender], \"You have already received your deposit\");\n\n    userDeposit[msg.sender] = 0;\n    userTime[msg.sender] = 0;\n    userWithdraw[msg.sender] = 0;\n    msg.sender.transfer(different);\n}\n\nfunction invest() internal {\n\trequire(msg.value <= maxInvest, \"Excess max investment\");\n\tif (msg.value > 0) {\n\t\tif (userDeposit[msg.sender] == 0) {\n\t\t\tcountOfInvestments += 1;\n\t\t}\n\t\tif (userDeposit[msg.sender] > 0 && now > userTime[msg.sender] + chargingTime) {\n\t\t\tpayout();\n\t\t}\n\t\tuserDeposit[msg.sender] = SafeMath.add(userDeposit[msg.sender], msg.value);\n\t\tuserTime[msg.sender] = now;\n\t\tprojectWallet.transfer(SafeMath.div(SafeMath.mul(msg.value, payoutAmount), 100));\n\t} else {\n\t\tpayout();\n\t}\n}\n\nfunction payout() internal {\n\tuint256 payout = SafeMath.div(SafeMath.mul(userDeposit[msg.sender], percentDay), 100);\n\tuserWithdraw[msg.sender] = SafeMath.add(userWithdraw[msg.sender], payout);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "payoutAmount()",
+  "chargingTime()",
+  "percentDay()",
+  "userTime(address)",
+  "projectWallet()",
+  "countOfInvestments()",
+  "userDeposit(address)",
+  "userWithdraw(address)",
+  "maxInvest()"
+ ],
+ "n_functions": 1,
+ "seconds": 27.5,
+ "n_calls": 2
+}

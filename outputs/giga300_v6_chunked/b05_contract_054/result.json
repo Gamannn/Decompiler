@@ -1,0 +1,151 @@
+{
+ "id": "b05_contract_054",
+ "skeleton": "pragma solidity ^0.5.12;\n\nlibrary SafeMath {\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        require(c >= a, \"SafeMath: addition overflow\");\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        return sub(a, b, \"SafeMath: subtraction overflow\");\n    }\n\n    function sub(uint256 a, uint256 b, string memory errorMessage) internal pure returns (uint256) {\n        require(b <= a, errorMessage);\n        uint256 c = a - b;\n\n        return c;\n    }\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        if (a == 0) {\n            return 0;\n        }\n\n        uint256 c = a * b;\n        require(c / a == b, \"SafeMath: multiplication overflow\");\n\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n        return div(a, b, \"SafeMath: division by zero\");\n    }\n\n    function div(uint256 a, uint256 b, string memory errorMessage) internal pure returns (uint256) {\n\n        require(b > 0, errorMessage);\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function mod(uint256 a, uint256 b) internal pure returns (uint256) {\n        return mod(a, b, \"SafeMath: modulo by zero\");\n    }\n\n    function mod(uint256 a, uint256 b, string memory errorMessage) internal pure returns (uint256) {\n        require(b != 0, errorMessage);\n        return a % b;\n    }\n}\n\ninterface IOneSplit {\n    function getExpectedReturn(\n        address fromToken,\n        address toToken,\n        uint256 amount,\n        uint256 parts,\n        uint256 disableFlags\n    ) external view returns (\n        uint256 returnAmount,\n        uint256 fee\n    );\n\n    function swapAndReturnExactTokensForETH(\n        address[] calldata tokens,\n        uint256[] calldata minReturns,\n        uint256 deadline\n    ) external payable returns (uint256);\n\n    function swapAndReturnExactETHForTokens(\n        address[] calldata tokens,\n        uint256[] calldata maxReturns,\n        uint256 deadline\n    ) external payable returns (uint256);\n\n    function swapAndReturnExactTokensForTokens(\n        address[] calldata tokens,\n        uint256[] calldata minReturns,\n        uint256 deadline\n    ) external payable returns (uint256);\n\n    function swapAndReturnExactTokensForTokensQuick(\n        address[] calldata tokens,\n        uint256[] calldata minReturns,\n        uint256 deadline\n    ) external payable returns (uint256);\n\n    function swapAndReturnExactETHForTokensQuick(\n        address[] calldata tokens,\n        uint256[] calldata maxReturns,\n        uint256 deadline\n    ) external payable returns (uint256);\n\n    function swapAndReturnExactTokensForETHQuick(\n        address[] calldata tokens,\n        uint256[] calldata minReturns,\n        uint256 deadline\n    ) external payable returns (uint256);\n}\n\ncontract Compound {\n    using SafeMath for uint256;\n    address public owner;\n    bool private reentrancyLock = false;\n    bool public isContractActive = true;\n    address payable private constant _treasury = 0x0000000000000000000000000000000000000000;\n    IOneSplit private oneSplit;\n    address public UniSwapFactoryAddress;\n    address public OneSplitInterfaceAddress;\n    address public NEWDAI_TOKEN_ADDRESS;\n    address public COMPOUND_TOKEN_ADDRESS;\n    address public DAI_TOKEN_ADDRESS;\n    address public ETH_TOKEN_ADDRESS;\n    address private constant _WETH_ADDRESS = 0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    modifier nonReentrant() {\n      require(!reentrancyLock);\n      reentrancyLock = true;\n      _;\n      reentrancyLock = false;\n    }\n    modifier onlyOwner() {\n        require(isOwner());\n        _;\n    }\n    modifier activeContractOnly() {\n        require(isContractActive);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()+set_OneSplitInterfaceAddress(address)",
+   "sigs": [
+    "fallback()",
+    "set_OneSplitInterfaceAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    if (msg.sender != owner) {\n        LetsInvest(msg.sender, 0);\n    }\n}\n\nfunction set_OneSplitInterfaceAddress(address _new_OneSplitInterfaceAddress) external onlyOwner {\n    OneSplitInterfaceAddress = _new_OneSplitInterfaceAddress;\n    oneSplit = IOneSplit(OneSplitInterfaceAddress);\n}\n"
+  },
+  {
+   "sig": "set_new_DAI_TOKEN_ADDRESS(address)",
+   "sigs": [
+    "set_new_DAI_TOKEN_ADDRESS(address)"
+   ],
+   "ok": true,
+   "solidity": "function set_new_DAI_TOKEN_ADDRESS(address _new_DAI_TOKEN_ADDRESS) external onlyOwner {\n    NEWDAI_TOKEN_ADDRESS = _new_DAI_TOKEN_ADDRESS;\n    DAI_TOKEN_ADDRESS = _new_DAI_TOKEN_ADDRESS;\n}\n"
+  },
+  {
+   "sig": "toggleContractActive()",
+   "sigs": [
+    "toggleContractActive()"
+   ],
+   "ok": true,
+   "solidity": "function toggleContractActive() external onlyOwner {\n    isContractActive = !isContractActive;\n}\n"
+  },
+  {
+   "sig": "getReturn(address,address,uint256)",
+   "sigs": [
+    "getReturn(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getReturn(address _fromToken, address _toToken, uint256 _amount) public view returns (uint256 _returnAmount, uint256 _fee, uint256 _maxPrice) {\n    uint256 _balance = IERC20(_fromToken).balanceOf(address(this));\n    uint256 _weth_balance = IERC20(_WETH_ADDRESS).balanceOf(address(this));\n\n    (_returnAmount, _fee) = oneSplit.getExpectedReturn(_fromToken, _toToken, _amount, 1, 0);\n    _maxPrice = _balance.mul(1e18).div(_weth_balance.add(_balance));\n\n    _returnAmount = _returnAmount.div(_maxPrice);\n}\n"
+  },
+  {
+   "sig": "Redeem(address,uint256)+destruct()+ONESPLIT_ADDRESS()",
+   "sigs": [
+    "Redeem(address,uint256)",
+    "destruct()",
+    "ONESPLIT_ADDRESS()"
+   ],
+   "ok": true,
+   "solidity": "function Redeem(address _token_address, uint256 _amount) public activeContractOnly returns (uint256) {\n    require(_amount>0,\"Invalid Amount\");\n    require(_token_address!=address(0),\"Invalid Token Address\");\n\n    uint256 _balance = ERC20(_token_address).balanceOf(address(this));\n    require(_balance>=_amount,\"Insufficient Balance\");\n\n    uint256 _return_amount = getReturn(_token_address,ETH_TOKEN_ADDRESS,_amount);\n    require(_return_amount>0,\"No Return Amount\");\n\n    ERC20(_token_address).approve(ONE_SPLIT_ADDRESS(),_amount);\n    oneSplit.swapAndReturnExactTokensForETH.value(0)([ERC20(_token_address).allowance(address(this), ONE_SPLIT_ADDRESS())],[_return_amount],now+1 hours);\n    return _return_amount;\n}\n"
+  },
+  {
+   "sig": "withdraw()+getEthBalance(address)",
+   "sigs": [
+    "withdraw()",
+    "getEthBalance(address)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() public onlyOwner {\n    _treasury.transfer(address(this).balance);\n}\n"
+  },
+  {
+   "sig": "inCaseTokengetsStuck(address)",
+   "sigs": [
+    "inCaseTokengetsStuck(address)"
+   ],
+   "ok": true,
+   "solidity": "function inCaseTokengetsStuck(address _TokenAddress) external onlyOwner {\n    IERC20(_TokenAddress).transfer(owner, IERC20(_TokenAddress).balanceOf(address(this)));\n}\n"
+  },
+  {
+   "sig": "set_new_cDAI_TokenContractAddress(address)",
+   "sigs": [
+    "set_new_cDAI_TokenContractAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function set_new_cDAI_TokenContractAddress(address _new_cDAI_TokenContractAddress) external onlyOwner {\n    COMPOUND_TOKEN_ADDRESS = _new_cDAI_TokenContractAddress;\n}\n"
+  },
+  {
+   "sig": "initialize()",
+   "sigs": [
+    "initialize()"
+   ],
+   "ok": true,
+   "solidity": "function initialize() public {\n    if ((address(this).code.length == 0) && (owner == address(0)) && (!isContractActive)) {\n        revert(\"LetsInvest: Contract is already initialized.\");\n    } else {\n        if (!isContractActive) {\n            isContractActive = true;\n            reentrancyLock = false;\n        }\n    }\n\n    _treasury = address(0);\n    owner = msg.sender;\n    UniSwapFactoryAddress = 0xC0A47dFe034B400B47bDaAd5FecDa2621De6C4D95;\n    OneSplitInterfaceAddress = 0x33dAAbAB598BDcf15d0095EEa054058c540Ab0E6;\n    NEWDAI_TOKEN_ADDRESS = 0x6B175474E89094C44Da98b954EEDeAc495271d0F;\n    COMPOUND_TOKEN_ADDRESS = 0x5d3a536E4D6DbD6114CC1eAd35777bAb948E3643;\n    DAI_TOKEN_ADDRESS = 0x6B175474E89094C44Da98b954EEDeAc495271d0F;\n    ETH_TOKEN_ADDRESS = 0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;\n}\n"
+  },
+  {
+   "sig": "isOwner()",
+   "sigs": [
+    "isOwner()"
+   ],
+   "ok": true,
+   "solidity": "function isOwner() public view returns (bool) {\n    return msg.sender == owner;\n}\n"
+  },
+  {
+   "sig": "getExpectedReturn(uint256)",
+   "sigs": [
+    "getExpectedReturn(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getExpectedReturn(uint256 _amount) public view returns (uint256) {\n    (uint256 returnAmount,) = oneSplit.getExpectedReturn(NEWDAI_TOKEN_ADDRESS, ETH_TOKEN_ADDRESS, _amount, 1, 0);\n    return returnAmount;\n}\n"
+  },
+  {
+   "sig": "set_new_UniSwapFactoryAddress(address)",
+   "sigs": [
+    "set_new_UniSwapFactoryAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function set_new_UniSwapFactoryAddress(address _new_UniSwapFactoryAddress) external onlyOwner {\n    UniSwapFactoryAddress = _new_UniSwapFactoryAddress;\n}\n"
+  },
+  {
+   "sig": "getMaxTokens(address,address,uint256)",
+   "sigs": [
+    "getMaxTokens(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getMaxTokens(address _fromToken, address _toToken, uint256 _amount) public view returns (uint256) {\n    uint256 eth_balance = address(this).balance.sub(_amount);\n    uint256 balance = IERC20(_fromToken).balanceOf(address(this));\n    uint256 max_tokens = SafeMath.div(SafeMath.mul(balance, _amount), eth_balance.add(1));\n    return max_tokens;\n}\n"
+  },
+  {
+   "sig": "getTokenReserves(address,address)+LetsInvest(address,uint256)",
+   "sigs": [
+    "getTokenReserves(address,address)",
+    "LetsInvest(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface IERC20 {\n    function totalSupply() external view returns (uint256);\n    function balanceOf(address account) external view returns (uint256);\n    function allowance(address owner, address spender) external view returns (uint256);\n    function approve(address spender, uint256 value) external returns (bool);\n    function transfer(address to, uint256 value) external returns (bool);\n    function transferFrom(address from, address to, uint256 value) external returns (bool);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ninterface IUniswapV2Router02 {\n    function swapExactTokensForTokens(\n        uint amountIn,\n        uint amountOutMin,\n        address[] calldata path,\n        address to,\n        uint deadline\n    ) external returns (uint[] memory amounts);\n    function swapExactTokensForETH(\n        uint amountIn,\n        uint amountOutMin,\n        address[] calldata path,\n        address to,\n        uint deadline\n    ) external returns (uint[] memory amounts);\n    function swapExactETHForTokens(\n        uint amountOutMin,\n        address[] calldata path,\n        address to,\n        uint deadline\n    ) external payable returns (uint[] memory amounts);\n    function factory() external pure returns (address);\n}\n\ninterface ICompound {\n    function mint() external payable returns (uint256);\n    function redeem(uint256) external returns (uint256);\n    function exchangeRateStored() external view returns (uint);\n}\n\nfunction getTokenReserves(address tokenA, address tokenB) public view returns (uint256 reserve0, uint256 reserve1) {\n    (reserve0, reserve1,) = IUniswapV2Pair(tokenA).getReserves();\n}\n\nfunction LetsInvest(address _tokenToBuyWith, uint256 _amountToSpend) public payable activeContractOnly nonReentrant returns (uint256) {\n    require(_tokenToBuyWith != address(0), \"LetsInvest: Cannot buy with null address\");\n    require(_amountToSpend != 0, \"LetsInvest: Amount to spend cannot be 0\");\n\n    uint256 _maxTokens = getMaxTokens(_tokenToBuyWith, ETH_TOKEN_ADDRESS, _amountToSpend);\n    uint256 _minReturn = getMinReturn(_tokenToBuyWith, ETH_TOKEN_ADDRESS, _amountToSpend);\n\n    require(_maxTokens >= _amountToSpend, \"LetsInvest: Not enough tokens available\");\n\n    uint256 _ethToSend = _amountToSpend.mul(99).div(100);\n    uint256 _fee = _amountToSpend.sub(_ethToSend);\n\n    _approve(_tokenToBuyWith, _amountToSpend);\n\n    IERC20(_tokenToBuyWith).transferFrom(msg.sender, address(this), _amountToSpend);\n\n    IOneSplit(oneSplit).swapAndReturnExactTokensForETH.value(_ethToSend)(\n        new address[](2)  .copyOf(_tokenToBuyWith),\n        new uint256[](2)   .copyOf(_minReturn),\n        now.add(1800)\n    );\n\n    uint256 _wethBalance = IERC20(_WETH_ADDRESS).balanceOf(address(this));\n    IERC20(_WETH_ADDRESS).approve(UniSwapFactoryAddress, _wethBalance);\n    IUniswapV2Router02(UniSwapFactoryAddress).addLiquidityETH{value: _fee}(\n        _tokenToBuyWith,\n        _wethBalance,\n        0,\n        0,\n        msg.sender,\n        now.add(1800)\n    );\n    return _minReturn;\n}\n\nfunction _approve(address _tokenToApprove, uint256 _amountToApprove) private {\n    IERC20(_tokenToBuyWith).approve(ONEsplitInterfaceAddress, _amountToApprove);\n}\n\nfunction getMinReturn(address _tokenToBuyWith, address _tokenToSellWith, uint256 _amountToSpend) private view returns (uint256) {\n    uint256 _expectedReturn = getExpectedReturn(_tokenToBuyWith, _tokenToSellWith, _amountToSpend);\n    uint256 _minReturn = _expectedReturn.mul(99).div(100);\n    return _minReturn;\n}\n"
+  },
+  {
+   "sig": "getTotalShares(address)",
+   "sigs": [
+    "getTotalShares(address)"
+   ],
+   "ok": true,
+   "solidity": "interface IERC20 {\n    function totalSupply() external view returns (uint256);\n    function balanceOf(address account) external view returns (uint256);\n    function allowance(address owner, address spender) external view returns (uint256);\n    function approve(address spender, uint256 amount) external returns (bool);\n    function transfer(address recipient, uint256 amount) external returns (bool);\n    function transferFrom(address sender, address recipient, uint256 amount) external returns (bool);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\nfunction getTotalShares(address token_address) public view returns (uint256) {\n    return IERC20(token_address).totalSupply();\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n    _transferOwnership(newOwner);\n}\n\nfunction _transferOwnership(address newOwner) internal {\n    require(newOwner != address(0), \"Ownable: new owner is the zero address\");\n    emit OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "ETH_TOKEN_ADDRESS()",
+  "OneSplitInterfaceAddress()",
+  "COMPOUND_TOKEN_ADDRESS()",
+  "UniSwapFactoryAddress()",
+  "DAI_TOKEN_ADDRESS()",
+  "owner()",
+  "NEWDAI_TOKEN_ADDRESS()"
+ ],
+ "n_functions": 21,
+ "seconds": 152.9,
+ "n_calls": 17
+}

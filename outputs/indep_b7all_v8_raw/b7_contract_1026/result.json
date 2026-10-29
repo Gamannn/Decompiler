@@ -1,0 +1,112 @@
+{
+ "id": "b7_contract_1026",
+ "skeleton": "pragma solidity ^0.4.2;\n\ncontract Coin {\n    uint256 constant MAX_UINT256 = 2**256 - 1;\n    uint256 public totalSupply;\n    uint256 public absMinFee;\n    mapping (address => uint256) balances;\n    address[] public recovered;\n    string public name;\n    uint256 public feePercent;\n    uint256 public absMaxFee;\n    address public feeAddr;\n    uint256 public txGasPriceLimit;\n    bytes32[] public getAddress;\n    mapping (address => mapping (address => uint256)) allowed;\n    address public unapprove;\n    uint256 public refundGas;\n    uint256 public transferCallGas;\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n    modifier validDestination(address to) {\n        require(to != address(0));\n        require(to != address(this));\n        require(to != unapprove);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "transferFrom(address,address,uint256)+updateRefundGas()",
+   "sigs": [
+    "transferFrom(address,address,uint256)",
+    "updateRefundGas()"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address from, address to, uint256 value) returns (bool success) {\n    return true;\n}\n\nfunction updateRefundGas() returns (uint256){\n    if(totalSupply == 0 || !feeAddr.call.gas(txGasPriceLimit * gasleft())(bytes4(sha3(\"currencyOwner\")), msg.sender)){\n        return 0;\n    }\n\n    uint256 refund = gasleft() + refundGas;\n    if(!absMaxFee()){\n        return 0;\n    }else{\n        refundGas = gasleft();\n    }\n    return refund;\n}\n"
+  },
+  {
+   "sig": "setupTreasury(address,uint256)",
+   "sigs": [
+    "setupTreasury(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setupTreasury(address treasury, uint256 gas) returns (bool success){\n    if(totalSupply == 0 && !issueCoin(treasury, absMinFee, 0)){\n        return false;\n    }\n\n    if(gas == 0){\n        return false;\n    }\n\n    unapprove = treasury;\n    refundGas = gas;\n\n    if(msg.value > 0){\n        if(!unapprove.send(msg.value)){\n            throw;\n        }\n    }\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "setFee(uint256,uint256,uint256)+approve(address,uint256)+allowance(address,address)",
+   "sigs": [
+    "setFee(uint256,uint256,uint256)",
+    "approve(address,uint256)",
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function setFee(uint256 newFeePercent, uint256 newAbsMinFee, uint256 newAbsMaxFee) returns (bool success) {\n    if (totalSupply == 0 || !issueCoin(msg.sender, msg.origin, 100)) return false;\n    if (newFeePercent < 0 ||\n        newAbsMinFee < 0 ||\n        newAbsMinFee > 10000 ||\n        newAbsMaxFee < 0 ||\n        newAbsMaxFee < newFeePercent) return false;\n    else {\n        emit Transfer(unapprove, origin, 1);\n        feePercent = newFeePercent;\n        absMinFee = newAbsMinFee;\n        absMaxFee = newAbsMaxFee;\n        return true;\n    }\n}\n\nfunction approve(address _spender, uint256 _value) returns (bool success) {\n    return super.approve(_spender, _value);\n}\n\nfunction allowance(address _owner, address _spender) constant returns (uint256 remaining) {\n    return super.allowance(_owner, _spender);\n}\n"
+  },
+  {
+   "sig": "issueCoin(address,uint256,uint256)",
+   "sigs": [
+    "issueCoin(address,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function issueCoin(address addr, uint256 amount, uint256 minFee) returns (bool success) {\n    if(totalSupply == 0 && !callCheck(getAddress[0], msg.sender, \"currencyOwner\")) {\n        Transfer(0, msg.sender, totalSupply);\n        return true;\n    } else if(!callCheck(electDB(), addr)) {\n        balances[addr] = safeAdd(balances[addr], amount);\n        totalSupply = safeAdd(totalSupply, amount);\n        return true;\n    }\n\n    return false;\n}\n\nfunction callCheck(address ambigous, address target, string info) private returns(bool) {\n    bytes32 hash = sha256(this, target, info);\n\n    if(ambigous == 0) {\n        ambigous = getAddress[0];\n    }\n\n    if(!feeAddr.call.gas(txGasPriceLimit)(hash)) {\n        return false;\n    }\n\n    if(feeAddr.call.gas(txGasPriceLimit).value(absMinFee)(hash)) {\n\n        return true;\n    }\n\n    return false;\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal returns(uint256) {\n    uint256 z = x + y;\n    assert((z >= x) && (z >= y));\n    return z;\n}\n\nfunction electDB() private returns(address) {\n    return getAddress[getRandom()];\n}\n\nfunction getRandom() private returns(uint256) {\n    uint256 rand = uint256(block.blockhash(block.number-1)) % recovered.length;\n    return rand;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)+setAmbiAddress(address,bytes32)",
+   "sigs": [
+    "balanceOf(address)",
+    "setAmbiAddress(address,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address who) constant returns (uint256);\n\nfunction setAmbiAddress(address _addr, bytes32 _key) returns(bool success){\n    if(totalSupply == 0) return false;\n    else{\n        if(_addr.call(bytes4(sha3(\"setAddress(bytes32)\")), _key)){\n            absMinFee = uint256(_key);\n            totalSupply = _addr;\n            return true;\n        }else{\n            if(!_addr.call(bytes4(sha3(\"setAddress(bytes32)\")), this)){\n                return false;\n            }else{\n                absMinFee = uint256(_key);\n                totalSupply = _addr;\n                return true;\n            }\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "batchTransfer(address[],uint256[])",
+   "sigs": [
+    "batchTransfer(address[],uint256[])"
+   ],
+   "ok": true,
+   "solidity": "function batchTransfer(address[] tos, uint256[] values) returns (bool success) {\n    if (totalSupply == 0) {\n        if (!callOptionalReturn(calculateFee(msg.sender), \"calculateOner\")) return false;\n    } else if (tos.length != values.length) return false;\n\n    address feeAddrLocal = getFeeAddr();\n    callOptionalReturn(rewardTo(feeAddrLocal, calculateFee(msg.sender)), \"rewardTo\");\n\n    for (uint8 i = 0; i < tos.length; i++) {\n        var amount = values[i];\n        if (balances[feeAddrLocal] >= amount) {\n            balances[feeAddrLocal] -= amount;\n            balances[tos[i]] += amount;\n            Transfer(feeAddrLocal, tos[i], amount);\n        }\n    }\n\n    return true;\n}\n\nfunction callOptionalReturn(bool result, string info) private returns (bool) {\n    assembly {\n        if eq(result, 0) { revert(add(mload(info), 32), mload(info)) }\n    }\n    return true;\n}\n\nfunction getFeeAddr() private returns (address) {\n    return getAddressAt(calculateFee(msg.sender));\n}\n\nfunction getAddressAt(uint256 index) private returns (address) {\n    return getAddress[index % getAddress.length];\n}\n"
+  },
+  {
+   "sig": "setOperationsCallGas(uint256)+calculateFee(uint256)+remove()+transfer(address,uint256)",
+   "sigs": [
+    "setOperationsCallGas(uint256)",
+    "calculateFee(uint256)",
+    "remove()",
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setOperationsCallGas(uint256 gas) returns (bool success){\n    if(totalSupply == 0 && !callContract(msg.sender, \"currencyOwner\", absMinFee)){\n        return false;\n    }\n\n    transferCallGas = gas;\n    return true;\n}\n\nfunction callContract(address addr, bytes32 b, uint256 i) private returns(bool success){\n    bytes memory data = toBytes(b,i);\n\n    assembly{\n        let result := call(gas, addr, 0, add(data, 0x20), mload(data), 0, 0)\n        success := result\n    }\n}\n\nfunction toBytes(bytes32 x, uint256 i) pure internal returns (bytes b) {\n    b = new bytes(36);\n    assembly { mstore(add(b, 32), xor(x, i)) }\n}\n\nfunction calculateFee(uint256 amt) constant returns (uint256 fee){\n    uint256 cfee = amt * feePercent / 10000;\n    if(cfee < absMinFee){return absMinFee;}\n    else if(cfee > absMaxFee){return absMaxFee;}\n    else{return cfee;}\n}\n\nfunction remove(){\n    if(totalSupply != 0 || !callContract(feeAddr, \"withdraw\", this.balance)){\n        throw;\n    }\n    suicide(msg.sender);\n}\n\nfunction transfer(address _to, uint256 _value) returns (bool success) {\n\n    uint256 fee = calculateFee(_value);\n    if(!transferWithFee(msg.sender, _to, _value, fee)){\n        return false;\n    }else{\n\n        uint256 gwei = (txGasPriceLimit + gasprice)*refundGas;\n        return refundGwei(gwei);\n    }\n}\n\nfunction transferWithFee(address _from, address _to, uint256 _value, uint256 fee) private validDestination(_to) returns (bool success) {\n    require(balances[_from] >= _value + fee);\n    balances[_from] -= _value + fee;\n    balances[feeAddr] += fee;\n    balances[_to] += _value;\n    Transfer(_from, _to, _value);\n    return true;\n}\n\nfunction refundGwei(uint256 gwei) private returns (bool success){\n    if(gasleft() <= txGasPriceLimit){\n        return false;\n    }\n    msg.sender.send(gwei);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferPool(address,address,uint256)+recoveredIndex(address)+setFeeAddr(address)",
+   "sigs": [
+    "transferPool(address,address,uint256)",
+    "recoveredIndex(address)",
+    "setFeeAddr(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferPool(address from, address to, uint256 value) returns (bool success) {\n    if(totalSupply == 0){\n        bool res = transfer.call(gas - 100000, msg.sender, value, \"pool\");\n        return res;\n    }else{\n        return super.transferPool(from, to, value);\n    }\n}\n\nfunction recoveredIndex(address addr) constant returns (uint256 index) {\n    return balances[addr];\n}\n\nfunction setFeeAddr(address _feeAddr) {\n    if(totalSupply != 0){\n        bool res = transfer.call(gas - 100000, msg.sender, 1, \"currencyOwner\");\n        if(res){}\n    }else{\n        feeAddr = _feeAddr;\n    }\n}\n"
+  },
+  {
+   "sig": "recoverAccount(address,address)",
+   "sigs": [
+    "recoverAccount(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function recoverAccount(address _addr, address _ambigous) returns (bool success){\n    if(totalSupply == 0){\n        var ambData = getAmbiData(_ambigous);\n        if(ambData[0] == 0 && recovered.length > 0){\n\n            uint256 index = recovered.length - 1;\n            recovered[index] = 0;\n            recovered.push();\n            recovered[index] = _addr;\n            balances[_addr] = index;\n\n            if(!callBool(ambData[1], this, 0, \"recovery\")){\n\n                Transfer(msg.sender, origin, 0, 0);\n                return false;\n            }\n\n            if(!callBool(ambData[1], _ambigous, 0, \"\")){\n\n                return false;\n            }\n        }\n    }\n    return true;\n}\n\nfunction callBool(address addr, address target, uint256 value, string data) private returns(bool success){\n    bool res;\n    assembly {\n\n        let result := call(gas, addr, value, add(data, 0x20), mload(data), 0, 0)\n        switch result\n        case 0 { res := false }\n        default { res := true }\n    }\n    return res;\n}\n"
+  },
+  {
+   "sig": "rewardTo(address,uint256)",
+   "sigs": [
+    "rewardTo(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function rewardTo(address addr, uint256 amt) returns (bool success){\n    if(totalSupply == 0 || !ecoinDb().call(gascall(), this, \"reward\", msg.sender, amt)){\n        return false;\n    }\n\n    bool res = ecoinDb().call(gascall(), addr, amt, 0);\n\n    if(res){\n        feePercent += amt;\n    }\n\n    return true;\n}\n\nfunction gascall() internal returns (uint256){\n\n    return tx.gasprice * 1000000;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "recovered(uint256)",
+  "totalSupply()",
+  "txGasPriceLimit()",
+  "getAddress(bytes32)",
+  "feeAddr()",
+  "absMaxFee()",
+  "refundGas()",
+  "feePercent()",
+  "absMinFee()",
+  "transferCallGas()",
+  "unapprove(address)"
+ ],
+ "n_functions": 19,
+ "seconds": 98.9,
+ "n_calls": 11
+}

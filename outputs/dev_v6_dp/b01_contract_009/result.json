@@ -1,0 +1,123 @@
+{
+ "id": "b01_contract_009",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract ERC20Token is AccessController {\n\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n\n    mapping (address => uint256) balances;\n    uint256 public totalSupply;\n    mapping (address => mapping (address => uint256)) allowed;\n    address public accessPolicy;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    string public version = '0.1';\n    bytes32 constant public contractId = 0x75b86bc24f77738576716a36431588ae768d80d077231d1661c2bea674c6373a;\n    modifier onlyProxy() {\n        require(msg.sender == proxy());\n        _;\n    }\n    modifier onlyAccessController() {\n        require(msg.sender == accessPolicy);\n        _;\n    }\n    modifier onlyValidAddress(address _address) {\n        require(_address != 0x0);\n        _;\n    }\n    modifier validAmount(uint256 _amount) {\n        require(_amount > 0);\n        _;\n    }\n    modifier sufficientBalance(address _owner, uint256 _amount) {\n        require(balanceOf(_owner) >= _amount);\n        _;\n    }\n    modifier validRecipient(address _recipient) {\n        require(_recipient != 0x0 && _recipient != msg.sender);\n        _;\n    }\n    function balanceOf(address _owner) constant returns (uint256 balance);\n    function transfer(address _to, uint256 _value) returns (bool success);\n    function transfer(address _to, uint256 _value, bytes _data) returns (bool success);\n    function transferFrom(address _from, address _to, uint256 _value) returns (bool success);\n    function approve(address _spender, uint256 _value) returns (bool success);\n    function approveAndCall(address _spender, uint256 _value, bytes _extraData) returns (bool success);\n    function allowance(address _owner, address _spender) constant returns (uint256 remaining);\n    function proxy() constant returns (address);\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) returns (bool success) {\n    assert(super.approve(_spender, _value));\n    if (_value != 0 && allowed[msg.sender][_spender] == 0) {\n        assert(!super.approve(_spender, 0));\n    }\n\n    assert(super.approve(_spender, _value));\n\n    Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(\n    address _from,\n    address _to,\n    uint256 _value\n) returns (bool success) {\n    var _allowance = allowed[_from][msg.sender];\n\n    if (_allowance < _value) {\n        allowed[msg.sender][_from] -= _value;\n    } else {\n        _allowance = 0;\n    }\n\n    require(_allowance >= _value);\n\n    _transfer(_from, _to, _value);\n\n    return true;\n}\n\nfunction _transfer(address _from, address _to, uint256 _value) internal {\n    require(_to != 0x0);\n    assert(super.transferInternal(_from, _to, _value));\n    Transfer(_from, _to, _value);\n}\n"
+  },
+  {
+   "sig": "withdraw(uint256)",
+   "sigs": [
+    "withdraw(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(uint256 _amount) {\n    sub(_amount, balances[msg.sender]);\n    msg.sender.transfer(_amount);\n}\n\nfunction sub(uint256 x, uint256 y) internal returns (uint256 z) {\n    assert((z = x - y) <= x);\n}\n"
+  },
+  {
+   "sig": "setAccessPolicy(address,address)",
+   "sigs": [
+    "setAccessPolicy(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function setAccessPolicy(address _newAccessPolicy, address _newAdmin) onlyAccessController {\n    require(ERC20Lib.at(_newAccessPolicy).isAccessController());\n\n    AccessController newAccessController = AccessController(_newAccessPolicy);\n    accessPolicy = _newAccessPolicy;\n    newAccessController.setAdministrator(accessPolicy);\n\n    AccessControllerEvent(newAccessController).accessPolicyChanged(msg.sender, accessPolicy);\n}\n"
+  },
+  {
+   "sig": "withdrawAndSend(address,uint256)",
+   "sigs": [
+    "withdrawAndSend(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawAndSend(address _to, uint256 _amount) payable {\n    require(_amount >= msg.value, \"NF_ET_NO_DEPOSIT\");\n\n    if (_amount > msg.value) {\n        _amount -= msg.value;\n        _withdraw(msg.value);\n    }\n\n    Withdrawal(msg.sender, _to, _amount);\n    _to.transfer(_amount);\n}\n\nfunction _withdraw(uint256 _amount) internal {\n    balances[msg.sender] = safeSub(balances[msg.sender], _amount);\n    totalSupply = safeSub(totalSupply, _amount);\n\n    Withdrawal(msg.sender, 0x0, _amount);\n    Transfer(msg.sender, 0x0, _amount);\n}\n\nfunction safeSub(uint256 _x, uint256 _y) internal returns (uint256) {\n    assert(_x >= _y);\n    return _x - _y;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) constant returns (uint256 balance) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "depositAndTransfer(address,uint256,bytes)",
+   "sigs": [
+    "depositAndTransfer(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "contract TokenReceiver {\n    function tokenFallback(address _from, uint256 _value, bytes _data);\n}\n\nfunction depositAndTransfer(address _to, uint256 _value, bytes _data) payable {\n    deposit();\n    transfer(_to, _value, _data);\n}\n\nfunction deposit() internal {\n    balances[msg.sender] = safeAdd(balances[msg.sender], msg.value);\n    totalSupply = safeAdd(totalSupply, msg.value);\n    Deposit(msg.sender, msg.value);\n}\n\nfunction safeAdd(uint256 _x, uint256 _y) internal returns (uint256) {\n    uint256 z = _x + _y;\n    assert(z >= _x);\n    return z;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) returns (bool success) {\n    doTransfer(msg.sender, _to, _value);\n    return true;\n}\n\nfunction doTransfer(address _from, address _to, uint256 _value)\n    onlyValidAddress(_to)\n    validAmount(_value)\n    sufficientBalance(_from, _value)\n{\n    balances[_from] = safeSub(balances[_from], _value);\n    balances[_to] = safeAdd(balances[_to], _value);\n    Transfer(_from, _to, _value);\n}\n\nfunction safeSub(uint256 x, uint256 y) internal returns (uint256 z) {\n    if (x < y) throw;\n    return x - y;\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal returns (uint256 z) {\n    if (x > ((2**256) - 1) - y) throw;\n    return x + y;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256,bytes)",
+   "sigs": [
+    "transfer(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "contract ContractReceiver {\n    function tokenFallback(address _from, uint256 _value, bytes _data) external;\n}\n\nfunction transfer(address _to, uint256 _value, bytes _data) returns (bool success) {\n    assert(super.transfer(_to, _value));\n    if (_to.call.value(0)(_data)) {\n        ContractReceiver receiver = ContractReceiver(_to);\n        receiver.tokenFallback(msg.sender, _value, _data);\n    } else {\n        throw;\n    }\n    return true;\n}\n"
+  },
+  {
+   "sig": "approveAndCall(address,uint256,bytes)",
+   "sigs": [
+    "approveAndCall(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "contract TokenReceiver {\n    function receiveApproval(address _from, uint256 _amount, address _token, bytes _data);\n}\n\nfunction approveAndCall(address _spender, uint256 _amount, bytes _data) returns (bool success) {\n    require(approve(_spender, _amount));\n    TokenReceiver(_spender).receiveApproval(msg.sender, _amount, this, _data);\n    return true;\n}\n"
+  },
+  {
+   "sig": "deposit()",
+   "sigs": [
+    "deposit()"
+   ],
+   "ok": true,
+   "solidity": "function deposit()\n    payable\n{\n    balances[msg.sender] = safeAdd(balances[msg.sender], msg.value);\n    totalSupply = safeAdd(totalSupply, msg.value);\n    Deposit(msg.sender, msg.value);\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal returns (uint256 z) {\n    assert((z = x + y) >= x);\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) constant returns (uint256 remaining) {\n    return super.allowance(_owner, _spender);\n}\n"
+  },
+  {
+   "sig": "reclaim(address)",
+   "sigs": [
+    "reclaim(address)"
+   ],
+   "ok": true,
+   "solidity": "function reclaim(address _token) external onlyValidAddress(_token) {\n    claimTokens(_token);\n}\n\nfunction claimTokens(address _token) private {\n    assert(_token != address(this));\n    if (_token == address(0)) {\n        msg.sender.transfer(this.balance);\n        return;\n    }\n\n    ERC20 token = ERC20(_token);\n    uint256 balance = token.balanceOf(this);\n    assert(token.transfer(msg.sender, balance));\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "version()",
+  "contractId()",
+  "symbol()",
+  "accessPolicy()"
+ ],
+ "n_functions": 13,
+ "seconds": 94.6,
+ "n_calls": 14
+}

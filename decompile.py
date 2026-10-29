@@ -117,14 +117,66 @@ def _parse_completion(text: str):
     members = P.split_members(loose)
     return (pragma.group(0) if pragma else None), units, members
 
+def salvage_truncated(text: str) -> str:
+    """A skeleton cut off at the generation cap ends inside its LAST unit, which then has no
+    closing brace. split_units() skips an unbalanced unit, so every declaration in it vanished,
+    and that unit is usually the deployed contract: its functions were then assembled into a
+    contract that declares none of the names they use (16 round-6 and 12 round-8 skeletons on the
+    285). Keep the unit up to its last COMPLETE member and close it."""
+    text = re.sub(r'^\s*```(?:solidity)?\s*\n', '', text)
+    text = re.sub(r'\n```\s*$', '\n', text)
+    s = P.strip_comments(text)
+    heads = list(P._UNIT.finditer(s))
+    if not heads or P.match_brace(s, heads[-1].end() - 1) != -1:
+        return text
+    h = heads[-1]
+    depth, last_ok, i, n = 1, None, h.end(), len(s)
+    while i < n:
+        c = s[i]
+        if c in ('"', "'"):
+            j = i + 1
+            while j < n and s[j] != c:
+                j += 2 if s[j] == '\\' else 1
+            i = j + 1; continue
+        if c == '{': depth += 1
+        elif c == '}':
+            depth -= 1
+            if depth == 1: last_ok = i + 1
+        elif c == ';' and depth == 1: last_ok = i + 1
+        i += 1
+    if last_ok is None:
+        return s[:h.start()]                      # nothing complete inside: drop the stub header
+    return s[:last_ok] + '\n}\n'
+
+def _decl_weight(u) -> int:
+    """State variables and modifiers a contract declares: the names functions will reference."""
+    return sum(1 for m in P.split_members(u['body']) if m['kind'] in ('var', 'modifier'))
+
+def pick_main(contracts):
+    """The contract the functions are assembled into. Longest body was the rule, but an abstract
+    ERC20-style contract (bodiless signatures + events) often out-measures the real one, and then
+    every function lands where `owner`, `onlyOwner`, `balances` do not exist. Only override when
+    the longest contract declares NO state or modifiers and another one does -- otherwise the old
+    choice stands, so contracts that compiled before are untouched."""
+    main = max(contracts, key=lambda u: len(u['body']))
+    if _decl_weight(main) > 0:
+        return main
+    bases = {b for u in contracts for b in u.get('bases', [])}
+    cands = [u for u in contracts if _decl_weight(u) > 0]
+    if not cands:
+        return main
+    leaves = [u for u in cands if u['name'] not in bases] or cands
+    return max(leaves, key=lambda u: (_decl_weight(u), len(u['body'])))
+
 def assemble(skeleton: str, functions: list, support: list = None, merge_fragments: bool = False) -> str:
     """skeleton: pragma + [units] + 'contract X { decls [+ internal fns] }'.
     functions: completions, each = [units] + one public function [+ internal callees].
     Units are hoisted and deduped by name; functions deduped by (name, arity), first wins."""
+    skeleton = salvage_truncated(skeleton)
     pragma, sk_units, sk_members = _parse_completion(skeleton)
     contracts = [u for u in sk_units if u['kind'] == 'contract']
     if contracts:
-        main = max(contracts, key=lambda u: len(u['body']))
+        main = pick_main(contracts)
         main['members'] = P.split_members(main['body'])
         main_name, main_bases = main['name'], main['bases']
         decl_members = list(main['members'])
@@ -196,9 +248,21 @@ def assemble(skeleton: str, functions: list, support: list = None, merge_fragmen
                 ordered.append(u); placed.add(u['name']); pending.remove(u); progressed = True
         if not progressed:                                   # cycle or unknown base: emit the rest as-is
             ordered += pending; break
-    out += ''.join(u['text'].strip('\n') + '\n\n' for u in ordered)
+    # The main contract is emitted between the units, not after all of them: anything that
+    # inherits from it (directly or transitively) must follow it, or solc rejects the file with
+    # "Definition of base has to precede definition of derived contract".
+    dependents, changed = set(), True
+    while changed:
+        changed = False
+        for u in ordered:
+            if u['name'] in dependents: continue
+            bs = u.get('bases', [])
+            if main_name in bs or any(b in dependents for b in bs):
+                dependents.add(u['name']); changed = True
+    out += ''.join(u['text'].strip('\n') + '\n\n' for u in ordered if u['name'] not in dependents)
     inh = (' is ' + ', '.join(main_bases)) if main_bases and all(b in seen_units for b in main_bases) else ''
-    out += f'contract {main_name}{inh} {{\n{body}\n}}\n'
+    out += f'contract {main_name}{inh} {{\n{body}\n}}\n\n'
+    out += ''.join(u['text'].strip('\n') + '\n\n' for u in ordered if u['name'] in dependents)
     if dropped:
         out += '\n// dropped %d malformed fragment(s) from the model output\n' % len(dropped)
     return out

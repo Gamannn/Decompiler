@@ -1,0 +1,133 @@
+{
+ "id": "b05_contract_183",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract TurtleFarmer {\n    using SafeMath for uint256;\n    uint256 public EGGS_TO_HATCH_1TURTLE=86400;\n    uint256 public STARTING_TURTLES=300;\n    uint256 PSN=10000;\n    uint256 PSNH=5000;\n    bool public initialized=false;\n    address public creatorAddress;\n    mapping (address => uint256) public hatcheryTurtles;\n    mapping (address => uint256) public claimedEggs;\n    mapping (address => uint256) public lastHatch;\n    mapping (address => address) public referrals;\n    uint256 public marketEggs;\n}\n",
+ "functions": [
+  {
+   "sig": "getBalance()",
+   "sigs": [
+    "getBalance()"
+   ],
+   "ok": true,
+   "solidity": "function getBalance() public view returns(uint256){\n    return address(this).balance;\n}\n"
+  },
+  {
+   "sig": "calculateTrade(uint256,uint256,uint256)",
+   "sigs": [
+    "calculateTrade(uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function calculateTrade(uint256 rt,uint256 rs, uint256 bs) public view returns(uint256){\n\n    return SafeMath.div(SafeMath.mul(PSN,bs),SafeMath.add(PSNH,SafeMath.div(SafeMath.add(SafeMath.mul(PSN,rs),SafeMath.mul(PSNH,rt)),rt)));\n}\n"
+  },
+  {
+   "sig": "calculateEggBuy(uint256,uint256)",
+   "sigs": [
+    "calculateEggBuy(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function calculateEggBuy(uint256 eth,uint256 contractBalance) public view returns(uint256){\n    return calculateTrade(eth,contractBalance,marketEggs);\n}\n"
+  },
+  {
+   "sig": "sellEggs()",
+   "sigs": [
+    "sellEggs()"
+   ],
+   "ok": true,
+   "solidity": "function sellEggs() public{\n    require(initialized);\n    uint256 hasEggs=getMyEggs();\n    uint256 eggValue=calculateEggSell(hasEggs);\n    uint256 fee=devFee(eggValue);\n\n    claimedEggs[msg.sender]=0;\n    lastHatch[msg.sender]=now;\n    marketEggs=marketEggs.add(hasEggs);\n    creatorAddress.transfer(fee);\n    msg.sender.transfer(eggValue.sub(fee));\n}\n"
+  },
+  {
+   "sig": "seedMarket(uint256)",
+   "sigs": [
+    "seedMarket(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function seedMarket(uint256 eggs) public payable{\n    require(marketEggs==0);\n    initialized=true;\n    marketEggs=eggs;\n}\n"
+  },
+  {
+   "sig": "devFee(uint256)",
+   "sigs": [
+    "devFee(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function devFee(uint256 amount) public view returns(uint256){\n    return SafeMath.div(SafeMath.mul(amount,4),100);\n}\n"
+  },
+  {
+   "sig": "hatchEggs(address)",
+   "sigs": [
+    "hatchEggs(address)"
+   ],
+   "ok": true,
+   "solidity": "function hatchEggs(address ref) public{\n    require(initialized);\n    if(referrals[msg.sender]==0 && referrals[msg.sender]!=msg.sender){\n        referrals[msg.sender]=ref;\n    }\n    uint256 eggsUsed=getMyEggs();\n    uint256 newTurtles=eggsUsed.div(EGGS_TO_HATCH_1TURTLE);\n    hatcheryTurtles[msg.sender]=hatcheryTurtles[msg.sender].add(newTurtles);\n    claimedEggs[msg.sender]=0;\n    lastHatch[msg.sender]=now;\n\n    claimedEggs[referrals[msg.sender]]=claimedEggs[referrals[msg.sender]].add(\n        eggsUsed.mul(5).div(100)\n    );\n\n    marketEggs=marketEggs.add(\n        eggsUsed.mul(10).div(100)\n    );\n}\n"
+  },
+  {
+   "sig": "getMyEggs()",
+   "sigs": [
+    "getMyEggs()"
+   ],
+   "ok": true,
+   "solidity": "function getMyEggs() public view returns(uint256){\n    return getEggsSinceLastHatch(msg.sender).add(claimedEggs[msg.sender]);\n}\n"
+  },
+  {
+   "sig": "buyEggs()",
+   "sigs": [
+    "buyEggs()"
+   ],
+   "ok": true,
+   "solidity": "function buyEggs() public payable{\n    require(initialized);\n    uint256 eggsBought=calculateEggBuy(msg.value,safeSub(this.balance,msg.value));\n    eggsBought=eggsBought.sub(devFee(eggsBought));\n    creatorAddress.transfer(devFee(msg.value));\n    claimedEggs[msg.sender]=claimedEggs[msg.sender].add(eggsBought);\n}\n\nfunction safeSub(uint256 x, uint256 y) internal pure returns(uint256){\n    assert(x>=y);\n    return x-y;\n}\n"
+  },
+  {
+   "sig": "calculateEggBuySimple(uint256)",
+   "sigs": [
+    "calculateEggBuySimple(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function calculateEggBuySimple(uint256 eth) public view returns(uint256){\n    return calculateEggBuy(eth,this.balance);\n}\n"
+  },
+  {
+   "sig": "getFreeTurtles()",
+   "sigs": [
+    "getFreeTurtles()"
+   ],
+   "ok": true,
+   "solidity": "function getFreeTurtles() public{\n    require(initialized);\n    require(hatcheryTurtles[msg.sender]!=0);\n    lastHatch[msg.sender]=now;\n    hatcheryTurtles[msg.sender]=STARTING_TURTLES;\n}\n"
+  },
+  {
+   "sig": "calculateEggSell(uint256)",
+   "sigs": [
+    "calculateEggSell(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function calculateEggSell(uint256 eggs) public view returns(uint256){\n    return calculateTrade(eggs,marketEggs,this.balance);\n}\n"
+  },
+  {
+   "sig": "getEggsSinceLastHatch(address)",
+   "sigs": [
+    "getEggsSinceLastHatch(address)"
+   ],
+   "ok": true,
+   "solidity": "function getEggsSinceLastHatch(address adr) public view returns(uint256){\n    uint256 secondsPassed=min(EGGS_TO_HATCH_1TURTLE,SafeMath.sub(now,lastHatch[adr]));\n    return SafeMath.mul(secondsPassed,hatcheryTurtles[adr]);\n}\n\nfunction min(uint256 a, uint256 b) private pure returns (uint256) {\n    return a < b ? a : b;\n}\n"
+  },
+  {
+   "sig": "getMyTurtles()",
+   "sigs": [
+    "getMyTurtles()"
+   ],
+   "ok": true,
+   "solidity": "function getMyTurtles() public view returns(uint256){\n    return hatcheryTurtles[msg.sender];\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "initialized()",
+  "marketEggs()",
+  "lastHatch(address)",
+  "claimedEggs(address)",
+  "EGGS_TO_HATCH_1TURTLE()",
+  "referrals(address)",
+  "hatcheryTurtles(address)",
+  "STARTING_TURTLES()",
+  "creatorAddress()"
+ ],
+ "n_functions": 14,
+ "seconds": 68.9,
+ "n_calls": 15
+}

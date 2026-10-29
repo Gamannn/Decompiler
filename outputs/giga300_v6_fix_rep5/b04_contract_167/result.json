@@ -1,0 +1,94 @@
+{
+ "id": "b04_contract_167",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract EtherCraps {\n    address private admin;\n    uint256 public currentBetLimit = 0.001 ether;\n    uint256 public currentDifficulty = 1000000000000000000;\n    address constant internal tokenAddress = 0x0;\n    mapping(address => uint256) internal playerLastPlayed;\n    mapping(address => uint256) internal playerWins;\n    bool openToPublic = false;\n    uint256 public ethBalance;\n    event BetPlaced(\n        address indexed _player,\n        uint256 _amount,\n        uint256 _difficulty,\n        uint256 _timestamp\n    );\n    event PlayerWon(\n        address indexed _player,\n        uint256 _amount,\n        uint256 _timestamp\n    );\n    event PlayerLost(\n        address indexed _player,\n        uint256 _amount,\n        uint256 _timestamp\n    );\n    modifier onlyAdmin()\n    {\n        require(msg.sender == admin);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "wager()",
+   "sigs": [
+    "wager()"
+   ],
+   "ok": true,
+   "solidity": "function wager()\npublic\npayable\n{\n    require(openToPublic);\n    require(tx.origin == msg.sender);\n    require(msg.value == currentBetLimit);\n\n    playerLastPlayed[msg.sender] = block.number;\n    playerWins[msg.sender] = msg.value;\n\n    emit BetPlaced(msg.sender, msg.value, currentDifficulty, now);\n}\n"
+  },
+  {
+   "sig": "winnersPot()",
+   "sigs": [
+    "winnersPot()"
+   ],
+   "ok": true,
+   "solidity": "function winnersPot()\npublic\nview\nreturns(uint256)\n{\n    return ethBalance / 2;\n}\n"
+  },
+  {
+   "sig": "play()",
+   "sigs": [
+    "play()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction play()\npublic payable\n{\n    require(msg.value >= currentBetLimit);\n\n    if (!openToPublic)\n    {\n        require(hasPlayerWagered(msg.sender));\n    }\n\n    uint256 difficulty = currentDifficulty;\n\n    uint256 randomNum = uint256(blockhash(block.number - 1)) % difficulty;\n\n    if (randomNum == 0)\n    {\n        playerWins[msg.sender] += msg.value;\n        emit PlayerWon(msg.sender, msg.value, now);\n    }\n    else\n    {\n        emit PlayerLost(msg.sender, msg.value, now);\n    }\n\n    playerLastPlayed[msg.sender] = block.timestamp;\n\n    ethBalance = address(this).balance;\n}\n"
+  },
+  {
+   "sig": "AdjustBetAmounts(uint256)",
+   "sigs": [
+    "AdjustBetAmounts(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function AdjustBetAmounts(uint256 newBetLimit)\npublic\nonlyAdmin\n{\n    currentBetLimit = newBetLimit;\n    emit BetLimitChanged(currentBetLimit);\n}\n\nfunction BetLimitChanged(uint256 _newBetLimit)\nexternal\n{\n}\n"
+  },
+  {
+   "sig": "transferAnyERC20Token(address,address,uint256)",
+   "sigs": [
+    "transferAnyERC20Token(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20Interface\n{\n    function totalSupply() public constant returns (uint);\n    function balanceOf(address tokenOwner) public constant returns (uint balance);\n    function allowance(address tokenOwner, address spender) public constant returns (uint remaining);\n    function transfer(address to, uint tokens) public returns (bool success);\n    function approve(address spender, uint tokens) public returns (bool success);\n    function transferFrom(address from, address to, uint tokens) public returns (bool success);\n\n    event Transfer(address indexed from, address indexed to, uint tokens);\n    event Approval(address indexed tokenOwner, address indexed spender, uint tokens);\n}\n\nfunction transferAnyERC20Token(address tokenAddress, address tokenOwner, uint tokens)\n\npublic\nonlyAdmin\nreturns (bool success)\n{\n    return ERC20Interface(tokenAddress).transfer(tokenOwner, tokens);\n}\n"
+  },
+  {
+   "sig": "hasPlayerWagered(address)",
+   "sigs": [
+    "hasPlayerWagered(address)"
+   ],
+   "ok": true,
+   "solidity": "function hasPlayerWagered(address _player)\npublic\nview\nreturns(bool)\n{\n    if(playerWins[_player] > 0)\n    {\n        return true;\n    }\n    else\n    {\n        return false;\n    }\n}\n"
+  },
+  {
+   "sig": "donate()",
+   "sigs": [
+    "donate()"
+   ],
+   "ok": true,
+   "solidity": "function donate()\npublic\npayable\n{\n    require(openToPublic);\n\n    uint256 amount = msg.value;\n\n    admin.transfer(amount);\n\n    ethBalance += amount;\n\n    emit Donated(admin, msg.sender, amount);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable {}\n"
+  },
+  {
+   "sig": "AdjustDifficulty(uint256)",
+   "sigs": [
+    "AdjustDifficulty(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function AdjustDifficulty(uint256 _newDifficulty)\npublic\nonlyAdmin\n{\n    currentDifficulty = _newDifficulty;\n    emit DifficultyAdjusted(currentDifficulty);\n}\n\nfunction DifficultyAdjusted(uint256 _currentDifficulty)\npublic\nview\nreturns(string)\n{\n    return \"Current difficulty set to: \" + toString(_currentDifficulty);\n}\n\nfunction toString(uint256 _i) internal pure returns (string){\n    if (_i == 0) return \"0\";\n    uint j = _i;\n    uint length;\n    while (j != 0){\n        length++;\n        j /= 10;\n    }\n    bytes memory bstr = new bytes(length);\n    uint k = length - 1;\n    while (_i != 0){\n        bstr[k--] = byte(48 + _i % 10);\n        _i /= 10;\n    }\n    return string(bstr);\n}\n"
+  },
+  {
+   "sig": "OpenToThePublic()",
+   "sigs": [
+    "OpenToThePublic()"
+   ],
+   "ok": true,
+   "solidity": "function OpenToThePublic()\npublic\nonlyAdmin\n{\n    openToPublic = true;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "ethBalance()",
+  "currentDifficulty()",
+  "currentBetLimit()"
+ ],
+ "n_functions": 10,
+ "seconds": 54.4,
+ "n_calls": 11
+}

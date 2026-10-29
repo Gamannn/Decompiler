@@ -1,0 +1,158 @@
+{
+ "id": "b02_contract_100",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract CloneFactory {\n    using SafeMath for uint256;\n    uint256 public clones_to_create_one_idea = 1000000000000000000;\n    uint256 public starting_clones = 1000000000000000000;\n    uint256 public marketIdeas = 1000000000000000000;\n    uint256 public norsefirePrice = 1000000000000000000;\n    address private _norsefire;\n    uint256 private _current_norsefire_price;\n    bool public initialized = false;\n    address public currentNorsefire;\n    mapping(address => uint256) public arrayOfClones;\n    mapping(address => uint256) public claimedIdeas;\n    mapping(address => uint256) public lastDeploy;\n    mapping(address => address) public referrals;\n    event IdeasBought(\n        address indexed customerAddress,\n        uint256 value,\n        uint256 amountOfIdeas,\n        uint256 timestamp\n    );\n    event IdeasSold(\n        address indexed customerAddress,\n        uint256 value,\n        uint256 amountOfIdeas,\n        uint256 timestamp\n    );\n    event IdeasReleased(\n        address indexed customerAddress,\n        uint256 value,\n        uint256 amountOfIdeas,\n        uint256 timestamp\n    );\n    event IdeasDeployed(\n        address indexed customerAddress,\n        uint256 value,\n        uint256 amountOfIdeas,\n        uint256 timestamp\n    );\n    modifier onlyNorsefire() {\n        require(msg.sender == currentNorsefire);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "getMyIdeas()",
+   "sigs": [
+    "getMyIdeas()"
+   ],
+   "ok": true,
+   "solidity": "function getMyIdeas() public view returns (uint256) {\n    uint256 ideas = now.sub(lastDeploy[msg.sender]).mul(marketIdeas).div(clones_to_create_one_idea).add(arrayOfClones[msg.sender]);\n    return ideas;\n}\n"
+  },
+  {
+   "sig": "calculateIdeaBuy(uint256,uint256)",
+   "sigs": [
+    "calculateIdeaBuy(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function calculateIdeaBuy(uint256 eth, uint256 contractBalance) public view returns (uint256) {\n    return calculateTrade(eth, marketIdeas, contractBalance);\n}\n"
+  },
+  {
+   "sig": "getBalance()",
+   "sigs": [
+    "getBalance()"
+   ],
+   "ok": true,
+   "solidity": "function getBalance() public view returns (uint256) {\n    return address(this).balance;\n}\n"
+  },
+  {
+   "sig": "calculateTrade(uint256,uint256,uint256)",
+   "sigs": [
+    "calculateTrade(uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function calculateTrade(uint256 rt, uint256 rs, uint256 bs) public view returns (uint256) {\n    return SafeMath.div(SafeMath.mul( SafeMath.add(marketIdeas,bs), rt ), SafeMath.add(marketIdeas,rs));\n}\n"
+  },
+  {
+   "sig": "buyIdeas()",
+   "sigs": [
+    "buyIdeas()"
+   ],
+   "ok": true,
+   "solidity": "function buyIdeas() external payable {\n    require(initialized);\n\n    address _customerAddress = msg.sender;\n    uint256 _eth = msg.value;\n\n    uint256 _nbIdeas = calculateIdeaBuy(_eth, address(this).balance);\n\n    uint256 _devfee = devFee(_eth);\n\n    uint256 _taxfee = _eth.sub(_devfee.add(_nbIdeas));\n\n    currentNorsefire.transfer(_taxfee);\n\n    claimedIdeas[_customerAddress] = claimedIdeas[_customerAddress].add(_nbIdeas);\n}\n"
+  },
+  {
+   "sig": "devFee(uint256)",
+   "sigs": [
+    "devFee(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function devFee(uint256 amount) public view returns (uint256){\n    return amount.mul(4).div(100);\n}\n"
+  },
+  {
+   "sig": "deployIdeas(address)",
+   "sigs": [
+    "deployIdeas(address)"
+   ],
+   "ok": true,
+   "solidity": "function deployIdeas(address referral) public {\n    require(initialized);\n\n    address customerAddress = msg.sender;\n\n    if(referrals[customerAddress] == address(0) && referrals[customerAddress] != customerAddress){\n        referrals[customerAddress] = referral;\n    }\n\n    uint256 ideasToDeploy = getIdeasSinceLastDeploy(customerAddress);\n\n    uint256 clonesCreated = ideasToDeploy.div(clones_to_create_one_idea);\n\n    arrayOfClones[customerAddress] = arrayOfClones[customerAddress].add(clonesCreated);\n    claimedIdeas[customerAddress] = 0;\n    lastDeploy[customerAddress] = now;\n\n    if(arrayOfClones[referrals[customerAddress]] > 0){\n\n        uint256 refBonus = ideasToDeploy.mul(20).div(100);\n\n        claimedIdeas[referrals[customerAddress]] = claimedIdeas[referrals[customerAddress]].add(refBonus);\n    }\n\n    marketIdeas = marketIdeas.add(ideasToDeploy.mul(10).div(100));\n}\n"
+  },
+  {
+   "sig": "calculateIdeaSell(uint256)",
+   "sigs": [
+    "calculateIdeaSell(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function calculateIdeaSell(uint256 ideasToSell) public view returns (uint256) {\n    return calculateTrade(ideasToSell, marketIdeas, address(this).balance);\n}\n"
+  },
+  {
+   "sig": "sellIdeas()",
+   "sigs": [
+    "sellIdeas()"
+   ],
+   "ok": true,
+   "solidity": "function sellIdeas() external {\n    require(initialized);\n\n    address customerAddress = msg.sender;\n    uint256 ideasToSell = getIdeasSinceLastDeploy(customerAddress);\n    uint256 price = calculateIdeaSell(ideasToSell);\n    uint256 fee = devFee(price);\n\n    arrayOfClones[customerAddress] = arrayOfClones[customerAddress].sub(ideasToSell.mul(4).div(3));\n    claimedIdeas[customerAddress] = 0;\n    lastDeploy[customerAddress] = now;\n\n    _current_norsefire_price = _current_norsefire_price.add(fee);\n\n    currentNorsefire.transfer(price.sub(fee));\n\n    customerAddress.transfer(devFee(price));\n}\n"
+  },
+  {
+   "sig": "hijackClones()",
+   "sigs": [
+    "hijackClones()"
+   ],
+   "ok": true,
+   "solidity": "function hijackClones() external payable {\n    require(initialized);\n    require(msg.value == 0.000000000000000001 ether);\n\n    currentNorsefire.transfer(msg.value);\n\n    require(arrayOfClones[msg.sender] == 0);\n\n    lastDeploy[msg.sender] = now;\n    arrayOfClones[msg.sender] = starting_clones;\n}\n"
+  },
+  {
+   "sig": "boostCloneMarket(uint256)",
+   "sigs": [
+    "boostCloneMarket(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function boostCloneMarket(uint256 _amount) public {\n    require(initialized);\n\n    emit IdeasBought(msg.sender, msg.value, _amount, now);\n}\n"
+  },
+  {
+   "sig": "getNorsefirePrice()",
+   "sigs": [
+    "getNorsefirePrice()"
+   ],
+   "ok": true,
+   "solidity": "function getNorsefirePrice() public view returns (uint256) {\n    return _current_norsefire_price;\n}\n"
+  },
+  {
+   "sig": "getIdeasSinceLastDeploy(address)",
+   "sigs": [
+    "getIdeasSinceLastDeploy(address)"
+   ],
+   "ok": true,
+   "solidity": "function getIdeasSinceLastDeploy(address adr) public view returns (uint256) {\n    uint256 secondsPassed = min(now.sub(lastDeploy[adr]), 1 years);\n    return secondsPassed.mul(arrayOfClones[adr]);\n}\n\nfunction min(uint256 a, uint256 b) private pure returns (uint256) {\n    return a < b ? a : b;\n}\n"
+  },
+  {
+   "sig": "calculateIdeaBuySimple(uint256)",
+   "sigs": [
+    "calculateIdeaBuySimple(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function calculateIdeaBuySimple(uint256 eth) public view returns(uint256){\n    return calculateIdeaBuy(eth, address(this).balance);\n}\n"
+  },
+  {
+   "sig": "releaseTheOriginal(uint256)",
+   "sigs": [
+    "releaseTheOriginal(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function releaseTheOriginal(uint256 _price) external payable onlyNorsefire {\n    require(_current_norsefire_price == 0);\n\n    initialized = true;\n    _current_norsefire_price = _price;\n    emit IdeasReleased(msg.sender, msg.value, 0, now);\n}\n"
+  },
+  {
+   "sig": "becomeNorsefire()",
+   "sigs": [
+    "becomeNorsefire()"
+   ],
+   "ok": true,
+   "solidity": "function becomeNorsefire() external payable {\n    require(initialized);\n\n    address oldNorsefire = currentNorsefire;\n    uint256 oldNorsefirePrice = _current_norsefire_price;\n\n    _current_norsefire_price = oldNorsefirePrice.div(10);\n\n    require(msg.value >= _current_norsefire_price);\n\n    uint256 priceDifference = msg.value.sub(_current_norsefire_price);\n    uint256 newNorsefirePrice = oldNorsefirePrice.add(priceDifference).div(20).mul(10);\n\n    uint256 referralBonus = newNorsefirePrice.mul(10).div(9);\n    uint256 ownerBonus = newNorsefirePrice.mul(9).div(10);\n\n    address newNorsefire = msg.sender;\n    referrals[newNorsefire] = oldNorsefire;\n\n    oldNorsefire.transfer(referralBonus);\n    _norsefire.transfer(ownerBonus);\n\n    emit IdeasBought(newNorsefire, msg.value, newNorsefirePrice, now);\n}\n"
+  },
+  {
+   "sig": "getMyClones()",
+   "sigs": [
+    "getMyClones()"
+   ],
+   "ok": true,
+   "solidity": "function getMyClones() public view returns (uint256) {\n    return arrayOfClones[msg.sender];\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "initialized()",
+  "arrayOfClones(address)",
+  "claimedIdeas(address)",
+  "lastDeploy(address)",
+  "referrals(address)",
+  "starting_clones()",
+  "currentNorsefire()",
+  "norsefirePrice()",
+  "marketIdeas()",
+  "clones_to_create_one_idea()"
+ ],
+ "n_functions": 17,
+ "seconds": 89.5,
+ "n_calls": 18
+}

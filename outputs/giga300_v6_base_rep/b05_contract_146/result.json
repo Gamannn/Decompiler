@@ -1,0 +1,151 @@
+{
+ "id": "b05_contract_146",
+ "skeleton": "pragma solidity ^0.5.2;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        if (a == 0) {\n            return 0;\n        }\n\n        uint256 c = a * b;\n        require(c / a == b);\n\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        require(b > 0);\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b <= a);\n        uint256 c = a - b;\n\n        return c;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        require(c >= a);\n\n        return c;\n    }\n\n    function mod(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b != 0);\n        return a % b;\n    }\n}\n\ncontract TokenERC20 {\n    using SafeMath for uint256;\n    address public owner;\n    mapping (address => uint256) balances;\n    mapping (address => mapping (address => uint256)) allowed;\n    uint256 public totalSupply;\n    uint256 public minInvestment;\n    uint256 public loanSize;\n    uint256 public withdrawalSize;\n    uint256 public rate;\n    uint256 public totalInvested;\n    address public loaner;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    modifier onlyOwner() {\n      require(isOwner());\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool) {\n    _approve(msg.sender, _spender, _value);\n    return true;\n}\n\nfunction _approve(address owner, address spender, uint256 amount) internal {\n    require(owner != address(0), \"ERC20: approve from the zero address\");\n    require(spender != address(0), \"ERC20: approve to the zero address\");\n\n    allowed[owner][spender] = amount;\n    emit Approval(owner, spender, amount);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n    _transfer(_from, _to, _value);\n    allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n    emit Approval(_from, msg.sender, allowed[_from][msg.sender]);\n    return true;\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n    require(_to != address(0), \"ERC20: transfer to the zero address\");\n    require(_value <= balances[_from]);\n\n    balances[_from] = balances[_from].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    emit Transfer(_from, _to, _value);\n}\n"
+  },
+  {
+   "sig": "returnDebt()",
+   "sigs": [
+    "returnDebt()"
+   ],
+   "ok": true,
+   "solidity": "function returnDebt() external payable {\n    withdrawalSize += msg.value;\n    emit Withdrawal(msg.sender, msg.value);\n}\n\nevent Withdrawal(address indexed sender, uint amount);\n"
+  },
+  {
+   "sig": "withdraw(uint256)",
+   "sigs": [
+    "withdraw(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(uint256 amount) external {\n    require(withdrawalSize > 0, \"SafeMath: division by zero\");\n    uint256 tokensToWithdraw = amount.div(loanSize);\n    require(tokensToWithdraw <= withdrawalSize, \"SafeMath: subtraction overflow\");\n\n    msg.sender.transfer(tokensToWithdraw);\n    withdrawalSize = withdrawalSize.sub(tokensToWithdraw);\n    balances[msg.sender] = balances[msg.sender].sub(amount);\n    emit Transfer(msg.sender, address(0), amount);\n    emit Withdrawal(msg.sender, amount);\n}\n\nfunction safeTransfer(address tokenAddress, address to, uint256 amount) internal {\n    require(to != address(0));\n    IERC20(tokenAddress).transfer(to, amount);\n}\n\nfunction safeApprove(address tokenAddress, address spender, uint256 amount) internal {\n    require(spender != address(0));\n\n    IERC20(tokenAddress).approve(spender, amount);\n}\n\nfunction safeTransferFrom(address tokenAddress, address from, address to, uint256 amount) internal {\n    require(to != address(0));\n\n    IERC20(tokenAddress).transferFrom(from, to, amount);\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal pure returns (uint256 z) {\n    require((z = x + y) >= x);\n}\n\nfunction safeSub(uint256 x, uint256 y) internal pure returns (uint256 z) {\n    require((z = x - y) <= x);\n}\n\nfunction safeMul(uint256 x, uint256 y) internal pure returns (uint256 z) {\n    if (x == 0) {\n      return 0;\n    }\n    require((z = x * y) / x == y);\n}\n\ninterface IERC20 {\n    function totalSupply() external view returns (uint256);\n\n    function balanceOf(address account) external view returns (uint256);\n\n    function transfer(address recipient, uint256 amount) external returns (bool);\n\n    function allowance(address owner, address spender) external view returns (uint256);\n\n    function approve(address spender, uint256 amount) external returns (bool);\n\n    function transferFrom(address sender, address recipient, uint256 amount) external returns (bool);\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n"
+  },
+  {
+   "sig": "loan(uint256)",
+   "sigs": [
+    "loan(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function loan(uint256 amount) external {\n    require(msg.sender == loaner, \"Ownable: caller is not the owner\");\n    require(amount <= loanSize, \"amount overflow\");\n\n    loaner.transfer(amount);\n    loanSize = loanSize.sub(amount);\n    emit Transfer(loaner, msg.sender, amount);\n}\n"
+  },
+  {
+   "sig": "increaseAllowance(address,uint256)",
+   "sigs": [
+    "increaseAllowance(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function increaseAllowance(address _spender, uint256 _addedValue) public returns (bool) {\n    allowed[msg.sender][_spender] = allowed[msg.sender][_spender].add(_addedValue);\n    emit Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n    return true;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public view returns (uint256) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "renounceOwnership()",
+   "sigs": [
+    "renounceOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function renounceOwnership() public onlyOwner {\n  emit OwnershipTransferred(owner, address(0));\n  owner = address(0);\n}\n"
+  },
+  {
+   "sig": "isOwner()",
+   "sigs": [
+    "isOwner()"
+   ],
+   "ok": true,
+   "solidity": "function isOwner() public view returns (bool) {\n    return msg.sender == owner;\n}\n"
+  },
+  {
+   "sig": "decreaseAllowance(address,uint256)",
+   "sigs": [
+    "decreaseAllowance(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function decreaseAllowance(address _spender, uint256 _subtractedValue) public returns (bool success) {\n    allowed[msg.sender][_spender] = allowed[msg.sender][_spender].sub(_subtractedValue);\n    emit Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool success) {\n    _transfer(msg.sender, _to, _value);\n    return true;\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n    require(_from != address(0), \"ERC20: transfer from the zero address\");\n    require(_to != address(0), \"ERC20: transfer to the zero address\");\n\n    balances[_from] = balances[_from].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    emit Transfer(_from, _to, _value);\n}\n"
+  },
+  {
+   "sig": "getLoanSize()",
+   "sigs": [
+    "getLoanSize()"
+   ],
+   "ok": true,
+   "solidity": "function getLoanSize() public view returns (uint256) {\n    return loanSize;\n}\n"
+  },
+  {
+   "sig": "buyTokens()",
+   "sigs": [
+    "buyTokens()"
+   ],
+   "ok": true,
+   "solidity": "function buyTokens() external payable {\n    require(msg.value > minInvestment, \"SafeMath: multiplication overflow\");\n\n    mint(msg.sender, msg.value.mul(rate));\n\n    loanSize = loanSize.sub(msg.value);\n    totalInvested = totalInvested.add(msg.value);\n}\n\nfunction mint(address account, uint256 amount) internal {\n    require(account != address(0), \"ERC20: mint to the zero address\");\n\n    totalSupply = totalSupply.add(amount);\n    balances[account] = balances[account].add(amount);\n    emit Transfer(address(0), account, amount);\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) public view returns (uint256) {\n    return allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n  _transferOwnership(newOwner);\n}\n\nfunction _transferOwnership(address newOwner) internal {\n  require(newOwner != address(0));\n  emit OwnershipTransferred(owner, newOwner);\n  owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "setLoaner(address)",
+   "sigs": [
+    "setLoaner(address)"
+   ],
+   "ok": true,
+   "solidity": "function setLoaner(address _loaner) external onlyOwner {\n    loaner = _loaner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "name()",
+  "totalSupply()",
+  "rate()",
+  "decimals()",
+  "totalInvested()",
+  "loaner()",
+  "withdrawalSize()",
+  "minInvestment()",
+  "loanSize()",
+  "owner()",
+  "symbol()"
+ ],
+ "n_functions": 16,
+ "seconds": 104.5,
+ "n_calls": 17
+}

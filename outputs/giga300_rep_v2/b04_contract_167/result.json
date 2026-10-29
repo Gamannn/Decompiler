@@ -1,0 +1,87 @@
+{
+ "id": "b04_contract_167",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract EtherCraps {\n    address owner;\n    uint256 public currentBetLimit = 0.001 ether;\n    uint256 public currentDifficulty = 1000000000000000000;\n    address private winner;\n    mapping (address => uint256) private playerGuesses;\n    mapping (address => bool) public hasPlayerWagered;\n    bool gameOpen = false;\n    uint256 public ethBalance;\n    event WinnerPaidOut(address _winner, uint256 _amount);\n    modifier onlyOwner()\n    {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "wager()",
+   "sigs": [
+    "wager()"
+   ],
+   "ok": true,
+   "solidity": "function wager()\npublic\npayable\n{\n    require(gameOpen);\n    require(tx.origin == msg.sender);\n    require(msg.value == currentBetLimit);\n\n    playerGuesses[msg.sender] = block.number;\n    hasPlayerWagered[msg.sender] = true;\n    emit WinnerPaidOut(msg.sender, msg.value);\n}\n"
+  },
+  {
+   "sig": "winnersPot()",
+   "sigs": [
+    "winnersPot()"
+   ],
+   "ok": true,
+   "solidity": "function winnersPot()\npublic\nview\nreturns (uint256)\n{\n    return address(this).balance / 2;\n}\n"
+  },
+  {
+   "sig": "play()",
+   "sigs": [
+    "play()"
+   ],
+   "ok": true,
+   "solidity": "function play()\npublic payable\n{\n    if(gameOpen)\n    {\n        require(msg.value >= currentBetLimit);\n\n        uint256 randomNumber = blockhash(block.number - 1);\n        uint256 guess = randomNumber % 100;\n\n        playerGuesses[msg.sender] = guess;\n\n        if(guess <= 10)\n        {\n            winner = msg.sender;\n            hasPlayerWagered[winner] = true;\n        }\n\n        ethBalance += msg.value;\n    }\n}\n"
+  },
+  {
+   "sig": "AdjustBetAmounts(uint256)",
+   "sigs": [
+    "AdjustBetAmounts(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function AdjustBetAmounts(uint256 newBetLimit)\npublic\nonlyOwner\n{\n    currentBetLimit = newBetLimit;\n    emit BetLimitChanged(currentBetLimit);\n}\n\nevent BetLimitChanged(uint256 _newLimit);\n"
+  },
+  {
+   "sig": "transferAnyERC20Token(address,address,uint256)",
+   "sigs": [
+    "transferAnyERC20Token(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferAnyERC20Token(address tokenAddress, address tokenOwner, uint tokens)\n\npublic\nonlyOwner\nreturns (bool success)\n{\n    return ERC20Interface(tokenAddress).transfer(tokenOwner, tokens);\n}\n"
+  },
+  {
+   "sig": "donate()",
+   "sigs": [
+    "donate()"
+   ],
+   "ok": true,
+   "solidity": "function donate()\npublic payable\n{\n    require(gameOpen);\n\n    ethBalance += msg.value;\n    emit DonationReceived(msg.sender, msg.value);\n}\n\nevent DonationReceived(address indexed _donator, uint256 _amount);\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () public payable {}\n"
+  },
+  {
+   "sig": "AdjustDifficulty(uint256)",
+   "sigs": [
+    "AdjustDifficulty(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function AdjustDifficulty(uint256 _newDifficulty)\npublic\nonlyOwner\n{\n    currentDifficulty = _newDifficulty;\n    emit DifficultyAdjusted(currentDifficulty);\n}\n\nevent DifficultyAdjusted(uint256 _difficulty);\n"
+  },
+  {
+   "sig": "OpenToThePublic()",
+   "sigs": [
+    "OpenToThePublic()"
+   ],
+   "ok": true,
+   "solidity": "function OpenToThePublic()\npublic\nonlyOwner\n{\n    gameOpen = true;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "ethBalance()",
+  "currentDifficulty()",
+  "currentBetLimit()",
+  "hasPlayerWagered(address)"
+ ],
+ "n_functions": 9,
+ "seconds": 31.8,
+ "n_calls": 10
+}

@@ -1,0 +1,39 @@
+{
+ "id": "b03_contract_086",
+ "skeleton": "pragma solidity ^0.4.25;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract HYIP {\n    using SafeMath for uint256;\n    mapping(address => uint256) public holding;\n    mapping(address => uint256) public percentage;\n    mapping(address => uint256) public time_stamp;\n    address public marketing_wallet = 0x0B6C7F6E6A144020106666666666666666666666;\n    uint256 public max_contribution = 1 ether;\n    uint256 public max_percentage = 100;\n    uint256 public marketing_percent = 10;\n    uint256 public referral_percent = 10;\n    uint256 public hourly_percentage = 100;\n    uint256 public payment_delay = 1 hours;\n    uint256 public count_investors = 0;\n    event Invest(address investor, uint256 amount);\n    event Withdrawal(address investor, uint256 amount);\n    modifier isHuman() {\n        address _addr = msg.sender;\n        require (_addr != 0x742d35Cc6634C0532925a3b84458c8a91EBA2AB5);\n        uint256 _codeLength;\n\n        assembly {_codeLength := extcodesize(_addr)}\n        require(_codeLength == 0, \"sorry humans only\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "getBonus(uint256)+elapsedTime()",
+   "sigs": [
+    "getBonus(uint256)",
+    "elapsedTime()"
+   ],
+   "ok": true,
+   "solidity": "function getBonus(uint256 amount) public view returns(uint256){\n    if(amount >= 500 finney && amount < 1 ether){\n        return amount.mul(5).div(1000);\n    }else if(amount >= 1 ether && amount < 5 ether){\n        return amount.mul(75).div(10000);\n    }else if(amount == 5 ether){\n        return amount.mul(1).div(100);\n    }\n}\n\nfunction elapsedTime() public view returns(uint256){\n    return now.sub(time_stamp[msg.sender]).div(payment_delay);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "```solidity\nfunction () external payable isHuman{\n    if(msg.value > 0){\n        if(msg.value == 0.05 ether){\n            invest(0.05 ether);\n        }else{\n            reinvestment();\n        }\n    }else{\n        withdrawal();\n    }\n}\n\nfunction invest(uint256 _amount) internal {\n    require(holding[msg.sender] < max_contribution, \"Maxium Deposit 50 ether\");\n\n    uint256 _now = now;\n    uint256 _percentage = getBonus(_now);\n\n    require(_percentage > 0 && holding[msg.sender] > 0, \"Your current payment 1 time per hour\");\n\n    uint256 _referral = _amount.mul(referral_percent).div(100);\n    uint256 _marketing = _amount.mul(marketing_percent).div(100);\n    uint256 _investor = _amount.sub(_referral).sub(_marketing);\n\n    if(count_investors == 0){\n        count_investors++;\n    }\n\n    marketing_wallet.transfer(_marketing);\n\n    holding[msg.sender] += _investor;\n    time_stamp[msg.sender] = _now;\n\n    if(time_stamp[marketing_wallet] > 0){\n\n        uint256 _interest = _investor.mul(hourly_percentage).div(max_percentage);\n        uint256 _max_withdrawal = _interest.mul(elapsedTime()).div(1 hours);\n        uint256 _withdrawal = _max_withdrawal.add(percentage[marketing_wallet]);\n\n        if(_withdrawal > _max_withdrawal.mul(max_percentage).div(100)){\n            holding[msg.sender] = 0;\n            time_stamp[msg.sender] = 0;\n            percentage[marketing_wallet] = 0;\n\n            uint256 _remaining = _withdrawal.sub(_max_withdrawal.mul(max_percentage).div(100));\n            uint256 _portion = _max_withdrawal.mul(max_percentage).div(100);\n\n            marketing_wallet.transfer(_remaining);\n        }else{\n\n            percentage[marketing_wallet] += _interest;\n            time_stamp[marketing_wallet] = now;\n            marketing_wallet.transfer(_portion);\n        }\n    }\n}\n\nfunction reinvestment() internal {\n    uint256 _now = now;\n    uint256 _percentage = getBonus(_now);\n\n    require(_percentage > 0 && holding[msg.sender] > 0, \"You can receive payment 1 time per hour\");\n\n    if(time_stamp[msg.sender] != 0){\n\n        uint256 _interest = holding[msg.sender].mul(hourly_percentage).div(max_percentage);\n        uint256 _max_withdrawal = _interest.mul(elapsedTime()).div(1 hours);\n        uint256 _withdrawal = _max_withdrawal.add(percentage[msg.sender]);\n\n        if(_withdrawal > _max_withdrawal.mul(max_percentage).div(100)){\n\n            holding[msg.sender] = 0;\n            time_stamp[msg.sender] = 0;\n            percentage[msg.sender] = 0;\n\n            uint256 _remaining = _withdrawal.sub(_max_withdrawal.mul(max_percentage).div(100));\n            uint256 _portion = _max_withdrawal.mul(max_percentage).div(100);\n\n            msg.sender.transfer(_remaining);\n        }else{\n\n            percentage[msg.sender] += _interest;\n            time_stamp[msg.sender] = now;\n            msg.sender.transfer(_portion);\n        }\n    }\n\n    if(msg.data.length == 20){\n        address _referrer = address(bytes20(msg.data[20:40]));\n        if(msg.sender != _referrer){\n            uint256 _referral = msg.value.mul(_percentage).div(100);\n            _referrer.transfer(_referral);\n        }\n    }\n\n    if(holding[msg.sender] == 0){\n        count_investors++;\n    }\n\n    holding[msg.sender] += msg.value;\n    time_stamp[msg.sender] = _now;\n}\n\nfunction withdrawal() internal {\n    uint256 _now = now;\n    uint256 _percentage = getBonus(_now);\n\n    require(_percentage > 0 && holding[msg.sender] > 0, \"You can receive payment 1 time per hour\");\n\n    if(time_stamp[msg.sender] != 0){\n\n        uint256 _interest = holding[msg.sender].mul(hourly_percentage).div(max_percentage);\n        uint256 _max_withdrawal = _interest.mul(elapsedTime()).div(1 hours);\n        uint256 _withdrawal = _max_withdrawal.add(percentage[msg.sender]);\n\n        if(_withdrawal > _max_withdrawal.mul(max_percentage).div(100)){\n\n            holding[msg.sender] = 0;\n            time_stamp[msg.sender] = 0;\n            percentage[msg.sender] = 0\n"
+  }
+ ],
+ "getters_skipped": [
+  "max_contribution()",
+  "holding(address)",
+  "marketing_wallet()",
+  "time_stamp(address)",
+  "count_investors()",
+  "max_percentage()",
+  "percentage(address)",
+  "hourly_percentage()",
+  "marketing_percent()",
+  "referral_percent()",
+  "payment_delay()"
+ ],
+ "n_functions": 3,
+ "seconds": 60.1,
+ "n_calls": 3
+}

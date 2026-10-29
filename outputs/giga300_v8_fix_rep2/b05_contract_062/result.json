@@ -1,0 +1,48 @@
+{
+ "id": "b05_contract_062",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract Token is owned, safeMath {\n\n    mapping(address => bool) public frozenAccount;\n\n    event FrozenFunds(address target, bool frozen);\n\n    function transfer(address _to, uint256 _value) public returns (bool success) {\n        require(!frozenAccount[msg.sender]);\n        require(_value > 0 && balanceOf[_to] + _value > balanceOf[_to]);\n\n        balances[msg.sender] = safeSub(balanceOf[msg.sender], _value);\n        balances[_to] = safeAdd(balances[_to], _value);\n        Transfer(msg.sender, _to, _value);\n        return true;\n    }\n\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n        require(!frozenAccount[msg.sender]);\n        require(_value > 0 && balanceOf[_from] + _value > balanceOf[_from]);\n\n        balances[_from] = safeSub(balanceOf[_from], _value);\n        balances[_to] = safeAdd(balances[_to], _value);\n        Transfer(_from, _to, _value);\n        return true;\n    }\n\n    function freezeAccount(address target, bool freeze) public onlyOwner {\n        frozenAccount[target] = freeze;\n        FrozenFunds(target, freeze);\n    }\n\n}\n\ncontract owned {\n    address public owner;\n\n    constructor() public {\n        owner = msg.sender;\n    }\n\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n\ncontract safeMath {\n    function safeMul(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a * b;\n        assert(a == 0 || c / a == b);\n        return c;\n    }\n\n    function safeDiv(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b > 0);\n        uint256 c = a / b;\n        assert(a == b * c + a % b);\n        return c;\n    }\n\n    function safeSub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        uint256 c = a - b;\n        return c;\n    }\n\n    function safeAdd(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n\n    function max64(uint64 a, uint64 b) internal pure returns (uint64) {\n        return a >= b ? a : b;\n    }\n\n    function min64(uint64 a, uint64 b) internal pure returns (uint64) {\n        return a < b ? a : b;\n    }\n\n    function max256(uint256 a, uint256 b) internal pure returns (uint256) {\n        return a >= b ? a : b;\n    }\n\n    function min256(uint256 a, uint256 b) internal pure returns (uint256) {\n        return a < b ? a : b;\n    }\n\n    function assert(bool assertion) internal pure {\n        if (!assertion) {\n            revert();\n        }\n    }\n}\n\ncontract Crowdsale {\n    using SafeMath for uint256;\n    State public state = State.PreSale;\n    uint256 public startTime;\n    uint256 public totalRaised;\n    uint256 public currentBalance;\n    uint256 public preSaledeadline;\n    uint256 public ICOdeadline;\n    uint256 public completedAt;\n    Token public tokenReward;\n    address public creator;\n    string public campaignUrl;\n    uint256[4] public prices = [\n        1000,\n        900,\n        800,\n        700\n    ];\n    uint256 constant public version = 1;\n    enum State {PreSale, ICO, Finished}\n    event LogFunded(address indexed sender, uint256 value, uint256 timestamp);\n    event LogStateChange(State oldState, State newState);\n    modifier atState(State _state) {\n        require(state == _state);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "checkIfFundingCompleteOrExpired()",
+   "sigs": [
+    "checkIfFundingCompleteOrExpired()"
+   ],
+   "ok": true,
+   "solidity": "function checkIfFundingCompleteOrExpired() public {\n    if(now > preSaledeadline && now < ICOdeadline){\n        state = State.ICO;\n    } else if(now > ICOdeadline && state != State.Finished){\n\n        state = State.Finished;\n        completedAt = now;\n        finishMinting();\n\n        forwardFunds();\n    }\n}\n\nfunction finishMinting() internal {\n    require(state == State.Finished);\n    uint256 remanentTokens = tokenReward.balanceOf(this);\n    currentBalance = 0;\n    tokenReward.transfer(creator, remanentTokens);\n    creator.transfer(address(this).balance);\n    LogTransferOut(creator, remanentTokens);\n    LogFinalized(totalRaised);\n}\n\nfunction forwardFunds() internal {\n    require(state == State.Finished);\n    uint256 remanentValue = address(this).balance;\n    creator.transfer(remanentValue);\n    LogTransferOut(creator, remanentValue);\n    LogFundingSuccessful(totalRaised);\n}\n\nfunction LogTransferOut(address _target, uint256 _amount) internal {\n    emit LogTransferOutEvent(_target, _amount);\n}\n\nfunction LogFinalized(uint256 _totalRaised) internal {\n    emit LogFinalizedEvent(_totalRaised);\n}\n\nfunction LogFundingSuccessful(uint256 _totalRaised) internal {\n    emit LogFundingSuccessfulEvent(_totalRaised);\n}\n\nevent LogTransferOutEvent(address indexed target, uint256 amount);\nevent LogFinalizedEvent(uint256 totalRaised);\n"
+  },
+  {
+   "sig": "finished()+fallback()",
+   "sigs": [
+    "finished()",
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function finished() public atState(State.Finished) {\n    uint256 remanentTokens = tokenReward.balanceOf(this);\n    totalRaised = 0;\n    tokenReward.transfer(creator, remanentTokens);\n    creator.transfer(address(this).balance);\n    LogStateChange(state, State.Finished);\n    LogFunded(creator, remanentTokens, now);\n}\n\nfunction () external payable {\n    require(msg.value <= 1 finney);\n}\n"
+  },
+  {
+   "sig": "contribute()",
+   "sigs": [
+    "contribute()"
+   ],
+   "ok": true,
+   "solidity": "function contribute() payable atState(State.Finished) public {\n    totalRaised = totalRaised.add(msg.value);\n    currentBalance = totalRaised;\n\n    uint256 tokensToSend = 0;\n    if ((state == State.PreSale && now < startTime + 7 days) ||\n        (state == State.ICO && now < startTime + 14 days)) {\n        tokensToSend = calculateTokens(0);\n    } else if ((state == State.PreSale && now < startTime + 14 days) ||\n               (state == State.ICO && now < startTime + 21 days)) {\n        tokensToSend = calculateTokens(1);\n    } else if (state == State.ICO) {\n        tokensToSend = calculateTokens(2);\n    } else {\n        revert();\n    }\n\n    tokenReward.transfer(msg.sender, tokensToSend);\n\n    LogFunded(msg.sender, msg.value, totalRaised);\n    LogContribution(tokensToSend);\n\n    checkIfFundingCompleteOrExpired();\n}\n\nfunction calculateTokens(uint256 discount) internal view returns (uint256) {\n    uint256 amountOfTokens = msg.value.mul(prices[discount]).div(1 ether);\n    return amountOfTokens;\n}\n\nfunction LogContribution(uint256 _amount) internal {\n    emit LogContributionEvent(msg.sender, _amount);\n}\n\nfunction checkIfFundingCompleteOrExpired() internal {\n    if (totalRaised >= 1000000000000000000000000000) {\n        finish();\n    } else if (now >= ICOdeadline) {\n        finish();\n    }\n}\n\nfunction finish() internal {\n    state = State.Finished;\n    completedAt = now;\n    emit LogStateChange(state, State.Finished);\n    selfdestruct(creator);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "preSaledeadline()",
+  "completedAt()",
+  "version()",
+  "tokenReward()",
+  "startTime()",
+  "ICOdeadline()",
+  "prices(uint256)",
+  "state()",
+  "totalRaised()",
+  "currentBalance()",
+  "campaignUrl()",
+  "creator()"
+ ],
+ "n_functions": 4,
+ "seconds": 75.4,
+ "n_calls": 4
+}

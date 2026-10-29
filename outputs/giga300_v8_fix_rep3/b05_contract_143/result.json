@@ -1,0 +1,34 @@
+{
+ "id": "b05_contract_143",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract BurnableToken is StandardBurnableToken {\n\n    string public constant name = \"Wrapped Ether\";\n    string public constant symbol = \"WETH\";\n    uint8 public constant decimals = 18;\n}\n\ncontract StandardBurnableToken is ERC20, BasicToken {\n\n    event Burn(address indexed burner, uint256 value);\n\n    function burn(uint256 _value) public {\n        require(_value <= balances[msg.sender]);\n\n        address burner = msg.sender;\n        balances[burner] = balances[burner].sub(_value);\n        totalSupply_ = totalSupply_.sub(_value);\n        emit Transfer(burner, address(0), _value);\n        emit Burn(burner, _value);\n    }\n}\n\ncontract ERC20 is ERC20Basic {\n    function allowance(address owner, address spender) public view returns (uint256);\n    function transferFrom(address from, address to, uint256 value) public returns (bool);\n    function approve(address spender, uint256 value) public returns (bool);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract BasicToken is ERC20Basic {\n    using SafeMath for uint256;\n\n    mapping(address => uint256) balances;\n\n    uint256 totalSupply_;\n\n    function totalSupply() public view returns (uint256) {\n        return totalSupply_;\n    }\n\n    function transfer(address _to, uint256 _value) public returns (bool) {\n        require(_value <= balances[msg.sender]);\n        require(_to != address(0));\n\n        balances[msg.sender] = balances[msg.sender].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        emit Transfer(msg.sender, _to, _value);\n        return true;\n    }\n\n    function balanceOf(address _owner) public view returns (uint256) {\n        return balances[_owner];\n    }\n\n}\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract KyberNetworkProxy {\n    function getExpectedRate(ERC20 src, ERC20 dest, uint srcQty) public view returns (uint expectedRate, uint slippageRate);\n    function tradeWithFees(ERC20 src, uint srcAmount, ERC20 dest, address payable destAddress, uint maxDestAmount, uint minConversionRate, address walletId) public payable returns(uint);\n}\n\ninterface ERC20 {\n    function totalSupply() external view returns (uint256);\n    function balanceOf(address account) external view returns (uint256);\n    function transfer(address recipient, uint256 amount) external returns (bool);\n    function allowance(address owner, address spender) external view returns (uint256);\n    function approve(address spender, uint256 amount) external returns (bool);\n    function transferFrom(address sender, address recipient, uint256 amount) external returns (bool);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract WrappedEther is BurnableToken, Ownable {\n    KyberNetworkProxy public kyberContract;\n    address public destErc20;\n    event LogBurn(\n      address indexed user,\n      uint256 ethValue,\n      uint256 wethValue,\n      uint256 fee\n    );\n    modifier onlyOwnerOrKyber() {\n      require(msg.sender == owner || msg.sender == address(kyberContract));\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "destroy()+owner()+setKyberNetworkContract(address)+transferOwnership(address)+destroyAndSend(address)+fallback()",
+   "sigs": [
+    "destroy()",
+    "owner()",
+    "setKyberNetworkContract(address)",
+    "transferOwnership(address)",
+    "destroyAndSend(address)",
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function destroy() public onlyOwner {\n  selfdestruct(owner);\n}\n\nfunction owner() public view returns (address) {\n  return super.owner();\n}\n\nfunction setKyberNetworkContract(address _kyberNetworkProxy) public onlyOwner {\n  kyberContract = KyberNetworkProxy(_kyberNetworkProxy);\n}\n\nfunction transferOwnership(address newOwner) public onlyOwner {\n  require(newOwner != address(0));\n  emit OwnershipTransferred(owner, newOwner);\n  owner = newOwner;\n}\n\nfunction destroyAndSend(address _recipient) public onlyOwner {\n  selfdestruct(_recipient);\n}\n\nfunction () external payable {}\n"
+  },
+  {
+   "sig": "burn(uint256,uint256,uint256)",
+   "sigs": [
+    "burn(uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burn(uint256 _fee, uint256 _minReturn, uint256 _maxGasPrice) public payable returns (uint256) {\n  uint256 ethBalance = address(this).balance;\n  uint256 wethBalance = balanceOf(address(this));\n\n  require(wethBalance > 0 && wethBalance < ethBalance);\n\n  uint256 wethToEthRate;\n  (wethToEthRate,) = kyberContract.getExpectedRate(BurnableToken(destErc20), ERC20(0x0), wethBalance);\n\n  uint256 ethValue = wethToEthRate.mul(wethBalance).div(1 ether);\n\n  if (_fee == 0) {\n    _fee = 1;\n  } else {\n    _fee = _fee == 1 ? wethBalance : _fee;\n  }\n\n  uint256 destAmount = kyberContract.tradeWithFees.value(ethValue)(\n    BurnableToken(destErc20),\n    wethBalance,\n    ERC20(0x0),\n    address(this),\n    ethValue,\n    wethToEthRate,\n    0x2\n  );\n\n  emit LogBurn(msg.sender, ethValue, wethBalance, _fee);\n\n  return destAmount;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "kyberContract()",
+  "destErc20()"
+ ],
+ "n_functions": 7,
+ "seconds": 50.5,
+ "n_calls": 3
+}

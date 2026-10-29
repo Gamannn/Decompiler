@@ -1,0 +1,52 @@
+{
+ "id": "b7_contract_1235",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract FlightSuretyData {\n\n    address private contractOwner;\n    mapping(address => uint) private creditLedger;\n    mapping(address => bool) private authorizedCallers;\n    mapping(bytes32 => Insurance[]) private insurances;\n    mapping(bytes32 => Status) private statuses;\n    event EventLog(string message);\n    enum Status { Open, Closed }\n    struct Insurance {\n        uint amount;\n        uint32 timestamp;\n        uint32 duration;\n        bytes32 flightKey;\n        uint8 status;\n    }\n    modifier requireAuthorizedCaller() {\n        require(authorizedCallers[msg.sender]);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "updateFlightStatus(bytes32,uint256)",
+   "sigs": [
+    "updateFlightStatus(bytes32,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function updateFlightStatus(bytes32 flightKey, uint timestamp) external requireAuthorizedCaller {\n    for(uint i=0; i<insurances[flightKey].length; i++) {\n        if(insurances[flightKey][i].status == 0 && insurances[flightKey][i].timestamp <= timestamp) {\n            insurances[flightKey][i].status = 2;\n            emit EventLog(\"EventLog: Insurance resolved\");\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "getInsurancesCount(bytes32)",
+   "sigs": [
+    "getInsurancesCount(bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function getInsurancesCount(bytes32 flightKey) external view returns(uint count) {\n    if (msg.sender == contractOwner) {\n        return insurances[flightKey].length;\n    } else {\n        return 0;\n    }\n}\n"
+  },
+  {
+   "sig": "manualInsuranceResolution(bytes32,uint8,bytes32)",
+   "sigs": [
+    "manualInsuranceResolution(bytes32,uint8,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function manualInsuranceResolution(\n    bytes32 flightKey,\n    uint8 status,\n    bytes32 insuranceId\n) external requireAuthorizedCaller {\n    for(uint i=0; i<insurances[flightKey].length; i++) {\n        if(insurances[flightKey][i].id == insuranceId && insurances[flightKey][i].status == 0) {\n            insurances[flightKey][i].status = status;\n            emit EventLog(\"Manual resolution of insurance\");\n        }\n    }\n}\n"
+  },
+  {
+   "sig": "getInsurance(bytes32,uint256)",
+   "sigs": [
+    "getInsurance(bytes32,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getInsurance(bytes32 key, uint index) external view returns(uint amount, uint32 timestamp, uint32 duration, bytes32 flightKey, uint8 status) {\n    if(msg.sender == contractOwner) {\n        Insurance memory insurance = insurances[key][index];\n        return (\n            insurance.amount,\n            insurance.timestamp,\n            insurance.duration,\n            insurance.flightKey,\n            insurance.status\n        );\n    } else {\n        return (0, 0, 0, 0, 0);\n    }\n}\n"
+  },
+  {
+   "sig": "addNewInsurance(bytes32,uint256,uint32,uint32,bytes32)",
+   "sigs": [
+    "addNewInsurance(bytes32,uint256,uint32,uint32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function addNewInsurance(\n    bytes32 flightKey,\n    uint amount,\n    uint32 timestamp,\n    uint32 duration,\n    address passengerAddress\n) external requireAuthorizedCaller {\n    Insurance memory insurance = Insurance(amount, timestamp, duration, flightKey, 0);\n    insurances[passengerAddress].push(insurance);\n\n    emit EventLog(\"addNewInsurance\", passengerAddress, timestamp, amount, flightKey);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()"
+ ],
+ "n_functions": 5,
+ "seconds": 24.3,
+ "n_calls": 6
+}

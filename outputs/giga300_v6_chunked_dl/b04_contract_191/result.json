@@ -1,0 +1,89 @@
+{
+ "id": "b04_contract_191",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract CrowdSale {\n    address contrAdd;\n    address owner;\n    address contrAddress;\n    address tokenAddress;\n    uint fundingGoal;\n    uint fundingReceived;\n    uint startDate;\n    uint endDate;\n    mapping(address => uint256) public balanceOf;\n    bool endOfReward;\n    event GoalReached(address recipient, uint totalAmountRaised);\n    event FundTransfer(address backer, uint amount, bool isContribution);\n    modifier onlyOwner()\n    {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "viewMyContribution(bool)+checkGoalReached()+endOfRewards(bool)",
+   "sigs": [
+    "viewMyContribution(bool)",
+    "checkGoalReached()",
+    "endOfRewards(bool)"
+   ],
+   "ok": true,
+   "solidity": "function viewMyContribution(bool show) public constant returns (uint myContribution)\n{\n    if(show==true && endOfReward==true)\n    {\n        return balanceOf[msg.sender];\n    }\n    else\n    {\n        return 0;\n    }\n}\n"
+  },
+  {
+   "sig": "setFundingGoal(uint256,bool)+viewAllControls(bool)",
+   "sigs": [
+    "setFundingGoal(uint256,bool)",
+    "viewAllControls(bool)"
+   ],
+   "ok": true,
+   "solidity": "function setFundingGoal(uint _fundingGoalInEth, bool _endOfReward) public onlyOwner returns (bool success)\n{\n    if(endOfReward == false || _endOfReward == true)\n    {\n        fundingGoal = _fundingGoalInEth * 1 ether;\n        endOfReward = true;\n    }\n    return true;\n}\n\nfunction viewAllControls(bool _viewControls) public onlyOwner returns (bool _startOrHold, bool _endOfRewards, bool _unlockFundrBal, bool _checkGoalReached)\n{\n    if(_viewControls == true)\n    {\n        _startOrHold = (startDate != 0);\n        _endOfRewards = (endDate != 0);\n        _unlockFundrBal = (endOfReward == true);\n        _checkGoalReached = (fundingReceived >= fundingGoal);\n    }\n}\n"
+  },
+  {
+   "sig": "setContrAddr(address,address)+unlockFundrBal(bool)",
+   "sigs": [
+    "setContrAddr(address,address)",
+    "unlockFundrBal(bool)"
+   ],
+   "ok": true,
+   "solidity": "function setContrAddr(address contrAdrs, address toknAdrs) public onlyOwner returns (bool success)\n{\n    contrAddress = contrAdrs;\n    tokenAddress = toknAdrs;\n    return true;\n}\n"
+  },
+  {
+   "sig": "withdrawFund(uint256,bool)",
+   "sigs": [
+    "withdrawFund(uint256,bool)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction withdrawFund(uint value, bool isFinal) public onlyOwner returns (bool success)\n{\n    if(endOfReward && msg.sender==contrAdd && endOfReward==false)\n    {\n        uint finalValue=0;\n        if(isFinal==true)\n            finalValue=SafeMath.sub(fundingReceived,fundingGoal);\n\n        require(this.balance>=finalValue);\n        fundingReceived=SafeMath.add(fundingReceived,finalValue);\n        success=withdrawTo(contrAdd,finalValue);\n        require(success==true);\n    }\n    else\n    {\n        return false;\n    }\n}\n\nfunction withdrawTo(address beneficiary, uint weiAmount) internal returns (bool)\n{\n    beneficiary.transfer(weiAmount);\n    FundTransfer(beneficiary, weiAmount, false);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferOr(address)+startOrHoldCrowdSale(bool,bool,bool,uint256,bool)",
+   "sigs": [
+    "transferOr(address)",
+    "startOrHoldCrowdSale(bool,bool,bool,uint256,bool)"
+   ],
+   "ok": true,
+   "solidity": "function transferOr(address newOwner) public onlyOwner returns (bool success)\n{\n    owner = newOwner;\n    return true;\n}\n\nfunction startOrHoldCrowdSale(bool holdSale, bool startSale, bool resetSale, uint durationInDays, bool resetFunding) public onlyOwner returns (bool success)\n{\n    if(holdSale)\n    {\n        endDate = now + (durationInDays * 1 minutes);\n    }\n\n    if(startSale)\n    {\n        endOfReward = false;\n        fundingReceived = 0;\n        fundingGoal = 0;\n    }\n\n    if(resetSale)\n    {\n        fundingReceived = 0;\n        fundingGoal = 0;\n    }\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "endOfRewardsConfirmed(bool)",
+   "sigs": [
+    "endOfRewardsConfirmed(bool)"
+   ],
+   "ok": true,
+   "solidity": "function endOfRewardsConfirmed(bool confirmed)\npublic\nonlyOwner\n{\n    if(endOfReward==true && confirmed==true)\n    {\n        selfdestruct(owner);\n    }\n}\n"
+  },
+  {
+   "sig": "viewCrowdSaleLive(bool,bool)",
+   "sigs": [
+    "viewCrowdSaleLive(bool,bool)"
+   ],
+   "ok": true,
+   "solidity": "contract Token {\n\n    function transferFrom(address from, address to, uint tokens) public returns (bool success);\n\n    function balanceOf(address tokenOwner) public constant returns (uint balance);\n}\n\nfunction viewCrowdSaleLive(bool liveOnly, bool showDetails) public view returns (uint256 remainingTime, uint256 currentRate, uint256 fundingGoalInWei, uint256 fundingReceivedInWei, uint256 fundingLeftInWei, uint256 fundingGoalInEth, uint256 fundingReceivedInEth)\n{\n    if((liveOnly==true && endOfReward==false))\n    {\n        if(startDate < now)\n        {\n            remainingTime = sub(endDate,now)/60;\n        }\n    }\n\n    Token token = Token(tokenAddress);\n    currentRate = token.balanceOf(contrAddress);\n\n    if(showDetails==true)\n    {\n        return (\n            remainingTime,\n            currentRate,\n            fundingGoal,\n            fundingReceived,\n            sub(fundingGoal,fundingReceived),\n            fundingGoal/10**18,\n            fundingReceived/10**18\n        );\n    }\n    else\n    {\n        if(liveOnly==false)\n        {\n            return (\n                remainingTime,\n                currentRate,\n                fundingGoal,\n                fundingReceived,\n                sub(fundingGoal,fundingReceived),\n                fundingGoal/10**18,\n                fundingReceived/10**18\n            );\n        }\n    }\n}\n\nfunction sub(uint256 a, uint256 b) internal pure returns (uint256)\n{\n    assert(b <= a);\n    return a - b;\n}\n"
+  },
+  {
+   "sig": "safeWithdrawal()",
+   "sigs": [
+    "safeWithdrawal()"
+   ],
+   "ok": true,
+   "solidity": "function safeWithdrawal() public\n{\n    if ((now >= endDate) && (endOfReward==true || endOfReward==false) && msg.sender != owner)\n    {\n\n        uint amount = balanceOf[msg.sender];\n        balanceOf[msg.sender] = 0;\n        if (amount > 0)\n        {\n            require(this.balance >= amount);\n            msg.sender.transfer(amount);\n            FundTransfer(msg.sender, amount, false);\n\n            fundingReceived = safeAdd(fundingReceived, amount);\n        }\n\n    }\n}\n\nfunction safeAdd(uint a, uint b) internal pure returns (uint c)\n{\n    c = a + b;\n    require(c >= a);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction () payable public\n{\n    require((msg.sender == owner) && ((endOfReward==false) || (endOfReward==true)));\n    contribute();\n}\n\nfunction contribute() internal\n{\n    TokenInterface contr = TokenInterface(contrAddress);\n    uint256 tokens = contr.mintTokens.value(msg.value)(msg.sender, this);\n\n    require(tokens != 0);\n    if(tokens > 0)\n    {\n        require(withdrawFrom(msg.sender, tokens));\n    }\n\n    uint256 remainingValue = msg.value.sub(tokens);\n    balanceOf[msg.sender] = SafeMath.add(balanceOf[msg.sender], remainingValue);\n    fundingReceived = SafeMath.add(fundingReceived, remainingValue);\n    FundTransfer(msg.sender, remainingValue, true);\n}\n\nfunction withdrawFrom(address _backer, uint256 _amount) internal returns (bool)\n{\n    require(_amount > 0);\n    _backer.transfer(_amount);\n    FundTransfer(_backer, _amount, false);\n    return true;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "balanceOf(address)"
+ ],
+ "n_functions": 14,
+ "seconds": 81.6,
+ "n_calls": 10
+}

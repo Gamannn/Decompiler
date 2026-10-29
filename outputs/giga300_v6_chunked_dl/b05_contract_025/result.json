@@ -1,0 +1,67 @@
+{
+ "id": "b05_contract_025",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract FIST_Driver {\n    address public owner;\n    address internal newOwner;\n    string public constant name = \"FIST DRIVER\";\n    string public constant symbol = \"DRIVER\";\n    uint8 public constant decimals = 6;\n    uint256 public totalSupply = 100000000 * 10**6;\n    mapping (address => mapping (address => uint256)) public allowance;\n    mapping (address => uint256) public balanceOf;\n    uint256 public Price = 1000;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    modifier onlyOwner\n    {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value)public\n{\n    allowance[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success)\n{\n    require(_data.length >= 100);\n\n    require(balanceOf[_from] >= _value);\n    require(allowance[_from][msg.sender] >= _value);\n    if (_to != address(this))\n    {\n\n        require(balanceOf[_to] + _value >= balanceOf[_to]);\n        balanceOf[_from] -= _value;\n        balanceOf[_to] += _value;\n        allowance[_from][msg.sender] -= _value;\n        Transfer(_from, _to, _value);\n    } else {\n\n        balanceOf[_from] -= _value;\n        uint market_value = safeSub(safeMul(_value,Price),safeDiv(safeMul(_value,totalSupply),this.balance));\n        require(market_value <= this.balance);\n        if(totalSupply > _value)\n        {\n            totalSupply -= _value;\n            Price = safeSub(Price,safeDiv(safeMul(Price,_value),totalSupply));\n        }\n        else\n        {\n            Price = this.balance / totalSupply;\n            Price = safeAdd(Price,safeMul(Price,101)/100);\n            totalSupply = 0;\n            Price = 0;\n        }\n\n        Transfer(_from, _to, _value);\n        allowance[_from][msg.sender] -= _value;\n        _from.transfer(market_value);\n    }\n    return true;\n}\n\nfunction safeSub(uint256 a, uint256 b) internal pure returns (uint256)\n{\n    assert(b <= a);\n    return a - b;\n}\n\nfunction safeMul(uint256 a, uint256 b) internal pure returns (uint256)\n{\n    uint256 c = a * b;\n    assert(a == 0 || c / a == b);\n    return c;\n}\n\nfunction safeDiv(uint256 a, uint256 b) internal pure returns (uint256)\n{\n    assert(b != 0);\n    uint256 c = a / b;\n    assert(a == b * c + a % b);\n    return c;\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal pure returns(uint256) {\n    uint256 z = x + y;\n    assert((z >= x) && (z >= y));\n    return z;\n}\n"
+  },
+  {
+   "sig": "changeOwner(address)",
+   "sigs": [
+    "changeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeOwner(address addr)public onlyOwner\n{\n    require(addr != 0);\n    newOwner = addr;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction transfer(address _to, uint256 _value) public returns (bool success) {\n    require(_value <= balanceOf[msg.sender]);\n    if (_to != address(this)) {\n        require(balanceOf[_to] + _value >= balanceOf[_to]);\n        balanceOf[msg.sender] -= _value;\n        balanceOf[_to] += _value;\n        emit Transfer(msg.sender, _to, _value);\n    } else {\n        balanceOf[msg.sender] -= _value;\n        uint256 market_value = SafeMath.mul(Price,_value);\n        require(market_value<=this.balance);\n        if(totalSupply > _value){\n            totalSupply -= _value;\n            totalSupply = SafeMath.add(totalSupply,SafeMath.div((this.balance-SafeMath.sub(SafeMath.sub(this.balance,totalSupply),market_value)),totalSupply));\n        }\n        if(totalSupply==_value){\n            Price = this.balance/totalSupply;\n            Price = SafeMath.mul(Price,101);\n            totalSupply=0;\n            totalSupply=0;\n            emit Transfer(msg.sender, _to, _value);\n        }\n        msg.sender.transfer(market_value);\n    }\n    return true;\n}\n"
+  },
+  {
+   "sig": "confirmOwner()",
+   "sigs": [
+    "confirmOwner()"
+   ],
+   "ok": true,
+   "solidity": "function confirmOwner()\npublic\n{\n    require(msg.sender == newOwner);\n    owner = newOwner;\n    delete newOwner;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction () payable public{\n    require(msg.value > 0);\n    require(msg.value>=10 finney);\n    require(msg.value<=1 ether);\n\n    mintTokens(msg.sender,msg.value);\n}\n\nfunction mintTokens(address target, uint256 value) internal{\n\n    uint256 tokenAmount = value/SafeMath.div(Price*10,10);\n    require(tokenAmount>0);\n    require(balanceOf[target] + tokenAmount > balanceOf[target]);\n    totalSupply += tokenAmount;\n    balanceOf[target] += tokenAmount;\n    uint256 weiAmount = SafeMath.mul(value,Price);\n    uint256 fee = SafeMath.div(weiAmount,100);\n    Price = SafeMath.div(SafeMath.add(Price,fee),10);\n    uint256 remanent = value%SafeMath.div(Price*10,10);\n    require(remanent>0);\n    emit Transfer(this, target, tokenAmount);\n    owner.transfer(fee);\n    0x476371dd2bb73e800631f5acfea5b5c0178aa605.transfer(remenant);\n    target.transfer(remanent);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "balanceOf(address)",
+  "owner()",
+  "symbol()",
+  "Price()",
+  "allowance(address,address)"
+ ],
+ "n_functions": 6,
+ "seconds": 70.7,
+ "n_calls": 7
+}

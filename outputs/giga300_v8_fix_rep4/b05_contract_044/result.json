@@ -1,0 +1,26 @@
+{
+ "id": "b05_contract_044",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract ReserveAuction {\n    address public beneficiary;\n    uint public auctionStart;\n    uint public biddingTime;\n    address public highestBidder;\n    uint public highestBid;\n    mapping(address => uint) pendingReturns;\n    bool ended;\n    event AuctionStarted(uint reservePrice);\n    event AuctionSuccessful(address winner, uint amount);\n    modifier onlyActiveAuction() {\n        require(now >= auctionStart && now < auctionStart + biddingTime);\n        _;\n    }\n    modifier onlyBeneficiary() {\n        require(msg.sender == beneficiary);\n        _;\n    }\n    modifier onlyEnded() { require(ended); _; }\n    modifier onlyNotEnded() { require(!ended); _; }\n}\n",
+ "functions": [
+  {
+   "sig": "withdraw()+bid()+auctionEnd()",
+   "sigs": [
+    "withdraw()",
+    "bid()",
+    "auctionEnd()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() returns (bool) {\n    uint amount = pendingReturns[msg.sender];\n    if (amount > 0) {\n        pendingReturns[msg.sender] = 0;\n        if (!msg.sender.send(amount)) {\n            pendingReturns[msg.sender] = amount;\n            return false;\n        }\n    }\n    return true;\n}\n\nfunction bid()\n    payable\n    onlyActiveAuction\n{\n    require(msg.value > highestBid);\n\n    if (highestBidder != 0) {\n        pendingReturns[highestBidder] += highestBid;\n    }\n\n    highestBidder = msg.sender;\n    highestBid = msg.value;\n    AuctionSuccessful(highestBidder, highestBid);\n}\n\nfunction auctionEnd()\n    onlyEnded\n    onlyBeneficiary\n{\n    ended = true;\n    AuctionSuccessful(highestBidder, highestBid);\n    beneficiary.transfer(highestBid);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "auctionStart()",
+  "highestBidder()",
+  "biddingTime()",
+  "highestBid()",
+  "beneficiary()"
+ ],
+ "n_functions": 3,
+ "seconds": 14.4,
+ "n_calls": 2
+}

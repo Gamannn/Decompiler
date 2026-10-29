@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: MIT
+pragma solidity >=0.8.0;
+
+/// @title            Decompiled Contract
+/// @author           Jonathan Becker <jonathan@jbecker.dev>
+/// @custom:version   heimdall-rs v0.9.2
+///
+/// @notice           This contract was decompiled using the heimdall-rs decompiler.
+///                     It was generated directly by tracing the EVM opcodes from this contract.
+///                     As a result, it may not compile or even be valid solidity code.
+///                     Despite this, it should be obvious what each function does. Overall
+///                     logic should have been preserved throughout decompiling.
+///
+/// @custom:github    You can find the open-source decompiler here:
+///                       https://heimdall.rs
+
+contract DecompiledContract {
+    mapping(bytes32 => bytes32) storage_map_h;
+    uint256 public unresolved_29dcb0cf;
+    address public unresolved_6e66f6e9;
+    address public unresolved_38af3eed;
+    uint256 public unresolved_7b3e5e7b;
+    mapping(bytes32 => bytes32) storage_map_i;
+    bytes32 store_g;
+    uint256 public unresolved_7a3a0e84;
+    uint256 public unresolved_a035b1fe;
+    
+    event Event_ec3f991c();
+    event Event_e842aea7();
+    
+    /// @custom:selector    0x01cb3b20
+    /// @custom:signature   Unresolved_01cb3b20() public
+    function Unresolved_01cb3b20() public {
+        if (block.timestamp < unresolved_29dcb0cf) {
+            if (unresolved_7b3e5e7b < unresolved_7a3a0e84) {
+                store_g = 0x0100 | (uint248(store_g));
+                store_g = 0x01 | (uint248(store_g));
+                emit Event_ec3f991c(address(unresolved_38af3eed), unresolved_7b3e5e7b);
+                store_g = 0x0100 | (uint248(store_g));
+            }
+        }
+    }
+    
+    /// @custom:selector    0x70a08231
+    /// @custom:signature   Unresolved_70a08231(address arg0) public view returns (uint256)
+    /// @param              arg0 ["address", "uint160", "bytes20", "int160"]
+    function Unresolved_70a08231(address arg0) public view returns (uint256) {
+        address var_b = address(arg0);
+        return storage_map_h[var_b];
+    }
+    
+    /// @custom:selector    0xfd6b7ef8
+    /// @custom:signature   Unresolved_fd6b7ef8() public
+    function Unresolved_fd6b7ef8() public {
+        if (block.timestamp < unresolved_29dcb0cf) {
+            if (store_g) {
+                if (!store_g) {
+                    if (!msg.sender == (address(unresolved_38af3eed))) {
+                        (bool success, bytes memory ret0) = address(unresolved_38af3eed).transfer(unresolved_7b3e5e7b);
+                        store_g = uint248(store_g);
+                        emit Event_e842aea7(address(unresolved_38af3eed), unresolved_7b3e5e7b, 0);
+                        if (!store_g) {
+                            address var_d = msg.sender;
+                            storage_map_i[var_d] = 0;
+                            if (!storage_map_i[var_d] > 0) {
+                                (bool success, bytes memory ret0) = address(msg.sender).transfer(storage_map_i[var_d]);
+                                var_d = msg.sender;
+                                storage_map_i[var_d] = storage_map_i[var_d];
+                                if (!store_g) {
+                                    if (!msg.sender == (address(unresolved_38af3eed))) {
+                                        (bool success, bytes memory ret0) = address(unresolved_38af3eed).transfer(unresolved_7b3e5e7b);
+                                        store_g = uint248(store_g);
+                                        emit Event_e842aea7(address(unresolved_38af3eed), unresolved_7b3e5e7b, 0);
+                                        if (!store_g) {
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

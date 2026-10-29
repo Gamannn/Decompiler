@@ -1,0 +1,55 @@
+{
+ "id": "b05_contract_062",
+ "skeleton": "pragma solidity ^0.4.16;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a * b;\n        assert(a == 0 || c / a == b);\n        return c;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC20Token {\n\n    function transfer(address _to, uint256 _value) public returns (bool success);\n    function balanceOf(address _owner) public constant returns (uint256 balance);\n\n                }\n\ncontract PAXCHANGEICO {\n    using SafeMath for uint256;\n    State public state = State.PreSale;\n    uint256 public startTime = now;\n    uint256 public totalRaised;\n    uint256 public currentBalance;\n    uint256 public preSaledeadline;\n    uint256 public ICOdeadline;\n    uint256 public completedAt;\n    ERC20Token public tokenReward;\n    address public creator;\n    string public campaignUrl;\n    uint256 public constant version = 1;\n    uint256[4] public prices = [\n    7800,\n    7200,\n    6600,\n    3000\n    ];\n    enum State {\n        PreSale,\n        ICO,\n        Successful\n    }\n    event LogFundingReceived(address _addr, uint _amount, uint _currentTotal);\n    event LogBeneficiaryPaid(address _beneficiaryAddress);\n    event LogFundingSuccessful(uint _totalRaised);\n    event LogICOInitialized(\n    address _creator,\n    string _url,\n    uint256 _PreSaledeadline,\n    uint256 _ICOdeadline);\n    event LogContributorsPayout(address _addr, uint _amount);\n    modifier notFinished() {\n        require(state != State.Successful);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "checkIfFundingCompleteOrExpired()",
+   "sigs": [
+    "checkIfFundingCompleteOrExpired()"
+   ],
+   "ok": true,
+   "solidity": "function checkIfFundingCompleteOrExpired() public {\n\n    if(now > preSaledeadline && now < ICOdeadline){\n        state = State.ICO;\n    }\n    else if(now > ICOdeadline && state==State.ICO){\n        state = State.Successful;\n        completedAt = now;\n        LogFundingSuccessful(totalRaised);\n        finished();\n    }\n}\n"
+  },
+  {
+   "sig": "finished()",
+   "sigs": [
+    "finished()"
+   ],
+   "ok": true,
+   "solidity": "function finished() public {\n    require(state == State.Successful);\n\n    uint remanent;\n    remanent =  tokenReward.balanceOf(this);\n    currentBalance = 0;\n\n    tokenReward.transfer(creator,remanent);\n    require(creator.send(this.balance));\n\n    LogBeneficiaryPaid(creator);\n    LogContributorsPayout(creator, remanent);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () public payable {\n    require(msg.value > 1 finney);\n    contribute();\n}\n"
+  },
+  {
+   "sig": "contribute()",
+   "sigs": [
+    "contribute()"
+   ],
+   "ok": true,
+   "solidity": "function contribute() public notFinished payable {\n\n    uint256 tokenBought;\n    totalRaised = totalRaised.add(msg.value);\n    currentBalance = totalRaised;\n\n    if (state == State.PreSale && now < startTime + 1 weeks){\n        tokenBought = uint256(msg.value).mul(prices[0]);\n        if (totalRaised.add(tokenBought) > 10000000 * (10**18)){\n            revert();\n        }\n    }\n    else if (state == State.PreSale && now < startTime + 2 weeks){\n        tokenBought = uint256(msg.value).mul(prices[1]);\n        if (totalRaised.add(tokenBought) > 10000000 * (10**18)){\n            revert();\n        }\n    }\n    else if (state == State.PreSale && now < startTime + 3 weeks){\n        tokenBought = uint256(msg.value).mul(prices[2]);\n        if (totalRaised.add(tokenBought) > 10000000 * (10**18)){\n            revert();\n        }\n    }\n    else if (state == State.ICO) {\n        tokenBought = uint256(msg.value).mul(prices[3]);\n    }\n    else {revert();}\n\n    tokenReward.transfer(msg.sender, tokenBought);\n\n    LogFundingReceived(msg.sender, msg.value, totalRaised);\n    LogContributorsPayout(msg.sender, tokenBought);\n\n    checkIfFundingCompleteOrExpired();\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "preSaledeadline()",
+  "completedAt()",
+  "version()",
+  "tokenReward()",
+  "startTime()",
+  "ICOdeadline()",
+  "prices(uint256)",
+  "state()",
+  "totalRaised()",
+  "currentBalance()",
+  "campaignUrl()",
+  "creator()"
+ ],
+ "n_functions": 4,
+ "seconds": 0.0,
+ "n_calls": 4
+}

@@ -1,0 +1,125 @@
+{
+ "id": "b05_contract_185",
+ "skeleton": "pragma solidity ^0.4.11;\n\nlibrary SafeMath {\n  function mul(uint256 a, uint256 b) internal returns (uint256) {\n    uint256 c = a * b;\n    assert(a == 0 || c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n\n  function max64(uint64 a, uint64 b) internal constant returns (uint64) {\n    return a >= b ? a : b;\n  }\n\n  function min64(uint64 a, uint64 b) internal constant returns (uint64) {\n    return a < b ? a : b;\n  }\n\n  function max256(uint256 a, uint256 b) internal constant returns (uint256) {\n    return a >= b ? a : b;\n  }\n\n  function min256(uint256 a, uint256 b) internal constant returns (uint256) {\n    return a < b ? a : b;\n  }\n\n}\n\ncontract E93Token {\n    using SafeMath for uint256;\n    uint public totalSupply;\n    uint public maxSupply;\n    bool public optionsSet;\n    address public owner = 0x44fc32c2a5d18700284cc9e0e2da3ad83e9a6c5d;\n    string public symbol = \"E93\";\n    string public name = \"ETH93\";\n    uint8 public decimals = 18;\n    uint256 public RATE;\n    bool public open;\n    address public e93Contract;\n    mapping(address => uint256) balances;\n    mapping(address => mapping(address => uint256)) allowed;\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n    modifier onlyOwner {\n\n    require(msg.sender == 0x3a31AC87092909AF0e01B4d8fC6E03157E91F4bb || msg.sender == 0x44fc32c2a5d18700284cc9e0e2da3ad83e9a6c5d);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve (address _spender, uint256 _value) returns (bool) {\n    allowed[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "setE93ContractAddress(address)",
+   "sigs": [
+    "setE93ContractAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function setE93ContractAddress(address _e93Contract) onlyOwner {\n\n    e93Contract = _e93Contract;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) returns (bool) {\n    require (allowed[_from][msg.sender] >= _value && balances[_from] >= _value && _value > 0);\n    balances[_from] = balances[_from].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n    Transfer(_from, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() {\n\n    uint256 usersPortion = (balances[msg.sender].mul(this.balance)).div(maxSupply);\n    totalSupply = totalSupply.sub(balances[msg.sender]);\n    balances[msg.sender] = 0;\n    msg.sender.transfer(usersPortion);\n}\n"
+  },
+  {
+   "sig": "close()",
+   "sigs": [
+    "close()"
+   ],
+   "ok": true,
+   "solidity": "function close() onlyOwner {\n\n    open = false;\n}\n"
+  },
+  {
+   "sig": "topup()",
+   "sigs": [
+    "topup()"
+   ],
+   "ok": true,
+   "solidity": "function topup() payable {\n\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf (address _owner) constant returns (uint256) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "contractBalance()",
+   "sigs": [
+    "contractBalance()"
+   ],
+   "ok": true,
+   "solidity": "function contractBalance() public constant returns (uint256) {\n    return this.balance;\n}\n"
+  },
+  {
+   "sig": "start(uint256,uint256)",
+   "sigs": [
+    "start(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function start (uint _maxSupply, uint _RATE) onlyOwner {\n\n    if (optionsSet == false) {\n        maxSupply = _maxSupply;\n        RATE = _RATE;\n        optionsSet = true;\n    }\n    open = true;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) returns (bool) {\n    require(balances[msg.sender] >= _value && _value > 0);\n    balances[msg.sender] = balances[msg.sender].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    Transfer(msg.sender, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "checkPayout()",
+   "sigs": [
+    "checkPayout()"
+   ],
+   "ok": true,
+   "solidity": "function checkPayout() constant returns (uint usersPortion) {\n\n    usersPortion = (balances[msg.sender].mul(this.balance)).div(maxSupply);\n    return usersPortion;\n}\n"
+  },
+  {
+   "sig": "createTokens()",
+   "sigs": [
+    "createTokens()"
+   ],
+   "ok": true,
+   "solidity": "function createTokens() payable {\n    require(msg.value > 0);\n    if (open != true) revert();\n    uint256 tokens = msg.value.mul(RATE);\n    if (totalSupply.add(tokens) > maxSupply) {\n\n        uint256 amountOver = totalSupply.add(tokens).sub(maxSupply);\n        balances[msg.sender] = balances[msg.sender].add(maxSupply-totalSupply);\n        totalSupply = maxSupply;\n        msg.sender.transfer(amountOver.div(RATE));\n        owner.transfer(msg.value.sub(amountOver.div(RATE)));\n    } else {\n        totalSupply = totalSupply.add(tokens);\n        balances[msg.sender] = balances[msg.sender].add(tokens);\n        owner.transfer(msg.value);\n    }\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) constant returns (uint256) {\n    return allowed[_owner][_spender];\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "e93Contract()",
+  "decimals()",
+  "optionsSet()",
+  "RATE()",
+  "owner()",
+  "symbol()",
+  "maxSupply()",
+  "open()"
+ ],
+ "n_functions": 13,
+ "seconds": 0.0,
+ "n_calls": 13
+}

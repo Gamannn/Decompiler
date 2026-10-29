@@ -1,0 +1,81 @@
+{
+ "id": "b05_contract_066",
+ "skeleton": "pragma solidity ^0.4.25;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ninterface ERC20 {\n    function transfer (address _beneficiary, uint256 _tokenAmount) external returns (bool);\n    function mintFromICO(address _to, uint256 _amount) external  returns(bool);\n    function isWhitelisted(address wlCandidate) external returns(bool);\n}\n\ncontract PreICO {\n    using SafeMath for uint;\n    address public owner;\n    ERC20 public token;\n    ERC20 public authorize;\n    address public backEndOperator = msg.sender;\n    address bounty = 0x0cdb839B52404d49417C8Ded6c3E2157A06CdD37;\n    mapping(address=>bool) public whitelist;\n    mapping(address => uint256) public investedEther;\n    uint256 public startPreICO = 1543700145;\n    uint256 public endPreICO = 1547510400;\n    uint256 public investors;\n    uint256 public weisRaised;\n    uint256 public hardCap1Stage = 10000000*1e18;\n    uint256 public buyPrice;\n    uint256 public euroPrice;\n    uint256 public soldTokens;\n    event Authorized(address wlCandidate, uint timestamp);\n    event Revoked(address wlCandidate, uint timestamp);\n    event UpdateDollar(uint256 time, uint256 _rate);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier backEnd() {\n        require(msg.sender == backEndOperator || msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () public payable {\n    require(authorize.isWhitelisted(msg.sender));\n    require(isPreICO());\n    require(msg.value >= buyPrice.mul(100));\n    SalePreICO(msg.sender, msg.value);\n    require(soldTokens<=hardCap1Stage);\n    investedEther[msg.sender] = investedEther[msg.sender].add(msg.value);\n}\n\nfunction SalePreICO(address _investor, uint256 _value) internal {\n    uint256 tokens = _value.mul(1e18).div(buyPrice);\n    token.mintFromICO(_investor, tokens);\n    soldTokens = soldTokens.add(tokens);\n\n    uint256 tokensBoynty = tokens.div(250);\n    token.mintFromICO(bounty, tokensBoynty);\n\n    weisRaised = weisRaised.add(_value);\n}\n"
+  },
+  {
+   "sig": "transferEthFromContract(address,uint256)",
+   "sigs": [
+    "transferEthFromContract(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferEthFromContract(address _to, uint256 amount) public onlyOwner {\n    _to.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "setBuyPrice(uint256)",
+   "sigs": [
+    "setBuyPrice(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setBuyPrice(uint256 _dollar) public backEnd {\n    euroPrice = _dollar;\n    buyPrice = (1e18/euroPrice).div(10);\n    emit UpdateDollar(now, euroPrice);\n}\n"
+  },
+  {
+   "sig": "isPreICO()",
+   "sigs": [
+    "isPreICO()"
+   ],
+   "ok": true,
+   "solidity": "function isPreICO() public constant returns(bool) {\n    return now >= startPreICO && now <= endPreICO;\n}\n"
+  },
+  {
+   "sig": "setBackEndAddress(address)",
+   "sigs": [
+    "setBackEndAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function setBackEndAddress(address newBackEndOperator) public onlyOwner {\n    backEndOperator = newBackEndOperator;\n}\n"
+  },
+  {
+   "sig": "setStartSale(uint256)",
+   "sigs": [
+    "setStartSale(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setStartSale(uint256 newStartSale) public onlyOwner {\n    startPreICO = newStartSale;\n}\n"
+  },
+  {
+   "sig": "setEndSale(uint256)",
+   "sigs": [
+    "setEndSale(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setEndSale(uint256 newEndSale) public onlyOwner {\n    endPreICO = newEndSale;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "backEndOperator()",
+  "investedEther(address)",
+  "soldTokens()",
+  "euroPrice()",
+  "endPreICO()",
+  "buyPrice()",
+  "investors()",
+  "owner()",
+  "whitelist(address)",
+  "authorize()",
+  "startPreICO()",
+  "hardCap1Stage()",
+  "weisRaised()",
+  "token()"
+ ],
+ "n_functions": 7,
+ "seconds": 0.0,
+ "n_calls": 7
+}

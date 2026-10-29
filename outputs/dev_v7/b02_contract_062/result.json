@@ -1,0 +1,88 @@
+{
+ "id": "b02_contract_062",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract Swap {\n    address public owner;\n    string constant public VERSION = \"0.3.1\";\n    Status public status = Status.ACTIVE;\n    mapping (address => bool) private oracleWhitelist;\n    uint16 public ASSET_TYPE;\n    uint256 constant MAX_UINT256 = 2**256 - 1;\n    mapping(bytes32 => uint32) private swapIdToExpiration;\n    uint256 private swapCount;\n    enum Status { ACTIVE, CLOSED }\n    event LogSwapCreated(\n        address indexed _buyer,\n        address indexed _seller,\n        address indexed _oracle,\n        bytes _assetData,\n        bytes32 _swapId,\n        uint256 _expiration\n    );\n    event LogClaim(\n        address indexed _buyer,\n        address indexed _seller,\n        address indexed _oracle,\n        bytes _assetData,\n        bytes32 _swapId\n    );\n    event LogRelease(\n        address indexed _buyer,\n        address indexed _seller,\n        address indexed _oracle,\n        bytes _assetData,\n        bytes32 _swapId\n    );\n    event LogReturnFunds(\n        address indexed _buyer,\n        address indexed _seller,\n        address indexed _oracle,\n        bytes _assetData,\n        bytes32 _swapId\n    );\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n    modifier onlyActive() {\n      require(status == Status.ACTIVE);\n      _;\n    }\n    modifier onlyOracle(address _oracle) {\n      require(oracleWhitelist[_oracle]);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "create(address,bytes,bytes32,uint8,bytes32,bytes32)",
+   "sigs": [
+    "create(address,bytes,bytes32,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction create(\n  address _seller,\n  bytes _assetData,\n  bytes32 _swapId,\n  uint8 _expirationDurationInMinutes,\n  uint256 _minAmount,\n  uint256 _maxAmount\n)\npublic\nonlyActive\nonlyOracle(msg.sender)\nreturns(bool success)\n{\n  bytes32 hash = keccak256(_seller, _assetData, _swapId, msg.sender);\n\n  validateSwapParameters(hash, _swapId, _expirationDurationInMinutes, _minAmount, _maxAmount);\n\n  uint32 expiration = now.add(_expirationDurationInMinutes.mul(60));\n  require(expiration > 0);\n  swapIdToExpiration[hash] = expiration;\n\n  emit LogSwapCreated(\n    _seller,\n    msg.sender,\n    msg.sender,\n    _assetData,\n    _swapId,\n    expiration\n  );\n\n  return true;\n}\n\nfunction validateSwapParameters(\n  bytes32 _hash,\n  bytes32 _swapId,\n  uint8 _expirationDurationInMinutes,\n  uint256 _minAmount,\n  uint256 _maxAmount\n)\ninternal\nview\n{\n  require(_expirationDurationInMinutes > 0, \"invalid expiration duration\");\n  require(_minAmount > 0, \"invalid min amount\");\n  require(_maxAmount > 0, \"invalid max amount\");\n\n  require(_minAmount <= _maxAmount, \"invalid min/max amount range\");\n\n  require(getSwapStatus(_hash, msg.sender, msg.sender) == Status.ACTIVE, \"swap already exists\");\n\n  require(now < swapIdToExpiration[_hash], \"swap allowed only until expiration time\");\n}\n"
+  },
+  {
+   "sig": "setStatus(uint8)",
+   "sigs": [
+    "setStatus(uint8)"
+   ],
+   "ok": true,
+   "solidity": "function setStatus(Status _status) external onlyOwner {\n  emit LogStatusChange(status, _status);\n  status = _status;\n}\n\nevent LogStatusChange(Status oldStatus, Status newStatus);\n"
+  },
+  {
+   "sig": "revokeOracle(address)",
+   "sigs": [
+    "revokeOracle(address)"
+   ],
+   "ok": true,
+   "solidity": "function revokeOracle(address _oracle) external onlyOwner {\n  delete oracleWhitelist[_oracle];\n}\n"
+  },
+  {
+   "sig": "setBuyer(address,address,address,bytes,bytes32)",
+   "sigs": [
+    "setBuyer(address,address,address,bytes,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function setBuyer(\n    address _buyer,\n    address _seller,\n    address _oracle,\n    bytes _assetData,\n    bytes32 _swapId\n) external onlyActive onlyOracle(_oracle) {\n\n  bytes32 hash = keccak256(_assetData, _swapId);\n\n  validateSwap(_buyer, _seller, _oracle, _assetData, _swapId, hash);\n\n  swapIdToExpiration[hash] = 0;\n  swapIdToExpiration[keccak256(_swapId)] = 1;\n\n  emit LogSwapCreated(_buyer, _seller, _oracle, _assetData, _swapId, swapCount);\n}\n\nfunction validateSwap(\n    address _buyer,\n    address _seller,\n    address _oracle,\n    bytes _assetData,\n    bytes32 _swapId,\n    bytes32 _hash\n) private {\n  require(_buyer != msg.sender, \"only the seller can call this\");\n  require(swapIdToExpiration[_hash] == 0, \"swap already claimed or invalid\");\n  require(swapIdToExpiration[_swapId] == 1, \"swap already expired\");\n}\n"
+  },
+  {
+   "sig": "getSwapStatus(address,address,address,bytes,bytes32)",
+   "sigs": [
+    "getSwapStatus(address,address,address,bytes,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function getSwapStatus(\n    address _buyer,\n    address _seller,\n    address _oracle,\n    bytes _assetData,\n    bytes32 _swapId\n)\n    external\n    view\n    returns (uint32 expiration)\n{\n    return swapIdToExpiration[keccak256(_buyer, _seller, _oracle, _assetData, _swapId)];\n}\n"
+  },
+  {
+   "sig": "release(address,address,address,bytes,bytes32)",
+   "sigs": [
+    "release(address,address,address,bytes,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function release(\n    address _buyer,\n    address _seller,\n    address _oracle,\n    bytes _assetData,\n    bytes32 _swapId\n) external onlyActive onlyOracle(_oracle) {\n\n  bytes32 hash = keccak256(_buyer, _seller, _oracle, _assetData, _swapId);\n\n  validateSwap(hash, _swapId);\n\n  swapIdToExpiration[hash] = 0;\n\n  if (_buyer != msg.sender && !transferAsset(_assetData)) {\n    revert(\"failed to send asset to receiver\");\n  }\n\n  if (_buyer == msg.sender) {\n    LogRelease(_buyer, _seller, _oracle, _assetData, _swapId);\n  } else {\n    LogReturnFunds(_buyer, _seller, _oracle, _assetData, _swapId);\n  }\n}\n\nfunction validateSwap(bytes32 _hash, bytes32 _swapId) private {\n  require(swapIdToExpiration[_swapId] > now, \"swap unclaimed or invalid\");\n  super.validateSwap(_hash, _swapId);\n}\n\nfunction transferAsset(bytes _assetData) private returns (bool success) {\n  assembly {\n    let size := mload(_assetData)\n\n    let ret := call(\n      gas,\n      sload(0),\n      0,\n      add(_assetData, 0x20),\n      size,\n      0,\n      0\n    )\n\n    switch ret case 0 { revert(0, 0) }\n    default { success := 1 }\n  }\n}\n"
+  },
+  {
+   "sig": "returnFunds(address,address,address,bytes,bytes32)",
+   "sigs": [
+    "returnFunds(address,address,address,bytes,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function returnFunds(\n    address _buyer,\n    address _seller,\n    address _oracle,\n    bytes _assetData,\n    bytes32 _swapId\n)\npublic\nonlyActive\n{\n  require(\n    msg.sender == _buyer ||\n    msg.sender == _seller ||\n    oracleWhitelist[msg.sender]\n  );\n\n  bytes32 hash = keccak256(_buyer, _seller, _oracle, _assetData, _swapId);\n\n  validateSwap(hash, _swapId);\n\n  swapIdToExpiration[hash] = 0;\n\n  if (_buyer != msg.sender) {\n\n    require(sendAsset(_buyer, _assetData));\n\n    LogReturnFunds(_buyer, _seller, _oracle, _assetData, _swapId);\n  } else {\n\n    LogReturnFunds(_buyer, _seller, _oracle, _assetData, _swapId);\n  }\n}\n\nfunction validateSwap(bytes32 _hash, bytes32 _swapId) private view {\n  require(\n    swapIdToExpiration[_hash] > now &&\n    swapIdToExpiration[_hash] != 1\n  );\n}\n\nfunction sendAsset(address _to, bytes _assetData) private returns (bool success) {\n  assembly {\n    let x := mload(0x40)\n    mstore(x, _assetData)\n    success := call(gas, _to, 0, add(x, 0x20), mload(_assetData), 0, 0)\n  }\n}\n"
+  },
+  {
+   "sig": "approveOracle(address)",
+   "sigs": [
+    "approveOracle(address)"
+   ],
+   "ok": true,
+   "solidity": "function approveOracle(address _oracle) external onlyOwner {\n  oracleWhitelist[_oracle] = true;\n}\n"
+  },
+  {
+   "sig": "claim(address,address,address,bytes,bytes32,uint8,bytes32,bytes32)",
+   "sigs": [
+    "claim(address,address,address,bytes,bytes32,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction claim(\n    address _buyer,\n    address _seller,\n    address _oracle,\n    bytes _assetData,\n    bytes32 _swapId,\n    uint8 _v,\n    bytes32 _r,\n    bytes32 _s\n) external onlyActive onlyOracle(_oracle) {\n\n  bytes32 hash = keccak256(_assetData, _swapId);\n\n  uint32 expiration = swapIdToExpiration[hash];\n\n  if(expiration == 0) {\n    expiration = now + 1 days;\n    swapIdToExpiration[hash] = expiration;\n    emit LogClaim(_buyer, _seller, _oracle, _assetData, _swapId);\n  } else {\n    require(ecrecover(keccak256(\"\\x19Ethereum Signed Message:\\n32\", hash), _v, _r, _s) == _buyer);\n    delete swapIdToExpiration[hash];\n  }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "status()",
+  "ASSET_TYPE()",
+  "owner()",
+  "fallback()",
+  "VERSION()"
+ ],
+ "n_functions": 9,
+ "seconds": 102.7,
+ "n_calls": 10
+}

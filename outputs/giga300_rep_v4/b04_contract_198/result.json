@@ -1,0 +1,50 @@
+{
+ "id": "b04_contract_198",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract InvestContract {\n    using SafeMath for uint256;\n    address owner;\n    mapping(address => uint256) invested;\n    mapping(address => uint256) joined;\n    mapping(address => uint256) withdrawn;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    invest();\n}\n"
+  },
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() public {\n    uint256 rate = invested[msg.sender].mul(1).div(100);\n    uint256 interestRate = now.sub(joined[msg.sender]).div(1 days).mod(30);\n    uint256 interestAmount = rate.mul(interestRate);\n    uint256 totalAmount = interestAmount.add(rate);\n\n    require(totalAmount != 0);\n    withdrawn[msg.sender] = withdrawn[msg.sender].add(interestAmount);\n    joined[msg.sender] = now.div(1 days).mod(30);\n    msg.sender.transfer(totalAmount);\n}\n"
+  },
+  {
+   "sig": "getInfo()",
+   "sigs": [
+    "getInfo()"
+   ],
+   "ok": true,
+   "solidity": "function getInfo()\n    public\n    view\n    returns (\n        uint256,\n        uint256,\n        uint256\n    )\n{\n    return (\n        invested[msg.sender],\n        joined[msg.sender],\n        getWithdrawAmount(msg.sender)\n    );\n}\n\nfunction getWithdrawAmount(address _addr)\n    internal\n    view\n    returns (uint256)\n{\n    uint256 secondsPassed = now.sub(joined[_addr]);\n    return invested[_addr].mul(secondsPassed).div(1 days).sub(withdrawn[_addr]);\n}\n"
+  },
+  {
+   "sig": "invest()",
+   "sigs": [
+    "invest()"
+   ],
+   "ok": true,
+   "solidity": "```solidity\nfunction invest() external payable {\n    require(msg.value > 0.1 ether);\n\n    owner.transfer(msg.value.mul(9).div(10));\n\n    if (invested[msg.sender] > 0) {\n        uint256 percent = getPercent(invested[msg.sender]);\n        uint256 interest = percent.mul((now.sub(joined[msg.sender]))).mul(getRate()).div(1000000000000000000);\n        uint256 fee = percent.mul(interest).div(100);\n        if (fee != 0) {\n            withdrawn[msg.sender] = withdrawn[msg.sender].add(fee);\n            msg.sender.transfer(fee);\n        }\n    } else {\n        joined[msg.sender] = now;\n    }\n    invested[msg.sender] = invested[msg.sender].add(msg.value);\n}\n\nfunction getPercent(uint256 value) internal view returns (uint256) {\n    if (value >= 0.1 ether && value < 0.5 ether) {\n        return 10;\n    } else if (value >= 0.5 ether && value < 1 ether) {\n        return 15;\n    } else if (value >= 1 ether && value < 5 ether) {\n        return 20;\n    } else if (value >= 5 ether && value < 10 ether) {\n        return 25;\n    } else if (value >= 10 ether && value < 20 ether) {\n        return 30;\n    } else if (value >= 20 ether && value < 30 ether) {\n        return 35;\n    } else if (value >= 30 ether && value < 50 ether) {\n        return 40;\n    } else if (value >= 50 ether && value < 100 ether) {\n        return 45;\n    } else if (value >= 100 ether && value < 200 ether) {\n        return 50;\n    } else if (value >= 200 ether && value < 300 ether) {\n        return 55;\n    } else if (value >= 300 ether && value < 500 ether) {\n        return 60;\n    } else if (value >= 500 ether && value < 1000 ether) {\n        return 65;\n    } else if (value >= 1000 ether && value < 2000 ether) {\n        return 70;\n    } else if (value >= 2000 ether && value < 3000 ether) {\n        return 75;\n    } else if (value >= 3000 ether && value < 5000 ether) {\n        return 80;\n    } else if (value >= 5000 ether && value < 10000 ether) {\n        return 85;\n    } else if (value >= 10000 ether && value < 20000 ether) {\n        return 90;\n    } else if (value >= 20000 ether && value < 30000 ether) {\n        return 95;\n    } else if (value >= 30000 ether) {\n        return 100;\n    }\n}\n\nfunction getRate() internal view returns (uint256) {\n    uint256 secondsCount = now.sub(startDay);\n    uint256 daysCount = secondsCount.div(86400);\n    uint256 rate = 0;\n\n    if (daysCount >= 0 && daysCount < 30) {\n        rate = 1000000000000000000;\n    } else if (daysCount >= 30 && daysCount < 60) {\n        rate = 1000000000000000000;\n    } else if (daysCount >= 60 && daysCount < 90) {\n        rate = 1000000000000000000;\n    } else if (daysCount >= 90 && daysCount < 120) {\n        rate = 1000000000000000000;\n    } else if (daysCount >= 120 && daysCount < 150) {\n        rate = 1000000000000000000;\n    } else if (daysCount >= 150 && days\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n    require(newOwner != address(0));\n    owner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 5,
+ "seconds": 72.3,
+ "n_calls": 6
+}

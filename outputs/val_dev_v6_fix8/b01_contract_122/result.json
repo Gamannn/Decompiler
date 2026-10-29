@@ -1,0 +1,201 @@
+{
+ "id": "b01_contract_122",
+ "skeleton": "pragma solidity ^0.4.11;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal constant returns (uint256) {\n        uint256 c = a * b;\n        assert(a == 0 || c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal constant returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal constant returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal constant returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract CoincoreNetwork {\n    using SafeMath for uint256;\n    string public constant name = \"Concordia Ventures Stabilcoin\";\n    string public constant symbol = \"CVEN\";\n    uint8 public constant decimals = 18;\n    uint256 public totalSupply;\n    uint256 public mintedTokens;\n    uint256 public totalUpgraded;\n    address public owner;\n    address public ethFundMain;\n    address public upgradeAgent;\n    bool public stopped = false;\n    bool public lockstatus = false;\n    mapping (address => uint256) public balances;\n    mapping (address => mapping (address => uint256)) public allowed;\n    mapping (address => bool) public locked;\n    event Transfer(address indexed from, address indexed to, uint value);\n    event Approval(address indexed owner, address indexed spender, uint value);\n    event Mint(address receiver, uint amount);\n    event MintFinished();\n    event Burn(address burner, uint balance);\n    event Upgrade(address indexed from, address indexed to, uint256 value);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier canMint() {\n        require(!stopped);\n        _;\n    }\n    modifier canUpgrade() {\n        require(lockstatus);\n        _;\n    }\n    modifier canTransfer() {\n        if(locked[msg.sender] == true) revert();\n        else _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable external {\n    require(lockstatus == false,\"Crowdale is stopping\");\n    forwardFunds();\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public canUpgrade returns (bool success) {\n    require((_value != 0) && (balances[msg.sender] >= _value));\n    require(!lockstatus);\n\n    allowed[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) canUpgrade canTransfer returns (bool success) {\n    require(_to != 0x0);\n    require(_value <= balances[_from]);\n    require(_value <= allowed[_from][msg.sender]);\n    require(!locked[_from]);\n\n    balances[_from] = balances[_from].sub(_value);\n    allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n\n    Transfer(_from, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "burn(uint256)",
+   "sigs": [
+    "burn(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burn(uint256 _value) returns (bool success) {\n    require(_value <= balances[msg.sender]);\n    require(locked[msg.sender] == false);\n\n    balances[msg.sender] = balances[msg.sender].sub(_value);\n    totalSupply = totalSupply.sub(_value);\n    Burn(msg.sender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "upgrade(uint256)",
+   "sigs": [
+    "upgrade(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function upgrade(uint256 _value) public {\n    if (_value == 0) throw;\n    if (_value > balances[msg.sender]) throw;\n    if (upgradeAgent == 0) throw;\n    balances[msg.sender] = balances[msg.sender].sub(_value);\n    totalSupply = totalSupply.sub(_value);\n    totalUpgraded = totalUpgraded.add(_value);\n    Upgrade(msg.sender, upgradeAgent, _value);\n    Transfer(msg.sender, 0x0, _value);\n}\n"
+  },
+  {
+   "sig": "haltTokenTransferFromAddress(address)",
+   "sigs": [
+    "haltTokenTransferFromAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function haltTokenTransferFromAddress(address target) onlyOwner {\n    locked[target] = true;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) constant returns (uint256 balance) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "burnFrom(address,uint256)",
+   "sigs": [
+    "burnFrom(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burnFrom(address _from, uint256 _value) returns (bool success) {\n    require(_value <= balances[_from]);\n    require(_value <= allowed[_from][msg.sender]);\n    require(locked[_from] == false);\n\n    balances[_from] = balances[_from].sub(_value);\n    allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n    totalSupply = totalSupply.sub(_value);\n    Burn(_from, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "startTransferToken()",
+   "sigs": [
+    "startTransferToken()"
+   ],
+   "ok": true,
+   "solidity": "function startTransferToken() external onlyOwner {\n    require(lockstatus);\n    lockstatus = false;\n}\n"
+  },
+  {
+   "sig": "withdrawTokens()",
+   "sigs": [
+    "withdrawTokens()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawTokens() external {\n    require(msg.sender == owner);\n    uint256 etherBalance = this.balance;\n    balances[owner] = balances[owner].add(etherBalance);\n    balances[this] = 0;\n    Transfer(this, owner, etherBalance);\n}\n"
+  },
+  {
+   "sig": "resumeTokenTransferFromAddress(address)",
+   "sigs": [
+    "resumeTokenTransferFromAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function resumeTokenTransferFromAddress(address _owner) external onlyOwner{\n    delete locked[_owner];\n}\n"
+  },
+  {
+   "sig": "forwardFunds()",
+   "sigs": [
+    "forwardFunds()"
+   ],
+   "ok": true,
+   "solidity": "function forwardFunds() external onlyOwner{\n    ethFundMain.transfer(this.balance);\n}\n"
+  },
+  {
+   "sig": "_totalsupply()",
+   "sigs": [
+    "_totalsupply()"
+   ],
+   "ok": true,
+   "solidity": "function _totalsupply() constant returns (uint256){\n    return totalSupply;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint _value) canUpgrade returns (bool success) {\n    require(_to != address(0));\n    require(_value > 0x0);\n    require(_value <= balances[msg.sender]);\n    require(!lockstatus);\n\n    balances[msg.sender] = balances[msg.sender].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    Transfer(msg.sender, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "haltMintToken()",
+   "sigs": [
+    "haltMintToken()"
+   ],
+   "ok": true,
+   "solidity": "function haltMintToken () external onlyOwner {\n    require(stopped == false);\n    stopped = true;\n}\n"
+  },
+  {
+   "sig": "resumeMintToken()",
+   "sigs": [
+    "resumeMintToken()"
+   ],
+   "ok": true,
+   "solidity": "function resumeMintToken() external onlyOwner {\n    require(stopped);\n\n    stopped = false;\n}\n"
+  },
+  {
+   "sig": "changeReceiveWallet(address)",
+   "sigs": [
+    "changeReceiveWallet(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeReceiveWallet(address newEthFundMain) onlyOwner {\n    require(newEthFundMain != 0x0);\n    ethFundMain = newEthFundMain;\n}\n"
+  },
+  {
+   "sig": "stopTransferToken()",
+   "sigs": [
+    "stopTransferToken()"
+   ],
+   "ok": true,
+   "solidity": "function stopTransferToken() external onlyOwner {\n    require(!lockstatus);\n    lockstatus = true;\n}\n"
+  },
+  {
+   "sig": "setUpgradeAgent(address)",
+   "sigs": [
+    "setUpgradeAgent(address)"
+   ],
+   "ok": true,
+   "solidity": "function setUpgradeAgent(address agent) onlyOwner {\n    require(agent != 0x0);\n    require(totalUpgraded == 0);\n\n    upgradeAgent = agent;\n\n    if (!UpgradeAgent(upgradeAgent).isUpgradeAgent()) {\n        throw;\n    }\n\n    if (upgradeAgent == address(this)) {\n        throw;\n    }\n\n    Upgrade(upgradeAgent, this);\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) constant returns (uint remaining) {\n    return allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "assignOwnership(address)",
+   "sigs": [
+    "assignOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function assignOwnership(address newowner) onlyOwner {\n    require(newowner != 0x0);\n    balances[newowner] = balances[owner].add(balances[owner]);\n    balances[owner] = 0;\n    owner = newowner;\n    Transfer(owner, newowner, balances[newowner]);\n}\n"
+  },
+  {
+   "sig": "manualMint(address,uint256)",
+   "sigs": [
+    "manualMint(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function manualMint(address target, uint256 amount) onlyOwner canUpgrade {\n    doMint(target, amount);\n}\n\nfunction doMint(address target, uint256 amount) internal {\n\n    require(target != 0x0);\n\n    require(amount > 0);\n\n    balances[target] = balances[target].add(amount);\n    totalSupply = totalSupply.add(amount);\n    mintedTokens = mintedTokens.add(amount);\n    Mint(owner, amount);\n    Mint(this, amount);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "balances(address)",
+  "decimals()",
+  "allowed(address,address)",
+  "upgradeAgent()",
+  "ethFundMain()",
+  "stopped()",
+  "mintedTokens()",
+  "owner()",
+  "symbol()",
+  "totalUpgraded()",
+  "locked(address)",
+  "lockstatus()"
+ ],
+ "n_functions": 22,
+ "seconds": 110.8,
+ "n_calls": 23
+}

@@ -1,0 +1,123 @@
+{
+ "id": "b04_contract_193",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC20 is Ownable {\n    using SafeMath for uint256;\n    uint256 public totalSupply;\n    address public owner;\n    mapping(address => uint256) balances;\n    mapping(address => mapping(address => uint256)) allowed;\n    string public name;\n    string public symbol;\n    uint256 public decimals;\n    address public TRANSFER_PROXY;\n    address public originalToken;\n    mapping(address => bool) signers;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    modifier onlyOwnerOrProxy {\n    \trequire(msg.sender == owner || msg.sender == TRANSFER_PROXY);\n    \t_;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public onlyOwnerOrProxy {\n\tbalances[_from] = balances[_from].add(_value);\n\tbalances[_to] = balances[_to].sub(_value);\n\temit Transfer(_from, _to, _value);\n}\n"
+  },
+  {
+   "sig": "balances(address)",
+   "sigs": [
+    "balances(address)"
+   ],
+   "ok": true,
+   "solidity": "function balances(address _owner) public view returns (uint256) {\n\treturn balances[_owner];\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public view returns (uint256) {\n\treturn balances[_owner];\n}\n"
+  },
+  {
+   "sig": "keccak(address,address,uint256)",
+   "sigs": [
+    "keccak(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function keccak(address _from, address _to, uint256 _value) public view returns (bytes32) {\n\treturn keccak256(_from, _to, _value);\n}\n"
+  },
+  {
+   "sig": "isValidSignature(bytes32,uint8,bytes32,bytes32)",
+   "sigs": [
+    "isValidSignature(bytes32,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function isValidSignature(\n\tbytes32 hash,\n\tuint8 v,\n\tbytes32 r,\n\tbytes32 s\n)\n\tpublic\n\tview\n\treturns (bool)\n{\n\treturn signers[ecrecover(\n\t\tkeccak256(\"\\x19Ethereum Signed Message:\\n32\", hash),\n\t\tv,\n\t\tr,\n\t\ts\n\t)];\n}\n"
+  },
+  {
+   "sig": "withdraw(uint8,bytes32,bytes32,uint256,uint256)",
+   "sigs": [
+    "withdraw(uint8,bytes32,bytes32,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(\n\tuint8 _v,\n\tbytes32 _r,\n\tbytes32 _s,\n\tuint256 _amount,\n\tuint256 _nonce\n) public returns(bool) {\n\trequire(_nonce > now);\n\n\tbalances[msg.sender] = balances[msg.sender].sub(_amount);\n\tmsg.sender.transfer(_amount);\n\treturn true;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public constant returns (bool success) {\n\treturn false;\n}\n"
+  },
+  {
+   "sig": "depositLock(address)",
+   "sigs": [
+    "depositLock(address)"
+   ],
+   "ok": true,
+   "solidity": "function depositLock(address _owner) public view returns (uint256) {\n\treturn balances[_owner];\n}\n"
+  },
+  {
+   "sig": "withdrawDifferentToken(address,bool)",
+   "sigs": [
+    "withdrawDifferentToken(address,bool)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawDifferentToken(address _tokenAddress, bool _toOriginalToken) public onlyOwner returns(bool success) {\n\trequire(_tokenAddress != address(0));\n\tif (_toOriginalToken) {\n\t\trequire(ERC20(originalToken).transfer(signers[msg.sender], ERC20(_tokenAddress).balanceOf(this)));\n\t} else {\n\t\trequire(ERC20(_tokenAddress).transfer(signers[msg.sender], ERC20(_tokenAddress).balanceOf(this)));\n\t}\n\treturn true;\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) public view returns (uint256 remaining) {\n\tif (_spender == TRANSFER_PROXY) {\n\t\treturn uint256(-1);\n\t}\n\telse {\n\t\treturn allowed[_owner][_spender];\n\t}\n}\n"
+  },
+  {
+   "sig": "deposit(uint256,uint256)",
+   "sigs": [
+    "deposit(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function deposit(uint256 _value, uint256 _lockTime) public payable returns(bool success) {\n\trequire(_lockTime >= 1);\n\n\tbalances[msg.sender] = balances[msg.sender].add(msg.value);\n\tlockTimes[msg.sender][_lockTime] = now + (_lockTime * 1 hours);\n\treturn true;\n}\n"
+  },
+  {
+   "sig": "addSigner(address)",
+   "sigs": [
+    "addSigner(address)"
+   ],
+   "ok": true,
+   "solidity": "function addSigner(address _signer) external onlyOwner {\n\tsigners[_signer] = true;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public {\n\trequire(msg.sender == owner);\n\trequire(newOwner != address(0));\n\temit OwnershipTransferred(owner, newOwner);\n\towner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "originalToken()",
+  "totalSupply()",
+  "decimals()",
+  "owner()",
+  "symbol()",
+  "TRANSFER_PROXY()",
+  "fallback()",
+  "name()"
+ ],
+ "n_functions": 13,
+ "seconds": 59.9,
+ "n_calls": 14
+}

@@ -1,0 +1,93 @@
+{
+ "id": "b01_contract_104",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract RenExBrokerageInterface {\n    using SafeMath for uint256;\n    address public owner;\n    string public VERSION;\n    address public constant ETHEREUM = 0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;\n    uint256 public constant SIGNAL_DELAY = 10 days;\n    address public settlementContract;\n    address public brokerVerifierContract;\n    address public rewardVaultContract;\n    mapping (address => mapping (address => uint256)) public traderBalances;\n    mapping (address => mapping (address => uint256)) public traderWithdrawalSignals;\n    event OwnershipRenounced(address indexed previousOwner);\n    event OwnershipTransferred(\n      address indexed previousOwner,\n      address indexed newOwner\n    );\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "updateRenExSettlementContract(address)",
+   "sigs": [
+    "updateRenExSettlementContract(address)"
+   ],
+   "ok": true,
+   "solidity": "function updateRenExSettlementContract(address _newSettlementContract) external onlyOwner {\n    emit SettlementContractUpdated(settlementContract, _newSettlementContract);\n    settlementContract = _newSettlementContract;\n}\n\nevent SettlementContractUpdated(address oldSettlementContract, address newSettlementContract);\n"
+  },
+  {
+   "sig": "withdraw(address,uint256,bytes)",
+   "sigs": [
+    "withdraw(address,uint256,bytes)"
+   ],
+   "ok": true,
+   "solidity": "interface ERC20Interface {\n    function totalSupply() external view returns (uint256 supply);\n\n    function balanceOf(address _owner) external view returns (uint256 balance);\n\n    function transfer(address _to, uint256 _value) external returns (bool success);\n\n    function transferFrom(address _from, address _to, uint256 _value) external returns (bool success);\n\n    function approve(address _spender, uint256 _value) external returns (bool success);\n\n    function allowance(address _owner, address _spender) external view returns (uint256 remaining);\n\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n}\n\nfunction withdraw(ERC20 token, uint256 amount, bytes signalData) public {\n    address sender = msg.sender;\n\n    if (amount > 0) {\n        require(RenExSettlementInterface(settlementContract).validateSignal(sender, token, amount, signalData), \"invalid signal\");\n    }\n\n    processWithdrawal(token, amount, sender);\n\n    if (token == ETHEREUM) {\n        sender.transfer(amount);\n    } else {\n        transferBalanceWithFee(token, sender, address(this), amount, 0, sender);\n    }\n}\n\nfunction processWithdrawal(ERC20 token, uint256 amount, address sender) internal {\n    require(traderWithdrawalSignals[sender][token] != 0, \"not signaled\");\n\n    uint256 signalTime = traderWithdrawalSignals[sender][token];\n    require(now.sub(signalTime) > SIGNAL_DELAY, \"signal timing remaining\");\n\n    delete traderWithdrawalSignals[sender][token];\n\n    transferBalanceWithFee(token, sender, address(this), amount, 0, sender);\n}\n"
+  },
+  {
+   "sig": "transferBalanceWithFee(address,address,address,uint256,uint256,address)",
+   "sigs": [
+    "transferBalanceWithFee(address,address,address,uint256,uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "interface IERC20 {\n    function totalSupply() external view returns (uint256);\n\n    function balanceOf(address who) external view returns (uint256);\n\n    function allowance(address owner, address spender)\n    external view returns (uint256);\n\n    function transfer(address to, uint256 value) external returns (bool);\n\n    function approve(address spender, uint256 value)\n    external returns (bool);\n\n    function transferFrom(address from, address to, uint256 value)\n    external returns (bool);\n\n    event Transfer(\n      address indexed from,\n      address indexed to,\n      uint256 value\n    );\n\n    event Approval(\n      address indexed owner,\n      address indexed spender,\n      uint256 value\n    );\n}\n\nfunction transferBalanceWithFee(\n    address _token,\n    address _trader,\n    address _broker,\n    uint256 _amount,\n    uint256 _feeAmount,\n    address _signalBackupAddress\n)\npublic\n{\n    require(msg.sender == settlementContract, \"not authorized\");\n    require(_amount <= traderBalances[_trader][_token], \"insufficient funds for fee\");\n\n    if (_token == ETHEREUM) {\n        IERC20(ETHEREUM).transfer(rewardVaultContract, _amount);\n    } else {\n        IERC20(_token).approve(settlementContract, _amount);\n    }\n\n    _updateTraderBalance(_token, _trader, _broker, _amount.add(_feeAmount));\n\n    if (_feeAmount > 0) {\n        _sendSignalBackup(_token, _signalBackupAddress, _feeAmount);\n    }\n}\n\nfunction _updateTraderBalance(\n    address _token,\n    address _trader,\n    address _broker,\n    uint256 _amount\n)\ninternal\n{\n\n    traderBalances[_trader][_token] = traderBalances[_trader][_token].sub(_amount);\n    traderBalances[_broker][_token] = traderBalances[_broker][_token].add(_amount);\n}\n\nfunction _sendSignalBackup(\n    address _token,\n    address _signalBackupAddress,\n    uint256 _amount\n)\ninternal\n{\n    traderWithdrawalSignals[_signalBackupAddress][_token] = traderWithdrawalSignals[_signalBackupAddress][_token].add(_amount);\n}\n"
+  },
+  {
+   "sig": "deposit(address,uint256)",
+   "sigs": [
+    "deposit(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function deposit(address _token, uint256 _value) external payable {\n    address msgSender = msg.sender;\n    if (_token == ETHEREUM) {\n        require(_value == msg.value, \"mismatched value parameter and x value\");\n    } else {\n        require(msg.value == 0, \"unexpected ether transfer\");\n    }\n    _deposit(msgSender, _token, _value);\n}\n\nfunction _deposit(address _trader, address _token, uint256 _value) internal {\n    traderBalances[_trader][_token] = traderBalances[_trader][_token].add(_value);\n    emit Deposit(_trader, _token, _value);\n}\n"
+  },
+  {
+   "sig": "updateBrokerVerifierContract(address)",
+   "sigs": [
+    "updateBrokerVerifierContract(address)"
+   ],
+   "ok": true,
+   "solidity": "function updateBrokerVerifierContract(address _newAddress) external onlyOwner {\n    emit BrokerVerifierContractUpdated(settlementContract, _newAddress);\n    brokerVerifierContract = _newAddress;\n}\n\nevent BrokerVerifierContractUpdated(address oldAddress, address newAddress);\n"
+  },
+  {
+   "sig": "renounceOwnership()",
+   "sigs": [
+    "renounceOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function renounceOwnership() public onlyOwner {\n  emit OwnershipRenounced(owner);\n  owner = address(0);\n}\n"
+  },
+  {
+   "sig": "signalBackupWithdraw(address)",
+   "sigs": [
+    "signalBackupWithdraw(address)"
+   ],
+   "ok": true,
+   "solidity": "function signalBackupWithdraw(address _trader) external {\n    traderWithdrawalSignals[msg.sender][_trader] = now;\n}\n"
+  },
+  {
+   "sig": "updateRewardVaultContract(address)",
+   "sigs": [
+    "updateRewardVaultContract(address)"
+   ],
+   "ok": true,
+   "solidity": "function updateRewardVaultContract(address _newAddress) external onlyOwner {\n    emit RewardVaultContractUpdated(rewardVaultContract, _newAddress);\n    rewardVaultContract = _newAddress;\n}\n\nevent RewardVaultContractUpdated(address indexed oldAddress, address indexed newAddress);\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address _newOwner) public onlyOwner {\n    _transferOwnership(_newOwner);\n}\n\nfunction _transferOwnership(address _newOwner) internal {\n    require(_newOwner != address(0));\n    emit OwnershipTransferred(owner, _newOwner);\n    owner = _newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "rewardVaultContract()",
+  "owner()",
+  "traderBalances(address,address)",
+  "SIGNAL_DELAY()",
+  "settlementContract()",
+  "ETHEREUM()",
+  "traderWithdrawalSignals(address,address)",
+  "VERSION()",
+  "fallback()",
+  "brokerVerifierContract()"
+ ],
+ "n_functions": 9,
+ "seconds": 68.7,
+ "n_calls": 10
+}

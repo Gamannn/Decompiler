@@ -1,0 +1,112 @@
+{
+ "id": "b05_contract_061",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract Token is StandardToken, Ownable {\n\n    string public name;\n    string public symbol;\n    uint public decimals;\n\n    function Token(string _name, string _symbol, uint _decimals) public {\n        name = _name;\n        symbol = _symbol;\n        decimals = _decimals;\n    }\n}\n\ncontract StandardToken is ERC20, BasicToken {\n\n    mapping (address => mapping (address => uint256)) allowed;\n\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n        var _allowance = allowed[_from][msg.sender];\n\n        require(_value <= balances[_from]);\n        require(_value <= _allowance);\n\n        balances[_from] -= _value;\n        balances[_to] += _value;\n        allowed[_from][msg.sender] -= _value;\n        Transfer(_from, _to, _value);\n        return true;\n    }\n\n    function approve(address _spender, uint256 _value) public returns (bool) {\n\n        require((_value == 0) || (allowed[msg.sender][_spender] == 0));\n\n        allowed[msg.sender][_spender] = _value;\n        Approval(msg.sender, _spender, _value);\n        return true;\n    }\n\n    function allowance(address _owner, address _spender) public constant returns (uint256 remaining) {\n        return allowed[_owner][_spender];\n    }\n\n}\n\ncontract ERC20 is ERC20Basic {\n    function allowance(address owner, address spender) public constant returns (uint256);\n    function transferFrom(address from, address to, uint256 value) public returns (bool);\n    function approve(address spender, uint256 value) public returns (bool);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract BasicToken is ERC20Basic {\n    using SafeMath for uint256;\n\n    mapping(address => uint256) balances;\n\n    function transfer(address _to, uint256 _value) public returns (bool) {\n        balances[msg.sender] = balances[msg.sender].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        Transfer(msg.sender, _to, _value);\n        return true;\n    }\n\n    function balanceOf(address _owner) public constant returns (uint256 balance) {\n        return balances[_owner];\n    }\n\n}\n\ncontract ERC20Basic {\n    uint256 public totalSupply;\n    function balanceOf(address who) public constant returns (uint256);\n    function transfer(address to, uint256 value) public returns (bool);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\nlibrary SafeMath {\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract CrowdSale is Ownable {\n    using SafeMath for uint256;\n    address public owner;\n    uint256 public icoStartBlock;\n    uint256 public icoStartTime;\n    Token token;\n    Executor executor;\n    uint256 public purchaseCap;\n    uint256 public purchaseCount;\n    uint256 public minimumContribution;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    event LogFundTransfer(address indexed _from, uint256 _amount);\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "changePurchaseCap(uint256)",
+   "sigs": [
+    "changePurchaseCap(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changePurchaseCap(uint256 _purchaseCap) external {\n    require((msg.sender == address(executor)) || (msg.sender == owner));\n    purchaseCap = _purchaseCap;\n    PurchaseCapChanged(purchaseCap);\n}\n"
+  },
+  {
+   "sig": "withdrawTokens(address)",
+   "sigs": [
+    "withdrawTokens(address)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawTokens(address _participant) onlyOwner public {\n    uint256 tokens = token.balanceOf(this);\n    require(token.transfer(_participant, tokens));\n    LogFundTransfer(_participant, tokens);\n}\n"
+  },
+  {
+   "sig": "changeCrowdSale(address)",
+   "sigs": [
+    "changeCrowdSale(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeCrowdSale(address _crowdsale) external {\n    require((msg.sender == owner) || (msg.sender == executor));\n    token = Token(_crowdsale);\n    OwnershipTransferred(this, _crowdsale);\n}\n"
+  },
+  {
+   "sig": "withdrawEther()",
+   "sigs": [
+    "withdrawEther()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawEther() external onlyOwner {\n    require(this.balance > 0);\n    owner.transfer(this.balance);\n    LogFundTransfer(this, this.balance);\n}\n"
+  },
+  {
+   "sig": "crowdSale()",
+   "sigs": [
+    "crowdSale()"
+   ],
+   "ok": true,
+   "solidity": "function crowdSale() public view returns (Token) {\n    return token;\n}\n"
+  },
+  {
+   "sig": "changeICOStartTime(uint256)",
+   "sigs": [
+    "changeICOStartTime(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changeICOStartTime(uint256 _startTime) external {\n    require(executor != msg.sender && owner != msg.sender);\n    icoStartTime = _startTime;\n    ChangeICOStartTime(icoStartTime);\n}\n"
+  },
+  {
+   "sig": "changeMinimumContribution(uint256)",
+   "sigs": [
+    "changeMinimumContribution(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changeMinimumContribution(uint256 _minimumContribution) external {\n    require((msg.sender == owner) || (msg.sender == executor));\n    minimumContribution = _minimumContribution;\n    MinimumContributionChanged(minimumContribution);\n}\n"
+  },
+  {
+   "sig": "changeExecutor(address)",
+   "sigs": [
+    "changeExecutor(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeExecutor(address _executor) external onlyOwner {\n    executor = Executor(_executor);\n}\n"
+  },
+  {
+   "sig": "executor()",
+   "sigs": [
+    "executor()"
+   ],
+   "ok": true,
+   "solidity": "function executor() public view returns (Executor) {\n    return executor;\n}\n"
+  },
+  {
+   "sig": "buyICO()",
+   "sigs": [
+    "buyICO()"
+   ],
+   "ok": true,
+   "solidity": "function buyICO() external payable {\n    if(icoStartBlock != 0 && block.number < icoStartBlock){\n        return;\n    } else if(icoStartTime != 0 && now < icoStartTime){\n        return;\n    } else if(this.balance < purchaseCap){\n        return;\n    } else {\n        uint256 tokens = msg.value.mul(1000000000000000000).div(1 ether);\n        token.transfer(msg.sender, tokens);\n        LogFundTransfer(msg.sender, tokens);\n    }\n}\n"
+  },
+  {
+   "sig": "changeICOStartBlock(uint256)",
+   "sigs": [
+    "changeICOStartBlock(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changeICOStartBlock(uint256 _startBlock) external {\n    require((msg.sender == owner) || (msg.sender == executor));\n    icoStartBlock = _startBlock;\n    emit LogFundTransfer(msg.sender, _startBlock);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n    if (newOwner != address(0)) {\n        owner = newOwner;\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "icoStartBlock()",
+  "owner()",
+  "minimumContribution()",
+  "icoStartTime()",
+  "purchaseCap()"
+ ],
+ "n_functions": 12,
+ "seconds": 75.0,
+ "n_calls": 13
+}

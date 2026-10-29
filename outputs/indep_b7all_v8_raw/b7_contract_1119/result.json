@@ -1,0 +1,66 @@
+{
+ "id": "b7_contract_1119",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract McFlyToken {\n    using SafeMath for uint256;\n    mapping(address => uint256) balances;\n    uint256 public totalSupply;\n    mapping (address => mapping (address => uint256)) allowed;\n    address public owner;\n    string public constant name = \"McFlyToken\";\n    string public constant symbol = \"MCFLY\";\n    uint8 public constant decimals = 18;\n    address public candidate;\n    bool public mintingFinished = false;\n    mapping (address => bool) allowTransfers;\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event OwnershipRequested(address indexed _by, address indexed _to);\n    event OwnershipTransferred(address indexed _from, address indexed _to);\n    event Mint(address indexed to, uint256 amount);\n    event MintFinished();\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier canMint() {\n        require(!mintingFinished);\n        _;\n    }\n    modifier hasMintPermission() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)+transferFrom(address,address,uint256)",
+   "sigs": [
+    "approve(address,uint256)",
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool) {\n    allowed[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n    return true;\n}\n\nfunction transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n    require(mintingFinished || allowTransfers[msg.sender]);\n    return super.transferFrom(_from, _to, _value);\n}\n"
+  },
+  {
+   "sig": "mint(address,uint256)+decreaseApproval(address,uint256)",
+   "sigs": [
+    "mint(address,uint256)",
+    "decreaseApproval(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function mint(address _to, uint256 _amount) onlyOwner canMint public returns (bool) {\n    totalSupply = totalSupply.add(_amount);\n    balances[_to] = balances[_to].add(_amount);\n    Mint(_to, _amount);\n    Transfer(0, _to, _amount);\n    return true;\n}\n\nfunction decreaseApproval(address _spender, uint _subtractedValue) public returns (bool success) {\n    uint oldValue = allowed[msg.sender][_spender];\n    if (_subtractedValue > oldValue) {\n        allowed[msg.sender][_spender] = 0;\n    } else {\n        allowed[msg.sender][_spender] = oldValue.sub(_subtractedValue);\n    }\n    Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n    return true;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)+finishMinting()+requestOwnership(address)",
+   "sigs": [
+    "balanceOf(address)",
+    "finishMinting()",
+    "requestOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public view returns (uint256 balance) {\n    return balances[_owner];\n}\n\nfunction finishMinting() onlyOwner canMint public returns (bool) {\n    mintingFinished = true;\n    MintFinished();\n    return true;\n}\n\nfunction requestOwnership(address newOwner) public onlyOwner {\n    require(newOwner != address(0));\n    candidate = newOwner;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)+allowTransfer(address)",
+   "sigs": [
+    "transfer(address,uint256)",
+    "allowTransfer(address)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool) {\n    require(allowTransfers[msg.sender] && allowTransfers[_to]);\n    return super.transfer(_to, _value);\n}\n\nfunction allowTransfer(address _addr) public onlyOwner {\n    allowTransfers[_addr] = true;\n    AllowTransfer(_addr);\n}\n"
+  },
+  {
+   "sig": "confirmOwnership()+increaseApproval(address,uint256)+allowance(address,address)",
+   "sigs": [
+    "confirmOwnership()",
+    "increaseApproval(address,uint256)",
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function confirmOwnership() public {\n    require(candidate == msg.sender);\n    owner = candidate;\n    OwnershipTransferred(owner, candidate);\n}\n\nfunction increaseApproval(address _spender, uint _addedValue) public returns (bool success) {\n    allowed[msg.sender][_spender] = allowed[msg.sender][_spender].add(_addedValue);\n    Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n    return true;\n}\n\nfunction allowance(address _owner, address _spender) public view returns (uint256 remaining) {\n    return allowed[_owner][_spender];\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "mintingFinished()",
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "candidate()",
+  "owner()",
+  "symbol()"
+ ],
+ "n_functions": 12,
+ "seconds": 40.4,
+ "n_calls": 6
+}

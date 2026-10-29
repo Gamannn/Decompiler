@@ -1,0 +1,95 @@
+{
+ "id": "b05_contract_182",
+ "skeleton": "pragma solidity ^0.4.23;\n\nlibrary SafeMath {\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\ncontract VfSE_Token_Exchange {\n    using SafeMath for uint256;\n    address public owner;\n    uint256 public buyPrice;\n    uint256 public sellPrice;\n    address public tokenAddress;\n    uint256 private fullEther = 1 ether;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    event SellTransaction(uint256 ethAmount, uint256 tokenAmount);\n    event BuyTransaction(uint256 ethAmount, uint256 tokenAmount);\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setBuyPrice(uint256)",
+   "sigs": [
+    "setBuyPrice(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setBuyPrice(uint256 _price) onlyOwner public {\n  buyPrice = _price;\n}\n"
+  },
+  {
+   "sig": "changeToken(address)",
+   "sigs": [
+    "changeToken(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeToken(address _address) onlyOwner public {\n  tokenAddress = _address;\n}\n"
+  },
+  {
+   "sig": "sellTokens()",
+   "sigs": [
+    "sellTokens()"
+   ],
+   "ok": true,
+   "solidity": "interface TokenContract {\n  function transfer(address _recipient, uint256 _amount) external returns (bool);\n  function balanceOf(address _holder) external view returns (uint256);\n  function transferFrom(address _from, address _to, uint256 _value) external returns (bool);\n}\n\nfunction sellTokens() payable public {\n  TokenContract tkn = TokenContract(tokenAddress);\n  uint256 tokensToSell = msg.value.mul(sellPrice);\n  tokensToSell = tokensToSell.div(100);\n  require(tkn.balanceOf(address(this)) >= tokensToSell);\n  tkn.transfer(msg.sender, tokensToSell);\n  emit SellTransaction(msg.value, tokensToSell);\n}\n"
+  },
+  {
+   "sig": "killMe()",
+   "sigs": [
+    "killMe()"
+   ],
+   "ok": true,
+   "solidity": "interface TokenContract {\n  function transfer(address _recipient, uint256 _amount) external returns (bool);\n  function balanceOf(address _holder) external view returns (uint256);\n  function transferFrom(address _from, address _to, uint256 _value) external returns (bool);\n}\n\nfunction killMe() onlyOwner public {\n  TokenContract tkn = TokenContract(tokenAddress);\n  uint256 tokensLeft = tkn.balanceOf(address(this));\n  tkn.transfer(msg.sender, tokensLeft);\n  msg.sender.transfer(address(this).balance);\n  selfdestruct(owner);\n}\n"
+  },
+  {
+   "sig": "getTokens(uint256)",
+   "sigs": [
+    "getTokens(uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface TokenContract {\n  function transfer(address _recipient, uint256 _amount) external returns (bool);\n  function balanceOf(address _holder) external view returns (uint256);\n  function transferFrom(address _from, address _to, uint256 _value) external returns (bool);\n}\n\nfunction getTokens(uint256 _amount) onlyOwner public {\n  TokenContract tkn = TokenContract(tokenAddress);\n  tkn.transfer(msg.sender, _amount);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n  require(newOwner != address(0));\n  emit OwnershipTransferred(owner, newOwner);\n  owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "setSellPrice(uint256)",
+   "sigs": [
+    "setSellPrice(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setSellPrice(uint256 _price) onlyOwner public {\n  sellPrice = _price;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function() payable public {\n  sellTokens();\n}\n"
+  },
+  {
+   "sig": "getBalance(uint256)",
+   "sigs": [
+    "getBalance(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getBalance(uint256 _amount) onlyOwner public {\n  msg.sender.transfer(_amount);\n}\n"
+  },
+  {
+   "sig": "buyTokens(uint256)",
+   "sigs": [
+    "buyTokens(uint256)"
+   ],
+   "ok": true,
+   "solidity": "interface TokenContract {\n  function transfer(address _recipient, uint256 _amount) external returns (bool);\n  function balanceOf(address _holder) external view returns (uint256);\n  function transferFrom(address _from, address _to, uint256 _value) external returns (bool);\n}\n\nfunction buyTokens(uint256 _amount) public {\n  address seller = msg.sender;\n  TokenContract tkn = TokenContract(tokenAddress);\n  uint256 transactionPrice = _amount.div(buyPrice);\n  transactionPrice = transactionPrice.mul(100);\n  require (address(this).balance >= transactionPrice);\n  require (tkn.transferFrom(msg.sender, address(this), _amount));\n  seller.transfer(transactionPrice);\n  emit BuyTransaction(transactionPrice, _amount);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "sellPrice()",
+  "buyPrice()",
+  "owner()",
+  "tokenAddress()"
+ ],
+ "n_functions": 10,
+ "seconds": 0.0,
+ "n_calls": 10
+}

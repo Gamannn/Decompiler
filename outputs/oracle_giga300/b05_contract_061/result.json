@@ -1,0 +1,98 @@
+{
+ "id": "b05_contract_061",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract ICOBuyer {\n    address public owner;\n    uint256 public icoStartBlock;\n    uint256 public icoStartTime;\n    address public crowdSale;\n    address public executor;\n    uint256 public purchaseCap;\n    uint256 public minimumContribution = 0.1 ether;\n    event EtherReceived(address indexed _contributor, uint256 _amount);\n    event EtherWithdrawn(uint256 _amount);\n    event TokensWithdrawn(uint256 _balance);\n    event ICOPurchased(uint256 _amount);\n    event ICOStartBlockChanged(uint256 _icoStartBlock);\n    event ICOStartTimeChanged(uint256 _icoStartTime);\n    event ExecutorChanged(address _executor);\n    event CrowdSaleChanged(address _crowdSale);\n    event TokenChanged(address _token);\n    event PurchaseCapChanged(uint256 _purchaseCap);\n    event MinimumContributionChanged(uint256 _minimumContribution);\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n    modifier onlyExecutorOrOwner() {\n      require((msg.sender == executor) || (msg.sender == owner));\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "changePurchaseCap(uint256)",
+   "sigs": [
+    "changePurchaseCap(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changePurchaseCap(uint256 _purchaseCap) onlyExecutorOrOwner {\n  purchaseCap = _purchaseCap;\n  PurchaseCapChanged(purchaseCap);\n}\n"
+  },
+  {
+   "sig": "withdrawTokens(address)",
+   "sigs": [
+    "withdrawTokens(address)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20Basic {\n  uint256 public totalSupply;\n  function balanceOf(address who) constant returns (uint256);\n  function transfer(address to, uint256 value) returns (bool);\n  event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\nfunction withdrawTokens(address _token) onlyOwner {\n  ERC20Basic token = ERC20Basic(_token);\n\n  uint256 contractTokenBalance = token.balanceOf(address(this));\n\n  require(contractTokenBalance != 0);\n\n  assert(token.transfer(owner, contractTokenBalance));\n  TokensWithdrawn(contractTokenBalance);\n}\n"
+  },
+  {
+   "sig": "changeCrowdSale(address)",
+   "sigs": [
+    "changeCrowdSale(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeCrowdSale(address _crowdSale) onlyExecutorOrOwner {\n  crowdSale = _crowdSale;\n  CrowdSaleChanged(crowdSale);\n}\n"
+  },
+  {
+   "sig": "withdrawEther()",
+   "sigs": [
+    "withdrawEther()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawEther() onlyOwner {\n  require(this.balance != 0);\n  owner.transfer(this.balance);\n  EtherWithdrawn(this.balance);\n}\n"
+  },
+  {
+   "sig": "changeICOStartTime(uint256)",
+   "sigs": [
+    "changeICOStartTime(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changeICOStartTime(uint256 _icoStartTime) onlyExecutorOrOwner {\n  icoStartTime = _icoStartTime;\n  ICOStartTimeChanged(icoStartTime);\n}\n"
+  },
+  {
+   "sig": "changeMinimumContribution(uint256)",
+   "sigs": [
+    "changeMinimumContribution(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changeMinimumContribution(uint256 _minimumContribution) onlyExecutorOrOwner {\n  minimumContribution = _minimumContribution;\n  MinimumContributionChanged(minimumContribution);\n}\n"
+  },
+  {
+   "sig": "changeExecutor(address)",
+   "sigs": [
+    "changeExecutor(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeExecutor(address _executor) onlyOwner {\n  executor = _executor;\n  ExecutorChanged(_executor);\n}\n"
+  },
+  {
+   "sig": "buyICO()",
+   "sigs": [
+    "buyICO()"
+   ],
+   "ok": true,
+   "solidity": "library Math {\n  function max64(uint64 a, uint64 b) internal constant returns (uint64) {\n    return a >= b ? a : b;\n  }\n\n  function min64(uint64 a, uint64 b) internal constant returns (uint64) {\n    return a < b ? a : b;\n  }\n\n  function max256(uint256 a, uint256 b) internal constant returns (uint256) {\n    return a >= b ? a : b;\n  }\n\n  function min256(uint256 a, uint256 b) internal constant returns (uint256) {\n    return a < b ? a : b;\n  }\n}\n\nfunction buyICO() {\n\n  if ((icoStartBlock != 0) && (getBlockNumber() < icoStartBlock)) return;\n\n  if ((icoStartTime != 0) && (getNow() < icoStartTime)) return;\n\n  if (this.balance < minimumContribution) return;\n\n  uint256 purchaseAmount = Math.min256(this.balance, purchaseCap);\n  assert(crowdSale.call.value(purchaseAmount)());\n  ICOPurchased(purchaseAmount);\n}\n\nfunction getBlockNumber() internal constant returns (uint256) {\n  return block.number;\n}\n\nfunction getNow() internal constant returns (uint256) {\n  return now;\n}\n"
+  },
+  {
+   "sig": "changeICOStartBlock(uint256)",
+   "sigs": [
+    "changeICOStartBlock(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function changeICOStartBlock(uint256 _icoStartBlock) onlyExecutorOrOwner {\n  icoStartBlock = _icoStartBlock;\n  ICOStartBlockChanged(icoStartBlock);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) onlyOwner {\n  if (newOwner != address(0)) {\n    owner = newOwner;\n  }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "icoStartBlock()",
+  "crowdSale()",
+  "owner()",
+  "minimumContribution()",
+  "icoStartTime()",
+  "purchaseCap()",
+  "executor()"
+ ],
+ "n_functions": 10,
+ "seconds": 0.0,
+ "n_calls": 10
+}

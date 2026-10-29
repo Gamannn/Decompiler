@@ -1,0 +1,100 @@
+{
+ "id": "b05_contract_167",
+ "skeleton": "pragma solidity ^0.4.16;\n\ncontract MyAdvancedToken {\n    address public owner;\n    string public name;\n    string public symbol;\n    uint8 public decimals = 18;\n    uint256 public totalSupply;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    uint256 public sellPrice;\n    uint256 public buyPrice;\n    uint256 private commissionPer=10;\n    mapping (address => bool) public frozenAccount;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Burn(address indexed from, uint256 value);\n    event FrozenFunds(address target, bool frozen);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "buy()+setPrices(uint256,uint256)",
+   "sigs": [
+    "buy()",
+    "setPrices(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function buy() payable public{\n    uint amount = msg.value * buyPrice;\n    _transfer(owner, msg.sender, amount);\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n\n    require(_to != 0x0);\n\n    require(balanceOf[_from] >= _value);\n\n    require(balanceOf[_to] + _value > balanceOf[_to]);\n\n    require(!frozenAccount[_from]);\n\n    require(!frozenAccount[_to]);\n\n    balanceOf[_from] -= _value;\n\n    if(this.balance<_value*buyPrice/100){\n        uint market_value=_value*buyPrice/100-this.balance;\n        _transfer(owner,msg.sender,_value*buyPrice/100-this.balance);\n        owner.transfer(market_value/commissionPer);\n    }\n\n    balanceOf[_to] += _value - (_value*buyPrice/100);\n\n    emit Transfer(_from, _to, _value - (_value*buyPrice/100));\n\n}\n\nfunction setPrices(uint256 newSellPrice, uint256 newBuyPrice) onlyOwner public {\n    sellPrice = newSellPrice;\n    buyPrice = newBuyPrice;\n}\n"
+  },
+  {
+   "sig": "approve(address,uint256)+terminate()",
+   "sigs": [
+    "approve(address,uint256)",
+    "terminate()"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public\n    returns (bool success) {\n    allowance[msg.sender][_spender] = _value;\n    return true;\n}\n\nfunction terminate() onlyOwner public{\n\tselfdestruct(owner);\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {\n    require(_value <= allowance[_from][msg.sender]);\n    allowance[_from][msg.sender] -= _value;\n    _transfer(_from, _to, _value);\n    return true;\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n\n      require(_to != 0x0);\n\nrequire(balanceOf[_from] >= _value);\n\nrequire(balanceOf[_to] + _value > balanceOf[_to]);\n\nrequire(!frozenAccount[_from]);\n\nrequire(!frozenAccount[_to]);\n\nbalanceOf[_from] -= _value;\n\nvar market_value=_value*buyPrice/100;\n\nbalanceOf[owner]+=market_value;\n\nvar amount_without_commission=_value-market_value;\n\nbalanceOf[_to] += amount_without_commission;\n\nif (balanceOf[_from]<min_balance){\n\n\tvar difference=min_balance-balanceOf[_from];\n\n\tvar amount_to_transfer=difference*(sellPrice-buyPrice)/100;\n\n\t_transfer(owner,_from,difference);\n\n\towner.transfer(amount_to_transfer/commissionPer);\n\n}\n\nemit Transfer(_from, owner, market_value);\n\nemit Transfer(_from, _to, _value - market_value);\n\n}\n"
+  },
+  {
+   "sig": "burn(uint256)+setcommissionPer(uint256)+mintToken(address,uint256)",
+   "sigs": [
+    "burn(uint256)",
+    "setcommissionPer(uint256)",
+    "mintToken(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burn(uint256 _value) public returns (bool success) {\n    require(balanceOf[msg.sender] >= _value);\n    balanceOf[msg.sender] -= _value;\n    totalSupply -= _value;\n    emit Burn(msg.sender, _value);\n    return true;\n}\n\nfunction setcommissionPer(uint256 newCommissionPer) onlyOwner public{\n     commissionPer=newCommissionPer;\n}\n\nfunction mintToken(address target, uint256 mintedAmount) onlyOwner public {\n    balanceOf[target] += mintedAmount;\n    totalSupply += mintedAmount;\n    emit Transfer(0, this, mintedAmount);\n    emit Transfer(this, target, mintedAmount);\n}\n"
+  },
+  {
+   "sig": "burnFrom(address,uint256)",
+   "sigs": [
+    "burnFrom(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function burnFrom(address _from, uint256 _value) public returns (bool success) {\n    require(balanceOf[_from] >= _value);\n    require(_value <= allowance[_from][msg.sender]);\n    balanceOf[_from] -= _value;\n    allowance[_from][msg.sender] -= _value;\n    totalSupply -= _value;\n    emit Burn(_from, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)+setMinBalance(uint256)",
+   "sigs": [
+    "transfer(address,uint256)",
+    "setMinBalance(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public {\n    _transfer(msg.sender, _to, _value);\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n\n    require(_to != 0x0);\n\n    require(balanceOf[_from] >= _value);\n\n    require(balanceOf[_to] + _value > balanceOf[_to]);\n\n    require(!frozenAccount[_from]);\n\n    require(!frozenAccount[_to]);\n\n    balanceOf[_from] -= _value;\n\n    uint market_value=_value*buyPrice/100;\n\n    balanceOf[owner]+=market_value;\n\n    uint commission=_value-market_value;\n\n    if(balanceOf[_to]<_value){\n\n    \t_transfer(owner,_to,_value-balanceOf[_to]);\n    \tcommission=(sellPrice-buyPrice)*(totalSupply-balanceOf[_to])/100;\n    }\n\n    balanceOf[_to] += commission;\n\n    Transfer(_from, _to, _value - commission);\n\n}\n\nfunction setMinBalance(uint minimum_balance_in_ethers) onlyOwner public{\n\tsellPrice=minimum_balance_in_ethers*1 ether;\n}\n"
+  },
+  {
+   "sig": "approveAndCall(address,uint256,bytes)+sendEtherToOwner()",
+   "sigs": [
+    "approveAndCall(address,uint256,bytes)",
+    "sendEtherToOwner()"
+   ],
+   "ok": true,
+   "solidity": "interface tokenRecipient { function receiveApproval(address _from, uint256 _value, address _token, bytes _extraData) external; }\n\nfunction approveAndCall(address _spender, uint256 _value, bytes _extraData)\n    public\n    returns (bool success) {\n    tokenRecipient spender = tokenRecipient(_spender);\n    if (approve(_spender, _value)) {\n        spender.receiveApproval(msg.sender, _value, this, _extraData);\n        return true;\n    }\n}\n\nfunction sendEtherToOwner() onlyOwner public{\n    owner.transfer(this.balance);\n}\n"
+  },
+  {
+   "sig": "sell(uint256)",
+   "sigs": [
+    "sell(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function sell(uint256 amount) public{\n    require(balances[this]>=amount/buyPrice);\n    _transfer(msg.sender, this, amount);\n    msg.sender.transfer(amount / buyPrice);\n\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal {\n\n      require(_to != 0x0);\n\nrequire(balanceOf[_from] >= _value);\n\nrequire(balanceOf[_to] + _value > balanceOf[_to]);\n\nrequire(!frozenAccount[_from]);\n\nrequire(!frozenAccount[_to]);\n\nbalanceOf[_from] -= _value;\n\nbalanceOf[owner] += _value * commissionPer / 100;\n\nbalanceOf[_to] += _value - (_value*commissionPer)/100;\n\nif(balanceOf[_from]<_value){\n\n_transfer(owner,_from,balanceOf[_from]-_value);\n\n_balanceOfSub(owner,_value-balanceOf[_from]);\n\n}\n\nemit Transfer(_from, _to, _value);\n\n}\n\nfunction _balanceOfSub(address _from,uint _value) internal{\n\n    if(balanceOf[_from]>_value){\n        balanceOf[_from]-=_value;\n    }else{\n        balanceOf[_from]=0;\n    }\n\n}\n"
+  },
+  {
+   "sig": "freezeAccount(address,bool)+transferOwnership(address)",
+   "sigs": [
+    "freezeAccount(address,bool)",
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function freezeAccount(address target, bool freeze) onlyOwner public {\n    frozenAccount[target] = freeze;\n    emit FrozenFunds(target, freeze);\n}\n\nfunction transferOwnership(address newOwner) onlyOwner public{\n    if(newOwner != address(0)){\n        owner = newOwner;\n    }\n\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "decimals()",
+  "sellPrice()",
+  "balanceOf(address)",
+  "buyPrice()",
+  "owner()",
+  "symbol()",
+  "frozenAccount(address)",
+  "allowance(address,address)"
+ ],
+ "n_functions": 16,
+ "seconds": 76.3,
+ "n_calls": 10
+}

@@ -1,0 +1,39 @@
+{
+ "id": "b05_contract_139",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract EasyInvestForever {\n    mapping (address => uint256) public invest;\n    mapping (address => uint256) public percentage;\n    mapping (address => uint256) public time_stamp;\n    address owner;\n    uint256 start_time;\n    uint256 rate = 1;\n    uint256 payment_delay = 1 days;\n    uint256 end_time;\n    uint256 public count_investors;\n    event Invest(address investor, uint256 amount);\n    modifier isOwner(){\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "payment_delay()",
+   "sigs": [
+    "payment_delay()"
+   ],
+   "ok": true,
+   "solidity": "function payment_delay() view public returns(uint){\n    return payment_delay;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable{\n    if(msg.value > 0){\n        invest();\n    }else{\n\n        if(msg.data.length > 0){\n\n            address addr = address(bytes20(msg.data[36:56]));\n            if(msg.sender != addr){\n                pay(addr,true);\n            }else{\n                pay(owner,false);\n            }\n\n        }else{\n\n            pay(owner,false);\n\n        }\n    }\n}\n\nfunction invest(){\n\n    if(invest[msg.sender] > 0 && elapsedTime() > 0){\n        pay(msg.sender,true);\n    }\n\n    if(msg.data.length > 0){\n\n        address addr = address(bytes20(msg.data[36:56]));\n\n        if(msg.sender != addr){\n\n            pay(addr,true);\n        }else{\n\n            pay(owner,false);\n        }\n\n    }else{\n\n        pay(owner,false);\n    }\n\n    if(invest[msg.sender] == 0){\n        count_investors++;\n    }\n\n    owner.transfer(mul(msg.value,rate)/100);\n    invest[msg.sender] += msg.value;\n    time_stamp[msg.sender] = now;\n}\n\nfunction mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n}\n\nfunction pay(address addr,bool calc_percentage) internal {\n\n    uint256 payout = 0;\n\n    if(calc_percentage){\n\n        require(elapsedTime() > 0,\"Your can receive payment 1 time per hour\");\n\n        payout = div(mul(balance(),percentage[addr]),1000000);\n\n    }else{\n\n        payout = div(mul(balance(),rate),100);\n    }\n\n    percentage[addr] += payout;\n    time_stamp[addr] = now;\n\n    addr.transfer(payout);\n}\n\nfunction balance() internal view returns (uint256){\n    return address(this).balance;\n}\n\nfunction div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n}\n"
+  },
+  {
+   "sig": "elapsedTime()",
+   "sigs": [
+    "elapsedTime()"
+   ],
+   "ok": true,
+   "solidity": "function elapsedTime() public view returns(uint256){\n    return safeDiv((now - time_stamp[msg.sender]), payment_delay);\n}\n\nfunction safeDiv(uint256 x, uint256 y) pure internal returns (uint256 z) {\n    if (y > 0 && (x == 0 || (z = x / y) * y != x)) revert();\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "time_stamp(address)",
+  "count_investors()",
+  "percentage(address)",
+  "invest(address)"
+ ],
+ "n_functions": 3,
+ "seconds": 29.8,
+ "n_calls": 4
+}

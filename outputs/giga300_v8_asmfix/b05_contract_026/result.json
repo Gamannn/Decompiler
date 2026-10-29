@@ -1,0 +1,57 @@
+{
+ "id": "b05_contract_026",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeERC20 {\n    function safeTransfer(ERC20Basic token, address to, uint256 value) internal {\n        assert(token.transfer(to, value));\n    }\n\n    function safeTransferFrom(\n        ERC20 token,\n        address from,\n        address to,\n        uint256 value\n    )\n        internal\n    {\n        assert(token.transferFrom(from, to, value));\n    }\n\n    function safeApprove(ERC20 token, address spender, uint256 value) internal {\n        assert(token.approve(spender, value));\n    }\n}\n\ncontract ERC20 is ERC20Basic {\n    function allowance(address owner, address spender) public view returns (uint256);\n    function transferFrom(address from, address to, uint256 value) public returns (bool);\n    function approve(address spender, uint256 value) public returns (bool);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract ERC20Basic {\n    function totalSupply() public view returns (uint256);\n    function balanceOf(address who) public view returns (uint256);\n    function transfer(address to, uint256 value) public returns (bool);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract HodlEthereum {\n    using SafeERC20 for ERC20;\n    using SafeMath for uint256;\n    address public owner;\n    address[] public hodlers;\n    mapping (address => uint256) public indexOfHodler;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => uint256) public lockedUntil;\n    mapping (address => uint256) public lockedFor;\n    uint256 constant public hodlFor1y = 1 years;\n    uint256 constant public hodlFor2y = 2 years;\n    uint256 constant public hodlFor3y = 3 years;\n    string public party = \"https://etherscan.io/address/0xc02aaa39b223fe8d0a0e5c4a39694aec0f5e72f3#tokenhistory\";\n    mapping (address => uint256) public partyTo;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    event Hodl(address indexed hodler, uint256 amount, uint256 duration);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "reclaimToken(address)+hodlersCount()",
+   "sigs": [
+    "reclaimToken(address)",
+    "hodlersCount()"
+   ],
+   "ok": true,
+   "solidity": "function reclaimToken(ERC20Basic token) external onlyOwner {\n    uint256 balance = token.balanceOf(this);\n    token.safeTransfer(owner, balance);\n}\n\nfunction hodlersCount() public view returns (uint256) {\n    return hodlers.length;\n}\n"
+  },
+  {
+   "sig": "get2(uint256)+get1(uint256)",
+   "sigs": [
+    "get2(uint256)",
+    "get1(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function get2(uint index) external view returns (\n    address hodlerAddress,\n    uint256 hodlerBalance,\n    uint256 hodlerLockedUntil,\n    uint256 hodlerLockedFor,\n    address nextHodlerAddress,\n    uint256 nextHodlerBalance,\n    uint256 nextHodlerLockedUntil,\n    uint256 nextHodlerLockedFor\n) {\n    hodlerAddress = hodlers[index];\n    hodlerBalance = balanceOf[hodlerAddress];\n    hodlerLockedUntil = lockedUntil[hodlerAddress];\n    hodlerLockedFor = lockedFor[hodlerAddress];\n\n    nextHodlerAddress = hodlers[index+1];\n    nextHodlerBalance = balanceOf[nextHodlerAddress];\n    nextHodlerLockedUntil = lockedUntil[nextHodlerAddress];\n    nextHodlerLockedFor = lockedFor[nextHodlerAddress];\n}\n\nfunction get1(uint index) external view returns (\n    address hodlerAddress,\n    uint256 hodlerBalance,\n    uint256 hodlerLockedUntil,\n    uint256 hodlerLockedFor\n) {\n    hodlerAddress = hodlers[index];\n    hodlerBalance = balanceOf[hodlerAddress];\n    hodlerLockedUntil = lockedUntil[hodlerAddress];\n    hodlerLockedFor = lockedFor[hodlerAddress];\n}\n"
+  },
+  {
+   "sig": "get3(uint256)",
+   "sigs": [
+    "get3(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function get3(uint256 index) external view returns (\n    address hodler,\n    uint256 balance,\n    uint256 lockedUntil,\n    uint256 lockedFor,\n    address nextHodler,\n    uint256 nextBalance,\n    uint256 nextLockedUntil,\n    uint256 nextLockedFor\n) {\n    hodler = hodlers[index];\n    balance = balanceOf[hodler];\n    lockedUntil = this.lockedUntil[hodler];\n    lockedFor = this.lockedFor[hodler];\n\n    nextHodler = hodlers[index+1];\n    nextBalance = balanceOf[nextHodler];\n    nextLockedUntil = this.lockedUntil[nextHodler];\n    nextLockedFor = this.lockedFor[nextHodler];\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)+fallback()",
+   "sigs": [
+    "transferOwnership(address)",
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n    require(newOwner != address(0));\n    OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n}\n\nfunction () external payable {\n\tif (balanceOf[msg.sender] > 0) {\n\t\tget1(0);\n\t} else {\n\t\thodlFor1y();\n\t}\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "partyTo(address)",
+  "party()",
+  "hodlFor3y()",
+  "hodlFor2y()",
+  "hodlFor1y()",
+  "indexOfHodler(address)",
+  "balanceOf(address)",
+  "hodlers(uint256)",
+  "owner()",
+  "lockedUntil(address)",
+  "lockedFor(address)"
+ ],
+ "n_functions": 7,
+ "seconds": 55.9,
+ "n_calls": 5
+}

@@ -1,0 +1,48 @@
+{
+ "id": "b05_contract_155",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract DutchAuction {\n    address public beneficiary;\n    uint public auctionStart;\n    uint public biddingTime;\n    address public highestBidder;\n    uint public highestBid;\n    mapping(address => uint256) pendingReturns;\n    bool withdraw = false;\n    event HighestBidIncreased(address bidder, uint amount);\n    event AuctionEnded(address winner, uint amount);\n    modifier onlyActiveAuction() { require(now >= auctionStart && now < auctionStart + biddingTime); _; }\n    modifier onlyBeneficiary() { require(msg.sender == beneficiary); _; }\n    modifier onlyHighestBidder() { require(msg.sender == highestBidder); _; }\n    modifier onlyAfterDeadline() { require(now >= auctionStart + biddingTime); _; }\n}\n",
+ "functions": [
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() returns(bool){\n    uint amount = pendingReturns[msg.sender];\n    if(amount > 0){\n        pendingReturns[msg.sender] = 0;\n        if(!msg.sender.send(amount)){\n            pendingReturns[msg.sender] = amount;\n            return false;\n        }\n    }\n    return true;\n}\n"
+  },
+  {
+   "sig": "auctionEndTime()",
+   "sigs": [
+    "auctionEndTime()"
+   ],
+   "ok": true,
+   "solidity": "function auctionEndTime() constant returns (uint time) {\n    return auctionStart + biddingTime;\n}\n"
+  },
+  {
+   "sig": "bid()",
+   "sigs": [
+    "bid()"
+   ],
+   "ok": true,
+   "solidity": "function bid() payable onlyActiveAuction {\n\n    require(msg.value > highestBid);\n\n    if (highestBidder != 0) {\n        pendingReturns[highestBidder] += highestBid;\n    }\n\n    highestBidder = msg.sender;\n    highestBid = msg.value;\n    HighestBidIncreased(msg.sender, msg.value);\n}\n"
+  },
+  {
+   "sig": "auctionEnd()",
+   "sigs": [
+    "auctionEnd()"
+   ],
+   "ok": true,
+   "solidity": "function auctionEnd()\n    onlyAfterDeadline\n    onlyOnce\n{\n    withdraw = true;\n    AuctionEnded(highestBidder, highestBid);\n    if (!beneficiary.send(highestBid)) throw;\n}\n\nmodifier onlyOnce() { require(!withdraw); _; }\n"
+  }
+ ],
+ "getters_skipped": [
+  "auctionStart()",
+  "highestBidder()",
+  "biddingTime()",
+  "highestBid()",
+  "beneficiary()"
+ ],
+ "n_functions": 4,
+ "seconds": 18.7,
+ "n_calls": 5
+}

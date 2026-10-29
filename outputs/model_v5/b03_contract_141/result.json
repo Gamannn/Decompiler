@@ -1,0 +1,106 @@
+{
+ "id": "b03_contract_141",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract EtherDelta {\n    address public owner;\n    address constant etherAddress = 0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;\n    mapping (address => mapping (address => uint)) public tokenBalances;\n    mapping (address => mapping (uint => bool)) public nftBalances;\n    mapping (address => mapping (address => uint)) public buyPrices;\n    mapping (address => mapping (uint => uint)) public sellPrices;\n    uint spread;\n    event Order(\n        address token,\n        address maker,\n        uint amount,\n        uint price,\n        uint nonce\n    );\n    event Cancel(\n        address token,\n        address maker,\n        uint amount,\n        uint price,\n        uint nonce\n    );\n    event Trade(\n        address token,\n        address maker,\n        address taker,\n        uint makerAmount,\n        uint takerAmount,\n        uint price\n    );\n    modifier onlyOwner(){\n    \trequire(msg.sender == owner);\n    \t_;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "withdrawBoth(uint256,uint256)",
+   "sigs": [
+    "withdrawBoth(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20 {\n\tfunction totalSupply() public returns (uint);\n    function balanceOf(address tokenOwner) public view returns (uint balance);\n    function allowance(address tokenOwner, address spender) public returns (uint remaining);\n    function transfer(address to, uint tokens) public returns (bool success);\n    function approve(address spender, uint tokens) public returns (bool success);\n    function transferFrom(address from, address to, uint tokens) public returns (bool success);\n\n    event Transfer(address indexed from, address indexed to, uint tokens);\n    event Approval(address indexed tokenOwner, address indexed spender, uint tokens);\n }\n\nfunction withdrawBoth(uint amountEth, uint amountToken) public onlyOwner{\n    require(ERC20(etherAddress).balanceOf(this) >= amountToken);\n    require(amountEth <= this.balance);\n\n    msg.sender.transfer(amountEth);\n\n    ERC20(etherAddress).transfer(owner, amountToken);\n}\n"
+  },
+  {
+   "sig": "depositBoth(uint256)",
+   "sigs": [
+    "depositBoth(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function depositBoth(uint amount) public onlyOwner{\n\trequire(tokenBalances[etherAddress][this] >= amount);\n\n\trequire(tokenBalances[etherAddress][msg.sender] == 0);\n\ttokenBalances[etherAddress][msg.sender] = amount;\n}\n"
+  },
+  {
+   "sig": "limitSell(uint256,uint256)",
+   "sigs": [
+    "limitSell(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function limitSell(uint amount, uint price) public{\n\tuint offer = calcSELLoffer(price);\n\n\trequire(offer >= amount);\n\n\trequire(offer > 0);\n\n\tuint actualValue = valueFor(amount, price, offer);\n\n\tif (!owner.send(actualValue)){\n\t\trevert();\n\t}\n\n\tmsg.sender.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "calcSELLoffer(uint256)",
+   "sigs": [
+    "calcSELLoffer(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function calcSELLoffer(uint _amount) public view returns(uint){\n\tuint ethBalance = this.balance;\n\tuint ethReceived = safeAdd(_amount, ethBalance);\n\n\tuint finalAmount = safeMul(ethReceived, ethBalance) / ethReceived;\n\tfinalAmount -= safeDiv(finalAmount * spread, 1000);\n\n\treturn finalAmount;\n}\n\nfunction safeAdd(uint a, uint b) internal pure returns (uint) {\n\tuint c = a + b;\n\tassert(c>=a && c>=b);\n\treturn c;\n}\n\nfunction safeMul(uint a, uint b) internal pure returns (uint) {\n\tuint c = a * b;\n\tassert(a == 0 || c / a == b);\n\treturn c;\n}\n\nfunction safeDiv(uint a, uint b) internal pure returns (uint) {\n\n\tuint c = a / b;\n\treturn c;\n}\n"
+  },
+  {
+   "sig": "moveERC20Tokens(address,address,uint256)",
+   "sigs": [
+    "moveERC20Tokens(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC20Token {\n\tfunction transferFrom(address from, address to, uint256 tokens) public returns (bool success);\n\tfunction transfer(address to, uint256 tokens) public returns (bool success);\n}\n\nfunction moveERC20Tokens(address tokenAddress, address _from, uint256 amount) public onlyOwner{\n\tERC20Token token = ERC20Token(tokenAddress);\n\n\tif (!token.transferFrom(_from, this, amount)){\n\t\trevert();\n\t}\n}\n"
+  },
+  {
+   "sig": "setSpread(uint256)",
+   "sigs": [
+    "setSpread(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setSpread(uint _spread) public onlyOwner{\n\trequire(_spread <= 50);\n\tspread = _spread;\n}\n"
+  },
+  {
+   "sig": "limitBuy(uint256)",
+   "sigs": [
+    "limitBuy(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function limitBuy(uint amount) payable public{\n\trequire(amount > 0);\n\n\tuint offer = calcBUYoffer(value, amount);\n\trequire(offer <= msg.value);\n\n\tuint change = msg.value - offer;\n\trequire(change < msg.value);\n\n\tif (change > 0){\n\t\tmsg.sender.transfer(change);\n\t}\n\n\trequire(this.balance > value);\n\n\tuint fee = ((this.balance - value) * value / (value - amount));\n\n\tfee = (fee*1000)/((1000-spread));\n\n\trequire(fee>0 && fee<=tokenBalances[etherAddress][owner]);\n\n\ttokenBalances[etherAddress][msg.sender] += amount;\n\ttokenBalances[etherAddress][owner] -= amount;\n\n\temit Trade(etherAddress, owner, msg.sender, amount, value, fee);\n}\n"
+  },
+  {
+   "sig": "moveERC721Tokens(address,address,uint256)",
+   "sigs": [
+    "moveERC721Tokens(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "contract ERC721 {\n\n    function totalSupply() public view returns (uint256 total);\n    function balanceOf(address _owner) public view returns (uint256 balance);\n    function ownerOf(uint256 _tokenId) external view returns (address owner);\n    function approve(address _to, uint256 _tokenId) external;\n    function transfer(address _to, uint256 _tokenId) external;\n    function transferFrom(address _from, address _to, uint256 _tokenId) external;\n\n    event Transfer(address from, address to, uint256 tokenId);\n    event Approval(address owner, address approved, uint256 tokenId);\n\n    function supportsInterface(bytes4 _interfaceID) external view returns (bool);\n}\n\nfunction moveERC721Tokens(address _tokenContract, address _from, uint _tokenId) public onlyOwner{\n    ERC721(_tokenContract).transferFrom(_from, this, _tokenId);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () public payable {}\n"
+  },
+  {
+   "sig": "calcBUYoffer(uint256,uint256)",
+   "sigs": [
+    "calcBUYoffer(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function calcBUYoffer(uint _amount, uint _price) public view returns(uint){\n\tuint txFee = (this.balance - _amount);\n\n\trequire(txFee > 0 && tokenBalances[etherAddress][owner] > 0 &&\n\t\t\ttokenBalances[etherAddress][owner] >= txFee - _amount);\n\n\tuint ethPool = txFee - _amount;\n\n\tuint ethNeeded = (_amount * ethPool / (txFee - _amount * ((spread - 1000) / 1000))) + 1;\n\n\tassert(ethNeeded < ethPool);\n\n\treturn ethNeeded;\n}\n"
+  },
+  {
+   "sig": "setOwner(address)",
+   "sigs": [
+    "setOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function setOwner(address _newOwner) public onlyOwner{\n\towner = _newOwner;\n}\n"
+  },
+  {
+   "sig": "moveEther(address,uint256)",
+   "sigs": [
+    "moveEther(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function moveEther(address _toAddress, uint _amount) public onlyOwner{\n\tif (_amount > this.balance){\n\t\trevert();\n\t}\n\t_toAddress.transfer(_amount);\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 12,
+ "seconds": 55.1,
+ "n_calls": 13
+}

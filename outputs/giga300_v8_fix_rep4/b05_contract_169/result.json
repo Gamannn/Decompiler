@@ -1,0 +1,52 @@
+{
+ "id": "b05_contract_169",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract WrappedERC20 {\n    uint256 public totalSupply;\n    address public owner;\n    address public TRANSFER_PROXY;\n    mapping (address => bool) signers;\n    string public name;\n    string public symbol;\n    uint public decimals;\n    address public originalToken;\n    mapping (address => uint256) public depositLock;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint)) public allowance;\n    event Transfer(address indexed _from, address indexed _to, uint256 _value);\n    event Approval(address indexed _owner, address indexed _spender, uint256 _value);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    modifier onlySigner() {\n        require(signers[msg.sender]);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "transferFrom(address,address,uint256)+balances(address)+keccak(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)",
+    "balances(address)",
+    "keccak(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) external {\n    require(_to == TRANSFER_PROXY || _to == msg.sender);\n\n    assert(msg.sender == TRANSFER_PROXY);\n\n    balanceOf[_from] = safeAdd(balanceOf[_from], -_value);\n    balanceOf[_to] = safeAdd(balanceOf[_to], _value);\n\n    Transfer(_from, _to, _value);\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal pure returns (uint256 z) {\n    assert((z = x + y) >= x);\n}\n\nfunction safeSub(uint256 x, uint256 y) internal pure returns (uint256 z) {\n    assert((z = x - y) <= x);\n}\n\nfunction balances(address _owner) constant public returns (uint256) {\n    return balanceOf[_owner];\n}\n\nfunction keccak(address _sender, address _wrapper, uint256 _nonce) view public returns (bytes32) {\n    return sha3(_sender, _wrapper, _nonce);\n}\n"
+  },
+  {
+   "sig": "isValidSignature(bytes32,uint8,bytes32,bytes32)+withdraw(uint8,bytes32,bytes32,uint256,uint256)",
+   "sigs": [
+    "isValidSignature(bytes32,uint8,bytes32,bytes32)",
+    "withdraw(uint8,bytes32,bytes32,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function isValidSignature(\n    bytes32 hash,\n    uint8 v,\n    bytes32 r,\n    bytes32 s)\n    public\n    constant returns (bool)\n{\n    return signers[ecrecover(\n        sha3(\"\\x19Ethereum Signed Message:\\n32\", hash),\n        v,\n        r,\n        s\n    )];\n}\n\nfunction withdraw(\n    uint8 v,\n    bytes32 r,\n    bytes32 s,\n    uint256 amount,\n    uint256 nonce\n)\n    public\n    returns (bool)\n{\n    require(balanceOf[msg.sender] >= amount);\n\n    if (now > depositLock[msg.sender]) {\n\n        balanceOf[msg.sender] = safeSub(balanceOf[msg.sender], amount);\n        msg.sender.transfer(amount);\n    } else {\n\n        require(nonce > block.number);\n        require(isValidSignature(keccak256(this, msg.sender, nonce), v, r, s));\n\n        balanceOf[msg.sender] = safeSub(balanceOf[msg.sender], amount);\n        msg.sender.transfer(amount);\n    }\n\n    return true;\n}\n\nfunction safeSub(uint a, uint b) internal pure returns (uint) {\n    assert(b <= a);\n    return a - b;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)+deposit(uint256,uint256)+addSigner(address)+transferOwnership(address)",
+   "sigs": [
+    "transfer(address,uint256)",
+    "deposit(uint256,uint256)",
+    "addSigner(address)",
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) returns (bool success) {\n\n    return false;\n}\n\nfunction deposit(uint expireTime, uint amount) payable public returns(bool){\n    require(expireTime >= 1);\n    require(depositLock[msg.sender] < now + expireTime * 1 hours);\n\n    balanceOf[msg.sender] = safeAdd(balanceOf[msg.sender], msg.value);\n    depositLock[msg.sender] = now + expireTime * 1 hours;\n    return true;\n}\n\nfunction safeAdd(uint a, uint b) internal pure returns (uint) {\n    uint c = a + b;\n    assert(c>=a && c>=b);\n    return c;\n}\n\nfunction addSigner(address _newSigner) external onlySigner {\n    signers[_newSigner] = true;\n}\n\nfunction transferOwnership(address newOwner) onlyOwner public {\n    require(newOwner != address(0));\n    OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "name()",
+  "originalToken()",
+  "totalSupply()",
+  "decimals()",
+  "balanceOf(address)",
+  "owner()",
+  "symbol()",
+  "TRANSFER_PROXY()",
+  "depositLock(address)",
+  "allowance(address,address)"
+ ],
+ "n_functions": 9,
+ "seconds": 38.6,
+ "n_calls": 4
+}

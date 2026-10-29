@@ -1,0 +1,19 @@
+{
+ "id": "b05_contract_187",
+ "skeleton": "pragma solidity ^0.4.19;\n\ncontract ZeroX {\n    function getHash(\n        address _sender,\n        address _receiver,\n        uint256 _amount,\n        bytes32 _secret,\n        uint256 _expiry\n    ) external pure returns(bytes32);\n\n    function relayTransaction(\n        address _sender,\n        address _receiver,\n        uint256 _amount,\n        bytes32 _secret,\n        uint256 _expiry,\n        bytes _signature\n    ) external payable;\n}\n\ncontract SwapContract {\n    ZeroX private constant zerex = ZeroX(0x0dDf843a99cc00A78E66958C9B3a21495b1FFD98);\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()+zeroXSwap(address,address,bytes)",
+   "sigs": [
+    "fallback()",
+    "zeroXSwap(address,address,bytes)"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {}\n\nfunction zeroXSwap(\n    address _receiver,\n    bytes32 _secret,\n    bytes _signature\n) external payable {\n\n    bool success = false;\n    assembly {\n        let sig := add(_signature, 0x20)\n        let secret := mload(add(sig, 0x20))\n        let expiry := mload(add(sig, 0x40))\n\n        if lt(expiry, now) {\n            mstore(0x40, 0)\n            mstore(0x20, 0)\n            revert()\n        }\n\n        let txhash := call(\n            gas,\n            address(zerex),\n            0,\n            sig,\n            sub(mload(sig), 0x20),\n            0,\n            0\n        )\n\n        if eq(returndatasize(), 0x20) {\n            mstore(0x40, 0)\n            mstore(0x20, 0)\n            revert()\n        } else {\n            returndatacopy(0x0, 0x0, 0x20)\n\n            txhash := mload(0x0)\n        }\n\n        success := call(\n            gas,\n            address(zerex),\n            0,\n            0,\n            0,\n            0,\n            0\n        )\n        if eq(success, true) {\n            success := call(\n                gas,\n                _receiver,\n                msg.value,\n                0,\n                0,\n                0,\n                0\n            )\n        }\n    }\n\n    emit SuccessEvent(success);\n}\n"
+  }
+ ],
+ "getters_skipped": [],
+ "n_functions": 2,
+ "seconds": 19.1,
+ "n_calls": 2
+}

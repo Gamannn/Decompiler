@@ -1,0 +1,107 @@
+{
+ "id": "b02_contract_186",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract PotatoToken {\n    using SafeMath for uint256;\n    address public owner;\n    mapping(address => uint256) balances;\n    uint256 public totalSupply;\n    uint256 public mulFactor = 100;\n    mapping (address => mapping (address => uint256)) internal allowed;\n    string public constant name = \"Potato Token\";\n    string public constant symbol = \"PTO\";\n    uint256 public decimals = 0;\n    uint256 public constant INITIAL_SUPPLY = 10000000000;\n    uint256 public constant INITIAL_mulFactor = 100;\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool) {\n    allowed[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "addNewPotatoCoinsForSale(uint256)",
+   "sigs": [
+    "addNewPotatoCoinsForSale(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function addNewPotatoCoinsForSale(uint256 _amount) public onlyOwner{\n    balances[owner] -= _amount;\n    balances[this] += _amount;\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n    uint256 _allowance = allowed[_from][msg.sender];\n\n    balances[_from] = balances[_from].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    allowed[_from][msg.sender] = _allowance.sub(_value);\n    Transfer(_from, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public view returns (uint256 balance) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "destroy()",
+   "sigs": [
+    "destroy()"
+   ],
+   "ok": true,
+   "solidity": "function destroy() onlyOwner public {\n    selfdestruct(owner);\n}\n"
+  },
+  {
+   "sig": "transferFunds(address,uint256)",
+   "sigs": [
+    "transferFunds(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFunds(address _to, uint256 _value) public onlyOwner{\n    _transfer(msg.sender, _to, _value);\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal returns (bool) {\n    balances[_from] = balances[_from].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    Transfer(_from, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "buy()",
+   "sigs": [
+    "buy()"
+   ],
+   "ok": true,
+   "solidity": "function buy() payable public {\n    uint256 amount = msg.value.mul(mulFactor).div(1 ether);\n    balances[this] = balances[this].add(amount);\n    _transfer(this, msg.sender, amount);\n}\n\nfunction _transfer(address _from, address _to, uint _value) internal returns (bool) {\n    require(_to != 0x0);\n    require(balances[_from] >= _value);\n    require(balances[_to] + _value > balances[_to]);\n    uint previousBalances = balances[_from] + balances[_to];\n    balances[_from] -= _value;\n    balances[_to] += _value;\n    allowed[this][_from] = balances[this][_from];\n    Transfer(_from, _to, _value);\n    assert(balances[_from] + balances[_to] == previousBalances);\n    return true;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool) {\n    balances[msg.sender] = balances[msg.sender].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    Transfer(msg.sender, _to, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "setMulFactor(uint256)",
+   "sigs": [
+    "setMulFactor(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setMulFactor(uint256 _input) public onlyOwner{\n    mulFactor = _input;\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) public view returns (uint256) {\n    return allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n    owner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "totalSupply()",
+  "INITIAL_SUPPLY()",
+  "decimals()",
+  "mulFactor()",
+  "INITIAL_mulFactor()",
+  "owner()",
+  "symbol()"
+ ],
+ "n_functions": 11,
+ "seconds": 45.8,
+ "n_calls": 12
+}

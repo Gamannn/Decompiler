@@ -1,0 +1,50 @@
+{
+ "id": "b04_contract_147",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract Invest {\n    mapping (address => uint256) public checkInvestments;\n    mapping (address => uint256) public checkWithdrawals;\n    mapping (address => uint256) private investments;\n    uint256 public minimum = 1 ether / 100;\n    uint256 public step = 1 ether / 1000;\n    address public ownerWallet;\n    address public owner;\n    address public bountyManager;\n    address constant internal wallet = 0x0000000000000000000000000000000000000000;\n    event Withdrawal(address indexed user, uint amount);\n    modifier isHuman() {\n        address _addr = msg.sender;\n        uint256 _codeLength;\n\n        assembly {_codeLength := extcodesize(_addr)}\n        require(_codeLength == 0, \"sorry humans only\");\n        require(tx.origin == msg.sender, \"sorry humans only\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n\n        uint256 c = a * b;\n        assert(c / a == b);\n\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction withdraw() public isHuman returns(bool){\n    require(checkWithdrawals[msg.sender] > 0);\n    uint256 balance = getBalance(msg.sender);\n    if (address(this).balance > balance) {\n        if (balance > 0) {\n            investments[msg.sender] = SafeMath.add(investments[msg.sender], balance);\n            msg.sender.transfer(balance);\n            emit Withdrawal(msg.sender, balance);\n        } else {\n            return true;\n        }\n    } else {\n        return false;\n    }\n}\n"
+  },
+  {
+   "sig": "checkBalance()",
+   "sigs": [
+    "checkBalance()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction checkBalance() public view returns(uint256){\n    return getBalance(msg.sender);\n}\n"
+  },
+  {
+   "sig": "getBalance(address)",
+   "sigs": [
+    "getBalance(address)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction getBalance(address _investor) public view returns (uint256) {\n    uint256 minutesCount = now.sub(checkWithdrawals[_investor]).div(1 minutes);\n    uint256 percentDay = SafeMath.div(SafeMath.mul(minutesCount, step), 1440);\n    uint256 different = SafeMath.sub(percentDay, checkInvestments[_investor]);\n    uint256 balance = SafeMath.add(investments[_investor], SafeMath.div(different, 100));\n    return balance;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction () external payable {\n    require(msg.value >= minimum);\n\n    if (checkInvestments[msg.sender] > 0) {\n        if (withdraw()) {\n            investments[msg.sender] = 0;\n        }\n    }\n\n    investments[msg.sender] = SafeMath.add(investments[msg.sender], msg.value);\n    checkWithdrawals[msg.sender] = now;\n\n    ownerWallet.transfer(SafeMath.div(SafeMath.mul(msg.value, 100), 1000));\n    bountyManager.transfer(SafeMath.div(SafeMath.mul(msg.value, 100), 1000));\n\n    emit Withdrawal(msg.sender, msg.value);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "minimum()",
+  "checkInvestments(address)",
+  "owner()",
+  "ownerWallet()",
+  "checkWithdrawals(address)",
+  "bountyManager()",
+  "step()"
+ ],
+ "n_functions": 4,
+ "seconds": 61.4,
+ "n_calls": 5
+}

@@ -1,0 +1,197 @@
+{
+ "id": "b04_contract_116",
+ "skeleton": "pragma solidity ^0.5.0;\n\nlibrary SafeERC20 {\n    using SafeMath for uint256;\n    using Address for address;\n\n    function safeTransfer(ERC20 token, address to, uint256 value) internal {\n        callOptionalReturn(token, abi.encodeWithSelector(token.transfer.selector, to, value));\n    }\n\n    function safeTransferFrom(ERC20 token, address from, address to, uint256 value) internal {\n        callOptionalReturn(token, abi.encodeWithSelector(token.transferFrom.selector, from, to, value));\n    }\n\n    function safeApprove(ERC20 token, address spender, uint256 value) internal {\n\n        require((value == 0) || (token.allowance(address(this), spender) == 0),\n            \"SafeERC20: approve from non-zero to non-zero allowance\"\n        );\n        callOptionalReturn(token, abi.encodeWithSelector(token.approve.selector, spender, value));\n    }\n\n    function safeIncreaseAllowance(ERC20 token, address spender, uint256 value) internal {\n        uint256 newAllowance = token.allowance(address(this), spender).add(value);\n        callOptionalReturn(token, abi.encodeWithSelector(token.approve.selector, spender, newAllowance));\n    }\n\n    function safeDecreaseAllowance(ERC20 token, address spender, uint256 value) internal {\n        uint256 newAllowance = token.allowance(address(this), spender).sub(value);\n        callOptionalReturn(token, abi.encodeWithSelector(token.approve.selector, spender, newAllowance));\n    }\n\n    function callOptionalReturn(ERC20 token, bytes memory data) internal {\n\n        require(address(token).isContract(), \"SafeERC20: call to non-contract\");\n\n        (bool success, bytes memory returndata) = address(token).call(data);\n        require(success, \"SafeERC20: low-level call failed\");\n\n        if (returndata.length > 0) {\n\n            require(abi.decode(returndata, (bool)), \"SafeERC20: ERC20 operation did not succeed\");\n        }\n    }\n}\n\ninterface ERC20 {\n    function allowance(address _owner, address _spender) external view returns (uint256);\n    function approve(address _spender, uint256 _value) external returns (bool);\n    function balanceOf(address _who) external view returns (uint256);\n    function totalSupply() external view returns (uint256);\n    function transfer(address _to, uint256 _value) external returns (bool);\n    function transferFrom(address _from, address _to, uint256 _value) external returns (bool);\n}\n\nlibrary SafeMath {\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        require(c >= a, \"SafeMath: addition overflow\");\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b <= a, \"SafeMath: subtraction overflow\");\n        uint256 c = a - b;\n\n        return c;\n    }\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        if (a == 0) {\n            return 0;\n        }\n\n        uint256 c = a * b;\n        require(c / a == b, \"SafeMath: multiplication overflow\");\n\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        require(b > 0, \"SafeMath: division by zero\");\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function mod(uint256 a, uint256 b) internal pure returns (uint256) {\n        require(b != 0, \"SafeMath: modulo by zero\");\n        return a % b;\n    }\n}\n\ninterface ENS {\n\n    event NewOwner(bytes32 indexed node, bytes32 indexed label, address owner);\n\n    event Transfer(bytes32 indexed node, address owner);\n\n    event NewResolver(bytes32 indexed node, address resolver);\n\n    event NewTTL(bytes32 indexed node, uint64 ttl);\n\n    function setSubnodeOwner(bytes32 node, bytes32 label, address owner) external;\n    function setResolver(bytes32 node, address resolver) external;\n    function setOwner(bytes32 node, address owner) external;\n    function setTTL(bytes32 node, uint64 ttl) external;\n    function owner(bytes32 node) external view returns (address);\n    function resolver(bytes32 node) external view returns (address);\n    function ttl(bytes32 node) external view returns (uint64);\n\n}\n\ninterface IController {\n    function isController(address) external view returns (bool);\n    function isAdmin(address) external view returns (bool);\n}\n\ncontract PublicResolver is ABIResolver, AddrResolver, ContentHashResolver, InterfaceResolver, NameResolver, PubkeyResolver, TextResolver {\n    ENS ens;\n\n    mapping(bytes32=>mapping(address=>mapping(address=>bool))) public authorisations;\n\n    event AuthorisationChanged(bytes32 indexed node, address indexed owner, address indexed target, bool isAuthorised);\n\n    constructor(ENS _ens) public {\n        ens = _ens;\n    }\n\n    function setAuthorisation(bytes32 node, address target, bool isAuthorised) external {\n        authorisations[node][msg.sender][target] = isAuthorised;\n        emit AuthorisationChanged(node, msg.sender, target, isAuthorised);\n    }\n\n    function isAuthorised(bytes32 node) internal view returns(bool) {\n        address owner = ens.owner(node);\n        return owner == msg.sender || authorisations[node][owner][msg.sender];\n    }\n}\n\nlibrary Address {\n\n    function isContract(address account) internal view returns (bool) {\n\n        uint256 size;\n\n        assembly { size := extcodesize(account) }\n        return size > 0;\n    }\n}\n\ncontract ABIResolver is ResolverBase {\n    bytes4 constant private ABI_INTERFACE_ID = 0x2203ab56;\n\n    event ABIChanged(bytes32 indexed node, uint256 indexed contentType);\n\n    mapping(bytes32=>mapping(uint256=>bytes)) abis;\n\n    function setABI(bytes32 node, uint256 contentType, bytes calldata data) external authorised(node) {\n\n        require(((contentType - 1) & contentType) == 0);\n\n        abis[node][contentType] = data;\n        emit ABIChanged(node, contentType);\n    }\n\n    function ABI(bytes32 node, uint256 contentTypes) external view returns (uint256, bytes memory) {\n        mapping(uint256=>bytes) storage abiset = abis[node];\n\n        for (uint256 contentType = 1; contentType <= contentTypes; contentType <<= 1) {\n            if ((contentType & contentTypes) != 0 && abiset[contentType].length > 0) {\n                return (contentType, abiset[contentType]);\n            }\n        }\n\n        return (0, bytes(\"\"));\n    }\n\n    function supportsInterface(bytes4 interfaceID) public pure returns(bool) {\n        return interfaceID == ABI_INTERFACE_ID || super.supportsInterface(interfaceID);\n    }\n}\n\ncontract AddrResolver is ResolverBase {\n    bytes4 constant private ADDR_INTERFACE_ID = 0x3b3b57de;\n\n    event AddrChanged(bytes32 indexed node, address a);\n\n    mapping(bytes32=>address) addresses;\n\n    function setAddr(bytes32 node, address addr) external authorised(node) {\n        addresses[node] = addr;\n        emit AddrChanged(node, addr);\n    }\n\n    function addr(bytes32 node) public view returns (address) {\n        return addresses[node];\n    }\n\n    function supportsInterface(bytes4 interfaceID) public pure returns(bool) {\n        return interfaceID == ADDR_INTERFACE_ID || super.supportsInterface(interfaceID);\n    }\n}\n\ncontract ContentHashResolver is ResolverBase {\n    bytes4 constant private CONTENT_HASH_INTERFACE_ID = 0xbc1c58d1;\n\n    event ContenthashChanged(bytes32 indexed node, bytes hash);\n\n    mapping(bytes32=>bytes) hashes;\n\n    function setContenthash(bytes32 node, bytes calldata hash) external authorised(node) {\n        hashes[node] = hash;\n        emit ContenthashChanged(node, hash);\n    }\n\n    function contenthash(bytes32 node) external view returns (bytes memory) {\n        return hashes[node];\n    }\n\n    function supportsInterface(bytes4 interfaceID) public pure returns(bool) {\n        return interfaceID == CONTENT_HASH_INTERFACE_ID || super.supportsInterface(interfaceID);\n    }\n}\n\ncontract InterfaceResolver is ResolverBase, AddrResolver {\n    bytes4 constant private INTERFACE_INTERFACE_ID = bytes4(keccak256(\"interfaceImplementer(bytes32,bytes4)\"));\n    bytes4 private constant INTERFACE_META_ID = 0x01ffc9a7;\n\n    event InterfaceChanged(bytes32 indexed node, bytes4 indexed interfaceID, address implementer);\n\n    mapping(bytes32=>mapping(bytes4=>address)) interfaces;\n\n    function setInterface(bytes32 node, bytes4 interfaceID, address implementer) external authorised(node) {\n        interfaces[node][interfaceID] = implementer;\n        emit InterfaceChanged(node, interfaceID, implementer);\n    }\n\n    function interfaceImplementer(bytes32 node, bytes4 interfaceID) external view returns (address) {\n        address implementer = interfaces[node][interfaceID];\n        if(implementer != address(0)) {\n            return implementer;\n        }\n\n        address a = addr(node);\n        if(a == address(0)) {\n            return address(0);\n        }\n\n        (bool success, bytes memory returnData) = a.staticcall(abi.encodeWithSignature(\"supportsInterface(bytes4)\", INTERFACE_META_ID));\n        if(!success || returnData.length < 32 || returnData[31] == 0) {\n\n            return address(0);\n        }\n\n        (success, returnData) = a.staticcall(abi.encodeWithSignature(\"supportsInterface(bytes4)\", interfaceID));\n        if(!success || returnData.length < 32 || returnData[31] == 0) {\n\n            return address(0);\n        }\n\n        return a;\n    }\n\n    function supportsInterface(bytes4 interfaceID) public pure returns(bool) {\n        return interfaceID == INTERFACE_INTERFACE_ID || super.supportsInterface(interfaceID);\n    }\n}\n\ncontract NameResolver is ResolverBase {\n    bytes4 constant private NAME_INTERFACE_ID = 0x691f3431;\n\n    event NameChanged(bytes32 indexed node, string name);\n\n    mapping(bytes32=>string) names;\n\n    function setName(bytes32 node, string calldata name) external authorised(node) {\n        names[node] = name;\n        emit NameChanged(node, name);\n    }\n\n    function name(bytes32 node) external view returns (string memory) {\n        return names[node];\n    }\n\n    function supportsInterface(bytes4 interfaceID) public pure returns(bool) {\n        return interfaceID == NAME_INTERFACE_ID || super.supportsInterface(interfaceID);\n    }\n}\n\ncontract PubkeyResolver is ResolverBase {\n    bytes4 constant private PUBKEY_INTERFACE_ID = 0xc8690233;\n\n    event PubkeyChanged(bytes32 indexed node, bytes32 x, bytes32 y);\n\n    struct PublicKey {\n        bytes32 x;\n        bytes32 y;\n    }\n\n    mapping(bytes32=>PublicKey) pubkeys;\n\n    function setPubkey(bytes32 node, bytes32 x, bytes32 y) external authorised(node) {\n        pubkeys[node] = PublicKey(x, y);\n        emit PubkeyChanged(node, x, y);\n    }\n\n    function pubkey(bytes32 node) external view returns (bytes32 x, bytes32 y) {\n        return (pubkeys[node].x, pubkeys[node].y);\n    }\n\n    function supportsInterface(bytes4 interfaceID) public pure returns(bool) {\n        return interfaceID == PUBKEY_INTERFACE_ID || super.supportsInterface(interfaceID);\n    }\n}\n\ncontract TextResolver is ResolverBase {\n    bytes4 constant private TEXT_INTERFACE_ID = 0x59d1d43c;\n\n    event TextChanged(bytes32 indexed node, string indexedKey, string key);\n\n    mapping(bytes32=>mapping(string=>string)) texts;\n\n    function setText(bytes32 node, string calldata key, string calldata value) external authorised(node) {\n        texts[node][key] = value;\n        emit TextChanged(node, key, key);\n    }\n\n    function text(bytes32 node, string calldata key) external view returns (string memory) {\n        return texts[node][key];\n    }\n\n    function supportsInterface(bytes4 interfaceID) public pure returns(bool) {\n        return interfaceID == TEXT_INTERFACE_ID || super.supportsInterface(interfaceID);\n    }\n}\n\ncontract ResolverBase {\n    bytes4 private constant INTERFACE_META_ID = 0x01ffc9a7;\n\n    function supportsInterface(bytes4 interfaceID) public pure returns(bool) {\n        return interfaceID == INTERFACE_META_ID;\n    }\n\n    function isAuthorised(bytes32 node) internal view returns(bool);\n\n    modifier authorised(bytes32 node) {\n        require(isAuthorised(node));\n        _;\n    }\n}\n\ncontract Licence {\n    using SafeERC20 for ERC20;\n    using SafeMath for uint256;\n    ENS private _ens;\n    address private _ensRegistry;\n    bytes32 private _controllerNode;\n    uint constant public MAX_AMOUNT_SCALE = 1000;\n    uint constant public MIN_AMOUNT_SCALE = 1;\n    address private _tknContractAddress = 0xaAAf91D9b90dF800Df4F55c205fd6989c977E73a;\n    address payable private _cryptoFloat;\n    address payable private _tokenHolder;\n    address private _licenceDAO;\n    bool private _lockedCryptoFloat;\n    bool private _lockedTokenHolder;\n    bool private _lockedLicenceDAO;\n    bool private _lockedTKNContractAddress;\n    uint private _licenceAmountScaled;\n    event UpdatedLicenceDAO(address _newDAO);\n    event UpdatedCryptoFloat(address _newFloat);\n    event UpdatedTokenHolder(address _newHolder);\n    event UpdatedTKNContractAddress(address _newTKN);\n    event UpdatedLicenceAmount(uint _newAmount);\n    event TransferredToTokenHolder(address _from, address _to, address _asset, uint _amount);\n    event TransferredToCryptoFloat(address _from, address _to, address _asset, uint _amount);\n    event Claimed(address _to, address _asset, uint _amount);\n    modifier onlyController() {\n        require(_isController(msg.sender), \"sender is not a controller\");\n        _;\n    }\n    modifier onlyAdmin() {\n        require(_isAdmin(msg.sender), \"sender is not an admin\");\n        _;\n    }\n    modifier onlyDAO() {\n        require(msg.sender == _licenceDAO, \"the sender isn't the DAO\");\n        _;\n    }\n    function _isController(address _account) internal view returns (bool) {\n        return IController(_ensResolve(_controllerNode)).isController(_account);\n    }\n    function _isAdmin(address _account) internal view returns (bool) {\n        return IController(_ensResolve(_controllerNode)).isAdmin(_account);\n    }\n    function _ensResolve(bytes32 _node) internal view returns (address) {\n        return PublicResolver(_ens.resolver(_node)).addr(_node);\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "lockTKNContractAddress()",
+   "sigs": [
+    "lockTKNContractAddress()"
+   ],
+   "ok": true,
+   "solidity": "function lockTKNContractAddress() external onlyAdmin {\n    _lockedTKNContractAddress = true;\n}\n"
+  },
+  {
+   "sig": "updateTKNContractAddress(address)",
+   "sigs": [
+    "updateTKNContractAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function updateTKNContractAddress(address _newTKN) external onlyAdmin {\n    require(!tknContractAddressLocked(), \"TKN is locked\");\n    _tknContractAddress = _newTKN;\n    emit UpdatedTKNContractAddress(_newTKN);\n}\n"
+  },
+  {
+   "sig": "load(address,uint256)",
+   "sigs": [
+    "load(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function load(address _asset, uint _amount) external payable {\n    uint loadAmount = _amount;\n\n    if (_asset == _tknContractAddress) {\n        ERC20(_asset).safeTransferFrom(msg.sender, _cryptoFloat, loadAmount);\n    } else {\n        loadAmount = _amount.mul(MAX_AMOUNT_SCALE).div(_licenceAmountScaled + MAX_AMOUNT_SCALE);\n        uint licenceAmount = _amount.sub(loadAmount);\n\n        if (_asset != address(0)) {\n            ERC20(_asset).safeTransferFrom(msg.sender, _tokenHolder, licenceAmount);\n            ERC20(_asset).safeTransferFrom(msg.sender, _cryptoFloat, loadAmount);\n        } else {\n            require(msg.value == _amount, \"ETH sent is not equal to amount\");\n            _tokenHolder.transfer(licenceAmount);\n            _cryptoFloat.transfer(loadAmount);\n        }\n\n        emit TransferredToTokenHolder(msg.sender, _tokenHolder, _asset, licenceAmount);\n    }\n\n    emit TransferredToCryptoFloat(msg.sender, _cryptoFloat, _asset, loadAmount);\n}\n"
+  },
+  {
+   "sig": "licenceDAO()",
+   "sigs": [
+    "licenceDAO()"
+   ],
+   "ok": true,
+   "solidity": "function licenceDAO() external view returns (address) {\n    return _licenceDAO;\n}\n"
+  },
+  {
+   "sig": "tokenHolder()",
+   "sigs": [
+    "tokenHolder()"
+   ],
+   "ok": true,
+   "solidity": "function tokenHolder() external view returns (address) {\n    return _tokenHolder;\n}\n"
+  },
+  {
+   "sig": "updateHolder(address)",
+   "sigs": [
+    "updateHolder(address)"
+   ],
+   "ok": true,
+   "solidity": "function updateHolder(address payable _newHolder) external onlyAdmin {\n    require(!holderLocked(), \"holder contract is locked\");\n    _tokenHolder = _newHolder;\n    emit UpdatedTokenHolder(_newHolder);\n}\n"
+  },
+  {
+   "sig": "lockLicenceDAO()",
+   "sigs": [
+    "lockLicenceDAO()"
+   ],
+   "ok": true,
+   "solidity": "function lockLicenceDAO() external onlyAdmin {\n    _lockedLicenceDAO = true;\n}\n"
+  },
+  {
+   "sig": "updateLicenceAmount(uint256)",
+   "sigs": [
+    "updateLicenceAmount(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function updateLicenceAmount(uint _newAmount) external onlyDAO {\n    require(MIN_AMOUNT_SCALE <= _newAmount && _newAmount <= MAX_AMOUNT_SCALE, \"licence amount out of range\");\n    _licenceAmountScaled = _newAmount;\n    emit UpdatedLicenceAmount(_newAmount);\n}\n"
+  },
+  {
+   "sig": "ensRegistry()",
+   "sigs": [
+    "ensRegistry()"
+   ],
+   "ok": true,
+   "solidity": "function ensRegistry() external view returns (address) {\n    return _ensRegistry;\n}\n"
+  },
+  {
+   "sig": "tknContractAddressLocked()",
+   "sigs": [
+    "tknContractAddressLocked()"
+   ],
+   "ok": true,
+   "solidity": "function tknContractAddressLocked() public view returns (bool) {\n    return _lockedTKNContractAddress;\n}\n"
+  },
+  {
+   "sig": "floatLocked()",
+   "sigs": [
+    "floatLocked()"
+   ],
+   "ok": true,
+   "solidity": "function floatLocked() public view returns (bool) {\n    return _lockedCryptoFloat;\n}\n"
+  },
+  {
+   "sig": "claim(address,address,uint256)",
+   "sigs": [
+    "claim(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function claim(address payable _to, address _asset, uint _amount) external onlyAdmin {\n    _safeTransfer(_to, _asset, _amount);\n    emit Claimed(_to, _asset, _amount);\n}\n\nfunction _safeTransfer(address payable _to, address _asset, uint _amount) internal {\n\n    if (_asset == address(0)) {\n        _to.transfer(_amount);\n    } else {\n        ERC20(_asset).safeTransfer(_to, _amount);\n    }\n}\n"
+  },
+  {
+   "sig": "tknContractAddress()",
+   "sigs": [
+    "tknContractAddress()"
+   ],
+   "ok": true,
+   "solidity": "function tknContractAddress() external view returns (address) {\n    return _tknContractAddress;\n}\n"
+  },
+  {
+   "sig": "cryptoFloat()",
+   "sigs": [
+    "cryptoFloat()"
+   ],
+   "ok": true,
+   "solidity": "function cryptoFloat() external view returns (address) {\n    return _cryptoFloat;\n}\n"
+  },
+  {
+   "sig": "licenceAmountScaled()",
+   "sigs": [
+    "licenceAmountScaled()"
+   ],
+   "ok": true,
+   "solidity": "function licenceAmountScaled() external view returns (uint) {\n    return _licenceAmountScaled;\n}\n"
+  },
+  {
+   "sig": "lockFloat()",
+   "sigs": [
+    "lockFloat()"
+   ],
+   "ok": true,
+   "solidity": "function lockFloat() external onlyAdmin {\n    _lockedCryptoFloat = true;\n}\n"
+  },
+  {
+   "sig": "updateFloat(address)",
+   "sigs": [
+    "updateFloat(address)"
+   ],
+   "ok": true,
+   "solidity": "function updateFloat(address payable _newFloat) external onlyAdmin {\n    require(!floatLocked(), \"float is locked\");\n    _cryptoFloat = _newFloat;\n    emit UpdatedCryptoFloat(_newFloat);\n}\n"
+  },
+  {
+   "sig": "lockHolder()",
+   "sigs": [
+    "lockHolder()"
+   ],
+   "ok": true,
+   "solidity": "function lockHolder() external onlyAdmin {\n    _lockedTokenHolder = true;\n}\n"
+  },
+  {
+   "sig": "controllerNode()",
+   "sigs": [
+    "controllerNode()"
+   ],
+   "ok": true,
+   "solidity": "function controllerNode() external view returns (bytes32) {\n    return _controllerNode;\n}\n"
+  },
+  {
+   "sig": "licenceDAOLocked()",
+   "sigs": [
+    "licenceDAOLocked()"
+   ],
+   "ok": true,
+   "solidity": "function licenceDAOLocked() public view returns (bool) {\n    return _lockedLicenceDAO;\n}\n"
+  },
+  {
+   "sig": "updateLicenceDAO(address)",
+   "sigs": [
+    "updateLicenceDAO(address)"
+   ],
+   "ok": true,
+   "solidity": "function updateLicenceDAO(address _newDAO) external onlyAdmin {\n    require(!licenceDAOLocked(), \"DAO is locked\");\n    _licenceDAO = _newDAO;\n    emit UpdatedLicenceDAO(_newDAO);\n}\n"
+  },
+  {
+   "sig": "holderLocked()",
+   "sigs": [
+    "holderLocked()"
+   ],
+   "ok": true,
+   "solidity": "function holderLocked() public view returns (bool) {\n    return _lockedTokenHolder;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function() external payable {}\n"
+  }
+ ],
+ "getters_skipped": [
+  "MIN_AMOUNT_SCALE()",
+  "MAX_AMOUNT_SCALE()"
+ ],
+ "n_functions": 23,
+ "seconds": 0.0,
+ "n_calls": 23
+}

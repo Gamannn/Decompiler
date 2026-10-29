@@ -1,0 +1,131 @@
+{
+ "id": "b02_contract_110",
+ "skeleton": "```solidity\npragma solidity ^0.4.18;\n\ncontract PreSale is BurnableToken {\n\n    address public preSaleContract;\n    bool public saleOngoing = true;\n    uint256 public saleLimit = 1000000 * (10 ** decimals);\n    uint256 public alreadySold = 0;\n    uint256 public firstWavePrice = 0.001 ether;\n    uint256 public secondWavePrice = 0.002 ether;\n    uint256 public thirdWavePrice = 0.003 ether;\n    mapping (address => uint8) approvedForSale;\n    event SaleStarted();\n    event SaleStopped();\n\n    modifier onlyPreSaleContract() {\n        require(msg.sender == preSaleContract);\n        _;\n    }\n\n    function PreSale(address _owner, address _preSaleContract) public {\n        require(_owner != address(0));\n        require(_preSaleContract != address(0));\n\n        owner = _owner;\n        preSaleContract = _preSaleContract;\n    }\n\n    function startSale() external onlyPreSaleContract {\n        require(!saleOngoing);\n\n        saleOngoing = true;\n        saleLimit = 1000000 * (10 ** decimals);\n        alreadySold = 0;\n        emit SaleStarted();\n    }\n\n    function stopSale() external onlyPreSaleContract {\n        require(saleOngoing);\n\n        saleOngoing = false;\n        emit SaleStopped();\n    }\n\n    function setSaleLimit(uint256 _limit) external onlyPreSaleContract {\n        require(saleOngoing);\n\n        saleLimit = _limit;\n    }\n\n    function setPrices(uint256 _firstWavePrice, uint256 _secondWavePrice, uint256 _thirdWavePrice) external onlyPreSaleContract {\n        require(saleOngoing);\n\n        firstWavePrice = _firstWavePrice;\n        secondWavePrice = _secondWavePrice;\n        thirdWavePrice = _thirdWavePrice;\n    }\n\n    function buyTokens(address beneficiary) external payable returns (uint256 tokenAmount) {\n        require(saleOngoing);\n        require(beneficiary != address(0));\n        require(msg.value >= 0.001 ether);\n\n        if (alreadySold < 500000 && msg.value >= firstWavePrice) {\n            tokenAmount = safeDiv(safeMul(msg.value, 1000), firstWavePrice);\n        } else if (alreadySold >= 500000 && alreadySold < 1000000 && msg.value >= secondWavePrice) {\n            tokenAmount = safeDiv(safeMul(msg.value, 1000), secondWavePrice);\n        } else if (alreadySold >= 1000000 && msg.value >= thirdWavePrice) {\n            tokenAmount = safeDiv(safeMul(msg.value, 1000), thirdWavePrice);\n        } else {\n            revert();\n        }\n\n        if (approvedForSale[msg.sender] > 0) {\n            tokenAmount += approvedForSale[msg.sender];\n            delete approvedForSale[msg.sender];\n        }\n\n        if (tokenAmount > 0) {\n            alreadySold += tokenAmount;\n            balances[beneficiary] += tokenAmount;\n            totalSupply += tokenAmount;\n            Transfer(this, beneficiary, tokenAmount);\n        }\n\n        return tokenAmount;\n    }\n\n    function safeDiv(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b > 0);\n        uint256 c = a / b;\n        assert(a == b * c + a % b);\n        return c;\n    }\n\n    function safeMul(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a * b;\n        assert(a == 0 || c / a == b);\n        return c;\n    }\n}\n\ncontract BurnableToken is StandardToken {\n\n    event Burn(address indexed burner, uint256 value);\n\n    function burn(uint256 _value) public {\n        require(_value <= balances[msg.sender]);\n\n        address burner = msg.sender;\n        balances[burner] -= _value;\n        totalSupply -= _value;\n        Burn(burner, _value);\n    }\n}\n\ncontract StandardToken is ERC20, BasicToken {\n\n    mapping (address => mapping (address => uint256)) allowed;\n\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n        require(_to != address(0));\n        require(_value <= balances[_from]);\n        require(_value <= allowed[_from][msg.sender]);\n\n        balances[_from] -= _value;\n        balances[_to] += _value;\n        allowed[_from][msg.sender] -= _value;\n        Transfer(_from, _to, _value);\n        return true;\n    }\n\n    function approve(address _spender, uint256 _value) public returns (bool) {\n        allowed[msg.sender][_spender] = _value;\n        Approval(msg.sender, _spender, _value);\n        return true;\n    }\n\n    function allowance(address _owner, address _spender) public view returns (uint256 remaining) {\n        return allowed[_owner][_spender];\n    }\n\n    function increaseApproval (address _spender, uint _addedValue)\n    public\n    returns (bool success) {\n        allowed[msg.sender][_spender] = allowed[msg.sender][_spender].add(_addedValue);\n        Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n        return true;\n    }\n\n    function decreaseApproval (address _spender, uint _subtractedValue)\n    public\n    returns (bool success) {\n        uint oldValue = allowed[msg.sender][_spender];\n        if (_subtractedValue > oldValue) {\n            allowed[msg.sender][_spender] = 0;\n        } else {\n            allowed[msg.sender][_spender] = oldValue.sub(_subtractedValue);\n        }\n        Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n        return true;\n    }\n\n}\n\ncontract ERC20 is ERC20Basic {\n    function allowance(address owner, address spender) public view returns (uint256);\n    function transferFrom(address from, address to, uint256 value) public returns (bool);\n    function approve(address spender, uint256 value) public returns (bool);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract BasicToken is ERC20Basic {\n    using SafeMath for uint256;\n\n    mapping(address => uint256) balances;\n\n    function transfer(address _to, uint256 _value) public returns (bool) {\n        require(_to != address(0));\n        require(_value <= balances[msg.sender]);\n\n        balances[msg.sender] = balances[msg.sender].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        Transfer(msg.sender, _to, _value);\n        return true;\n    }\n\n    function balanceOf(address _owner) public view returns (uint256 balance\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    require(saleOngoing);\n    require(approvedForSale[msg.sender] == 0);\n\n    uint256 amount = 0;\n    if (approvedForSale[msg.sender] == 0) {\n        if (approvedForSale[msg.sender] == 0) {\n            amount = msg.value;\n        } else if (approvedForSale[msg.sender] == 1) {\n            amount = firstWavePrice;\n        } else if (approvedForSale[msg.sender] == 2) {\n            amount = secondWavePrice;\n        } else if (approvedForSale[msg.sender] == 3) {\n            amount = thirdWavePrice;\n        } else {\n            revert();\n        }\n    }\n\n    require(msg.value >= amount);\n    uint256 tokens = msg.value / amount;\n\n    if (!saleOngoing || (tokens + balances[owner]) > totalSupply) {\n        revert();\n    }\n\n    balances[owner] = safeSub(balanceOf(owner), tokens);\n    balances[msg.sender] = safeAdd(balanceOf(msg.sender), tokens);\n    totalSupply = safeSub(totalSupply, tokens);\n    Transfer(owner, msg.sender, tokens);\n}\n\nfunction safeSub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction safeAdd(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n}\n"
+  },
+  {
+   "sig": "name()+approve(address,uint256)",
+   "sigs": [
+    "name()",
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function name() public view returns (string _name) {\n    return name_;\n}\n\nfunction approve(address _spender, uint256 _value) public returns (bool) {\n    allowed[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "pushToApproved(address,uint8)+totalSupply()",
+   "sigs": [
+    "pushToApproved(address,uint8)",
+    "totalSupply()"
+   ],
+   "ok": true,
+   "solidity": "function pushToApproved(address buyer, uint8 amount) external returns (bool) {\n    require(msg.sender == owner);\n\n    approvedForSale[buyer] += amount;\n    return true;\n}\n\nfunction totalSupply() public view returns (uint256) {\n    return totalSupply - balances[address(0)];\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)+decimals()",
+   "sigs": [
+    "transferFrom(address,address,uint256)",
+    "decimals()"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n    balances[_from] = balances[_from].sub(_value);\n    allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    Transfer(_from, _to, _value);\n    return true;\n}\n\nfunction decimals() public view returns (uint8 _decimals) {\n    return 5;\n}\n"
+  },
+  {
+   "sig": "_totalSupply()+burnTokens(uint256)+balanceOf(address)",
+   "sigs": [
+    "_totalSupply()",
+    "burnTokens(uint256)",
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function _totalSupply() public view returns (uint256) {\n    return alreadySold;\n}\n\nfunction burnTokens(uint256 _amount) public returns (bool) {\n    balances[msg.sender] = balances[msg.sender].sub(_amount);\n    balances[address(0)] = balances[address(0)].add(_amount);\n    Transfer(msg.sender, address(0), _amount);\n    return true;\n}\n\nfunction balanceOf(address _owner) public view returns (uint256 balance) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "acceptOwnership()+owner()",
+   "sigs": [
+    "acceptOwnership()",
+    "owner()"
+   ],
+   "ok": true,
+   "solidity": "function acceptOwnership() public {\n    require(msg.sender == newOwner);\n    OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n    newOwner = address(0);\n}\n\nfunction owner() public view returns (address) {\n    return owner;\n}\n"
+  },
+  {
+   "sig": "symbol()+setPrices(uint256,uint256,uint256)",
+   "sigs": [
+    "symbol()",
+    "setPrices(uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function symbol() public view returns (string) {\n    return \"SNT\";\n}\n\nfunction setPrices(uint256 _firstWavePrice, uint256 _secondWavePrice, uint256 _thirdWavePrice) external onlyOwner returns (bool) {\n    firstWavePrice = _firstWavePrice;\n    secondWavePrice = _secondWavePrice;\n    thirdWavePrice = _thirdWavePrice;\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)+setPreSaleContract(address)",
+   "sigs": [
+    "transfer(address,uint256)",
+    "setPreSaleContract(address)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) public returns (bool) {\n    balances[msg.sender] = balances[msg.sender].sub(_value);\n    balances[_to] = balances[_to].add(_value);\n    Transfer(msg.sender, _to, _value);\n    return true;\n}\n\nfunction setPreSaleContract(address _preSaleContract) external returns (bool) {\n    require(msg.sender == owner);\n\n    preSaleContract = _preSaleContract;\n    return true;\n}\n"
+  },
+  {
+   "sig": "updateSaleStatus()",
+   "sigs": [
+    "updateSaleStatus()"
+   ],
+   "ok": true,
+   "solidity": "function updateSaleStatus() external returns (bool) {\n    require(msg.sender == owner);\n\n    saleOngoing = !saleOngoing;\n}\n"
+  },
+  {
+   "sig": "approveAndCall(address,uint256,bytes)+newOwner()",
+   "sigs": [
+    "approveAndCall(address,uint256,bytes)",
+    "newOwner()"
+   ],
+   "ok": true,
+   "solidity": "contract ApproveAndCallFallBack {\n    function receiveApproval(address from, uint256 tokens, address token, bytes data) public;\n}\n\nfunction approveAndCall(address _spender, uint256 _value, bytes _extraData) public returns (bool success) {\n    allowed[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n\n    ApproveAndCallFallBack(_spender).receiveApproval(msg.sender, _value, this, _extraData);\n    return true;\n}\n\nfunction newOwner() public constant returns (address) {\n    return owner;\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "sigs": [
+    "allowance(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) public view returns (uint256 remaining) {\n    return allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "exchangeTokens()",
+   "sigs": [
+    "exchangeTokens()"
+   ],
+   "ok": true,
+   "solidity": "function exchangeTokens() public returns (bool) {\n    uint256 tokens = PreSale(preSaleContract).allowance(msg.sender, this);\n    require(tokens > 0 && tokens == PreSale(preSaleContract).balanceOf(msg.sender));\n\n    tokens = PreSale(preSaleContract).transferFrom(msg.sender, address(0), tokens);\n    balances[owner] = balances[owner].sub(tokens);\n    balances[msg.sender] = balances[msg.sender].add(tokens);\n    Transfer(owner, msg.sender, tokens);\n\n    return true;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public {\n    require(msg.sender == owner);\n    newOwner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "secondWavePrice()",
+  "saleOngoing()",
+  "alreadySold()",
+  "firstWavePrice()",
+  "saleLimit()",
+  "thirdWavePrice()",
+  "preSaleContract()"
+ ],
+ "n_functions": 22,
+ "seconds": 124.4,
+ "n_calls": 14
+}

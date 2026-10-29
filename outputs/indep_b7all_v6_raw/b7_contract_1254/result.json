@@ -1,0 +1,157 @@
+{
+ "id": "b7_contract_1254",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract WanPort is Ownable {\n    using SafeMath for uint256;\n    address public walletAddress;\n    uint256 public totalSupply;\n    uint256 public soldAmount;\n    uint256 public reservedAmount;\n    uint256 public reservedAmountForPresale;\n    uint256 public reservedAmountForMiners;\n    uint256 public reservedAmountForFoundation;\n    uint256 public reservedAmountForDevTeam;\n    bool public halted = false;\n    mapping(address => uint256) public earlyUserQuotas;\n    mapping(address => uint256) public fullWhiteList;\n    uint256 public openSoldTokens;\n    address public wanToken;\n    uint256 public constant WAN_TOTAL_SUPPLY = 1000000000000000000000000000;\n    uint256 public constant MAX_OPEN_SOLD = 100000000000000000000000000;\n    uint256 public constant OPEN_SALE_STAKE = 50000000000000000000000000;\n    uint256 public constant MINERS_STAKE = 10000000000000000000000000;\n    uint256 public constant FOUNDATION_STAKE = 19000000000000000000000000;\n    uint256 public constant DEV_TEAM_STAKE = 20000000000000000000000000;\n    uint256 public constant DIVISOR_STAKE = 1000;\n    uint256 public constant PRESALE_RESERVERED_AMOUNT = 100000000000000000000000000;\n    uint256 public constant PRESALE_HOLDER = 0x577C25A81FA2401C5246F4A7D5EBAFFA4B00AA;\n    uint256 public constant MINERS_HOLDER = 0xF870D11EA43AA1C4C715C61DC045E32D232787;\n    uint256 public constant FOUNDATION_HOLDER = 0xDB4023B32008C45E62ADD57DE256A9399752D4;\n    uint256 public constant DEV_TEAM_HOLDER = 0x1CDC69B1EB8BCCE29311C01092BDCC92F8F8F;\n    uint256 public constant PRICE_RATE_FIRST = 900;\n    uint256 public constant PRICE_RATE_SECOND = 750;\n    uint256 public constant PRICE_RATE_LAST = 750;\n    uint256 public constant EARLY_CONTRIBUTION_DURATION = 1 weeks;\n    uint256 public constant MAX_CONTRIBUTION_DURATION = 1 months;\n    uint256 public startTime;\n    uint256 public endTime;\n    uint256 public priceRate;\n    uint256 public normalBuyLimit;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    event TokenPurchase(address indexed purchaser, address indexed beneficiary, uint256 value, uint256 amount);\n    modifier canOnlyBeCalledByOwner(){\n        require(msg.sender == owner);\n        _;\n    }\n    modifier whenNotPaused() {\n      require(!halted);\n      _;\n    }\n    modifier whenPaused() {\n      require(halted);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setEarlyWhitelistQuotas(address[],uint256,uint256)",
+   "sigs": [
+    "setEarlyWhitelistQuotas(address[],uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setEarlyWhitelistQuotas(address[] _addresses, uint256 _reservedAmount, uint256 _soldAmount) external canOnlyBeCalledByOwner{\n    require(now < startTime);\n\n    for (uint i = 0; i < _addresses.length; i++) {\n        earlyUserQuotas[_addresses[i]] = _reservedAmount;\n        fullWhiteList[_addresses[i]] = _soldAmount;\n    }\n}\n"
+  },
+  {
+   "sig": "setNormalBuyLimit(uint256)",
+   "sigs": [
+    "setNormalBuyLimit(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setNormalBuyLimit(uint256 _normalBuyLimit) external{\n    require(wanToken != address(0));\n    require(msg.sender == owner);\n    require(now < endTime);\n\n    normalBuyLimit = _normalBuyLimit;\n}\n"
+  },
+  {
+   "sig": "saleNotEnd()",
+   "sigs": [
+    "saleNotEnd()"
+   ],
+   "ok": true,
+   "solidity": "function saleNotEnd() public view returns(bool){\n    return now < endTime && openSoldTokens < soldAmount;\n}\n"
+  },
+  {
+   "sig": "halt()",
+   "sigs": [
+    "halt()"
+   ],
+   "ok": true,
+   "solidity": "function halt() external canOnlyBeCalledByOwner {\n    halted = true;\n}\n"
+  },
+  {
+   "sig": "unHalt()",
+   "sigs": [
+    "unHalt()"
+   ],
+   "ok": true,
+   "solidity": "function unHalt() external canOnlyBeCalledByOwner{\n    halted = false;\n}\n"
+  },
+  {
+   "sig": "acceptOwnership()",
+   "sigs": [
+    "acceptOwnership()"
+   ],
+   "ok": true,
+   "solidity": "function acceptOwnership() public {\n    require(msg.sender == newOwner);\n    OwnershipTransferred(owner, newOwner);\n    owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "wanport()",
+   "sigs": [
+    "wanport()"
+   ],
+   "ok": true,
+   "solidity": "function wanport() public view returns (address){\n    return wanToken;\n}\n"
+  },
+  {
+   "sig": "setLaterWhiteList(address[],uint256)",
+   "sigs": [
+    "setLaterWhiteList(address[],uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setLaterWhiteList(address[] _addresses, uint256 _amount) external canOnlyBeCalledByOwner{\n    require(now < endTime);\n    require(saleNotEnd());\n    for (uint i = 0; i < _addresses.length; i++) {\n        fullWhiteList[_addresses[i]] = _amount;\n    }\n}\n"
+  },
+  {
+   "sig": "owner()",
+   "sigs": [
+    "owner()"
+   ],
+   "ok": true,
+   "solidity": "function owner() public view returns (address) {\n    return super.owner();\n}\n"
+  },
+  {
+   "sig": "changeOwner(address)",
+   "sigs": [
+    "changeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeOwner(address _newOwner) external canOnlyBeCalledByOwner{\n    owner = _newOwner;\n}\n"
+  },
+  {
+   "sig": "newOwner()",
+   "sigs": [
+    "newOwner()"
+   ],
+   "ok": true,
+   "solidity": "function newOwner() public view returns (address){\n    return walletAddress;\n}\n"
+  },
+  {
+   "sig": "buyWanCoin(address)",
+   "sigs": [
+    "buyWanCoin(address)"
+   ],
+   "ok": true,
+   "solidity": "function buyWanCoin(address _beneficiary) external payable whenNotPaused returns(bool){\n    require(wanToken != address(0));\n    require(openSoldTokens < MAX_OPEN_SOLD);\n    require(now < reservedAmountForPresale);\n    require(now < endTime);\n\n    require(_beneficiary != address(0));\n    require(msg.value >= 0.1 ether);\n\n    require(!isContract(_beneficiary));\n\n    if(now < reservedAmountForMiners || now < reservedAmountForPresale){\n        earlyContribution(_beneficiary);\n    }else{\n        laterContribution(_beneficiary);\n    }\n\n    return true;\n}\n\nfunction isContract(address _addr) view internal returns (bool) {\n    uint size;\n    assembly { size := extcodesize(_addr) }\n    return size > 0;\n}\n\nfunction earlyContribution(address _beneficiary) internal{\n\n    uint256 quota = earlyUserQuotas[_beneficiary];\n    require(quota > 0);\n\n    uint256 weiAmount = msg.value;\n    uint256 tokens = weiAmount.mul(quota).div(1000);\n    earlyUserQuotas[_beneficiary] -= quota;\n\n    _processPurchase(_beneficiary, weiAmount, tokens);\n}\n\nfunction laterContribution(address _beneficiary) internal{\n\n    uint256 quota = fullWhiteList[_beneficiary];\n    require(quota > 0);\n\n    uint256 tokens = quota.mul(WAN_TOTAL_SUPPLY).div(MAX_OPEN_SOLD);\n    fullWhiteList[_beneficiary] = 0;\n\n    _processPurchase(_beneficiary, msg.value, tokens);\n}\n\nfunction _processPurchase(address _beneficiary, uint256 _weiAmount, uint256 _tokens) internal {\n\n    require(tokensAvailable(_tokens));\n\n    uint256 weiRaised = _weiAmount;\n\n    uint256 tokenPrice = priceRate;\n\n    uint256 bonus = _calculateBonus(tokenPrice, _weiAmount);\n\n    uint256 bonusWeiAmount = _weiAmount.add(bonus);\n\n    uint256 bonusTokens = _tokens.mul(bonus).div(DIVISOR_STAKE);\n\n    _updatePurchasingState(_beneficiary, weiRaised, _tokens);\n\n    _forwardFunds(bonusWeiAmount);\n\n    _postProcessPurchase(_beneficiary, bonusTokens);\n}\n\nfunction tokensAvailable(uint256 _tokens) view internal returns(bool){\n\n    uint256 tokensLeft = openSoldTokens.sub(_tokens);\n\n    return tokensLeft > 0;\n}\n\nfunction _calculateBonus(uint256 _tokenPrice, uint256 _weiAmount) internal view returns(uint256) {\n    uint256 bonus = 0;\n\n    if (_weiAmount >= 0.1 ether && _weiAmount < 1 ether) {\n        bonus = _tokenPrice.mul(PRICE_RATE_FIRST).sub(_tokenPrice);\n    } else if (_weiAmount >= 1 ether && _weiAmount < 10 ether) {\n        bonus = _tokenPrice.mul(PRICE_RATE_SECOND).sub(_tokenPrice);\n    } else if (_weiAmount >= 10 ether) {\n        bonus = _tokenPrice.mul(PRICE_RATE_LAST).sub(_tokenPrice);\n    }\n\n    return bonus;\n}\n\nfunction _updatePurchasingState(address _beneficiary, uint256 _weiAmount, uint256 _tokens) internal {\n\n    soldAmount += _tokens;\n\n    openSoldTokens -= _tokens;\n\n    walletAddress.transfer(_weiAmount);\n}\n\nfunction _forwardFunds(uint256 _bonusWeiAmount) internal {\n    walletAddress.transfer(_bonusWeiAmount);\n}\n\nfunction _postProcessPurchase(address _beneficiary, uint256 _bonusTokens) internal {\n    mint(_beneficiary, _bonusTokens);\n}\n\nfunction mint(address _to, uint256 _amount) internal returns (bool) {\n    require(_to != address(0));\n    require(_amount > 0);\n\n    balanceOf[_to] = balanceOf[_to].add(_amount);\n    totalSupply = totalSupply.add(_amount);\n    emit Transfer(0, _to, _amount);\n    return true;\n}\n"
+  },
+  {
+   "sig": "claimTokens(address)",
+   "sigs": [
+    "claimTokens(address)"
+   ],
+   "ok": true,
+   "solidity": "function claimTokens(address token) external whenNotSaleOpen {\n    ERC20Interface erc20token = ERC20Interface(token);\n    uint256 balance = erc20token.balanceOf(this);\n    erc20token.transfer(owner, balance);\n}\n\nfunction whenNotSaleOpen() view internal {\n    require(now > endTime || soldAmount >= WAN_TOTAL_SUPPLY);\n}\n"
+  },
+  {
+   "sig": "changeWalletAddress(address)",
+   "sigs": [
+    "changeWalletAddress(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeWalletAddress(address _walletAddress) external canOnlyBeCalledByOwner{\n    walletAddress = _walletAddress;\n}\n"
+  },
+  {
+   "sig": "earlyReserveBeginTime()",
+   "sigs": [
+    "earlyReserveBeginTime()"
+   ],
+   "ok": true,
+   "solidity": "function earlyReserveBeginTime() public view returns(uint256){\n    return startTime;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "DEV_TEAM_STAKE()",
+  "PRICE_RATE_LAST()",
+  "normalBuyLimit()",
+  "DEV_TEAM_HOLDER()",
+  "FOUNDATION_HOLDER()",
+  "MAX_OPEN_SOLD()",
+  "endTime()",
+  "earlyUserQuotas(address)",
+  "DIVISOR_STAKE()",
+  "EARLY_CONTRIBUTION_DURATION()",
+  "PRESALE_RESERVERED_AMOUNT()",
+  "PRICE_RATE_SECOND()",
+  "startTime()",
+  "MINERS_HOLDER()",
+  "wanToken()",
+  "FOUNDATION_STAKE()",
+  "OPEN_SALE_STAKE()",
+  "openSoldTokens()",
+  "WAN_TOTAL_SUPPLY()",
+  "halted()",
+  "PRICE_RATE_FIRST()",
+  "PRESALE_HOLDER()",
+  "priceRate()",
+  "MAX_CONTRIBUTION_DURATION()",
+  "MINERS_STAKE()",
+  "fullWhiteList(address)"
+ ],
+ "n_functions": 15,
+ "seconds": 93.9,
+ "n_calls": 16
+}

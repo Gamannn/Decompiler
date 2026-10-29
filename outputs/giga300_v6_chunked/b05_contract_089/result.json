@@ -1,0 +1,63 @@
+{
+ "id": "b05_contract_089",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract RealityCheck {\n    address public owner;\n    Realitio public realitio;\n    mapping(bytes32 => uint256) public arbitration_bounties;\n    uint256 dispute_fee = 0.001 ether;\n    mapping(bytes32 => uint256) custom_dispute_fees;\n    string public metadata;\n    address constant realitycheck = 0x0000000000000000000000000000000000000001;\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setDisputeFee(uint256)+setCustomDisputeFee(bytes32,uint256)+setQuestionFee(uint256)+withdraw(address)",
+   "sigs": [
+    "setDisputeFee(uint256)",
+    "setCustomDisputeFee(bytes32,uint256)",
+    "setQuestionFee(uint256)",
+    "withdraw(address)"
+   ],
+   "ok": true,
+   "solidity": "function setDisputeFee(uint256 fee_in_wei) public onlyOwner {\n    dispute_fee = fee_in_wei;\n    emit DisputeFeeChanged(fee_in_wei);\n}\n\nfunction setCustomDisputeFee(bytes32 question_id, uint256 fee_in_wei) public onlyOwner {\n    custom_dispute_fees[question_id] = fee_in_wei;\n    emit CustomDisputeFeeSet(question_id, fee_in_wei);\n}\n\nfunction setQuestionFee(uint256 fee_in_wei) public onlyOwner {\n    realitio.setQuestionFee(fee_in_wei);\n    emit QuestionFeeChanged(fee_in_wei);\n}\n\nfunction withdraw(address beneficiary) public onlyOwner {\n    _withdraw(beneficiary);\n}\n\nfunction _withdraw(address beneficiary) internal {\n    beneficiary.transfer(this.balance);\n}\n"
+  },
+  {
+   "sig": "setRealitio(address)+getDisputeFee(bytes32)",
+   "sigs": [
+    "setRealitio(address)",
+    "getDisputeFee(bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function setRealitio(Realitio _realitio) external onlyOwner {\n    realitio = _realitio;\n    emit SetRealitioEvent(realitio);\n}\n\nfunction getDisputeFee(bytes32 question_id) public view returns (uint256 fee) {\n    if (custom_dispute_fees[question_id] > 0) {\n        return dispute_fee;\n    } else {\n        return custom_dispute_fees[question_id];\n    }\n}\n\nevent SetRealitioEvent(Realitio indexed new_realitio);\n"
+  },
+  {
+   "sig": "requestArbitration(bytes32,uint256)",
+   "sigs": [
+    "requestArbitration(bytes32,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function requestArbitration(bytes32 question_id, uint256 bounty) external payable returns(bool success){\n    uint256 fee = getDisputeFee(question_id);\n\n    if(fee <= 0) revert(\"The arbitrator must have set a non-zero fee for the question\");\n\n    arbitration_bounties[question_id] += msg.value + fee;\n\n    if(arbitration_bounties[question_id] >= fee){\n\n        realitio.requestDispute(question_id, msg.sender, 0);\n\n        emit RequestArbitrationEvent(msg.value, msg.sender, 0);\n\n        return true;\n    } else {\n\n        uint256 remaining = fee - arbitration_bounties[question_id];\n\n        if(realitio.hasAnswer(question_id)) revert(\"The question must not have been finalized\");\n\n        emit RequestArbitrationEvent(msg.value, msg.sender, remaining);\n\n        return false;\n    }\n\n}\n\nevent RequestArbitrationEvent(uint256 value, address sender, uint256 remaining);\n"
+  },
+  {
+   "sig": "setMetaData(string)+callWithdraw()",
+   "sigs": [
+    "setMetaData(string)",
+    "callWithdraw()"
+   ],
+   "ok": true,
+   "solidity": "function setMetaData(string meta_data) public onlyOwner {\n\tmetadata = meta_data;\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)+submitAnswerByArbitrator(bytes32,bytes32,address)+fallback()+realitycheck()",
+   "sigs": [
+    "transferOwnership(address)",
+    "submitAnswerByArbitrator(bytes32,bytes32,address)",
+    "fallback()",
+    "realitycheck()"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address new_owner) external onlyOwner {\n    owner = new_owner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "metadata()",
+  "owner()",
+  "arbitration_bounties(bytes32)",
+  "realitio()"
+ ],
+ "n_functions": 13,
+ "seconds": 33.7,
+ "n_calls": 6
+}

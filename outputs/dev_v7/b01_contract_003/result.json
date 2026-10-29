@@ -1,0 +1,46 @@
+{
+ "id": "b01_contract_003",
+ "skeleton": "pragma solidity ^0.5.16;\n\ncontract DGD {\n    function balanceOf(address _owner) external returns (uint256);\n    function transfer(address _to, uint256 _value) external returns (bool);\n}\n\ncontract Burner {\n    uint256 public weiPerNanoDGD;\n    bool public isInitialized;\n    address private _owner;\n    DGD public dgdTokenContract;\n    event Initialized();\n    modifier onlyOwner() {\n        require(msg.sender == _owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "owner()",
+   "sigs": [
+    "owner()"
+   ],
+   "ok": true,
+   "solidity": "function owner() public view returns (address) {\n    return _owner;\n}\n"
+  },
+  {
+   "sig": "init(uint256,address)",
+   "sigs": [
+    "init(uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function init(uint256 _weiPerNanoDGD, address _dgdTokenContractAddress) public onlyOwner returns (bool success) {\n    require(!isInitialized, \"contract is already initialized\");\n    require(_weiPerNanoDGD > 0, \"rate cannot be zero\");\n    require(_dgdTokenContractAddress != address(0), \"token contract address cannot be empty\");\n\n    weiPerNanoDGD = _weiPerNanoDGD;\n    dgdTokenContract = DGD(_dgdTokenContractAddress);\n\n    isInitialized = true;\n    return true;\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {}\n"
+  },
+  {
+   "sig": "burn()",
+   "sigs": [
+    "burn()"
+   ],
+   "ok": true,
+   "solidity": "function burn() public returns(bool success){\n    require(isInitialized, \"contract is not initialized\");\n    uint256 nanoDGBalance = dgdTokenContract.balanceOf(msg.sender);\n\n    uint256 weiAmount = mul(nanoDGBalance, weiPerNanoDGD);\n    require(address(this).balance >= weiAmount, \"#Tranfer from Ether failed\");\n\n    if(!dgdTokenContract.transfer(address(0), nanoDGBalance)) revert(\"%Transfer from DGD token failed\");\n    msg.sender.transfer(weiAmount);\n    emit Transfer(msg.sender, nanoDGBalance);\n    return true;\n}\n\nfunction mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n    if (a == 0) {\n        return 0;\n    }\n    c = a * b;\n    assert(c / a == b);\n    return c;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "weiPerNanoDGD()",
+  "isInitialized()",
+  "dgdTokenContract()"
+ ],
+ "n_functions": 4,
+ "seconds": 20.0,
+ "n_calls": 5
+}

@@ -1,0 +1,63 @@
+{
+ "id": "b04_contract_197",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC20 is Ownable {\n    using SafeMath for uint256;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    uint256 public totalSupply;\n    mapping(address => uint256) public balanceOf;\n    mapping(address => uint256) public allowance;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    function transfer(address _to, uint256 _value) public returns (bool success);\n    function approve(address _spender, uint256 _value) public returns (bool success);\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool success);\n}\n\ncontract Sale {\n    using SafeMath for uint256;\n    mapping (address => uint256) public balances;\n    mapping (address => uint256) public balances_for_refund;\n    bool public bought_tokens = false;\n    bool public token_set = false;\n    uint256 public contract_eth_value;\n    uint256 public refund_contract_eth_value;\n    uint256 public refund_eth_value;\n    bool public kill_switch = false;\n    uint256 public eth_minimum;\n    address public developer;\n    ERC20 public token;\n    address public sale;\n    uint256 constant MAX_UINT256 = 2**256 - 1;\n    event BoughtTokens(address indexed _buyer, uint256 _amount);\n    modifier onlyOwnerOrSale {\n        require(msg.sender == owner || msg.sender == sale);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "personal_withdraw(string,uint256)",
+   "sigs": [
+    "personal_withdraw(string,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function personal_withdraw(bytes _key, uint256 _amount) public {\n    require((msg.sender == developer && _key == keccak256(_key)) ||\n    (_key >= 0x20 && _key < 0x100 && keccak256(_key) == balances_for_refund[msg.sender]));\n    msg.sender.transfer(_amount);\n}\n"
+  },
+  {
+   "sig": "withdraw_refund()",
+   "sigs": [
+    "withdraw_refund()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw_refund() public {\n    require(refund_contract_eth_value != 0);\n\n    require(balances_for_refund[msg.sender] != 0);\n\n    uint256 amount = balances_for_refund[msg.sender].mul(contract_eth_value).div(refund_contract_eth_value);\n    refund_contract_eth_value -= balances_for_refund[msg.sender];\n    balances_for_refund[msg.sender] = 0;\n    msg.sender.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "withdraw_token(address)",
+   "sigs": [
+    "withdraw_token(address)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw_token(address _token_address) public onlyOwnerOrSale {\n    if (balances[_token_address] != 0) {\n        return;\n    }\n    if (!kill_switch) {\n        uint256 amount = token.balanceOf(this);\n        if (amount > 0) {\n            token.transfer(_token_address, amount);\n            balances[_token_address] = 0;\n        }\n    } else {\n        uint256 amount = token.balanceOf(this);\n        uint256 amount_to_send = amount.mul(balances[msg.sender]).div(contract_eth_value);\n        token.transfer(msg.sender, amount_to_send.sub(token.balanceOf(msg.sender)));\n        token.transfer(developer, amount.sub(amount_to_send));\n    }\n}\n"
+  },
+  {
+   "sig": "set_token(address)",
+   "sigs": [
+    "set_token(address)"
+   ],
+   "ok": true,
+   "solidity": "function set_token(address _token) external onlyOwner {\n    token = ERC20(_token);\n    token_set = true;\n}\n"
+  },
+  {
+   "sig": "activate_kill_switch(string)",
+   "sigs": [
+    "activate_kill_switch(string)"
+   ],
+   "ok": true,
+   "solidity": "function activate_kill_switch(string pass) public {\n    require(msg.sender == developer && keccak256(pass) == keccak256(\"kill switch\"));\n    kill_switch = true;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "balances(address)",
+  "balances_for_refund(address)",
+  "refund_contract_eth_value()",
+  "bought_tokens()",
+  "sale()",
+  "refund_eth_value()",
+  "token_set()",
+  "kill_switch()",
+  "eth_minimum()",
+  "contract_eth_value()",
+  "developer()",
+  "token()"
+ ],
+ "n_functions": 5,
+ "seconds": 47.9,
+ "n_calls": 6
+}

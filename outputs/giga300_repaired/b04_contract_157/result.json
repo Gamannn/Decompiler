@@ -1,0 +1,141 @@
+{
+ "id": "b04_contract_157",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract CryptoYouCollectible {\n    string public constant NAME = \"cryptop-to-youCollected\";\n    string public constant SYMBOL = \"CYC\";\n    uint256 public constant PROMO_CREATION_LIMIT = 5000;\n    bool public implementsERC721 = true;\n    uint256 private startingIndex;\n    uint256 public totalSupply;\n    uint256 public promoCreatedCount;\n    mapping (uint256 => address) public collectibleIndexToOwner;\n    mapping (uint256 => address) public collectibleIndexToApproved;\n    mapping (address => uint256) ownershipTokenCount;\n    mapping (address => mapping (uint256 => uint256)) ownedTokens;\n    address public ceoAddress;\n    address public cooAddress;\n    event CollectibleCreated(uint256 indexed collectibleId, address indexed owner);\n    event Transfer(address from, address to, uint256 collectibleId);\n    event Approval(address owner, address approved, uint256 collectibleId);\n    modifier onlyCEO() {\n        require(msg.sender == ceoAddress);\n        _;\n    }\n    modifier onlyCOO() {\n        require(msg.sender == cooAddress);\n        _;\n    }\n    modifier onlyCLevel() {\n        require(\n            msg.sender == ceoAddress ||\n            msg.sender == cooAddress\n        );\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "name()",
+   "sigs": [
+    "name()"
+   ],
+   "ok": true,
+   "solidity": "function name() public pure returns (string _name) { _name; }\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _to, uint256 _collectibleId) public {\n    require(_to != address(0));\n    require(_owns(msg.sender, _collectibleId));\n\n    collectibleIndexToApproved[_collectibleId] = _to;\n    Approval(msg.sender, _to, _collectibleId);\n}\n\nfunction _owns(address _claimant, uint256 _collectibleId) internal view returns (bool) {\n    return collectibleIndexToOwner[_collectibleId] == _claimant;\n}\n"
+  },
+  {
+   "sig": "payout(address)",
+   "sigs": [
+    "payout(address)"
+   ],
+   "ok": true,
+   "solidity": "function payout(address _to) public onlyCLevel {\n    _transfer(_to, this.balance);\n}\n\nfunction _transfer(address _to, uint256 _amount) internal {\n    if (_to == address(0)) {\n\n        ceoAddress.transfer(this.balance);\n    } else {\n\n        _to.transfer(_amount);\n    }\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address from, address to, uint256 collectibleId) public {\n\n    require(_isApprovedOrOwner(msg.sender, collectibleId));\n    require(from != to);\n\n    clearApprovalAndTransfer(from, to, collectibleId);\n}\n\nfunction _isApprovedOrOwner(address _claimant, uint256 _collectibleId) internal view returns (bool) {\n    return (_claimant == collectibleIndexToOwner[_collectibleId]) || (_claimant == collectibleIndexToApproved[_collectibleId]);\n}\n\nfunction clearApprovalAndTransfer(address from, address to, uint256 collectibleId) private {\n    collectibleIndexToOwner[collectibleId] = to;\n    ownedTokens[from][collectibleId]++;\n    ownedTokens[to][collectibleId]--;\n    if (collectibleIndexToApproved[collectibleId] != address(0)) {\n        delete collectibleIndexToApproved[collectibleId];\n    }\n\n    Transfer(from, to, collectibleId);\n}\n"
+  },
+  {
+   "sig": "setCEO(address)",
+   "sigs": [
+    "setCEO(address)"
+   ],
+   "ok": true,
+   "solidity": "function setCEO(address _newCEO) public onlyCEO {\n    require(_newCEO != address(0));\n\n    ceoAddress = _newCEO;\n}\n"
+  },
+  {
+   "sig": "setCOO(address)",
+   "sigs": [
+    "setCOO(address)"
+   ],
+   "ok": true,
+   "solidity": "function setCOO(address _newCOO) public onlyCEO {\n    require(_newCOO != address(0));\n\n    cooAddress = _newCOO;\n}\n"
+  },
+  {
+   "sig": "ownerOf(uint256)",
+   "sigs": [
+    "ownerOf(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function ownerOf(uint256 collectibleId)\n    public\n    view\n    returns (address owner)\n{\n    owner = collectibleIndexToOwner[collectibleId];\n    require(owner != address(0));\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) public view returns (uint256 count) {\n    return ownershipTokenCount[_owner];\n}\n"
+  },
+  {
+   "sig": "getCollectible(uint256)",
+   "sigs": [
+    "getCollectible(uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction getCollectible(uint256 _collectibleId)\n    view\n    public\n    returns (\n        address owner,\n        uint256 price,\n        uint256 level\n    )\n{\n    Collectible storage collectible = collectibles[_collectibleId];\n    owner = collectible.owner;\n    price = collectible.price;\n    level = collectible.level;\n}\n"
+  },
+  {
+   "sig": "symbol()",
+   "sigs": [
+    "symbol()"
+   ],
+   "ok": true,
+   "solidity": "function symbol() public pure returns (string _symbol) {\n    return SYMBOL;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _collectibleId) public {\n\n    transferFrom(msg.sender, _to, _collectibleId);\n}\n"
+  },
+  {
+   "sig": "createPromoCollectible(uint256,address,uint256)",
+   "sigs": [
+    "createPromoCollectible(uint256,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function createPromoCollectible(uint256 _collectibleId, address _owner, uint256 _price) public onlyCOO {\n    require(collectibleIndexToOwner[_collectibleId] == address(0));\n\n    require(promoCreatedCount < PROMO_CREATION_LIMIT);\n\n    if (_owner != address(0)) {\n        _transfer(address(0), _owner);\n    } else {\n        _owner = cooAddress;\n    }\n\n    createCollectible(_collectibleId, _owner, _price);\n}\n\nfunction createCollectible(uint256 _collectibleId, address _owner, uint256 _price) private {\n    collectibleIndexToOwner[_collectibleId] = _owner;\n    totalSupply += 1;\n    CollectibleCreated(_collectibleId, _owner);\n}\n\nfunction _transfer(address _from, address _to) private {\n    ownershipTokenCount[_from]--;\n    collectibleIndexToOwner[_collectibleId] = _to;\n\n    if (_to != address(0)) {\n        ownershipTokenCount[_to]++;\n    }\n\n    Transfer(_from, _to, _collectibleId);\n}\n"
+  },
+  {
+   "sig": "takeOwnership(uint256)",
+   "sigs": [
+    "takeOwnership(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function takeOwnership(uint256 _collectibleId) public {\n    address newOwner = msg.sender;\n    address currentOwner = collectibleIndexToOwner[_collectibleId];\n    require(_isApprovedOrOwner(msg.sender, _collectibleId));\n    require(currentOwner != newOwner);\n\n    clearApprovalAndTransfer(currentOwner, newOwner, _collectibleId);\n}\n\nfunction _isApprovedOrOwner(address _claimant, uint256 _collectibleId) private view returns (bool) {\n    return (_claimant == collectibleIndexToOwner[_collectibleId]) || (_claimant == collectibleIndexToApproved[_collectibleId]);\n}\n\nfunction clearApprovalAndTransfer(address _from, address _to, uint256 _collectibleId) private {\n    collectibleIndexToOwner[_collectibleId] = _to;\n    ownedTokens[_from][_collectibleId] = 0;\n    if (collectibleIndexToApproved[_collectibleId] != address(0)) {\n        collectibleIndexToApproved[_collectibleId] = address(0);\n        ownershipTokenCount[_from] -= 1;\n    }\n    collectibleIndexToApproved[_collectibleId] = address(0);\n    Transfer(_from, _to, _collectibleId);\n}\n"
+  },
+  {
+   "sig": "priceOf(uint256)",
+   "sigs": [
+    "priceOf(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function priceOf(uint256 _collectibleId) public view returns (uint256) {\n    if(collectibleIndexToOwner[_collectibleId] == address(0)) {\n        return startingIndexPrice;\n    }\n\n    return collectibleIndexToOwner[_collectibleId];\n}\n"
+  },
+  {
+   "sig": "purchase(uint256)",
+   "sigs": [
+    "purchase(uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction purchase(uint256 _collectibleId) public payable{\n    address _buyer = msg.sender;\n    address currentOwner = collectibleIndexToOwner[_collectibleId];\n    if(currentOwner==0){\n        createPromoCollectible(_collectibleId,_buyer,totalSupply);\n    }else{\n        require(!isApprovedForAll(currentOwner, _buyer));\n    }\n    require(msg.value>=priceOf(_collectibleId));\n    uint256 fee=SafeMath.div(SafeMath.mul(priceOf(_collectibleId),5),100);\n    uint256 remainder=priceOf(_collectibleId)-fee;\n    if(remainder<startingIndex){\n        remainder=SafeMath.div(SafeMath.mul(priceOf(_collectibleId),98),100);\n        fee=priceOf(_collectibleId)-remainder;\n    }\n    if(fee>0){\n        collectibleIndexToOwner[_collectibleId]=msg.sender;\n        transferInternal(_collectibleId,currentOwner,msg.sender);\n        CollectibleCreated(_collectibleId, msg.sender);\n        if(collectibleIndexToOwner[_collectibleId]!=address(this)&&collectibleIndexToOwner[_collectibleId]!=address(0)){\n            ceoAddress.transfer(fee);\n        }\n    }\n    _buyer.transfer(remainder);\n}\n\nfunction transferInternal(uint256 _collectibleId, address _from, address _to) internal {\n    collectibleIndexToOwner[_collectibleId] = _to;\n\n    ownershipTokenCount[_to]++;\n\n    ownedTokens[_from][ownershipTokenCount[_from]] = _collectibleId;\n    ownedTokens[_to][ownedTokens[_to].length - 1] = _collectibleId;\n\n    Transfer(_from, _to, _collectibleId);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "promoCreatedCount()",
+  "ceoAddress()",
+  "implementsERC721()",
+  "totalSupply()",
+  "collectibleIndexToApproved(uint256)",
+  "NAME()",
+  "cooAddress()",
+  "collectibleIndexToOwner(uint256)",
+  "SYMBOL()"
+ ],
+ "n_functions": 15,
+ "seconds": 116.6,
+ "n_calls": 16
+}

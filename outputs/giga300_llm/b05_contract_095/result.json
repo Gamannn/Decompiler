@@ -1,0 +1,75 @@
+{
+ "id": "b05_contract_095",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract ScamLister {\n    address public owner;\n    uint[] public allScamsForSale;\n    mapping(uint => uint) public startingPriceOf;\n    mapping(uint => uint) public priceOf;\n    mapping(uint => address) public getOwner;\n    mapping(uint => string) public getScam;\n    uint public getNumberOfScams;\n    event ScamListed(\n        uint indexed scamId,\n        uint indexed price,\n        string scamName,\n        address seller\n    );\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "listScam(uint256,string,uint256)",
+   "sigs": [
+    "listScam(uint256,string,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function listScam(\n    uint _startingPrice,\n    string _scamName,\n    uint _cut\n)\npublic\nonlyOwner\n{\n    require(_startingPrice > 0);\n\n    require(startingPriceOf[_scamName] == 0);\n\n    startingPriceOf[_scamName] = _startingPrice;\n    priceOf[_scamName] = _startingPrice;\n    getOwner[_scamName] = msg.sender;\n    getScam[_scamName] = _scamName;\n    allScamsForSale.push(_scamName);\n    getNumberOfScams = add(getNumberOfScams, 1);\n}\n\nfunction add(uint a, uint b) internal pure returns (uint) {\n    uint c = a + b;\n    require(c >= a);\n    return c;\n}\n"
+  },
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() external onlyOwner {\n    owner.transfer(address(this).balance);\n}\n"
+  },
+  {
+   "sig": "nextPriceOf(uint256)",
+   "sigs": [
+    "nextPriceOf(uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction nextPriceOf(uint _scamId) public view returns (uint) {\n    return SafeMath.div(SafeMath.mul(startingPriceOf[_scamId], 150), 100);\n}\n"
+  },
+  {
+   "sig": "setCut(uint256)",
+   "sigs": [
+    "setCut(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setCut(uint newCut) public onlyOwner {\n    require(newCut >= 0 && newCut <= 10);\n    getNumberOfScams = newCut;\n}\n"
+  },
+  {
+   "sig": "buy(uint256)",
+   "sigs": [
+    "buy(uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction buy(uint _scamId) external payable {\n    address buyer = msg.sender;\n    require(address(buyer).balance > 0);\n    require(priceOf[_scamId] > 0);\n    require(getOwner[_scamId] != address(0));\n    require(msg.value == priceOf[_scamId]);\n    require(getOwner[_scamId] != buyer);\n\n    getOwner[_scamId] = buyer;\n    priceOf[_scamId] = calculateNextPrice(priceOf[_scamId]);\n    emit ScamBought(_scamId, getOwner[_scamId], priceOf[_scamId]);\n    emit ScamSold(_scamId, getOwner[_scamId], priceOf[_scamId]);\n\n    uint cut = SafeMath.div(SafeMath.mul(priceOf[_scamId], 100), 100);\n    owner.transfer(cut);\n}\n"
+  },
+  {
+   "sig": "calculateNextPrice(uint256)",
+   "sigs": [
+    "calculateNextPrice(uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction calculateNextPrice(uint _scamId) public view returns (uint) {\n    return SafeMath.div(SafeMath.mul(startingPriceOf[_scamId], 100), 95);\n}\n"
+  },
+  {
+   "sig": "setOwner(address)",
+   "sigs": [
+    "setOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function setOwner(address newOwner) external onlyOwner {\n    owner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "owner()",
+  "startingPriceOf(uint256)",
+  "priceOf(uint256)",
+  "getOwner(uint256)",
+  "allScamsForSale()",
+  "getScam(uint256)",
+  "fallback()",
+  "getNumberOfScams()"
+ ],
+ "n_functions": 7,
+ "seconds": 59.4,
+ "n_calls": 8
+}

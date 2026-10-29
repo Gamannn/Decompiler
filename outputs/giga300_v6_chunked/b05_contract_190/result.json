@@ -1,0 +1,134 @@
+{
+ "id": "b05_contract_190",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract ERC20Token is StandardToken, Ownable {\n\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n\n    function ERC20Token(string _name, string _symbol, uint8 _decimals) public {\n        name = _name;\n        symbol = _symbol;\n        decimals = _decimals;\n    }\n\n}\n\ncontract StandardToken is ERC20, BasicToken {\n\n    mapping (address => mapping (address => uint256)) internal allowed;\n\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n        require(_to != address(0));\n        require(_value <= balances[_from]);\n        require(_value <= allowed[_from][msg.sender]);\n\n        balances[_from] = balances[_from].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        allowed[_from][msg.sender] = allowed[_from][msg.sender].sub(_value);\n        Transfer(_from, _to, _value);\n        return true;\n    }\n\n    function approve(address _spender, uint256 _value) public returns (bool) {\n        allowed[msg.sender][_spender] = _value;\n        Approval(msg.sender, _spender, _value);\n        return true;\n    }\n\n    function allowance(address _owner, address _spender) public view returns (uint256) {\n        return allowed[_owner][_spender];\n    }\n\n    function increaseApproval(address _spender, uint _addedValue) public returns (bool) {\n        allowed[msg.sender][_spender] = allowed[msg.sender][_spender].add(_addedValue);\n        Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n        return true;\n    }\n\n    function decreaseApproval(address _spender, uint _subtractedValue) public returns (bool) {\n        uint oldValue = allowed[msg.sender][_spender];\n        if (_subtractedValue > oldValue) {\n            allowed[msg.sender][_spender] = 0;\n        } else {\n            allowed[msg.sender][_spender] = oldValue.sub(_subtractedValue);\n        }\n        Approval(msg.sender, _spender, allowed[msg.sender][_spender]);\n        return true;\n    }\n\n}\n\ncontract ERC20 is ERC20Basic {\n    function allowance(address owner, address spender) public view returns (uint256);\n    function transferFrom(address from, address to, uint256 value) public returns (bool);\n    function approve(address spender, uint256 value) public returns (bool);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract BasicToken is ERC20Basic {\n    using SafeMath for uint256;\n\n    mapping(address => uint256) balances;\n\n    uint256 totalSupply_;\n\n    function totalSupply() public view returns (uint256) {\n        return totalSupply_;\n    }\n\n    function transfer(address _to, uint256 _value) public returns (bool) {\n        require(_to != address(0));\n        require(_value <= balances[msg.sender]);\n\n        balances[msg.sender] = balances[msg.sender].sub(_value);\n        balances[_to] = balances[_to].add(_value);\n        Transfer(msg.sender, _to, _value);\n        return true;\n    }\n\n    function balanceOf(address _owner) public view returns (uint256 balance) {\n        return balances[_owner];\n    }\n\n}\n\ncontract ERC20Basic {\n    function totalSupply() public view returns (uint256);\n    function balanceOf(address who) public view returns (uint256);\n    function transfer(address to, uint256 value) public returns (bool);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ReserveManager {\n    address public creator;\n    mapping (address => bool) public admins;\n    bool public enabled = false;\n    ERC20Token public tokenContract;\n    Formula public formulaContract;\n    uint256 public fee = 10000;\n    uint256 public weight = 10000;\n    uint256 public issuedSupplyRatio = 10000;\n    uint256 public collectedFees = 0;\n    uint256 public virtualReserveBalance = 0;\n    event AdminGranted(address adminAddress);\n    event AdminRevoked(address adminAddress);\n    event Enabled();\n    event Disabled();\n    event FeeSet(uint256 newFee);\n    event WeightSet(uint256 newWeight);\n    event IssuedSupplyRatioSet(uint256 newIssuedSupplyRatio);\n    event CollectedFeesWithdrawn(uint256 amount);\n    event VirtualReserveBalanceSet(uint256 newVirtualReserveBalance);\n    modifier onlyCreator() {\n        require(msg.sender == creator);\n        _;\n    }\n    modifier onlyAdmins() {\n        require(admins[msg.sender]);\n        _;\n    }\n    modifier whenEnabled() {\n        require(enabled);\n        _;\n    }\n    modifier whenDisabled() {\n        require(!enabled);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "disable()",
+   "sigs": [
+    "disable()"
+   ],
+   "ok": true,
+   "solidity": "function disable() external onlyAdmins onlyCreator {\n    enabled = false;\n}\n"
+  },
+  {
+   "sig": "withdrawTokens(uint256)+grantAdmin(address)",
+   "sigs": [
+    "withdrawTokens(uint256)",
+    "grantAdmin(address)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawTokens(uint256 amount) external onlyCreator {\n    tokenContract.transfer(msg.sender, amount);\n}\n"
+  },
+  {
+   "sig": "withdrawEther(uint256)+sellOneStep(uint256,uint256,address)",
+   "sigs": [
+    "withdrawEther(uint256)",
+    "sellOneStep(uint256,uint256,address)"
+   ],
+   "ok": true,
+   "solidity": "function withdrawEther(uint256 amount) external onlyCreator {\n    msg.sender.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "setFee(uint256)",
+   "sigs": [
+    "setFee(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setFee(uint256 _fee) external onlyAdmins {\n    require((_fee >= 0) && (_fee <= 100000));\n    fee = _fee;\n}\n"
+  },
+  {
+   "sig": "getReserveBalances()+receiveApproval(address,uint256,address,bytes)",
+   "sigs": [
+    "getReserveBalances()",
+    "receiveApproval(address,uint256,address,bytes)"
+   ],
+   "ok": true,
+   "solidity": "function getReserveBalances() external view returns (uint256 reserveBalance, uint256 etherBalance) {\n    reserveBalance = tokenContract.balanceOf(this);\n    etherBalance = this.balance + virtualReserveBalance;\n}\n"
+  },
+  {
+   "sig": "depositEther()+enable()+changeOwner(address)",
+   "sigs": [
+    "depositEther()",
+    "enable()",
+    "changeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function depositEther() external payable onlyAdmins {\n    depositEtherInternal();\n}\n\nfunction enable() external onlyAdmins {\n    enabled = true;\n}\n\nfunction changeOwner(address newOwner) external onlyCreator {\n    creator = newOwner;\n}\n\nfunction depositEtherInternal() internal onlyCreator {\n}\n"
+  },
+  {
+   "sig": "extractFees(uint256)",
+   "sigs": [
+    "extractFees(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function extractFees(uint256 amount) external onlyAdmins {\n    require(amount <= collectedFees);\n\n    msg.sender.transfer(amount);\n}\n"
+  },
+  {
+   "sig": "setVirtualReserveBalance(uint256)+getPurchasePrice(uint256)",
+   "sigs": [
+    "setVirtualReserveBalance(uint256)",
+    "getPurchasePrice(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setVirtualReserveBalance(uint256 _newVirtualReserveBalance) external onlyAdmins {\n    virtualReserveBalance = _newVirtualReserveBalance;\n}\n"
+  },
+  {
+   "sig": "setissuedSupplyRatio(uint256)+sell(uint256,uint256)+buy(uint256)",
+   "sigs": [
+    "setissuedSupplyRatio(uint256)",
+    "sell(uint256,uint256)",
+    "buy(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setissuedSupplyRatio(uint256 _newIssuedSupplyRatio) external onlyAdmins {\n    require(_newIssuedSupplyRatio > 0);\n    issuedSupplyRatio = _newIssuedSupplyRatio;\n}\n"
+  },
+  {
+   "sig": "depositTokens(uint256)",
+   "sigs": [
+    "depositTokens(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function depositTokens(uint256 amount) external onlyCreator {\n    tokenContract.transferFrom(msg.sender, this, amount);\n}\n"
+  },
+  {
+   "sig": "setReserveWeight(uint256)",
+   "sigs": [
+    "setReserveWeight(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setReserveWeight(uint256 _weight) external onlyAdmins {\n    require((_weight > 0) && (_weight <= 100000));\n    weight = _weight;\n}\n"
+  },
+  {
+   "sig": "getSalePrice(uint256)",
+   "sigs": [
+    "getSalePrice(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function getSalePrice(uint256 tokensToSell) constant public returns (uint256 ethReceived) {\n    uint256 reserveBalance = tokenContract.balanceOf(this);\n\n    uint256 price = formulaContract.getSalePrice(\n        tokensToSell,\n        reserveBalance,\n        this.balance + collectedFees\n    );\n\n    uint256 feeAmount = price * weight / 1000000;\n\n    if (price - feeAmount > this.balance) {\n        return this.balance;\n    } else {\n        return price - feeAmount;\n    }\n}\n"
+  },
+  {
+   "sig": "revokeAdminStatus(address)",
+   "sigs": [
+    "revokeAdminStatus(address)"
+   ],
+   "ok": true,
+   "solidity": "function revokeAdminStatus(address adminAddress) external onlyCreator {\n    admins[adminAddress] = false;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()",
+  "creator()",
+  "enabled()",
+  "admins(address)",
+  "tokenContract()",
+  "formulaContract()",
+  "virtualReserveBalance()",
+  "collectedFees()",
+  "weight()",
+  "issuedSupplyRatio()",
+  "fee()"
+ ],
+ "n_functions": 21,
+ "seconds": 88.9,
+ "n_calls": 14
+}

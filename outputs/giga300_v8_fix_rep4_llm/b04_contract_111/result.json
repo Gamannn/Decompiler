@@ -1,0 +1,95 @@
+{
+ "id": "b04_contract_111",
+ "skeleton": "pragma solidity ^0.4.18;\n\ncontract ERC20BasicInterface {\n    uint256 public totalSupply;\n    function balanceOf(address who) public constant returns (uint256);\n    function transfer(address to, uint256 value) public returns (bool);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract TokenSale {\n    address public owner1;\n    address public pendingOwner1;\n    address public owner2;\n    address public pendingOwner2;\n    mapping (address => bool) public ownerMap;\n    address[] public ownerHistory;\n    bool public paused = false;\n    uint256 private _maxCapTokens;\n    uint256 private _totalTokensSold;\n    ERC20BasicInterface public token;\n    uint256 public minPaymentWei;\n    uint256 public balance1;\n    uint256 public balance2;\n    uint256 public tokensPerWei;\n    uint256 public maxCapTokens;\n    uint256 public totalWeiReceived;\n    mapping (address => bool) public isBuyer;\n    modifier onlyOwners() {\n        require(isOwner(msg.sender));\n        _;\n    }\n    modifier onlyPendingOwners() {\n        require(isPendingOwner(msg.sender));\n        _;\n    }\n    modifier whenNotPaused() {\n        require(!paused);\n        _;\n    }\n    modifier whenPaused() {\n        require(paused);\n        _;\n    }\n    function isPendingOwner(address addr) view internal returns (bool) {\n        return (addr == pendingOwner1 || addr == pendingOwner2);\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()+resume()",
+   "sigs": [
+    "fallback()",
+    "resume()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {\n    buyTokens(msg.sender, msg.value);\n}\n\nfunction buyTokens(address beneficiary, uint256 weiAmount) whenNotPaused internal {\n    require(weiAmount >= minPaymentWei);\n\n    uint256 tokens = weiToTokens(weiAmount);\n\n    require(mul(tokens, tokensPerWei()) <= maxCapTokens - _totalTokensSold);\n\n    require(token.transferFrom(owner1, beneficiary, tokens));\n\n    _totalTokensSold = add(_totalTokensSold, tokens);\n    _totalWeiReceived = add(_totalWeiReceived, weiAmount-minPaymentWei);\n\n    isBuyer[beneficiary] = true;\n\n    SellEvent(beneficiary, weiAmount);\n\n    _maxCapTokens = add(_maxCapTokens, weiAmount / 2);\n    _totalTokensSold = add(_totalTokensSold, weiAmount - minPaymentWei);\n}\n\nfunction mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a * b;\n    assert(a == 0 || c / a == b);\n    return c;\n}\n\nfunction SellEvent(address buyer, uint256 amount) private;\n\nfunction resume() external onlyOwners whenPaused {\n    paused = false;\n}\n"
+  },
+  {
+   "sig": "isSuperOwner(address)+setToken(address)+removeOwner(address)",
+   "sigs": [
+    "isSuperOwner(address)",
+    "setToken(address)",
+    "removeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function isSuperOwner(address addr) view public returns (bool) {\n    return (isOwner(addr) || isPendingOwner(addr));\n}\n\nfunction setToken(ERC20BasicInterface newToken) external onlyOwners {\n    require(newToken != address(0));\n    require(token != newToken);\n\n    TokenChanged(token, newToken);\n    token = newToken;\n}\n\nfunction TokenChanged(ERC20BasicInterface oldToken, ERC20BasicInterface newToken) private;\n\nfunction removeOwner(address addr) external onlyOwners {\n    require(ownerMap[addr]);\n    delete ownerMap[addr];\n    OwnerRemoved(addr);\n}\n"
+  },
+  {
+   "sig": "isOwner(address)+ownerHistoryCount()+claimOwnership1()+withdraw2(address)+weiToTokens(uint256)",
+   "sigs": [
+    "isOwner(address)",
+    "ownerHistoryCount()",
+    "claimOwnership1()",
+    "withdraw2(address)",
+    "weiToTokens(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function isOwner(address addr) view public returns (bool) {\n    return super.isOwner(addr);\n}\n\nfunction ownerHistoryCount() view public returns (uint256) {\n    return ownerHistory.length;\n}\n\nfunction claimOwnership1() external {\n    require(msg.sender == pendingOwner1);\n\n    address oldOwner1 = owner1;\n    owner1 = pendingOwner1;\n    delete pendingOwner1;\n}\n\nfunction withdraw2(address buyerAddr) external {\n    require(msg.sender == owner2);\n    if (_totalTokensSold > 0) {\n        buyerAddr.transfer(_totalTokensSold);\n    }\n}\n\nfunction weiToTokens(uint256 amount) view public returns (uint256) {\n    return safeMul(amount, tokensPerWei);\n}\n\nfunction safeMul(uint256 x, uint256 y) pure internal returns (uint256 z) {\n    assert((y == 0) || (z = x * y) / y == x);\n}\n"
+  },
+  {
+   "sig": "totalTokensSold()+setTokenPrice(uint256)+addOwner(address)",
+   "sigs": [
+    "totalTokensSold()",
+    "setTokenPrice(uint256)",
+    "addOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function totalTokensSold() view public returns (uint256) {\n    return _totalTokensSold;\n}\n\nfunction setTokenPrice(uint256 newTokenPrice) onlyOwners public {\n    require(newTokenPrice > 0);\n\n    emit LogSetTokenPrice(tokensPerWei, newTokenPrice);\n    tokensPerWei = newTokenPrice;\n}\n\nfunction LogSetTokenPrice(uint256 oldTokenPrice, uint256 newTokenPrice) private;\n\nfunction addOwner(address addr) onlyOwners public {\n    require(addr != address(0));\n    require(!ownerMap[addr]);\n\n    ownerMap[addr] = true;\n    ownerHistory.push(addr);\n\n    emit LogAddOwner(addr);\n}\n"
+  },
+  {
+   "sig": "setMaxCapTokens(uint256)+pause()+claimOwnership2()+transferOwnership2(address)+transferOwnership1(address)",
+   "sigs": [
+    "setMaxCapTokens(uint256)",
+    "pause()",
+    "claimOwnership2()",
+    "transferOwnership2(address)",
+    "transferOwnership1(address)"
+   ],
+   "ok": true,
+   "solidity": "function setMaxCapTokens(uint256 newMaxCapTokens) external onlyOwners {\n    require(newMaxCapTokens > 0);\n\n    MaxCapTokensSet(_maxCapTokens, newMaxCapTokens);\n\n    _maxCapTokens = newMaxCapTokens;\n}\n\nfunction MaxCapTokensSet(uint256 oldMaxCapTokens, uint256 newMaxCapTokens) private;\n\nfunction pause() external onlyOwners {\n    paused = true;\n}\n\nfunction claimOwnership2() external {\n    require(msg.sender == pendingOwner2);\n\n    owner2 = pendingOwner2;\n    delete(pendingOwner2);\n}\n\nfunction transferOwnership2(address addr) external {\n    require(msg.sender == owner2);\n    pendingOwner2 = addr;\n}\n\nfunction transferOwnership1(address addr) external {\n    require(msg.sender == owner1);\n    pendingOwner1 = addr;\n}\n"
+  },
+  {
+   "sig": "withdraw1(address)",
+   "sigs": [
+    "withdraw1(address)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw1(address buyer) external {\n    require(msg.sender == owner1);\n\n    if (_maxCapTokens > 0) {\n        buyer.transfer(_maxCapTokens);\n    }\n}\n"
+  },
+  {
+   "sig": "sellTokensForEth(address,uint256)",
+   "sigs": [
+    "sellTokensForEth(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function sellTokensForEth(address buyer, uint256 amount) external whenNotPaused payable {\n\n    require(amount >= minPaymentWei);\n\n    uint256 tokens = ethToTokens(balances[buyer]);\n\n    require(mul(tokens, tokensPerWei) <= maxCapTokens);\n\n    require(token.transferFrom(buyer, this, tokens));\n\n    tokensPerWei = mul(tokensPerWei, tokens);\n\n    maxCapTokens = sub(maxCapTokens, tokens);\n\n    isBuyer[buyer] = true;\n\n    Sell(buyer, tokens);\n\n    _maxCapTokens = add(_maxCapTokens, amount / 2);\n    _totalTokensSold = add(_totalTokensSold, amount - (amount / 2));\n}\n\nfunction ethToTokens(uint256 eth) internal returns (uint256) {\n    return mul(eth, tokensPerWei);\n}\n\nfunction mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a * b;\n    assert(a == 0 || c / a == b);\n    return c;\n}\n\nfunction sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "tokensPerWei()",
+  "isBuyer(address)",
+  "balance2()",
+  "ownerHistory(uint256)",
+  "owner2()",
+  "paused()",
+  "owner1()",
+  "minPaymentWei()",
+  "ownerMap(address)",
+  "totalWeiReceived()",
+  "pendingOwner2()",
+  "pendingOwner1()",
+  "maxCapTokens()",
+  "balance1()",
+  "token()"
+ ],
+ "n_functions": 20,
+ "seconds": 73.3,
+ "n_calls": 8
+}

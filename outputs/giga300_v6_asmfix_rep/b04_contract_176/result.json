@@ -1,0 +1,82 @@
+{
+ "id": "b04_contract_176",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract StakingContract {\n    using SafeMath for uint256;\n    mapping(address => uint256) public checkInvestments;\n    mapping(address => uint256) private investments;\n    mapping(address => uint256) public checkWithdrawals;\n    mapping(address => address) public referrer;\n    uint256 public step = 1000000000000000000;\n    uint256 public minimum = 1 ether / 100;\n    uint256 public stakingRequirement = 1 ether;\n    address public ownerWallet;\n    address public owner;\n    event Invest(address investor, uint256 amount);\n    event Withdraw(address investor, uint256 amount);\n    modifier isHuman() {\n        address _addr = msg.sender;\n        require (_addr != 0x742d35Cc6634C0532925a3b844Bc454e4438f44e);\n        uint256 _codeLength;\n\n        assembly {_codeLength := extcodesize(_addr)}\n        require(_codeLength == 0, \"sorry humans only\");\n        require(tx.origin == msg.sender, \"no smart contracts allowed\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() public isHuman() returns(bool){\n    require(investments[msg.sender] > 0);\n    uint256 balance = getBalance(msg.sender);\n\n    if (address(this).balance > balance){\n\n        uint256 withdrawal = balance.sub(checkWithdrawals[msg.sender]);\n        checkWithdrawals[msg.sender] = checkWithdrawals[msg.sender].add(withdrawal);\n        msg.sender.transfer(balance);\n        emit Withdraw(msg.sender, balance);\n        return true;\n    }else{\n        return false;\n    }\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address,address)",
+   "sigs": [
+    "transferOwnership(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwnerAddress, address newOwner) public {\n    require(msg.sender == owner);\n    require(newOwnerAddress != address(0));\n    emit OwnershipTransferred(owner, newOwnerAddress);\n    owner = newOwnerAddress;\n    ownerWallet = newOwner;\n}\n"
+  },
+  {
+   "sig": "bounty()",
+   "sigs": [
+    "bounty()"
+   ],
+   "ok": true,
+   "solidity": "function bounty() public{\n    uint256 balance = getBalance(msg.sender);\n\n    if(balance >= minimum && address(this).balance > balance){\n        checkWithdrawals[msg.sender] = 0;\n        msg.sender.transfer(balance);\n        emit Withdraw(msg.sender, balance);\n    }\n}\n"
+  },
+  {
+   "sig": "checkBalance()",
+   "sigs": [
+    "checkBalance()"
+   ],
+   "ok": true,
+   "solidity": "function checkBalance() public view returns(uint256){\n    return getBalance(msg.sender);\n}\n"
+  },
+  {
+   "sig": "buy(address)",
+   "sigs": [
+    "buy(address)"
+   ],
+   "ok": true,
+   "solidity": "function buy(address referral) payable public isHuman{\n    require(msg.value >= minimum);\n\n    address _investor = msg.sender;\n    address _referral = referral;\n\n    if((_referral != address(0)) && (_referral != _investor) && (checkInvestments[_referral] >= stakingRequirement)){\n        uint256 _commission = msg.value.mul(5).div(100);\n        uint256 _tax = msg.value.sub(_commission);\n        checkInvestments[_referral] = checkInvestments[_referral].add(_tax);\n    }\n\n    if(checkInvestments[_investor] > 0){\n        if(!withdraw()){\n            checkWithdrawals[_investor] = 0;\n        }\n    }\n\n    checkInvestments[_investor] = checkInvestments[_investor].add(msg.value);\n    investments[_investor] = now;\n\n    ownerWallet.transfer(msg.value.mul(5).div(100));\n\n    emit Invest(_investor, msg.value);\n}\n"
+  },
+  {
+   "sig": "getBalance(address)",
+   "sigs": [
+    "getBalance(address)"
+   ],
+   "ok": true,
+   "solidity": "function getBalance(address _investor) public view returns (uint256){\n    uint256 minutesCount = now.sub(investments[_investor]).div(1 minutes);\n    uint256 percentDay = step.mul(30).div(100);\n    uint256 different = percentDay.mul(checkInvestments[_investor]).div(stakingRequirement);\n    uint256 balance = different.mul(minutesCount).div(1440);\n\n    return balance.sub(checkWithdrawals[_investor]);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    buy(0x0);\n}\n"
+  },
+  {
+   "sig": "checkReferral(address)",
+   "sigs": [
+    "checkReferral(address)"
+   ],
+   "ok": true,
+   "solidity": "function checkReferral(address _investor) public view returns (address) {\n    return referrer[_investor];\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "minimum()",
+  "stakingRequirement()",
+  "checkInvestments(address)",
+  "owner()",
+  "ownerWallet()",
+  "checkWithdrawals(address)",
+  "step()"
+ ],
+ "n_functions": 8,
+ "seconds": 55.0,
+ "n_calls": 9
+}

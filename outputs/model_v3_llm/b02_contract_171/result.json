@@ -1,0 +1,90 @@
+{
+ "id": "b02_contract_171",
+ "skeleton": "pragma solidity ^0.5.0;\n\ncontract PEG {\n    address payable public owner;\n    address payable public newOwner;\n    string public name;\n    string public symbol;\n    uint8 public decimals = 18;\n    uint256 public totalSupply;\n    uint256 private _previousTotalSupply;\n    uint256 public getPEG;\n    uint256 public getOraclePriceETH_USD;\n    uint256 public getNextPriceAdjustmentTime;\n    uint256[2] public getPoolBalances;\n    mapping (address => uint256) balances;\n    mapping (address => mapping (address => uint256)) allowed;\n    bool private rentrancyGuard = false;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    modifier nonReentrant() {\n      require(!rentrancyGuard);\n      rentrancyGuard = true;\n      _;\n      rentrancyGuard = false;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "ok": true,
+   "solidity": "```solidity\nlibrary SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction () external payable {\n  mint(msg.sender, msg.value);\n}\n\nfunction mint(address _investor, uint256 _invest) private returns (uint256) {\n  uint256 _etherPoolBalance = address(this).balance;\n  uint256 _PEGminted = SafeMath.mul(_invest, getPEG);\n  uint256 _PEGmintedUSD = SafeMath.div(_PEGminted, _etherPoolBalance);\n\n  balances[address(this)] = SafeMath.sub(balances[address(this)], _PEGmintedUSD);\n  balances[msg.sender] = SafeMath.add(balances[msg.sender], _PEGmintedUSD);\n\n  emit Transfer(msg.sender, address(this), _PEGmintedUSD);\n  emit Approval(address(this), _investor, _PEGmintedUSD);\n\n  if(now < getNextPriceAdjustmentTime){\n    return _PEGmintedUSD;\n  }else{\n    updatePrice();\n    return _PEGmintedUSD;\n  }\n}\n\nfunction updatePrice() private {\n  uint256 _newPEG = calculateNewPEG(getOraclePriceETH_USD);\n  getPEG = _newPEG;\n\n  uint256 _newgetPEG = calculateNewgetPEG(getOraclePriceETH_USD);\n  getPEG = _newgetPEG;\n\n  getNextPriceAdjustmentTime = now + 1 days;\n\n  uint256 _etherPoolBalance = address(this).balance;\n  uint256 _PEGminted = SafeMath.mul(_etherPoolBalance, getPEG);\n  uint256 _PEGmintedUSD = SafeMath.div(_PEGminted, _etherPoolBalance);\n\n  balances[address(this)] = SafeMath.sub(balances[address(this)], _PEGmintedUSD);\n\n  uint256 _poolValue = getPoolBalances[0];\n  uint256 _PEGinPool = getPoolBalances[1];\n\n  uint256 _PEGtoAdd = SafeMath.sub(_PEGmintedUSD, _PEGinPool);\n  uint256 _ETHtoAdd = _etherPoolBalance;\n\n  uint256 _PEGtoRemove = SafeMath.sub(_PEGinPool, _PEGmintedUSD);\n  uint256 _ETHtoRemove = SafeMath.div(SafeMath.mul(_PEGtoRemove, _poolValue), _PEGinPool);\n\n  getPoolBalances[0] = _poolValue + _ETHtoAdd;\n  getPoolBalances[1] = _PEGmintedUSD;\n\n  balances[address(this)] = SafeMath.add(balances[address(this)], _PEGtoAdd);\n  balances[msg.sender] = SafeMath.sub(balances[msg.sender], _PEGtoRemove);\n\n  emit Transfer(address(this), msg.sender, _PEGtoRemove);\n  emit Approval(address(this), msg.sender, _PEGtoAdd);\n\n  if(_PEGtoAdd > 0){\n    emit Mint(address(this), _PEGtoAdd);\n  }\n\n  if(_PEGtoRemove > 0){\n    emit Burn(address(this), _PEGtoRemove);\n  }\n}\n\nfunction calculateNewPEG(uint256 _oraclePriceETH_USD) private view returns (uint256) {\n  uint256 _PEG = getPEG;\n\n  uint256 _PEGfloor = 1000000000000000000;\n  uint256 _PEGcap = 1000000000000000000;\n\n  uint256 _PEGdelta = 0;\n\n  if (_oraclePriceETH_USD < 1000){\n\n    _PEGdelta = SafeMath.sub(_PEGfloor, _PEG);\n    _PEGdelta = SafeMath.div(SafeMath.mul(_PEGdelta, 1000), 1000000000000000\n"
+  },
+  {
+   "sig": "approve(address,uint256)",
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value) public returns (bool) {\n    allowed[msg.sender][_spender] = _value;\n    emit Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "dumpContractCode()",
+   "ok": true,
+   "solidity": "function dumpContractCode() external view returns(bytes memory){\n    return assembly {\n        let length := extcodesize(address(this))\n\n        let ptr := mload(0x40)\n        extcodecopy(address(this), ptr, 0, length)\n\n        return(ptr, length)\n    }\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) public returns (bool) {\n  require(_to != address(0) && _to != address(this));\n  balances[_from] = sub(balances[_from], _value);\n  allowed[_from][msg.sender] = sub(allowed[_from][msg.sender], _value);\n  balances[_to] = add(balances[_to], _value);\n  emit Transfer(_from, _to, _value);\n  return true;\n}\n\nfunction sub(uint256 a, uint256 b) internal pure returns (uint256) {\n  assert(b <= a);\n  return a - b;\n}\n\nfunction add(uint256 a, uint256 b) internal pure returns (uint256) {\n  uint256 c = a + b;\n  assert(c >= a);\n  return c;\n}\n"
+  },
+  {
+   "sig": "burn(uint256)",
+   "ok": true,
+   "solidity": "function burn(uint256 _value) public returns (bool) {\n  totalSupply = sub(totalSupply, _value);\n  balances[msg.sender] = sub(balances[msg.sender], _value);\n  emit Transfer(msg.sender, address(0), _value);\n  return true;\n}\n\nfunction sub(uint256 a, uint256 b) internal pure returns (uint256) {\n  assert(b <= a);\n  return a - b;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "ok": true,
+   "solidity": "function balanceOf(address _owner) view public returns (uint256) {\n    return balances[_owner];\n}\n"
+  },
+  {
+   "sig": "acceptOwnership()",
+   "ok": true,
+   "solidity": "function acceptOwnership() public {\n  require(msg.sender == newOwner);\n  emit OwnershipTransferred(owner, newOwner);\n  owner = newOwner;\n  newOwner = address(0);\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "ok": true,
+   "solidity": " SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB SUB\n"
+  },
+  {
+   "sig": "inflateEtherPool()",
+   "ok": true,
+   "solidity": "function inflateEtherPool() public view returns(bool){\n    return false;\n}\n"
+  },
+  {
+   "sig": "approveAndCall(address,uint256,bytes)",
+   "ok": true,
+   "solidity": "interface tokenRecipient { function receiveApproval(address _from, uint256 _value, address _token, bytes memory _extraData) external; }\n\nfunction approveAndCall(address _spender, uint256 _value, bytes memory _extraData)\npublic\nreturns (bool success) {\n    tokenRecipient spender = tokenRecipient(_spender);\n    if (approve(_spender, _value)) {\n        spender.receiveApproval(msg.sender, _value, address(this), _extraData);\n        return true;\n    }\n}\n"
+  },
+  {
+   "sig": "transferAnyERC20Token(address,uint256)",
+   "ok": true,
+   "solidity": "function transferAnyERC20Token(address tokenAddress, uint256 tokens) public returns (bool success) {\n    require(msg.sender == owner);\n    return ERC20Interface(tokenAddress).transfer(owner, tokens);\n}\n"
+  },
+  {
+   "sig": "allowance(address,address)",
+   "ok": true,
+   "solidity": "function allowance(address _owner, address _spender) view public returns (uint256) {\n    return allowed[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "getEther(uint256)",
+   "ok": true,
+   "solidity": "1\n  JUMP 0x1e7f\n}\nfunction 0x2105() private view returns (uint256) {\nblock 0x2105\n  return block.timestamp + 1 days;\n}\n```\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n3\n\n\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n3\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "ok": true,
+   "solidity": "function transferOwnership(address payable _newOwner) public {\n  require(msg.sender == owner);\n  newOwner = _newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "getPEG()",
+  "totalSupply()",
+  "getOraclePriceETH_USD()",
+  "decimals()",
+  "getNextPriceAdjustmentTime()",
+  "getPoolBalances()",
+  "owner()",
+  "symbol()",
+  "newOwner()"
+ ],
+ "seconds": 421.3,
+ "n_calls": 15
+}

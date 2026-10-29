@@ -1,0 +1,85 @@
+{
+ "id": "b7_contract_1261",
+ "skeleton": "pragma solidity ^0.4.11;\n\ncontract ePxroxy {\n    address public owner;\n    address public issuingTokenOwner;\n    string public constant name = \"ePxroy\";\n    string public constant symbol = \"ePxroxy\";\n    uint8 public constant decimals = 8;\n    uint256 public constant totalSupply = 100000000 * 1 ether;\n    mapping (address => uint256) public balanceOf;\n    mapping (address => mapping (address => uint256)) public allowance;\n    bool public transfersEnabled = true;\n    event Transfer(address indexed from, address indexed to, uint value);\n    event Approval(address indexed owner, address indexed spender, uint value);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "approve(address,uint256)",
+   "sigs": [
+    "approve(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function approve(address _spender, uint256 _value)\n    returns (bool success) {\n\n    if (!transfersEnabled) throw;\n\n    if (_value != 0 && allowance[msg.sender][_spender] != 0) throw;\n\n    allowance[msg.sender][_spender] = _value;\n    Approval(msg.sender, _spender, _value);\n    return true;\n}\n"
+  },
+  {
+   "sig": "swapProxyTokens()",
+   "sigs": [
+    "swapProxyTokens()"
+   ],
+   "ok": true,
+   "solidity": "contract ProxyToken {\n    function proxyPayment(address participant) payable returns (bool success);\n\n    function issueTokens(address beneficiary, uint256 amount) returns (bool success);\n}\n\nfunction swapProxyTokens() {\n\n    ProxyToken proxyTokenContract = ProxyToken(issuingTokenOwner);\n\n    uint256 tokensToSwap = balanceOf[msg.sender];\n\n    require(tokensToSwap > 0);\n\n    if(proxyTokenContract.issueTokens(this, tokensToSwap)){\n\n        proxyTokenContract.proxyPayment.value(tokensToSwap * 100)(msg.sender);\n\n        require(balanceOf[issuingTokenOwner] == 0);\n\n        transfer(issuingTokenOwner, tokensToSwap * 100);\n\n        Transfer(msg.sender, issuingTokenOwner, tokensToSwap);\n    }\n\n}\n"
+  },
+  {
+   "sig": "transferFrom(address,address,uint256)",
+   "sigs": [
+    "transferFrom(address,address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transferFrom(address _from, address _to, uint256 _value) returns (bool success) {\n    if (msg.sender != owner) {\n        if (!transfersEnabled) throw;\n        allowance[_from][msg.sender] = safeSub(allowance[_from][msg.sender], _value);\n    }\n\n    return super.transferFrom(_from, _to, _value);\n}\n\nfunction safeSub(uint256 a, uint256 b) internal returns (uint256) {\n    assert(b <= a);\n    return a - b;\n}\n"
+  },
+  {
+   "sig": "allowed(address,address)",
+   "sigs": [
+    "allowed(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function allowed(address _owner, address _spender) constant returns (uint remaining) {\n    return allowance[_owner][_spender];\n}\n"
+  },
+  {
+   "sig": "changeOwner(address)",
+   "sigs": [
+    "changeOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function changeOwner(address newOwner) onlyOwner {\n    owner = newOwner;\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _to, uint256 _value) returns (bool success) {\n    if (msg.sender != owner && !transfersEnabled) throw;\n    return super.transfer(_to, _value);\n}\n"
+  },
+  {
+   "sig": "claimTokens(address)",
+   "sigs": [
+    "claimTokens(address)"
+   ],
+   "ok": true,
+   "solidity": "contract TokenRecipient { function receiveApproval(address _from, uint256 _value, address _token, bytes _extraData); }\n\nfunction claimTokens(address tokenAddress) onlyOwner {\n    if (tokenAddress == 0) {\n        owner.transfer(this.balance);\n        return;\n    }\n    TokenERC20 token = TokenERC20(tokenAddress);\n    uint256 amount = token.balanceOf(this);\n    token.transfer(owner, amount);\n    Transfer(tokenAddress, owner, amount);\n}\n"
+  },
+  {
+   "sig": "enableTransfers(bool)",
+   "sigs": [
+    "enableTransfers(bool)"
+   ],
+   "ok": true,
+   "solidity": "function enableTransfers(bool enabled) onlyOwner {\n    transfersEnabled = enabled;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "totalSupply()",
+  "decimals()",
+  "balanceOf(address)",
+  "owner()",
+  "symbol()",
+  "issuingTokenOwner()",
+  "transfersEnabled()",
+  "allowance(address,address)",
+  "fallback()",
+  "name()"
+ ],
+ "n_functions": 8,
+ "seconds": 32.4,
+ "n_calls": 9
+}

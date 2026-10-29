@@ -1,0 +1,348 @@
+{
+ "id": "b05_contract_007",
+ "skeleton": "```solidity\npragma solidity ^0.4.18;\n\ncontract GrapeFarmerCoreInterface {\n\n    function mint(address _to, uint256 _value) external;\n}\n\ncontract GrapeFarmer is Ownable {\n    bool public initialized = false;\n    address public ceoAddress;\n    address public ceoWallet;\n    mapping (address => uint256) public vineyardVines;\n    mapping (address => uint256) public vineyardLand;\n    mapping (address => uint256) public lastHarvest;\n    mapping (address => address) public referrals;\n    uint256 public marketGrapes = 0;\n    mapping (address => uint256) public purchasedGrapes;\n    mapping (address => uint256) public wineInCellar;\n    mapping (address => uint256) public wineProductionRate;\n    mapping (address => uint256) public landMultiplier;\n    uint256 public constant GRAPE_SECS_TO_GROW_VINE = 1 days * 10 minutes;\n    uint256 public constant VINE_CAPACITY_PER_LAND = 1000;\n    uint256 public constant STARTING_VINES = 200;\n    uint256 public grapesToBuildWinery = 100000;\n    uint256 public grapesToProduceBottle = 100;\n    address public constant LAND_ADDRESS = 0x2C1E693CCC537C8C98C73FAC0262CD7E18A3AD60;\n    uint256 public constant MAX_REFERRAL_REWARD = 100 finney;\n    uint256 public constant MIN_REFERRAL_REWARD = 10 finney;\n    uint256 public constant REFERRAL_FEE = 10;\n    uint256 public constant DEV_FEE = 10;\n    uint256 public constant MARKET_FEE = 10;\n    uint256 public constant MAX_MARKET_BUY = 1000000;\n    uint256 public constant MIN_MARKET_BUY = 1000;\n    uint256 public constant MAX_MARKET_SELL = 1000000;\n    uint256 public constant MIN_MARKET_SELL = 1000;\n    uint256 public constant MAX_TRADE = 1000000;\n    uint256 public constant MIN_TRADE = 1000;\n    uint256 public constant MAX_WINE_PRODUCTION_RATE = 100000;\n    uint256 public constant MIN_WINE_PRODUCTION_RATE = 1000;\n    uint256 public constant MAX_WINE_IN_CELLAR = 1000000;\n    uint256 public constant MIN_WINE_IN_CELLAR = 1000;\n    uint256 public constant MAX_WINE_PRODUCTION_RATE_PER_DAY = 100000;\n    uint256 public constant MIN_WINE_PRODUCTION_RATE_PER_DAY = 1000;\n    uint256 public constant MAX_WINE_PRODUCTION_RATE_PER_HOUR = 100000 / 24 hours;\n    uint256 public constant MIN_WINE_PRODUCTION_RATE_PER_HOUR = 1000 / 24 hours;\n    uint256 public constant MAX_WINE_PRODUCTION_RATE_PER_MINUTE = 100000 / 24 hours / 60 minutes;\n    uint256 public constant MIN_WINE_PRODUCTION_RATE_PER_MINUTE = 1000 / 24 hours / 60 minutes;\n    uint256 public constant MAX_WINE_PRODUCTION_RATE_PER_SECOND = 100000 / 24 hours / 60 minutes / 60 seconds;\n    uint256 public constant MIN_WINE_PRODUCTION_RATE_PER_SECOND = 1000 / 24 hours / 60 minutes / 60 seconds;\n    event Birth(address indexed owner, uint256 genes);\n    event Transfer(address from, address to, uint256 value);\n    event ReferralBonus(address indexed referrer, address indexed referral, uint256 amount);\n    event MarketBuy(address indexed buyer, uint256 grapes, uint256 cost);\n    event MarketSell(address indexed seller, uint256 grapes, uint256 revenue);\n    modifier onlyCEO() {\n        require(msg.sender == ceoAddress);\n        _;\n    }\n    modifier onlyCEOOrCoO() {\n        require(msg.sender == ceoAddress || msg.sender == cooAddress);\n        _;\n    }\n    modifier onlyCEOOrCoOOrWhitelisted() {\n        require(msg.sender == ceoAddress || msg.sender == cooAddress || whitelist[msg.sender] == true);\n        _;\n    }\n    modifier onlyCEOOrCoOOrWhitelistedOrReferrals() {\n        require(msg.sender == ceoAddress || msg.sender == cooAddress || whitelist[msg.sender] == true || referrals[msg.sender] != address(0));\n        _;\n    }\n    modifier onlyCEOOrCoOOrWhitelistedOrReferralsOrLand() {\n        require(msg.sender == ceoAddress || msg.sender == cooAddress || whitelist[msg.sender] == true || referrals[msg.sender] != address(0) || msg.sender == LAND_ADDRESS);\n        _;\n    }\n    modifier onlyCEOOrCoOOrWhitelistedOrReferralsOrLandOrGrapes() {\n        require(msg.sender == ceoAddress || msg.sender == cooAddress || whitelist[msg.sender] == true || referrals[msg.sender] != address(0) || msg.sender == LAND_ADDRESS || msg.sender == GrapeFarmerCoreInterface(LAND_ADDRESS).ownerOf(vineyardLand[msg.sender]));\n        _;\n    }\n    modifier onlyCEOOrCoOOrWhitelistedOrReferralsOrLandOrGrapesOrWine() {\n        require(msg.sender == ceoAddress || msg.sender == cooAddress || whitelist[msg.sender] == true || referrals[msg.sender] != address(0) || msg.sender == LAND_ADDRESS || msg.sender == GrapeFarmerCoreInterface(LAND_ADDRESS).ownerOf(vineyardLand[msg.sender]) || msg.sender == GrapeFarmerCoreInterface(LAND_ADDRESS).ownerOf(wineInCellar[msg.sender]));\n        _;\n    }\n    modifier onlyCEOOrCoOOrWhitelistedOrReferralsOrLandOrGrapesOrWineOrWineProductionRate() {\n        require(msg.sender == ceoAddress || msg.sender == cooAddress || whitelist[msg.sender] == true || referrals[msg.sender] != address(0) || msg.sender == LAND_ADDRESS || msg.sender == GrapeFarmerCoreInterface(LAND_ADDRESS).ownerOf(vineyardLand[msg.sender]) || msg.sender == GrapeFarmerCoreInterface(LAND_ADDRESS).ownerOf(wineInCellar[msg.sender]) || msg.sender == wineProductionRate[msg.sender\n",
+ "functions": [
+  {
+   "sig": "getMyGrapes()",
+   "sigs": [
+    "getMyGrapes()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n  function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n    if (a == 0) {\n      return 0;\n    }\n    uint256 c = a * b;\n    assert(c / a == b);\n    return c;\n  }\n\n  function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n    uint256 c = a / b;\n\n    return c;\n  }\n\n  function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n  }\n\n  function add(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c >= a);\n    return c;\n  }\n}\n\nfunction getMyGrapes() public view returns (uint256) {\n  return SafeMath.add(purchasedGrapes[msg.sender], getGrapesSinceLastHarvest(msg.sender));\n}\n"
+  },
+  {
+   "sig": "ceoAddress()",
+   "sigs": [
+    "ceoAddress()"
+   ],
+   "ok": true,
+   "solidity": "function ceoAddress() public view returns (address) {\n    return ceoAddress;\n}\n"
+  },
+  {
+   "sig": "purchasedGrapes(address)",
+   "sigs": [
+    "purchasedGrapes(address)"
+   ],
+   "ok": true,
+   "solidity": "function purchasedGrapes(address _owner) public view returns (uint256) {\n    return purchasedGrapes[_owner];\n}\n"
+  },
+  {
+   "sig": "calculateGrapeBuy(uint256,uint256)",
+   "sigs": [
+    "calculateGrapeBuy(uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction calculateGrapeBuy(uint256 eth, uint256 contractGrapes) public view returns (uint256) {\n    return calculateTrade(eth, marketGrapes, contractGrapes);\n}\n"
+  },
+  {
+   "sig": "harvest(address)",
+   "sigs": [
+    "harvest(address)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction harvest(address _referral) public {\n    require(initialized);\n\n    if (vineyardVines[msg.sender] == 0 && vineyardLand[msg.sender] != msg.sender) {\n        vineyardVines[msg.sender] = STARTING_VINES;\n    }\n\n    uint256 vines = vineyardVines[msg.sender];\n    uint256 grapes = getGrapesSinceLastHarvest(msg.sender);\n    uint256 grapesWithBonus = SafeMath.add(grapes, grapes / 3);\n    vineyardVines[msg.sender] = SafeMath.add(vineyardVines[msg.sender], vines / 10);\n    lastHarvest[msg.sender] = now;\n\n    if (grapesWithBonus > grapes) {\n        vineyardVines[msg.sender] += vines;\n    }\n\n    if (_referral != address(0)) {\n        uint256 referralBonus = SafeMath.div(grapesWithBonus, 5);\n        if (referrals[_referral] == address(0)) {\n            referrals[_referral] = _referral;\n        }\n        vineyardVines[referrals[_referral]] = SafeMath.add(vineyardVines[referrals[_referral]], referralBonus);\n    }\n}\n"
+  },
+  {
+   "sig": "getBalance()",
+   "sigs": [
+    "getBalance()"
+   ],
+   "ok": true,
+   "solidity": "function getBalance() public view returns (uint256) {\n    return this.balance;\n}\n"
+  },
+  {
+   "sig": "initialized()",
+   "sigs": [
+    "initialized()"
+   ],
+   "ok": true,
+   "solidity": "function initialized() public view returns (bool) {\n    return initialized;\n}\n"
+  },
+  {
+   "sig": "setLandProductionMultiplier(address)",
+   "sigs": [
+    "setLandProductionMultiplier(address)"
+   ],
+   "ok": true,
+   "solidity": "function setLandProductionMultiplier(address _referral) public payable {\n    if (referrals[_referral] != address(0)) {\n        return;\n    }\n\n    uint256 referralBonus = 0;\n    if (_referral != address(0)) {\n        referralBonus = calculateTrade(msg.value, MAX_REFERRAL_REWARD, MIN_REFERRAL_REWARD);\n\n        if (referralBonus > 0) {\n            referrals[_referral] = msg.sender;\n            referralBonus = safeSub(referralBonus, devFee(referralBonus));\n\n            ReferralBonus(_referral, msg.sender, referralBonus);\n        } else {\n            referralBonus = 0;\n        }\n    }\n\n    uint256 multiplier = safeAdd(1, safeDiv(referralBonus, msg.value));\n\n    landMultiplier[msg.sender] = safeMul(multiplier, landMultiplier[msg.sender]);\n    lastHarvest[msg.sender] = now;\n}\n"
+  },
+  {
+   "sig": "totalVineCapacity(address)",
+   "sigs": [
+    "totalVineCapacity(address)"
+   ],
+   "ok": true,
+   "solidity": "function totalVineCapacity(address _owner) public view returns (uint256) {\n    return vineyardLand[_owner] * VINE_CAPACITY_PER_LAND;\n}\n"
+  },
+  {
+   "sig": "calculateTrade(uint256,uint256,uint256)",
+   "sigs": [
+    "calculateTrade(uint256,uint256,uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction calculateTrade(uint256 rate, uint256 balance, uint256 value) public view returns (uint256) {\n    return SafeMath.div(SafeMath.mul(balance, value), SafeMath.add((SafeMath.mul(rate, value)), balance));\n}\n"
+  },
+  {
+   "sig": "GRAPE_SECS_TO_GROW_VINE()",
+   "sigs": [
+    "GRAPE_SECS_TO_GROW_VINE()"
+   ],
+   "ok": true,
+   "solidity": "function GRAPE_SECS_TO_GROW_VINE() public pure returns (uint256) {\n    return GRAPE_SECS_TO_GROW_VINE;\n}\n"
+  },
+  {
+   "sig": "calculateGrapeSell(uint256)",
+   "sigs": [
+    "calculateGrapeSell(uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction calculateGrapeSell(uint256 _grapes) public view returns (uint256) {\n    return calculateTrade(_grapes, marketGrapes, this.balance);\n}\n"
+  },
+  {
+   "sig": "ceoWallet()",
+   "sigs": [
+    "ceoWallet()"
+   ],
+   "ok": true,
+   "solidity": "function ceoWallet() public view returns (address) {\n    return ceoWallet;\n}\n"
+  },
+  {
+   "sig": "seedMarket(uint256)",
+   "sigs": [
+    "seedMarket(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function seedMarket(uint256 _grapes) public payable {\n    require(marketGrapes == 0);\n\n    initialized = true;\n    marketGrapes = _grapes;\n}\n"
+  },
+  {
+   "sig": "devFee(uint256)",
+   "sigs": [
+    "devFee(uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction devFee(uint256 amount) public view returns (uint256) {\n    return SafeMath.div(SafeMath.mul(amount, DEV_FEE), 100);\n}\n"
+  },
+  {
+   "sig": "buildWinery()",
+   "sigs": [
+    "buildWinery()"
+   ],
+   "ok": true,
+   "solidity": "function buildWinery() external payable {\n    require(initialized);\n\n    require(wineInCellar[msg.sender] > vineyardLand[msg.sender]);\n\n    uint256 wineryCost = calculateGrapeBuy(grapesToBuildWinery, marketGrapes);\n\n    require(wineryCost >= grapesToBuildWinery);\n\n    wineInCellar[msg.sender] = safeSub(wineInCellar[msg.sender], grapesToBuildWinery);\n    lastHarvest[msg.sender] = now;\n    vineyardLand[msg.sender]++;\n    marketGrapes = safeAdd(marketGrapes, grapesToBuildWinery);\n    vineyardVines[msg.sender] = safeSub(vineyardVines[msg.sender], grapesToBuildWinery);\n}\n\nfunction safeSub(uint256 a, uint256 b) internal pure returns (uint256) {\n    assert(b <= a);\n    return a - b;\n}\n\nfunction safeAdd(uint256 a, uint256 b) internal pure returns (uint256) {\n    uint256 c = a + b;\n    assert(c>=a && c>=b);\n    return c;\n}\n"
+  },
+  {
+   "sig": "getMyLandMultiplier()",
+   "sigs": [
+    "getMyLandMultiplier()"
+   ],
+   "ok": true,
+   "solidity": "function getMyLandMultiplier() public view returns (uint256) {\n    return landMultiplier[msg.sender];\n}\n"
+  },
+  {
+   "sig": "lastHarvest(address)",
+   "sigs": [
+    "lastHarvest(address)"
+   ],
+   "ok": true,
+   "solidity": "function lastHarvest(address _owner) public view returns (uint256) {\n    return lastHarvest[_owner];\n}\n"
+  },
+  {
+   "sig": "vineyardVines(address)",
+   "sigs": [
+    "vineyardVines(address)"
+   ],
+   "ok": true,
+   "solidity": "function vineyardVines(address _owner) public view returns (uint256) {\n    return vineyardVines[_owner];\n}\n"
+  },
+  {
+   "sig": "produceWine()",
+   "sigs": [
+    "produceWine()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction produceWine() public {\n    require(initialized);\n\n    uint256 grapesProduced = getMyGrapes();\n    uint256 wineProduced = SafeMath.div(SafeMath.mul(grapesProduced, 1 ether), grapesToProduceBottle);\n    wineInCellar[msg.sender] = 0;\n    lastHarvest[msg.sender] = now;\n    marketGrapes = SafeMath.add(marketGrapes, wineProduced);\n    wineProductionRate[msg.sender] = SafeMath.add(wineProductionRate[msg.sender], wineProduced);\n}\n"
+  },
+  {
+   "sig": "LAND_ADDRESS()",
+   "sigs": [
+    "LAND_ADDRESS()"
+   ],
+   "ok": true,
+   "solidity": "function LAND_ADDRESS() public pure returns (address) {\n    return LAND_ADDRESS;\n}\n"
+  },
+  {
+   "sig": "grapesToProduceBottle()",
+   "sigs": [
+    "grapesToProduceBottle()"
+   ],
+   "ok": true,
+   "solidity": "function grapesToProduceBottle() public view returns (uint256) {\n    return grapesToProduceBottle;\n}\n"
+  },
+  {
+   "sig": "calculateGrapeBuySimple(uint256)",
+   "sigs": [
+    "calculateGrapeBuySimple(uint256)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction calculateGrapeBuySimple(uint256 eth) public view returns (uint256) {\n    return calculateGrapeBuy(this.balance, eth);\n}\n"
+  },
+  {
+   "sig": "setLandProductionMultiplierCCUser(bytes32,address)",
+   "sigs": [
+    "setLandProductionMultiplierCCUser(bytes32,address)"
+   ],
+   "ok": true,
+   "solidity": "interface CCUserInterface {\n\n    function setLandProductionMultiplier(uint256 _multiplier) external;\n}\n\nfunction setLandProductionMultiplierCCUser(bytes32 _genes, address _ccuser) public onlyCEO {\n    CCUserInterface ccuser = CCUserInterface(_ccuser);\n\n    uint256 multiplier = ccuser.landProductionMultiplier();\n\n    if (safeDiv(multiplier, _multiplier) != _multiplier) revert();\n    if (_multiplier != 3 && _multiplier != 9) revert();\n\n    landMultiplier[_ccuser] = safeMul(_multiplier, multiplier);\n    wineProductionRate[_ccuser] = calculateWineProductionRate(landMultiplier[_ccuser]);\n}\n"
+  },
+  {
+   "sig": "grapesToBuildWinery()",
+   "sigs": [
+    "grapesToBuildWinery()"
+   ],
+   "ok": true,
+   "solidity": "function grapesToBuildWinery() public view returns (uint256) {\n    return grapesToBuildWinery;\n}\n"
+  },
+  {
+   "sig": "buyGrapes()",
+   "sigs": [
+    "buyGrapes()"
+   ],
+   "ok": true,
+   "solidity": "function buyGrapes() payable public {\n    require(initialized);\n\n    uint256 eth = this.balance;\n    uint256 grapeCost = calculateGrapeBuy(this.balance, msg.value);\n    require(grapeCost <= msg.value);\n\n    uint256 taxCalc = calculateTrade(grapeCost, marketGrapes, eth);\n    uint256 devfee = devFee(taxCalc);\n    uint256 marketfee = MARKET_FEE * taxCalc / 100;\n    uint256 referralfee = REFERRAL_FEE * taxCalc / 100;\n    uint256 taxedgrapes = calculateGrapeSell(taxCalc);\n\n    marketGrapes += taxedgrapes;\n    ceoWallet.transfer(devfee);\n    if (!msg.sender.send(marketfee)) revert();\n    if(referrals[msg.sender] != address(0)){\n      referrals[msg.sender].transfer(referralfee);\n    }\n\n    purchasedGrapes[msg.sender] = safeAdd(purchasedGrapes[msg.sender], taxedgrapes);\n}\n\nfunction calculateGrapeBuy(uint256 eth, uint256 contractBalance) internal view returns (uint256) {\n    return calculateTrade(eth, contractBalance, this.balance);\n}\n\nfunction calculateTrade(uint256 rt, uint256 rs, uint256 bs) internal pure returns (uint256) {\n\n    return safeDiv((safeSub(safeMul(100, rt), safeMul(rs, 3)),bs));\n\n}\n\nfunction safeSub(uint256 x, uint256 y) internal pure returns (uint256 z) {\n    assert((z = x - y) <= x);\n}\n\nfunction safeMul(uint256 x, uint256 y) internal pure returns (uint256 z) {\n    assert(x == 0 || (z = x * y) / x == y);\n}\n\nfunction safeDiv(uint256 x, uint256 y) internal pure returns (uint256) {\n    return x / y;\n}\n\nfunction safeAdd(uint256 x, uint256 y) internal pure returns (uint256 z) {\n    assert((z = x + y) >= x);\n}\n"
+  },
+  {
+   "sig": "getWineProductionRate()",
+   "sigs": [
+    "getWineProductionRate()"
+   ],
+   "ok": true,
+   "solidity": "function getWineProductionRate() public view returns (uint256) {\n    return wineProductionRate[msg.sender];\n}\n"
+  },
+  {
+   "sig": "referrals(address)",
+   "sigs": [
+    "referrals(address)"
+   ],
+   "ok": true,
+   "solidity": "function referrals(address _referral) public view returns (address) {\n    return referrals[_referral];\n}\n"
+  },
+  {
+   "sig": "VINE_CAPACITY_PER_LAND()",
+   "sigs": [
+    "VINE_CAPACITY_PER_LAND()"
+   ],
+   "ok": true,
+   "solidity": "function VINE_CAPACITY_PER_LAND() public pure returns (uint256) {\n    return VINE_CAPACITY_PER_LAND;\n}\n"
+  },
+  {
+   "sig": "getGrapesToBuildWinery()",
+   "sigs": [
+    "getGrapesToBuildWinery()"
+   ],
+   "ok": true,
+   "solidity": "function getGrapesToBuildWinery() public view returns (uint256) {\n    return grapesToBuildWinery;\n}\n"
+  },
+  {
+   "sig": "getMyWine()",
+   "sigs": [
+    "getMyWine()"
+   ],
+   "ok": true,
+   "solidity": "function getMyWine() public view returns (uint256) {\n    return wineInCellar[msg.sender];\n}\n"
+  },
+  {
+   "sig": "marketGrapes()",
+   "sigs": [
+    "marketGrapes()"
+   ],
+   "ok": true,
+   "solidity": "function marketGrapes() public view returns (uint256) {\n    return marketGrapes;\n}\n"
+  },
+  {
+   "sig": "transferWalletOwnership(address)",
+   "sigs": [
+    "transferWalletOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferWalletOwnership(address _newOwner) public onlyCEO {\n    require(_newOwner != address(0));\n\n    ceoWallet = _newOwner;\n}\n"
+  },
+  {
+   "sig": "landMultiplier(address)",
+   "sigs": [
+    "landMultiplier(address)"
+   ],
+   "ok": true,
+   "solidity": "function landMultiplier(address _owner) public view returns (uint256) {\n    return landMultiplier[_owner];\n}\n"
+  },
+  {
+   "sig": "getGrapesSinceLastHarvest(address)",
+   "sigs": [
+    "getGrapesSinceLastHarvest(address)"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction getGrapesSinceLastHarvest(address _farmer) public view returns (uint256) {\n    uint256 secondsPassedMin = SafeMath.sub(now, lastHarvest[_farmer]);\n    return SafeMath.div(secondsPassedMin, GRAPE_SECS_TO_GROW_VINE);\n}\n"
+  },
+  {
+   "sig": "getMyVines()",
+   "sigs": [
+    "getMyVines()"
+   ],
+   "ok": true,
+   "solidity": "function getMyVines() public view returns (uint256) {\n    return vineyardVines[msg.sender];\n}\n"
+  },
+  {
+   "sig": "wineProductionRate(address)",
+   "sigs": [
+    "wineProductionRate(address)"
+   ],
+   "ok": true,
+   "solidity": "function wineProductionRate(address _owner) public view returns (uint256) {\n    return wineProductionRate[_owner];\n}\n"
+  },
+  {
+   "sig": "addFreeVineyard(address)",
+   "sigs": [
+    "addFreeVineyard(address)"
+   ],
+   "ok": true,
+   "solidity": "function addFreeVineyard(address _referral) public {\n    require(initialized);\n    require(msg.sender == ceoAddress);\n\n    require(vineyardVines[_referral] == 0);\n\n    _initializeVineyard(_referral);\n}\n\nfunction _initializeVineyard(address _referral) internal {\n    lastHarvest[_referral] = now;\n    vineyardVines[_referral] = STARTING_VINES;\n    vineyardLand[_referral] = 1;\n    landMultiplier[_referral] = 1;\n    wineProductionRate[_referral] = 1;\n}\n"
+  },
+  {
+   "sig": "sellGrapes()",
+   "sigs": [
+    "sellGrapes()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction sellGrapes() external payable {\n    require(initialized);\n\n    uint256 grapesSold = getMyGrapes();\n    if(grapesSold > marketGrapes){\n        grapesSold = marketGrapes;\n    }\n\n    uint256 grapeValue = calculateGrapeSell(grapesSold);\n    uint256 fee = devFee(grapeValue);\n    uint256 revenue = SafeMath.sub(grapeValue,fee);\n\n    purchasedGrapes[msg.sender] = SafeMath.add(purchasedGrapes[msg.sender],grapesSold);\n    lastHarvest[msg.sender] = now;\n\n    marketGrapes = SafeMath.sub(marketGrapes,grapesSold);\n\n    ceoWallet.transfer(fee);\n    msg.sender.transfer(revenue);\n}\n"
+  },
+  {
+   "sig": "getFreeVines()",
+   "sigs": [
+    "getFreeVines()"
+   ],
+   "ok": true,
+   "solidity": "function getFreeVines() public {\n    require(initialized);\n\n    require(vineyardVines[msg.sender] == 0);\n\n    _initializeVineyard();\n}\n\nfunction _initializeVineyard() internal {\n    lastHarvest[msg.sender] = now;\n    vineyardVines[msg.sender] = STARTING_VINES;\n    vineyardLand[msg.sender] = 1;\n    landMultiplier[msg.sender] = 1;\n    wineProductionRate[msg.sender] = 1;\n}\n"
+  },
+  {
+   "sig": "STARTING_VINES()",
+   "sigs": [
+    "STARTING_VINES()"
+   ],
+   "ok": true,
+   "solidity": "function STARTING_VINES() public pure returns (uint256) {\n    return STARTING_VINES;\n}\n"
+  },
+  {
+   "sig": "wineInCellar(address)",
+   "sigs": [
+    "wineInCellar(address)"
+   ],
+   "ok": true,
+   "solidity": "function wineInCellar(address _owner) public view returns (uint256) {\n    return wineInCellar[_owner];\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()"
+ ],
+ "n_functions": 42,
+ "seconds": 349.4,
+ "n_calls": 43
+}

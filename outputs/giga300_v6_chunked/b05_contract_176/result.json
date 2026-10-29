@@ -1,0 +1,28 @@
+{
+ "id": "b05_contract_176",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract InvestSmartContract {\n    mapping (address => uint256) public balance;\n    mapping (address => uint256) public time;\n    mapping (address => uint256) public percentWithdraw;\n    mapping (address => uint256) public allPercentWithdraw;\n    uint256 public stepTime = 1 hours;\n    uint256 public countOfInvestors = 0;\n    address public ownerAddress;\n    uint256 public constant percentRate = 1;\n    uint256 public constant payoutAmount = 100000000000000000;\n    event Invest(address investor, uint256 amount);\n    event Withdraw(address investor, uint256 amount);\n    modifier isHuman() {\n        address _addr = msg.sender;\n        uint256 _codeLength;\n\n        assembly {_codeLength := extcodesize(_addr)}\n        require(_codeLength == 0, \"sorry humans only\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "library SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n\n        uint256 c = a * b;\n        assert(c / a == b);\n\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\nfunction () payable external {\n    invest();\n}\n\nfunction invest() private {\n    if(msg.value > 0){\n        if(balance[msg.sender] == 0){\n            countOfInvestors++;\n        }\n        if(balance[msg.sender] > 0 && now > time[msg.sender]+stepTime){\n            withdraw();\n            percentWithdraw[msg.sender] = 0;\n        }\n        balance[msg.sender] = SafeMath.add(balance[msg.sender], msg.value);\n        time[msg.sender] = now;\n        ownerAddress.transfer(SafeMath.div(SafeMath.mul(msg.value, percentRate), 100));\n        emit Invest(msg.sender, msg.value);\n    }else{\n        withdraw();\n    }\n}\n\nfunction withdraw() private {\n    if(balance[msg.sender] < 0){\n        revert(\"Address not found\");\n    }\n    if(now < time[msg.sender]+stepTime){\n        revert(\"Too fast pay out request\");\n    }\n    if(SafeMath.mul(2, balance[msg.sender]) <= allPercentWithdraw[msg.sender]){\n        balance[msg.sender] = 0;\n        time[msg.sender] = 0;\n        percentWithdraw[msg.sender] = 0;\n    }else{\n        uint256 amount = payoutAmount();\n        percentWithdraw[msg.sender] = SafeMath.add(percentWithdraw[msg.sender], amount);\n        allPercentWithdraw[msg.sender] = SafeMath.add(allPercentWithdraw[msg.sender], amount);\n        msg.sender.transfer(amount);\n        emit Withdraw(msg.sender, amount);\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "time(address)",
+  "percentRate()",
+  "ownerAddress()",
+  "balance(address)",
+  "countOfInvestors()",
+  "stepTime()",
+  "allPercentWithdraw(address)",
+  "payoutAmount()",
+  "percentWithdraw(address)"
+ ],
+ "n_functions": 1,
+ "seconds": 29.3,
+ "n_calls": 2
+}

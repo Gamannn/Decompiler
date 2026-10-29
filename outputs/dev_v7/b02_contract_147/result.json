@@ -1,0 +1,53 @@
+{
+ "id": "b02_contract_147",
+ "skeleton": "pragma solidity ^0.4.24;\n\ncontract ResolverInterface {\n\n    function getText(bytes32 node, string key) external view returns(string);\n}\n\ncontract Authorizable {\n    using Roles for Roles.Role;\n\n    event AuthorityChanged(address indexed previousAuthority, address indexed newAuthority);\n\n    Roles.Role private authorities;\n    modifier onlyAuthority() {\n        require(msg.sender == authority(), \"only authorized\");\n        _;\n    }\n\n    constructor() public {\n        makeAuthority(msg.sender);\n    }\n\n    function makeAuthority(address account) internal {\n        authorities.add(account);\n    }\n}\n\nlibrary Roles {\n    struct Role {\n        mapping (address => bool) bearer;\n    }\n\n    function add(Role storage role, address addr)\n        internal\n    {\n        role.bearer[addr] = true;\n    }\n\n    function remove(Role storage role, address addr)\n        internal\n    {\n        role.bearer[addr] = false;\n    }\n\n    function check(Role storage role, address addr)\n        internal\n        view\n    {\n        if (!has(role, addr)) revert();\n    }\n\n    function has(Role storage role, address addr)\n        internal\n        view\n        returns (bool)\n    {\n        return role.bearer[addr];\n    }\n}\n\ncontract Ownable is Authorizable {\n    event OwnershipTransferred(\n      address indexed previousOwner,\n      address indexed newOwner\n    );\n\n    address public owner;\n\n    constructor() public {\n        owner = msg.sender;\n        makeAuthority(owner);\n    }\n\n    modifier onlyOwner() {\n        require(msg.sender == owner, \"only owner\");\n        _;\n    }\n\n    function transferOwnership(address newOwner) public onlyOwner {\n        require(newOwner != address(0));\n        emit OwnershipTransferred(owner, newOwner);\n        owner = newOwner;\n    }\n}\n\ncontract TextResolver is Ownable {\n    ResolverInterface public resolver;\n    event ResolverChanged(address indexed previousResolver, address indexed newResolver);\n    event TextChanged(bytes32 indexed node, string key, string value);\n\n    function setResolver(ResolverInterface _resolver) public onlyOwner {\n        address previousResolver = address(resolver);\n        resolver = _resolver;\n        emit ResolverChanged(previousResolver, address(_resolver));\n    }\n\n    function setText(bytes32 node, string key, string value) public onlyOwner {\n        emit TextChanged(node, key, value);\n    }\n\n    function text(bytes32 node, string key) public view returns(string) {\n        return resolver.getText(node, key);\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "setOwner(address)",
+   "sigs": [
+    "setOwner(address)"
+   ],
+   "ok": true,
+   "solidity": "function setOwner(address _owner) public onlyOwner {\n    owner = _owner;\n    emit OwnershipTransferred(msg.sender, _owner);\n}\n"
+  },
+  {
+   "sig": "setResolver(address)",
+   "sigs": [
+    "setResolver(address)"
+   ],
+   "ok": true,
+   "solidity": "function setResolver(ResolverInterface _resolver) public onlyAuthority {\n    resolver = _resolver;\n}\n"
+  },
+  {
+   "sig": "setAuthority(address)",
+   "sigs": [
+    "setAuthority(address)"
+   ],
+   "ok": true,
+   "solidity": "function setAuthority(address _authority) public onlyAuthority {\n    address previousAuthority = authority();\n    super.setAuthority(_authority);\n    emit AuthorityChanged(previousAuthority, _authority);\n}\n"
+  },
+  {
+   "sig": "authority()",
+   "sigs": [
+    "authority()"
+   ],
+   "ok": true,
+   "solidity": "function authority() public view returns(address) {\n    return super.authority();\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () payable public {\n    if (msg.data.length > 0) {\n        resolver.text.selector;\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "resolver()",
+  "owner()"
+ ],
+ "n_functions": 5,
+ "seconds": 28.9,
+ "n_calls": 6
+}

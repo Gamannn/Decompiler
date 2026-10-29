@@ -1,0 +1,53 @@
+{
+ "id": "b05_contract_197",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract DividendEth {\n    using SafeMath for uint256;\n    address owner = msg.sender;\n    mapping(address => uint256) public getInvested;\n    mapping(address => uint256) public lastInvest;\n    uint256 public getBalance;\n    uint256 public getProfitFromSender;\n    mapping(address => uint256) public affiliateCommision;\n    event Invest(address investor, uint256 amount);\n    event Withdraw(address investor, uint256 amount);\n    modifier onlyOwner {\n        require(msg.sender == owner);\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "withdraw()+getAffiliateCommision()",
+   "sigs": [
+    "withdraw()",
+    "getAffiliateCommision()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() public{\n    uint256 profit = getProfit(msg.sender);\n    require(profit > 0);\n    lastInvest[msg.sender] = now;\n    msg.sender.transfer(profit);\n}\n"
+  },
+  {
+   "sig": "investETH(address)",
+   "sigs": [
+    "investETH(address)"
+   ],
+   "ok": true,
+   "solidity": "function investETH(address referral) payable public {\n    require(msg.value >= 0.001 ether);\n\n    if(getProfit(msg.sender) > 0){\n        uint256 profit = getProfit(msg.sender);\n        lastInvest[msg.sender] = now;\n        msg.sender.transfer(profit);\n    }\n\n    uint256 commision = msg.value.div(20);\n    if(referral != msg.sender && referral != 1 && referral != owner && referral != address(this)){\n        affiliateCommision[referral] = affiliateCommision[referral].add(commision);\n    }\n    affiliateCommision[owner] = affiliateCommision[owner].add(commision);\n    affiliateCommision[1] = affiliateCommision[1].add(commision);\n\n    getInvested[msg.sender] = getInvested[msg.sender].add(msg.value);\n    lastInvest[msg.sender] = now;\n}\n"
+  },
+  {
+   "sig": "getProfit(address)+investedETH(address)+reinvestProfit()",
+   "sigs": [
+    "getProfit(address)",
+    "investedETH(address)",
+    "reinvestProfit()"
+   ],
+   "ok": true,
+   "solidity": "function getProfit(address _investor) public view returns (uint256){\n    uint256 _profit = getProfitFromInvestor(_investor);\n    return _profit;\n}\n\nfunction investedETH(address _investor) public view returns (uint256){\n    return getInvested[_investor];\n}\n\nfunction reinvestProfit() public{\n    uint256 _profit = getProfitFromInvestor(msg.sender);\n    require(_profit > 0);\n    lastInvest[msg.sender] = now;\n    getInvested[msg.sender] = getInvested[msg.sender].add(_profit);\n}\n\nfunction getProfitFromInvestor(address _investor) internal view returns (uint256){\n    uint256 _timeDiff = now.sub(lastInvest[_investor]);\n    uint256 _profit = getInvested[_investor].mul(_timeDiff).div(1 days);\n    return _profit.mul(100000).div(100000);\n}\n"
+  },
+  {
+   "sig": "withdrawAffiliateCommision()+divestETH()",
+   "sigs": [
+    "withdrawAffiliateCommision()",
+    "divestETH()"
+   ],
+   "ok": true,
+   "solidity": "function withdrawAffiliateCommision() public{\n    require(affiliateCommision[msg.sender] > 0);\n    uint256 commision = affiliateCommision[msg.sender];\n    affiliateCommision[msg.sender] = 0;\n    msg.sender.transfer(commision);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "affiliateCommision(address)",
+  "getProfitFromSender()",
+  "lastInvest(address)",
+  "getInvested()",
+  "fallback()",
+  "getBalance()"
+ ],
+ "n_functions": 8,
+ "seconds": 37.5,
+ "n_calls": 5
+}

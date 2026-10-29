@@ -1,0 +1,35 @@
+{
+ "id": "b05_contract_166",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract InvestProject {\n    using SafeMath for uint;\n    mapping(address => uint) public userDeposit;\n    mapping(address => uint) public userTime;\n    mapping(address => uint) public userWithdraw;\n    address public projectWallet = 0x9C1B0E6F0A066666666666666666666666666666;\n    uint projectBalance;\n    uint startChargingTime;\n    uint public chargingTime = 1 days;\n    uint public percentDay = 1;\n    uint public countOfInvestments = 0;\n    uint public maxInvest = 1 ether;\n    event InvestEvent(address investor, uint256 amount);\n    modifier isIssetUser() {\n        require(userDeposit[msg.sender] > 0, \"Not found your deposit\");\n        _;\n    }\n    modifier timePayment() {\n        require(now >= startChargingTime.add(chargingTime), \"Too fast payout request\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "payoutAmount()",
+   "sigs": [
+    "payoutAmount()"
+   ],
+   "ok": true,
+   "solidity": "function payoutAmount() public view returns (uint) {\n    uint interestRate = userDeposit[msg.sender].mul(percentDay).div(100);\n    uint differentDays = now.sub(userTime[msg.sender]);\n    uint interest = differentDays.mul(interestRate);\n\n    return interestRate.add(interest).sub(userWithdraw[msg.sender]);\n}\n"
+  },
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function () external payable {\n    if(msg.value==1 ether){\n        invest();\n    }else{\n        reinvest();\n    }\n}\n\nfunction invest() private {\n    require(userDeposit[msg.sender] > 0, \"Deposit not found\");\n\n    uint interestRate = userDeposit[msg.sender].mul(percentDay).div(100);\n\n    uint payment = interestRate.sub(userWithdraw[msg.sender]);\n\n    require(payment >= userDeposit[msg.sender], \"You have already received your deposit\");\n\n    userDeposit[msg.sender] = 0;\n    userTime[msg.sender] = 0;\n    userWithdraw[msg.sender] = 0;\n\n    msg.sender.transfer(payment);\n}\n\nfunction reinvest() private {\n    if(msg.value>maxInvest){revert();}\n    else if(msg.value>0){\n\n        if(userDeposit[msg.sender]==0){countOfInvestments+=1;}\n\n        if(userDeposit[msg.sender]>0 && now>userTime[msg.sender]+chargingTime){invest();}\n\n        userDeposit[msg.sender]+=msg.value;\n        userTime[msg.sender]=now;\n\n        projectWallet.transfer(msg.value);\n    }\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "chargingTime()",
+  "percentDay()",
+  "userTime(address)",
+  "projectWallet()",
+  "countOfInvestments()",
+  "userDeposit(address)",
+  "userWithdraw(address)",
+  "maxInvest()"
+ ],
+ "n_functions": 2,
+ "seconds": 33.9,
+ "n_calls": 3
+}

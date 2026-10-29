@@ -1,0 +1,247 @@
+{
+ "id": "b01_contract_015",
+ "skeleton": "pragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract EtherHellToken {\n    using SafeMath for uint256;\n    address public owner;\n    uint256 constant day = 86400;\n    uint256 constant week = 604800;\n    uint256 constant month = 2592000;\n    uint256 constant launchFundPercent = 10;\n    uint256 constant atomicSwapPercent = 10;\n    uint256 constant MIN_TOKENS_TO_DISTRIBUTE = 1000000000000000000000000000;\n    uint256 constant MAX_UINT = 2**256 - 1;\n    uint256 constant tokenPriceInitial_ = 0.0000001 ether;\n    uint256 constant tokenPriceIncremental_ = 0.00000001 ether;\n    uint256 constant magnitude = 2 ** 64;\n    uint256 public totalSupply_;\n    string public name = \"EtherHell\";\n    string public symbol = \"ETHL\";\n    uint8 constant public decimals = 18;\n    uint256 constant initialDistribution_ = 1000000000000000000000000000;\n    uint256 constant launchFundLimit_ = 10 ether;\n    uint256 constant atomicSwapLimit_ = 10 ether;\n    uint256 constant _18 = 18;\n    uint256 constant _100 = 100;\n    uint256 constant _10000 = 10000;\n    uint256 public buyPrice_;\n    uint256 public sellPrice_;\n    uint256 constant INITIAL_LAUNCH_FUND = 1 ether;\n    uint256 constant LAUNCH_FUND_PRIVATE_SALE = 1 ether;\n    uint256 constant LAUNCH_FUND_ICO = 10 ether;\n    uint256 constant LAUNCH_FUND_ADVISOR = 1 ether;\n    uint256 constant LAUNCH_FUND_ECO = 1 ether;\n    uint256 constant LAUNCH_FUND_LEGAL = 1 ether;\n    uint256 constant LAUNCH_FUND_MARKETING = 1 ether;\n    uint256 constant LAUNCH_FUND_OPERATIONS = 1 ether;\n    uint256 constant LAUNCH_FUND_PR = 1 ether;\n    uint256 constant LAUNCH_FUND_RESEARCH_AND_DEVELOPMENT = 1 ether;\n    uint256 constant LAUNCH_FUND_TEAM = 1 ether;\n    uint256 constant LAUNCH_FUND_TESTING = 1 ether;\n    uint256 constant LAUNCH_FUND_TOTAL = 20 ether;\n    uint256 public totalFundCollected;\n    uint256 public totalLaunchFundCollected;\n    mapping(address => uint256) internal tokenBalanceLedger_;\n    mapping(address => uint256) internal referralBalance_;\n    mapping(address => int256) internal payoutsTo_;\n    mapping(address => uint256) public deposits;\n    mapping(address => uint256) public withdrawals;\n    mapping(address => uint256) public balance;\n    mapping(address => uint256) public tokens;\n    address public approvedAddress1;\n    address public approvedAddress2;\n    address public distributionAddress;\n    bool public postLaunch = false;\n    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);\n    event onTokenPurchase(\n        address indexed customerAddress,\n        uint256 incomingEthereum,\n        uint256 tokensMinted,\n        address indexed referredBy\n    );\n    event onTokenSell(\n        address indexed customerAddress,\n        uint256 tokensBurned,\n        uint256 ethereumEarned\n    );\n    event Transfer(\n        address indexed from,\n        address indexed to,\n        uint256 tokens\n    );\n    event onDistributeFromLaunchFund(\n        uint256 amountOfEthereum\n    );\n    modifier onlyOwner() {\n      require(msg.sender == owner);\n      _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "```solidity\nfunction()\n payable\n public\n{\n    purchaseTokens(msg.value, msg.sender);\n}\n\nfunction purchaseTokens(uint256 _incomingEthereum, address _customerAddress) internal returns (uint256) {\n\n    require(now >= buyPrice_);\n\n    uint256 _amountOfTokens = ethereumToTokens_(_incomingEthereum);\n\n    uint256 _undividedDividends = SafeMath.div(SafeMath.mul(_amountOfTokens, _100), _18);\n    uint256 _referralBonus = SafeMath.div(_undividedDividends, _2);\n    uint256 _dividends = SafeMath.sub(_undividedDividends, _referralBonus);\n    uint256 _taxedEthereum = SafeMath.sub(_incomingEthereum, _undividedDividends);\n    uint256 _launchFundPrivateSale = SafeMath.add(totalLaunchFundCollected, _incomingEthereum);\n    uint256 _launchFundTotal = SafeMath.add(LAUNCH_FUND_PRIVATE_SALE, LAUNCH_FUND_TOTAL);\n\n    if (tokenBalanceLedger_[_customerAddress] == 0) {\n        totalPlayer_++;\n    }\n\n    tokenBalanceLedger_[_customerAddress] += _amountOfTokens;\n\n    totalFundCollected += _taxedEthereum;\n    approvedAddress1.transfer(_taxedEthereum);\n\n    uint256 _dividendAmount = (_taxedEthereum).mul(magnitude);\n    uint256 _dividendFee = (_taxedEthereum).mul(dividendFee_).div(100);\n    uint256 _taxedDividend = SafeMath.sub(_dividendAmount, _dividendFee);\n\n    if (!postLaunch) {\n        totalFundCollected = SafeMath.add(totalFundCollected, _amountOfTokens);\n        totalFundCollected = SafeMath.add(totalFundCollected, _dividendFee);\n        totalFundCollected = SafeMath.add(totalFundCollected, _taxedDividend);\n    } else {\n        totalFundCollected = SafeMath.add(totalFundCollected, _amountOfTokens);\n        totalFundCollected = SafeMath.add(totalFundCollected, _taxedDividend);\n    }\n\n    if (approvedAddress1 != address(0)) {\n        approvedAddress1.transfer(_dividendFee);\n    }\n\n    if (totalFundCollected > _launchFundTotal && totalLaunchFundCollected < LAUNCH_FUND_PRIVATE_SALE) {\n        totalLaunchFundCollected = LAUNCH_FUND_PRIVATE_SALE;\n    }\n\n    if (postLaunch) {\n        totalFundCollected = SafeMath.add(totalFundCollected, _amountOfTokens);\n        totalFundCollected = SafeMath.add(totalFundCollected, _dividendFee);\n        totalFundCollected = SafeMath.add(totalFundCollected, _taxedDividend);\n    } else {\n        totalFundCollected = SafeMath.add(totalFundCollected, _amountOfTokens);\n        totalFundCollected = SafeMath.add(totalFundCollected, _taxedDividend);\n    }\n\n    totalSupply_ = SafeMath.add(totalSupply_, _amountOfTokens);\n\n    payoutsTo_[_customerAddress] += (int256) (_taxedEthereum * magnitude);\n\n    _dividends += _dividendFee;\n    payoutsTo_[distributionAddress] += (int256) (_dividendFee * magnitude);\n\n    tokenBalanceLedger_[distributionAddress] = SafeMath.add(tokenBalanceLedger_[distributionAddress], _dividendFee);\n\n    emit Transfer(address(0), _customerAddress, _amountOfTokens);\n    emit onTokenPurchase(_customerAddress, _incomingEthereum, _amountOfTokens, 0x0);\n\n    return _amountOfTokens;\n}\n\nfunction ethereumToTokens_(uint256 _ethereum) internal view returns (uint256) {\n    uint256 _guaranteedEthereum = _ethereum;\n    uint256 _tokensReceived =\n     (\n        (\n\n            SafeMath.sub(\n                (sqrt\n                    (\n                        (_guaranteedEthereum.mul(1000000000000000000)).add\n                        ((buyPrice_.mul(1000000000000000000)).mul(_18).mul(_18))\n                    )\n                ), buyPrice_)\n            )/(1000000000000000000)\n        )-(1000000000000000000/_18)\n    );\n\n    return _tokensReceived;\n}\n\nfunction sqrt(uint x) internal pure returns (uint y\n"
+  },
+  {
+   "sig": "dividendsOf(address)",
+   "sigs": [
+    "dividendsOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function dividendsOf(address _customerAddress) public view returns (uint256) {\n    return (uint256) ((int256) (tokens[_customerAddress] * magnitude) - payoutsTo_[_customerAddress]) / magnitude;\n}\n"
+  },
+  {
+   "sig": "calculateTokensReceived(uint256)",
+   "sigs": [
+    "calculateTokensReceived(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function calculateTokensReceived(uint256 _ethereumToSpend) public view returns (uint256) {\n    uint256 _amountOfTokens = ethereumToTokens_(_ethereumToSpend.mul(100).div(tokenPriceInitial_));\n    return _ethereumToSpend.sub(_amountOfTokens);\n}\n\nfunction ethereumToTokens_(uint256 _ethereum) internal view returns (uint256) {\n    return (_ethereum.mul(100)).div(tokenPriceInitial_);\n}\n"
+  },
+  {
+   "sig": "distributeLaunchFund()",
+   "sigs": [
+    "distributeLaunchFund()"
+   ],
+   "ok": true,
+   "solidity": "function distributeLaunchFund() public {\n    require(totalLaunchFundCollected > 0 &&\n           !postLaunch &&\n           now >= totalLaunchFundCollected + 1 years);\n\n    totalFundCollected = totalFundCollected.add((totalLaunchFundCollected * magnitude));\n\n    postLaunch = true;\n}\n"
+  },
+  {
+   "sig": "totalSupply()",
+   "sigs": [
+    "totalSupply()"
+   ],
+   "ok": true,
+   "solidity": "function totalSupply() public view returns (uint256) {\n    return totalSupply_;\n}\n"
+  },
+  {
+   "sig": "calculateEthereumReceived(uint256)",
+   "sigs": [
+    "calculateEthereumReceived(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function calculateEthereumReceived(uint256 _tokensToSell) public view returns (uint256) {\n    require(_tokensToSell <= tokens[distributionAddress]);\n    uint256 _ethereum = tokensToEthereum_(_tokensToSell);\n    uint256 _dividends = SafeMath.div(_ethereum, magnitude);\n    uint256 _taxedEthereum = SafeMath.sub(_ethereum, _dividends);\n    return _taxedEthereum;\n}\n\nfunction tokensToEthereum_(uint256 _tokens) internal view returns (uint256) {\n    return (_tokens.mul(buyPrice_));\n}\n"
+  },
+  {
+   "sig": "myDividends()",
+   "sigs": [
+    "myDividends()"
+   ],
+   "ok": true,
+   "solidity": "function myDividends() public view returns (uint256) {\n    return dividendsOf(msg.sender);\n}\n"
+  },
+  {
+   "sig": "withdraw()",
+   "sigs": [
+    "withdraw()"
+   ],
+   "ok": true,
+   "solidity": "function withdraw() public {\n    address _customerAddress = msg.sender;\n    uint256 _dividends = myDividends();\n\n    require(_dividends > 0);\n\n    payoutsTo_[_customerAddress] +=  (int256) (_dividends * magnitude);\n\n    _customerAddress.transfer(_dividends);\n\n    withdrawals[_customerAddress] += _dividends;\n\n    emit onWithdraw(_customerAddress, _dividends);\n}\n\nfunction myDividends() public view returns (uint256) {\n    return dividendsOf(msg.sender);\n}\n\nfunction emit onWithdraw(address _customerAddress, uint256 _dividends) external;\n"
+  },
+  {
+   "sig": "setAtomicSwapAddress()",
+   "sigs": [
+    "setAtomicSwapAddress()"
+   ],
+   "ok": true,
+   "solidity": "function setAtomicSwapAddress() public {\n    require(distributionAddress == address(approvedAddress2));\n    require(tx.origin == distributionAddress);\n\n    approvedAddress1 = address(approvedAddress2);\n}\n"
+  },
+  {
+   "sig": "sellPrice()",
+   "sigs": [
+    "sellPrice()"
+   ],
+   "ok": true,
+   "solidity": "function sellPrice() public view returns (uint256) {\n    uint256 _ethereum = tokensToEthereum_(1e18);\n\n    return _ethereum.sub(tokenPriceIncremental_);\n}\n\nfunction tokensToEthereum_(uint256 _tokens) internal pure returns (uint256) {\n    return (_tokens.mul(1e18)).div(magnitude);\n}\n"
+  },
+  {
+   "sig": "totalEthereumBalance()",
+   "sigs": [
+    "totalEthereumBalance()"
+   ],
+   "ok": true,
+   "solidity": "function totalEthereumBalance() public view returns (uint256) {\n    return this.balance;\n}\n"
+  },
+  {
+   "sig": "buyFor(address)",
+   "sigs": [
+    "buyFor(address)"
+   ],
+   "ok": true,
+   "solidity": "function buyFor(address _customerAddress) public payable returns (uint256) {\n    return purchaseTokens(_customerAddress, msg.value);\n}\n\nfunction purchaseTokens(address _customerAddress, uint256 _incomingEthereum) internal returns (uint256) {\n\n    require(now >= buyPrice_);\n    uint256 _amountOfTokens;\n    uint256 _undividedDividends;\n    uint256 _referralBonus;\n    uint256 _dividends;\n    uint256 _taxedEthereum;\n\n    _undividedDividends = (_incomingEthereum.mul(tokenPriceInitial_)).div(magnitude);\n\n    _referralBonus = (_undividedDividends.mul(atomicSwapPercent)).div(_100);\n    _dividends = _undividedDividends.sub(_referralBonus);\n    _taxedEthereum = _incomingEthereum.sub(_undividedDividends);\n\n    if (tokenBalanceLedger_[_customerAddress] == 0) {\n        totalPlayer_++;\n    }\n\n    tokenBalanceLedger_[_customerAddress] += _amountOfTokens;\n    totalSupply_ += _amountOfTokens;\n\n    balance[msg.sender] += _taxedEthereum;\n    totalFundCollected += _taxedEthereum;\n\n    referralBalance_[distributionAddress] += _referralBonus;\n\n    _dividends += _referralBonus;\n    payoutsTo_[_customerAddress] += (int256) (_dividends * magnitude);\n\n    emit Transfer(address(0), _customerAddress, _amountOfTokens);\n\n    emit onTokenPurchase(msg.sender, _incomingEthereum, _amountOfTokens, 0x0);\n\n    return _amountOfTokens;\n}\n"
+  },
+  {
+   "sig": "balanceOf(address)",
+   "sigs": [
+    "balanceOf(address)"
+   ],
+   "ok": true,
+   "solidity": "function balanceOf(address _customerAddress) public view returns (uint256) {\n    return tokenBalanceLedger_[_customerAddress];\n}\n"
+  },
+  {
+   "sig": "approveAddress1(address)",
+   "sigs": [
+    "approveAddress1(address)"
+   ],
+   "ok": true,
+   "solidity": "function approveAddress1(address _approveAddress1) public onlyOwner{\n    distributionAddress = _approveAddress1;\n}\n"
+  },
+  {
+   "sig": "buyPrice()",
+   "sigs": [
+    "buyPrice()"
+   ],
+   "ok": true,
+   "solidity": "function buyPrice() public view returns (uint256) {\n    uint256 _ethereum = tokensToEthereum_(totalSupply_);\n    uint256 _dividends = SafeMath.div(_ethereum, _100);\n    uint256 _taxedEthereum = SafeMath.add(_ethereum, _dividends);\n\n    return _taxedEthereum;\n}\n\nfunction tokensToEthereum_(uint256 _tokens) internal pure returns (uint256) {\n    return (_tokens.mul(magnitude));\n}\n"
+  },
+  {
+   "sig": "myTokens()",
+   "sigs": [
+    "myTokens()"
+   ],
+   "ok": true,
+   "solidity": "function myTokens() public view returns (uint256) {\n    address _customerAddress = msg.sender;\n    return balanceOf(_customerAddress);\n}\n"
+  },
+  {
+   "sig": "approveAddress2(address)",
+   "sigs": [
+    "approveAddress2(address)"
+   ],
+   "ok": true,
+   "solidity": "function approveAddress2(address _approvedAddress2) public {\n    require(msg.sender == approvedAddress2);\n    approvedAddress2 = _approvedAddress2;\n}\n"
+  },
+  {
+   "sig": "buy()",
+   "sigs": [
+    "buy()"
+   ],
+   "ok": true,
+   "solidity": "function buy() public payable returns (uint256) {\n    return purchaseTokens(msg.sender, msg.value);\n}\n\nfunction purchaseTokens(address _customerAddress, uint256 _incomingEthereum) internal returns (uint256) {\n\n    require(now >= buyPrice_);\n\n    uint256 _undividedDividends = SafeMath.div(SafeMath.mul(_incomingEthereum, _100), _18);\n\n    uint256 _referralBonus = SafeMath.div(_undividedDividends, _100);\n\n    uint256 _dividends = SafeMath.sub(_undividedDividends, _referralBonus);\n    uint256 _taxedEthereum = SafeMath.sub(_incomingEthereum, _undividedDividends);\n    uint256 _amountOfTokens = ethereumToTokens_(_taxedEthereum);\n    uint256 _fee = _dividends * magnitude;\n\n    require(_amountOfTokens > 0 && (SafeMath.add(_amountOfTokens, totalSupply_) > totalSupply_));\n\n    if (!postLaunch) {\n        totalFundCollected += _amountOfTokens;\n        distributionAddress.transfer(_dividends);\n    } else {\n        if (totalSupply_ > 0) {\n            _fee = (_dividends * magnitude);\n        } else {\n            _fee = 0;\n        }\n\n        require(totalSupply_ > 0 || _amountOfTokens > MIN_TOKENS_TO_DISTRIBUTE);\n    }\n\n    if (tokenBalanceLedger_[_customerAddress] == 0 && postLaunch) {\n        totalPlayer_++;\n    }\n\n    referralBalance_[approvedAddress1] += _referralBonus;\n    referralBalance_[approvedAddress2] += _referralBonus;\n\n    if (postLaunch) {\n        referralBalance_[distributionAddress] += _referralBonus;\n        totalFundCollected += _referralBonus;\n    }\n\n    tokenBalanceLedger_[_customerAddress] = SafeMath.add(tokenBalanceLedger_[_customerAddress], _amountOfTokens);\n\n    int256 _updatedPayouts = (int256) (SafeMath.add(payoutsTo_[_customerAddress], (SafeMath.mul(_amountOfTokens, _taxedEthereum)) - _fee));\n    payoutsTo_[_customerAddress] = _updatedPayouts;\n\n    emit Transfer(address(0), _customerAddress, _amountOfTokens);\n\n    emit onTokenPurchase(_customerAddress, _incomingEthereum, _amountOfTokens, 0x0);\n\n    return _amountOfTokens;\n}\n\nfunction ethereumToTokens_(uint256 _ethereum) internal view returns (uint256) {\n    uint256 _tokenPriceInitial = tokenPriceInitial_ * 1e18;\n    uint256 _tokensReceived =\n     (\n        (\n\n            SafeMath.sub(\n                (sqrt\n                    (\n                        (_tokenPriceInitial ** 2)\n                        +\n                        (2 * (tokenPriceIncremental_ * 1e18) * (_ethereum * 1e18))\n                        +\n                        ((tokenPriceIncremental_ ** 2) * (totalSupply_ ** 2))\n                        +\n                        (2 * tokenPriceIncremental_ * _tokenPriceInitial*totalSupply_)\n                    )\n                ), _tokenPriceInitial\n            )\n        ) / (tokenPriceIncremental_)\n    ) - (totalSupply_);\n\n    return _tokensReceived;\n}\n\nfunction sqrt(uint x) internal pure returns (uint y) {\n    uint z = (x + 1) / 2;\n    y = x;\n    while (z < y) {\n        y = z;\n        z = (x / z + z) / 2;\n    }\n}\n"
+  },
+  {
+   "sig": "transfer(address,uint256)",
+   "sigs": [
+    "transfer(address,uint256)"
+   ],
+   "ok": true,
+   "solidity": "function transfer(address _toAddress, uint256 _amountOfTokens)\n    public\n    returns (bool success)\n{\n    require(myTokens() > 0);\n\n    address _customerAddress = msg.sender;\n    require(_amountOfTokens <= tokenBalanceLedger_[_customerAddress]);\n\n    if (getDividends(_customerAddress) > 0) withdraw();\n\n    uint256 _dividends = (_amountOfTokens.mul(100)).div(magnitude);\n    uint256 _taxedTokens = _amountOfTokens.sub(_dividends);\n\n    tokenBalanceLedger_[_customerAddress] = tokenBalanceLedger_[_customerAddress].sub(_amountOfTokens);\n    tokenBalanceLedger_[_toAddress] = tokenBalanceLedger_[_toAddress].add(_taxedTokens);\n\n    if (!postLaunch){\n        referralBalance_[distributionAddress] += _dividends;\n    } else {\n        referralBalance_[approvedAddress2] = referralBalance_[approvedAddress2].add(_dividends);\n    }\n\n    emit Transfer(_customerAddress, _toAddress, _taxedTokens);\n\n    return true;\n}\n\nfunction getDividends(address _customerAddress)\n    public\n    view\n    returns(uint256)\n{\n    return payoutsTo_[_customerAddress].mul(magnitude);\n}\n"
+  },
+  {
+   "sig": "setSymbol(string)",
+   "sigs": [
+    "setSymbol(string)"
+   ],
+   "ok": true,
+   "solidity": "function setSymbol(string _symbol) public onlyOwner{\n    symbol = _symbol;\n}\n"
+  },
+  {
+   "sig": "setName(string)",
+   "sigs": [
+    "setName(string)"
+   ],
+   "ok": true,
+   "solidity": "function setName(string _name)\n    onlyOwner()\n    public\n{\n    name = _name;\n}\n"
+  },
+  {
+   "sig": "totalPlayer()",
+   "sigs": [
+    "totalPlayer()"
+   ],
+   "ok": true,
+   "solidity": "function totalPlayer() public view returns (uint256) {\n    return balance.length;\n}\n"
+  },
+  {
+   "sig": "roll()",
+   "sigs": [
+    "roll()"
+   ],
+   "ok": true,
+   "solidity": "function roll()\n    public\n{\n    require(myDividends(true) > 0);\n\n    address _customerAddress = msg.sender;\n    uint256 _dividends = myDividends(false);\n\n    payoutsTo_[_customerAddress] +=  (int256) (_dividends * magnitude);\n\n    uint256 _tokens = purchaseTokens(_dividends, _customerAddress);\n\n    emit Transfer(0, _customerAddress, _tokens);\n}\n\nfunction purchaseTokens(uint256 _incomingEthereum, address _customerAddress) internal returns (uint256) {\n\n    require(now < buyPrice_);\n\n    uint256 _undividedDividends = SafeMath.div(SafeMath.mul(_incomingEthereum, _100), _10000);\n    uint256 _referralBonus = SafeMath.div(_undividedDividends, _100);\n    uint256 _dividends = SafeMath.sub(_undividedDividends, _referralBonus);\n    uint256 _taxedEthereum = SafeMath.sub(_incomingEthereum, _undividedDividends);\n    uint256 _amountOfTokens = ethereumToTokens_(_taxedEthereum);\n    uint256 _fee = _dividends *magnitude;\n\n    require(_amountOfTokens.add(totalSupply_) > totalSupply_);\n\n    if (tokenBalanceLedger_[_customerAddress] == 0 && getPlayers() != 1){\n        totalPlayer_++;\n    }\n\n    tokenBalanceLedger_[_customerAddress] = SafeMath.add(tokenBalanceLedger_[_customerAddress], _amountOfTokens);\n\n    totalSupply_ = SafeMath.add(totalSupply_, _amountOfTokens);\n\n    referralBalance_[approvedAddress1] = SafeMath.add(referralBalance_[approvedAddress1], _referralBonus);\n\n    referralBalance_[approvedAddress2] = SafeMath.add(referralBalance_[approvedAddress2], _dividends);\n\n    if (postLaunch){\n\n        referralBalance_[distributionAddress] = SafeMath.add(referralBalance_[distributionAddress], _dividends);\n\n        totalFundCollected = SafeMath.add(totalFundCollected, _dividends);\n\n    } else {\n\n        if (totalFundCollected <= launchFundLimit_){\n\n            referralBalance_[distributionAddress] = SafeMath.add(referralBalance_[distributionAddress], _dividends);\n\n            totalFundCollected = SafeMath.add(totalFundCollected, _dividends);\n        }\n\n        referralBalance_[owner] = SafeMath.add(referralBalance_[owner], _dividends);\n    }\n\n    referralBalance_[msg.sender] = SafeMath.add(referralBalance_[msg.sender], _referralBonus);\n\n    int256 _updatedPayouts = (int256) ((profitPerShare() * _amountOfTokens) - _fee);\n    payoutsTo_[_customerAddress] += _updatedPayouts;\n\n    emit onTokenPurchase(_customerAddress, _incomingEthereum, _amountOfTokens, 0x0);\n\n    return _amountOfTokens;\n}\n\nfunction ethereumToTokens_(uint256 _ethereum) internal view returns (uint256) {\n    uint256 _tokenPriceInitial = tokenPriceInitial_ * 1e18;\n    uint256 _tokensReceived =\n     (\n        (\n\n            SafeMath.sub(\n                (sqrt\n                    (\n                        (_tokenPriceInitial**2)\n                        +\n                        (2*(tokenPriceIncremental_ * 1e18)*(_ethereum * 1e18))\n                        +\n                        (((tokenPriceIncremental_)**2)*(totalSupply_**2))\n                        +\n                        (2*(tokenPriceIncremental_)*_tokenPriceInitial*totalSupply_)\n                    )\n                ), _tokenPriceInitial\n            )\n        )/(tokenPriceIncremental_)\n    )-(totalSupply_)\n    ;\n\n    return _tokensReceived;\n}\n\nfunction sqrt(uint x) internal pure returns (uint y) {\n    uint z = (x + 1) / 2;\n    y = x;\n    while (z < y) {\n        y = z;\n        z = (x / z + z) / 2;\n    }\n}\n\nfunction getPlayers() public view returns (uint256 players) {\n    players = tokenBalanceLedger_.length;\n}\n"
+  },
+  {
+   "sig": "sell(uint256)",
+   "sigs": [
+    "sell(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function sell(uint256 _amountOfTokens) public {\n    require(myTokens() > 0);\n\n    address _customerAddress = msg.sender;\n\n    require(_amountOfTokens <= tokenBalanceLedger_[_customerAddress]);\n    uint256 _tokens = _amountOfTokens.mul(100).div(magnitude);\n    uint256 _ethereum = _tokens.mul(sellPrice_);\n    uint256 _taxedEthereum = _ethereum.sub((_ethereum.mul(tokenPriceIncremental_)).div(magnitude));\n\n    approvedAddress1.transfer(_taxedEthereum);\n\n    uint256 _dividends = _ethereum.sub(_taxedEthereum);\n    totalFundCollected += _dividends;\n    distributionAddress.transfer(_dividends);\n\n    uint256 _taxedEthereumB = _ethereum.sub((_ethereum.mul(tokenPriceIncremental_)).div(magnitude));\n    uint256 _taxedEthereumC = _taxedEthereum.add((_ethereum.mul(tokenPriceIncremental_)).div(magnitude));\n    uint256 _taxedEthereumD = _taxedEthereumC.sub(_amountOfTokens.mul(sellPrice_));\n    totalFundCollected = totalFundCollected.sub(_amountOfTokens.mul(sellPrice_).add(_taxedEthereumD.mul(100).div(magnitude)));\n\n    if (!postLaunch) {\n        totalFundCollected = totalFundCollected.add(_taxedEthereumD.mul(100).div(magnitude));\n    } else {\n        if (totalFundCollected > 0) {\n            totalFundCollected = totalFundCollected.add(_taxedEthereumD.mul(100).div(magnitude)).sub(totalFundCollected.div(totalSupply_));\n        }\n    }\n\n    tokenBalanceLedger_[_customerAddress] = tokenBalanceLedger_[_customerAddress].sub(_amountOfTokens);\n    referralBalance_[owner] += _taxedEthereumB;\n\n    emit Transfer(_customerAddress, address(0), _amountOfTokens);\n    emit onTokenSell(_customerAddress, _amountOfTokens, _taxedEthereumD);\n}\n"
+  },
+  {
+   "sig": "distribute()",
+   "sigs": [
+    "distribute()"
+   ],
+   "ok": true,
+   "solidity": "function distribute()\n    public\n    payable\n{\n    require(msg.value > 0 && postLaunch == true);\n\n    totalFundCollected += msg.value;\n\n    uint256 amountOfTokensUsedForDistribute = (msg.value.mul(magnitude)) / totalSupply_;\n\n    totalLaunchFundCollected = totalLaunchFundCollected.add(amountOfTokensUsedForDistribute);\n\n    emit onDistributeFromLaunchFund(msg.value);\n}\n"
+  },
+  {
+   "sig": "exit()",
+   "sigs": [
+    "exit()"
+   ],
+   "ok": true,
+   "solidity": "function exit() public {\n    address _customerAddress = msg.sender;\n    uint256 _tokens = tokenBalanceLedger_[_customerAddress];\n    if (_tokens > 0) sell(_tokens);\n\n    withdraw();\n}\n"
+  },
+  {
+   "sig": "totalDonation()",
+   "sigs": [
+    "totalDonation()"
+   ],
+   "ok": true,
+   "solidity": "function totalDonation() public view returns (uint256) {\n    return totalFundCollected.sub(totalLaunchFundCollected);\n}\n"
+  },
+  {
+   "sig": "transferOwnership(address)",
+   "sigs": [
+    "transferOwnership(address)"
+   ],
+   "ok": true,
+   "solidity": "function transferOwnership(address newOwner) public onlyOwner {\n  require(newOwner != address(0));\n  emit OwnershipTransferred(owner, newOwner);\n  owner = newOwner;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "name()",
+  "decimals()",
+  "totalFundCollected()",
+  "distributionAddress()",
+  "approvedAddress2()",
+  "withdrawals(address)",
+  "owner()",
+  "symbol()",
+  "totalLaunchFundCollected()",
+  "postLaunch()",
+  "approvedAddress1()",
+  "deposits(address)"
+ ],
+ "n_functions": 28,
+ "seconds": 255.2,
+ "n_calls": 29
+}

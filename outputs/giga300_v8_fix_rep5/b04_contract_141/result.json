@@ -1,0 +1,28 @@
+{
+ "id": "b04_contract_141",
+ "skeleton": "pragma solidity ^0.4.25;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b)\n        internal\n        pure\n        returns (uint256 c)\n    {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        require(c / a == b);\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b)\n        internal\n        pure\n        returns (uint256)\n    {\n        require(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b)\n        internal\n        pure\n        returns (uint256 c)\n    {\n        c = a + b;\n        require(c >= a);\n        return c;\n    }\n}\n\ncontract EasyInvestForever {\n    using SafeMath for uint256;\n    mapping (address => uint256) public balances;\n    mapping (address => uint256) public time;\n    uint256 constant public startRate = 1000000000000000000;\n    uint256 constant public depositAmount = 0.01 ether;\n    uint256 constant public contractDuration = 1 years;\n    uint256 constant public contractStart = 1554009600;\n    uint256 constant public contractEnd = 1585545600;\n    uint256 constant public maxBeneficiaries = 10000;\n    uint256 constant public minBalanceForWithdrawal = 0.001 ether;\n    uint256 public getPercent = 100;\n    uint256 public getDepositMultiplier = 100;\n    uint256 public allDeposits = 0;\n    uint256 public allPercents = 0;\n    uint256 public lastPayment = 0;\n    uint256 public allBeneficiaries = 0;\n    uint256 public authorizationPayment = 0;\n    event Deposit(\n        address indexed user,\n        uint256 amount,\n        uint256 time\n    );\n    event Withdraw(\n        address indexed user,\n        uint256 amount,\n        uint256 time\n    );\n    modifier isIssetUser() {\n        require(balances[msg.sender] > 0, \"Deposit not found\");\n        _;\n    }\n    modifier timeLimit() {\n        require(now >= contractStart && now <= contractEnd, \"Contract closed\");\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "fallback()",
+   "sigs": [
+    "fallback()"
+   ],
+   "ok": true,
+   "solidity": "function()\n    external\n    payable\n{\n    require(balances[msg.sender] + msg.value >= balances[msg.sender]);\n    pay();\n    if(msg.value > 0){\n        if(balances[msg.sender] == 0){\n            emit Deposit(msg.sender, msg.value, block.timestamp);\n            allBeneficiaries++;\n        }\n        if(getPayout() > 0){\n            withdraw();\n        }\n        balances[msg.sender] = balances[msg.sender].add(msg.value);\n        time[msg.sender] = block.timestamp;\n        allDeposits += msg.value;\n        emit Deposit(msg.sender, msg.value, block.timestamp);\n    } else {\n        withdraw();\n    }\n}\n\nfunction pay()\n    private\n{\n    if(msg.value > 0){\n        if(balances[msg.sender] == 0){\n            emit Deposit(msg.sender, msg.value, block.timestamp);\n            allBeneficiaries++;\n        }\n        if(getPayout() > 0){\n            withdraw();\n        }\n        balances[msg.sender] = balances[msg.sender].add(msg.value);\n        time[msg.sender] = block.timestamp;\n        allDeposits += msg.value;\n        emit Deposit(msg.sender, msg.value, block.timestamp);\n    } else {\n        withdraw();\n    }\n}\n\nfunction getPayout()\n    private\n    view\n    returns(uint256)\n{\n    uint256 percent = getPercent.mul(startRate).div(10**18);\n    uint256 different = now.sub(time[msg.sender]).mul(percent).div(contractDuration);\n    uint256 payout = different.add(balances[msg.sender]);\n\n    return payout;\n}\n\nfunction withdraw()\n    private\n    isIssetUser\n{\n    require(time[msg.sender] < now, \"Too fast payment request. The time of payment has not yet come.\");\n    uint256 payout = getPayout();\n    time[msg.sender] = now;\n    msg.sender.transfer(payout);\n    allPercents += payout;\n    lastPayment = now;\n    emit Withdraw(msg.sender, payout);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "getPercent()",
+  "getDepositMultiplier()",
+  "allDeposits()",
+  "time(address)",
+  "lastPayment()",
+  "authorizationPayment()",
+  "allBeneficiaries()",
+  "allPercents()",
+  "balances(address)"
+ ],
+ "n_functions": 1,
+ "seconds": 37.7,
+ "n_calls": 2
+}

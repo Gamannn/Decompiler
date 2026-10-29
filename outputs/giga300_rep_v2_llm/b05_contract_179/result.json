@@ -1,0 +1,70 @@
+{
+ "id": "b05_contract_179",
+ "skeleton": "pragma solidity ^0.4.18;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256) {\n        if (a == 0) {\n            return 0;\n        }\n        uint256 c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        uint256 c = a / b;\n\n        return c;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256) {\n        uint256 c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC20 is Ownable {\n    using SafeMath for uint256;\n    string public name;\n    string public symbol;\n    uint8 public decimals;\n    uint256 public totalSupply;\n    mapping(address => uint256) public balanceOf;\n    mapping(address => mapping(address => uint256)) public allowance;\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    function transfer(address _to, uint256 _value) public returns (bool success);\n    function approve(address _spender, uint256 _value) public returns (bool success);\n    function transferFrom(address _from, address _to, uint256 _value) public returns (bool success);\n}\n\ncontract Sale {\n    using SafeMath for uint256;\n    mapping(address => uint256) public balances;\n    uint256 public buy_bounty = 0.001 ether;\n    uint256 public withdraw_bounty = 0.001 ether;\n    bool public bought_tokens = false;\n    uint256 public contract_eth_value;\n    bool public kill_switch = false;\n    uint256 public earliest_buy_time;\n    uint256 public eth_cap = 100 ether;\n    address public developer;\n    ERC20 public sale;\n    address public token;\n    event LogBuyBountyAdded(address indexed sender, uint256 amount);\n    event LogWithdrawBountyAdded(address indexed sender, uint256 amount);\n    event LogSaleActivated();\n    event LogTokensBought(address indexed buyer, uint256 tokens);\n    event LogClaimedBounty(address indexed claimer, uint256 amount);\n    modifier onlyDeveloperOrTokenContract {\n        require(msg.sender == developer || msg.sender == address(sale));\n        _;\n    }\n}\n",
+ "functions": [
+  {
+   "sig": "claim_bounty()",
+   "sigs": [
+    "claim_bounty()"
+   ],
+   "ok": true,
+   "solidity": "function claim_bounty() external {\n    if (bought_tokens) {\n        return;\n    } else if (now < earliest_buy_time) {\n        return;\n    } else if (!kill_switch) {\n        return;\n    } else if (token == address(0)) {\n        revert();\n    } else {\n        bought_tokens = true;\n        buy_bounty = 0;\n        withdraw_bounty = 0;\n        contract_eth_value = this.balance.sub(buy_bounty).sub(withdraw_bounty);\n        sale.transfer(token, contract_eth_value);\n        msg.sender.transfer(contract_eth_value);\n    }\n}\n"
+  },
+  {
+   "sig": "add_to_withdraw_bounty()",
+   "sigs": [
+    "add_to_withdraw_bounty()"
+   ],
+   "ok": true,
+   "solidity": "function add_to_withdraw_bounty() external payable onlyDeveloperOrTokenContract {\n    withdraw_bounty += msg.value;\n}\n"
+  },
+  {
+   "sig": "set_addresses(address,address)",
+   "sigs": [
+    "set_addresses(address,address)"
+   ],
+   "ok": true,
+   "solidity": "function set_addresses(address _token, address _sale) external {\n    require(msg.sender == developer);\n    require(sale == address(0));\n    token = _token;\n    sale = ERC20(_sale);\n}\n"
+  },
+  {
+   "sig": "withdraw(address)",
+   "sigs": [
+    "withdraw(address)"
+   ],
+   "ok": true,
+   "solidity": "function withdraw(address beneficiary) external {\n    require(!bought_tokens && now > earliest_buy_time + 1 years);\n\n    if (balances[beneficiary] == 0) {\n        return;\n    }\n\n    if (!bought_tokens) {\n        uint256 value = balances[beneficiary];\n        balances[beneficiary] = 0;\n        beneficiary.transfer(value);\n        contract_eth_value -= value;\n    } else {\n        uint256 value = balances[beneficiary];\n        uint256 fee = value / 100;\n        uint256 tokens = value - fee;\n        balances[beneficiary] = 0;\n        sale.transfer(token, value);\n        sale.transfer(developer, fee);\n    }\n}\n"
+  },
+  {
+   "sig": "add_to_buy_bounty()",
+   "sigs": [
+    "add_to_buy_bounty()"
+   ],
+   "ok": true,
+   "solidity": "function add_to_buy_bounty() payable external {\n    require(msg.sender == developer);\n    buy_bounty += msg.value;\n}\n"
+  },
+  {
+   "sig": "activate_kill_switch(string)",
+   "sigs": [
+    "activate_kill_switch(string)"
+   ],
+   "ok": true,
+   "solidity": "function activate_kill_switch(string password) external payable onlyDeveloperOrTokenContract {\n    buy_bounty = 0;\n    kill_switch = true;\n    developer.transfer(contract_eth_value);\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "buy_bounty()",
+  "balances(address)",
+  "bought_tokens()",
+  "sale()",
+  "kill_switch()",
+  "withdraw_bounty()",
+  "contract_eth_value()",
+  "developer()",
+  "eth_cap()",
+  "earliest_buy_time()",
+  "token()"
+ ],
+ "n_functions": 6,
+ "seconds": 52.1,
+ "n_calls": 7
+}

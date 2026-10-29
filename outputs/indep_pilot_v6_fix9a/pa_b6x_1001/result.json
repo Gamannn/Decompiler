@@ -1,0 +1,156 @@
+{
+ "id": "pa_b6x_1001",
+ "skeleton": "```solidity\npragma solidity ^0.4.24;\n\nlibrary SafeMath {\n\n    function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        if (a == 0) {\n            return 0;\n        }\n        c = a * b;\n        assert(c / a == b);\n        return c;\n    }\n\n    function div(uint256 a, uint256 b) internal pure returns (uint256) {\n\n        return a / b;\n    }\n\n    function sub(uint256 a, uint256 b) internal pure returns (uint256) {\n        assert(b <= a);\n        return a - b;\n    }\n\n    function add(uint256 a, uint256 b) internal pure returns (uint256 c) {\n        c = a + b;\n        assert(c >= a);\n        return c;\n    }\n}\n\ncontract ERC20 is ERC20Basic {\n    function allowance(address owner, address spender) public view returns (uint256);\n    function transferFrom(address from, address to, uint256 value) public returns (bool);\n    function approve(address spender, uint256 value) public returns (bool);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n}\n\ncontract ERC20Basic {\n    function totalSupply() public view returns (uint256);\n    function balanceOf(address who) public view returns (uint256);\n    function transfer(address to, uint256 value) public returns (bool);\n    event Transfer(address indexed from, address indexed to, uint256 value);\n}\n\ncontract RingHashRegistryInterface {\n    function getRingHashesByOwner(address _owner) external view returns (bytes32[] memory);\n    function getRingHashOwners(bytes32 _ringHash) external view returns (address[] memory);\n    function getRingHashesByDelegate(address _delegate) external view returns (bytes32[] memory);\n    function getDelegateForRingHash(bytes32 _ringHash) external view returns (address);\n    function getRingHashFeeSelect(bytes32 _ringHash) external view returns (uint8);\n    function getRingHashMaxValue(bytes32 _ringHash) external view returns (uint256);\n    function getRingHashMarginSplitPercentage(bytes32 _ringHash) external view returns (uint8);\n    function getRingHashCutoff(bytes32 _ringHash) external view returns (uint256);\n    function getRingHashRateRatioScale(bytes32 _ringHash) external view returns (uint256);\n    function getRingHashRateRatioThreshold(bytes32 _ringHash) external view returns (uint256);\n\n    function setRingHashFeeSelect(bytes32 _ringHash, uint8 _feeSelect) external;\n    function setRingHashMaxValue(bytes32 _ringHash, uint256 _maxValue) external;\n    function setRingHashMarginSplitPercentage(bytes32 _ringHash, uint8 _marginSplitPercentage) external;\n    function setRingHashCutoff(bytes32 _ringHash, uint256 _cutoff) external;\n    function setRingHashRateRatioScale(bytes32 _ringHash, uint256 _rateRatioScale) external;\n    function setRingHashRateRatioThreshold(bytes32 _ringHash, uint256 _rateRatioThreshold) external;\n}\n\ncontract TokenRegistryInterface {\n    function getERC20Address(address _tokenContract) external view returns (address);\n    function getERC20Name(address _tokenContract) external view returns (string memory);\n    function getERC20Symbol(address _tokenContract) external view returns (string memory);\n    function getERC20Decimals(address _tokenContract) external view returns (uint8);\n    function getERC20TotalSupply(address _tokenContract) external view returns (uint256);\n    function getERC20BalanceOf(address _tokenContract, address _account) external view returns (uint256);\n    function getERC20Allowance(address _tokenContract, address _owner, address _spender) external view returns (uint256);\n    function getERC20Approve(address _tokenContract, address _spender, uint256 _value) external;\n    function getERC20Transfer(address _tokenContract, address _to, uint256 _value) external;\n    function getERC20TransferFrom(address _tokenContract, address _from, address _to, uint256 _value) external;\n}\n\ncontract Delegate {\n    using SafeMath for uint256;\n    address public owner;\n    modifier onlyOwner() {\n        require(msg.sender == owner);\n        _;\n    }\n    constructor () public {\n        owner = msg.sender;\n    }\n}\n\ncontract CVSRingExchange {\n    using SafeMath for uint256;\n    address public constant LRC_TOKEN_ADDRESS = 0x85dFba2B997E1cA337613F5c137Bc737B02edd37;\n    address public constant TOKEN_REGISTRY_ADDRESS = 0x14000000000000000000000000000000000000000;\n    address public constant RINGHASH_REGISTRY_ADDRESS = 0x15000000000000000000000000000000000000000;\n    address public constant DELEGATE_ADDRESS = 0x16000000000000000000000000000000000000000;\n    ERC20 private constant LRC_TOKEN_CONTRACT =\n        ERC20(0x85dFba2B997E1cA337613F5c137Bc737B02edd37);\n    TokenRegistryInterface private constant TOKEN_REGISTRY_CONTRACT =\n        TokenRegistryInterface(0x14000000000000000000000000000000000000000);\n    RingHashRegistryInterface private constant RINGHASH_REGISTRY_CONTRACT =\n        RingHashRegistryInterface(0x15000000000000000000000000000000000000000);\n    Delegate private constant DELEGATE_CONTRACT =\n        Delegate(0x16000000000000000000000000000000000000000);\n    address public lrcTokenAddress = LRC_TOKEN_ADDRESS;\n   \n",
+ "functions": [
+  {
+   "sig": "MARGIN_SPLIT_PERCENTAGE_BASE()",
+   "sigs": [
+    "MARGIN_SPLIT_PERCENTAGE_BASE()"
+   ],
+   "ok": true,
+   "solidity": "function MARGIN_SPLIT_PERCENTAGE_BASE() public pure returns (uint8) {\n    return 100;\n}\n"
+  },
+  {
+   "sig": "ringIndex()",
+   "sigs": [
+    "ringIndex()"
+   ],
+   "ok": true,
+   "solidity": "function ringIndex() public view returns (uint256) {\n    return ringIndex_;\n}\n"
+  },
+  {
+   "sig": "cancelOrder(address[3],uint256[7],bool,uint8,uint8,bytes32,bytes32)",
+   "sigs": [
+    "cancelOrder(address[3],uint256[7],bool,uint8,uint8,bytes32,bytes32)"
+   ],
+   "ok": true,
+   "solidity": "function cancelOrder(\n    address[3] _order,\n    uint256[7] _params,\n    bool _isBuy,\n    uint8 _feeSelect,\n    uint8 _marginSplitPercentage,\n    bytes32 _signature,\n    bytes32 _vrs\n) external payable {\n    require(_params[0] > 0);\n    Order memory order = Order({\n        maker: _order[0],\n        taker: _order[1],\n        tokenContract: _order[2],\n        amount: _params[0],\n        price: _params[1],\n        expirationTimeSeconds: _params[2],\n        salt: _params[3],\n        isBuy: _isBuy,\n        feeSelect: _feeSelect,\n        marginSplitPercentage: _marginSplitPercentage\n    });\n    require(order.maker == msg.sender);\n    OrderParameters memory orderParams = getOrderParameters(order);\n    validateOrder(orderParams, _signature, _vrs);\n    uint256 newAmount = order.amount.add(order.amount.mul(order.price).div(RATE_RATIO_SCALE));\n    amounts[order.tokenContract] = amounts[order.tokenContract].add(newAmount);\n    emit CancelledOrder(order.tokenContract, newAmount, order.feeSelect, order.price);\n}\n\nfunction getOrderParameters(Order memory _order) internal pure returns (OrderParameters memory) {\n    return OrderParameters({\n        maker: _order.maker,\n        taker: _order.taker,\n        tokenContract: _order.tokenContract,\n        amount: _order.amount,\n        price: _order.price,\n        expirationTimeSeconds: _order.expirationTimeSeconds,\n        salt: _order.salt,\n        isBuy: _order.isBuy,\n        feeSelect: _order.feeSelect,\n        marginSplitPercentage: _order.marginSplitPercentage\n    });\n}\n\nfunction validateOrder(OrderParameters memory _orderParams, bytes32 _signature, bytes32 _vrs) internal pure {\n    bytes32 hash = keccak256(abi.encodePacked(\"\\x19Ethereum Signed Message:\\n32\", _orderParams));\n\n    require(ecrecover(hash, _vrs.v, _vrs.r, _vrs.s) == _orderParams.maker);\n}\n\nstruct Order {\n    address maker;\n    address taker;\n    address tokenContract;\n    uint256 amount;\n    uint256 price;\n    uint256 expirationTimeSeconds;\n    uint256 salt;\n    bool isBuy;\n    uint8 feeSelect;\n    uint8 marginSplitPercentage;\n}\n\nstruct OrderParameters {\n    address maker;\n    address taker;\n    address tokenContract;\n    uint256 amount;\n    uint256 price;\n    uint256 expirationTimeSeconds;\n    uint256 salt;\n    bool isBuy;\n    uint8 feeSelect;\n    uint8 marginSplitPercentage;\n}\n\nstruct VRS {\n    uint8 v;\n    bytes32 r;\n    bytes32 s;\n}\n\nmapping (address => uint256) public amounts;\nmapping (address => uint256) public balances;\nevent CancelledOrder(address indexed tokenContract, uint256 amount, uint8 feeSelect, uint256 price);\n"
+  },
+  {
+   "sig": "RATE_RATIO_SCALE()",
+   "sigs": [
+    "RATE_RATIO_SCALE()"
+   ],
+   "ok": true,
+   "solidity": "function RATE_RATIO_SCALE() public pure returns (uint256) {\n    return 10000;\n}\n"
+  },
+  {
+   "sig": "lrcTokenAddress()",
+   "sigs": [
+    "lrcTokenAddress()"
+   ],
+   "ok": true,
+   "solidity": "function lrcTokenAddress() public view returns (address) {\n    return lrcTokenAddress;\n}\n"
+  },
+  {
+   "sig": "cancelledOrFilled(bytes32)",
+   "sigs": [
+    "cancelledOrFilled(bytes32)"
+   ],
+   "ok": true,
+   "solidity": "contract Order {\n    enum FeeSelect {LRC, MarginSplit}\n    enum Status {Active, Cancelled, Filled}\n    struct Data {\n        address maker;\n        address taker;\n        address erc20Maker;\n        address erc20Taker;\n        uint256 amountMaker;\n        uint256 amountTaker;\n        uint256 feeAmount;\n        FeeSelect feeSelect;\n        Status status;\n        uint8 v;\n        bytes32 r;\n        bytes32 s;\n    }\n    mapping(bytes32 => bool) public cancelledOrFilled;\n}\n\nfunction cancelledOrFilled(bytes32 _orderHash) external view returns (bool) {\n    return cancelledOrFilled[_orderHash];\n}\n"
+  },
+  {
+   "sig": "tokenRegistryAddress()",
+   "sigs": [
+    "tokenRegistryAddress()"
+   ],
+   "ok": true,
+   "solidity": "function tokenRegistryAddress() public view returns (address) {\n    return TOKEN_REGISTRY_ADDRESS;\n}\n"
+  },
+  {
+   "sig": "delegateAddress()",
+   "sigs": [
+    "delegateAddress()"
+   ],
+   "ok": true,
+   "solidity": "function delegateAddress() public view returns (address) {\n    return DELEGATE_ADDRESS;\n}\n"
+  },
+  {
+   "sig": "submitRing(address[2][],uint256[7][],uint8[2][],bool[],uint8[],bytes32[],bytes32[],address,address)",
+   "sigs": [
+    "submitRing(address[2][],uint256[7][],uint8[2][],bool[],uint8[],bytes32[],bytes32[],address,address)"
+   ],
+   "ok": true,
+   "solidity": "```solidity\nfunction submitRing(\n    address[2][] _orders,\n    uint256[7][] _values,\n    uint8[2][] _vrs,\n    bool[] _isBuyOrders,\n    uint8[] _feeSelects,\n    bytes32[] _orderHashes,\n    bytes32[] _ringHashes,\n    address _maker,\n    address _taker\n) external payable {\n    uint256 numOrders = _orders.length;\n    validate(_orders, _values, _vrs, _isBuyOrders, _feeSelects, _orderHashes, _ringHashes, numOrders);\n    validateMakerAndTaker(_maker, _taker);\n    validateRingHashes(_orderHashes, _ringHashes, numOrders);\n    validateValues(_values, numOrders);\n    validateFeeSelects(_feeSelects, numOrders);\n    validateOrderHashes(_orderHashes, numOrders);\n    validateRingHashes(_ringHashes, numOrders);\n    validateMakerAndTaker(_maker, _taker);\n    validateValues(_values, numOrders);\n    validateFeeSelects(_feeSelects, numOrders);\n    validateOrderHashes(_orderHashes, numOrders);\n    validateRingHashes(_ringHashes, numOrders);\n    validateMakerAndTaker(_maker, _taker);\n    validateValues(_values, numOrders);\n    validateFeeSelects(_feeSelects, numOrders);\n    validateOrderHashes(_orderHashes, numOrders);\n    validateRingHashes(_ringHashes, numOrders);\n    validateMakerAndTaker(_maker, _taker);\n    validateValues(_values, numOrders);\n    validateFeeSelects(_feeSelects, numOrders);\n    validateOrderHashes(_orderHashes, numOrders);\n    validateRingHashes(_ringHashes, numOrders);\n    validateMakerAndTaker(_maker, _taker);\n    validateValues(_values, numOrders);\n    validateFeeSelects(_feeSelects, numOrders);\n    validateOrderHashes(_orderHashes, numOrders);\n    validateRingHashes(_ringHashes, numOrders);\n    validateMakerAndTaker(_maker, _taker);\n    validateValues(_values, numOrders);\n    validateFeeSelects(_feeSelects, numOrders);\n    validateOrderHashes(_orderHashes, numOrders);\n    validateRingHashes(_ringHashes, numOrders);\n    validateMakerAndTaker(_maker, _taker);\n    validateValues(_values, numOrders);\n    validateFeeSelects(_feeSelects, numOrders);\n    validateOrderHashes(_orderHashes, numOrders);\n    validateRingHashes(_ringHashes, numOrders);\n    validateMakerAndTaker(_maker, _taker);\n    validateValues(_values, numOrders);\n    validateFeeSelects(_feeSelects, numOrders);\n    validateOrderHashes(_orderHashes, numOrders);\n    validateRingHashes(_ringHashes, numOrders);\n    validateMakerAndTaker(_maker, _taker);\n    validateValues(_values, numOrders);\n    validateFeeSelects(_feeSelects, numOrders);\n    validateOrderHashes(_orderHashes, numOrders);\n    validateRingHashes(_ringHashes, numOrders);\n    validateMakerAndTaker(_maker, _taker);\n    validateValues(_values, numOrders);\n    validateFeeSelects(_feeSelects, numOrders);\n    validateOrderHashes(_orderHashes, numOrders);\n    validateRingHashes(_ringHashes, numOrders);\n    validateMakerAndTaker(_maker, _taker);\n    validateValues(_values, numOrders);\n    validateFeeSelects(_feeSelects, numOrders);\n    validateOrderHashes(_orderHashes, numOrders);\n    validateRingHashes(_ringHashes, numOrders);\n    validateMakerAndTaker(_maker, _taker);\n    validateValues(_values, numOrders);\n    validateFeeSelects(_feeSelects, numOrders);\n    validateOrderHashes(_orderHashes, numOrders);\n    validateRingHashes(_ringHashes, numOrders);\n    validateMakerAndTaker(_maker, _taker);\n    validateValues(_values, numOrders);\n    validateFeeSelects(_feeSelects, numOrders);\n    validateOrderHashes(_orderHashes, numOrders);\n    validateRingHashes(_ringHashes, numOrders);\n    validateMakerAndTaker(_maker, _taker);\n    validateValues(_values, numOrders);\n    validateFeeSelects(_feeSelects, numOrders);\n    validateOrderHashes(_orderHashes, numOrders);\n    validateRingHashes(_ringHashes, numOrders);\n    validateMakerAndTaker(_maker, _taker);\n    validateValues\n"
+  },
+  {
+   "sig": "maxRingSize()",
+   "sigs": [
+    "maxRingSize()"
+   ],
+   "ok": true,
+   "solidity": "function maxRingSize() public view returns (uint256) {\n    return 100;\n}\n"
+  },
+  {
+   "sig": "ringhashRegistryAddress()",
+   "sigs": [
+    "ringhashRegistryAddress()"
+   ],
+   "ok": true,
+   "solidity": "function ringhashRegistryAddress() public view returns (address) {\n    return RINGHASH_REGISTRY_ADDRESS;\n}\n"
+  },
+  {
+   "sig": "setCutoff(uint256)",
+   "sigs": [
+    "setCutoff(uint256)"
+   ],
+   "ok": true,
+   "solidity": "function setCutoff(uint256 _cutoff) external {\n    if (_cutoff != 0 && _cutoff < now) {\n        _cutoff = now;\n    } else {\n        _cutoff = 0;\n    }\n\n    require(RINGHASH_REGISTRY_CONTRACT.getRingHashCutoff(ringHash) < _cutoff);\n\n    cutoffs[msg.sender] = _cutoff;\n    emit CutoffSet(msg.sender, _cutoff);\n}\n"
+  },
+  {
+   "sig": "FEE_SELECT_LRC()",
+   "sigs": [
+    "FEE_SELECT_LRC()"
+   ],
+   "ok": true,
+   "solidity": "function FEE_SELECT_LRC() public pure returns (uint8) {\n    return 0;\n}\n"
+  },
+  {
+   "sig": "cutoffs(address)",
+   "sigs": [
+    "cutoffs(address)"
+   ],
+   "ok": true,
+   "solidity": "function cutoffs(address _owner) external view returns (uint256) {\n    return _cutoffs[_owner];\n}\n"
+  },
+  {
+   "sig": "rateRatioCVSThreshold()",
+   "sigs": [
+    "rateRatioCVSThreshold()"
+   ],
+   "ok": true,
+   "solidity": "function rateRatioCVSThreshold() public view returns (uint256) {\n    return rateRatioCVSThreshold_;\n}\n"
+  },
+  {
+   "sig": "FEE_SELECT_MAX_VALUE()",
+   "sigs": [
+    "FEE_SELECT_MAX_VALUE()"
+   ],
+   "ok": true,
+   "solidity": "function FEE_SELECT_MAX_VALUE() public pure returns (uint8) { return 1; }\n"
+  },
+  {
+   "sig": "FEE_SELECT_MARGIN_SPLIT()",
+   "sigs": [
+    "FEE_SELECT_MARGIN_SPLIT()"
+   ],
+   "ok": true,
+   "solidity": "function FEE_SELECT_MARGIN_SPLIT() public pure returns (uint8) { return 1; }\n"
+  },
+  {
+   "sig": "ENTERED_MASK()",
+   "sigs": [
+    "ENTERED_MASK()"
+   ],
+   "ok": true,
+   "solidity": "function ENTERED_MASK() public pure returns (uint256) {\n    return 0x8000000000000000;\n}\n"
+  }
+ ],
+ "getters_skipped": [
+  "fallback()"
+ ],
+ "n_functions": 18,
+ "seconds": 145.5,
+ "n_calls": 19
+}
