@@ -424,3 +424,345 @@ Repair and scoring can run locally — solc 0.4.0-0.4.26 are installed on the Ma
   v6 0 -> 1, v8 0 -> 1, union 0 -> 1, which is exactly the EXP-17/EXP-19 record (baseline 0, fix8/fix9a 1).
   The published `results_fix9a_pilot/aggregate.json` reads 1 -> 1 because there the CONTROL slot held fix8,
   not the pre-fix4 base.
+
+---
+
+### EXP-24 · 11 Nov · Multi-round iterative model repair on batch7 independent contracts
+
+- **Hypothesis:** Model repair sometimes makes partial progress (reduces errors without compiling).
+  Re-running rule repair on the partially-fixed state can clear errors that were previously masked or
+  shaped differently. Interleaving rule repair and model repair for up to 3 outer rounds should convert
+  contracts that neither stage reaches alone. This targets the "unmasking effect" observed in the
+  declaration pass evaluation (55 contract-rounds had changed errors after intervention).
+- **Change:** New `repair_iterative()` function in `llm_repair.py`, invoked with `--iterative`. Per
+  outer round: (1) rule repair via `R.repair()` (skipped on round 1, since the input is already
+  rule-repaired), (2) single-window model repair via `repair_one()`, (3) multi-location model repair
+  via `repair_multi()`. Stops when: compiles, no error-count progress, or 3 outer rounds exhausted.
+  Tracks best candidate (lowest error count) across iterations; never discards a compiling version.
+- **Baseline:** fix9a standard pipeline (rule repair + single + multi model repair, no iteration):
+  batch7 59 independent contracts, union 14/59 (23.7%).
+- **Data:** batch7 59 independent contracts (`indep_eval/batch7/ids_indep59.json`), same raw
+  generations as EXP-21. Era mix: 55/59 are 0.4.x.
+- **Success criteria:** union full-chain success on 59 independent contracts, compared to fix9a
+  baseline (14/59). Any gain must have 0 regressions vs baseline.
+- **Code:** `llm_repair.py` with `repair_iterative()`, deployed to server. Starting state:
+  `outputs/indep_b7all_v{6,8}_fix9a_iter/` (copies of fix9a rule-repaired output).
+- **Commands:**
+  ```
+  python llm_repair.py outputs/indep_b7all_v6_fix9a_iter --iterative
+  python llm_repair.py outputs/indep_b7all_v8_fix9a_iter --iterative
+  ```
+- **Logs:** `logs/iter_v6_b7.log`, `logs/iter_v8_b7.log`
+- **Outputs:** `outputs/indep_b7all_v{6,8}_fix9a_iter/`
+- **Results (independent, batch7 59):**
+
+| | v6 | v8 | union |
+|---|---|---|---|
+| fix9a baseline (rules + standard model repair) | 10/59 | 8/59 | **14/59 (23.7%)** |
+| iterative (rules + iterative model repair) | 11/59 | 8/59 | **15/59 (25.4%)** |
+| gain | +1 | 0 | **+1** |
+| regressions | **0** | **0** | **0** |
+
+- **Sole gain:** b7_contract_1044 — model single-window reduced errors 2→1, re-running rule repair
+  in iteration 2 compiled it. This is the intended iterative mechanism.
+- **v6 model repair fixed 5 contracts total** (1041, 1044, 1091, 1148, 1287); 4 of these were also
+  fixed by the standard (non-iterative) model repair. Only 1044 is iterative-specific.
+- **v8 iterative: 0 fixes** (8→8). The base code model (no adapter) found no repairs for v8's
+  chunked-format output. Standard v8 also got 0 model fixes.
+- **Corrected baseline:** the earlier "14/59 union" figure already included model repair
+  (single + multi). The `llm_repair.json` reported 0 fixed because it only counts failures
+  it attempted (already-compiling contracts are excluded from the JSON, not reported as False).
+- **Conclusion:** iterative repair adds +1 contract on independent data, 0 regressions. The
+  mechanism works (model partial → rule finish) but fires rarely on this set. The bottleneck is
+  not iteration depth — most contracts stop at "no progress (1 errors)" in iter 1, meaning model
+  repair cannot even partially reduce the error. The residual errors need better generation, not
+  more repair passes.
+
+- **285 in-split results (scored 12 Nov):**
+
+| | v6 | v8 | union | union clean |
+|---|---|---|---|---|
+| fix9a baseline (rules + standard model repair) | 166/285 | 158/285 | **192/285** | **152/233** |
+| iterative (rules + iterative model repair) | 168/285 | 159/285 | **193/285** | **153/233** |
+| gain | +2 | +1 | **+1** | **+1** |
+| regressions | **0** | **0** | **0** | — |
+
+  Iterative-only gains on 285: b04_105 (v6 iter 3), b05_039 (v6 iter 2), b04_136 (v8 iter 2,
+  already compiles under v6). Fix distribution: 27/29 v6 and 30/31 v8 fixes came from iter 1
+  (same as single-pass). Outputs: `outputs/giga300_v{6,8}_fix9a_iter/`. Scorer: `score_iter_285.py`.
+
+---
+
+### EXP-25 · 12 Nov · Declaration pass on the 285 (in-split)
+
+- **Hypothesis:** The dominant failure mode is missing skeleton declarations (6 Oct analysis: 167/170
+  undeclared-name errors are from the skeleton, not cross-function disagreements; 80 union contracts
+  fail ONLY on undeclared names). A supplementary declaration pass — scanning generated function bodies
+  for identifiers the skeleton didn't declare, classifying by usage pattern, and making one extra LLM
+  call to infer the missing declarations — should convert a significant fraction of those 80 contracts.
+- **Change:** `declaration_pass.py` (new file) + `decompile.py` Stage 3 insertion. The declaration
+  pass runs after function generation and before assembly. It scans for missing identifiers, classifies
+  them (mapping/event/library/modifier/state_var), builds a prompt with usage excerpts, validates LLM
+  output (no redeclarations, no function bodies, balanced braces), and inserts into assembly.
+- **Baseline:** fix9a standard pipeline (no declaration pass): v6 166, v8 158, union 192, clean 152/233.
+- **Data:** 285 in-split contracts. Raw generations with declpass produced Oct 30–31 on the server
+  (`outputs/giga300_v{6,8}_declpass/`). 135/285 contracts received supplementary declarations.
+- **Success criteria:** union improvement over fix9a baseline with 0 union regressions.
+- **Commands:**
+  - Raw generation: `python decompile.py --dataset giga300 --adapter adapters/v6 --out outputs/giga300_v6_declpass`
+    (and v8 with `--adapter runs/v8/adapter --chunk-budget 7600`)
+  - Rule repair: `python repair.py outputs/giga300_v{6,8}_declpass_fix9a`
+  - Model repair: `python llm_repair.py outputs/giga300_v{6,8}_declpass_fix9a --multi`
+- **Logs:** `logs/declpass_v{6,8}_llm.log`
+- **Outputs:** `outputs/giga300_v{6,8}_declpass/` (raw), `outputs/giga300_v{6,8}_declpass_fix9a/` (full chain)
+- **Scorer:** `score_declpass_285.py`
+- **Results (285, in-split):**
+
+| stage | v6 no declpass | v6 declpass | v8 no declpass | v8 declpass |
+|---|---|---|---|---|
+| raw non-degenerate | 89 | **173 (+84)** | 89 | **178 (+89)** |
+| + rule repair | 166 | 174 (+1 from raw) | 158 | 178 (+0) |
+| + model repair | 166 | **180 (+7 model fixes)** | 158 | **180 (+2 model fixes)** |
+
+| metric (full chain) | fix9a baseline | declpass + fix9a | delta |
+|---|---|---|---|
+| v6 | 166/285 | **180/285** | **+14** |
+| v8 | 158/285 | **180/285** | **+22** |
+| union | 192/285 = 67.4% | **210/285 = 73.7%** | **+18** |
+| union clean | 152/233 = 65.2% | **167/233 = 71.7%** | **+15** |
+| union regressions | — | **0** | — |
+
+  Union gains (18): b04_113, b04_145, b04_147, b04_160, b04_167, b05_009, b05_017, b05_020,
+  b05_024, b05_039, b05_053, b05_073, b05_102, b05_113, b05_135, b05_162, b05_173, b05_182.
+
+  Per-round regressions (NOT at union level): v6 lost b05_081, b05_188 (−2); v8 lost b05_023 (−1).
+  Investigation pending.
+
+  v6 gains (16): b04_105, b04_145, b04_160, b04_167, b05_009, b05_017, b05_020, b05_024, b05_039,
+  b05_041, b05_064, b05_073, b05_102, b05_113, b05_135, b05_173.
+  v8 gains (23): b04_113, b04_117, b04_131, b04_136, b04_145, b04_147, b04_155, b04_160, b05_009,
+  b05_017, b05_019, b05_020, b05_024, b05_053, b05_073, b05_081, b05_102, b05_113, b05_135,
+  b05_162, and 3 more.
+
+- **Key observations:**
+  - Largest single gain in the project: +18 exceeds all repair work combined (+10) and the ensemble (+7.7).
+  - Rule repair adds almost nothing on top of declpass: +1/+0 from raw. The declpass resolves the same
+    undeclared-name errors rules targeted, but correctly (infers types from usage).
+  - v8 benefits more (+22 vs +14): chunking reduced generations, so fewer functions "vote" on skeleton
+    content. Both rounds now score identically (180/180).
+  - Confirms 6 Oct root-cause analysis: skeleton gap was dominant; five repair experiments (fix4–fix9a)
+    converted 0 independent contracts because they targeted the wrong bottleneck.
+- **Semantic fidelity:** Not yet reviewed. Pending manual labels for the 18 union gains.
+
+- **Independent validation (batch7 59 contracts, scored 14 Nov):**
+
+  Fresh inference with declaration pass on both adapters. Same pipeline, same 59 independent contracts.
+
+| metric | fix9a baseline | declpass + fix9a | delta |
+|---|---|---|---|
+| v6 | 10/59 | **13/59** | **+3** |
+| v8 | 8/59 | **10/59** | **+2** |
+| union | 14/59 (23.7%) | **16/59 (27.1%)** | **+2** |
+| union regressions | — | **0** | — |
+
+  Stage breakdown:
+  - v6 raw: 3→3 (declpass did not change raw compile count), rules: 6→7 (+1), model: 10→13 (+3 from model repair)
+  - v8 raw: ?→7, rules: ?→9, model: 8→10 (+2)
+  - Union gains: b7_contract_1073, b7_contract_1163 (both compile in BOTH rounds under declpass)
+  - Per-round regression: v8 lost b7_contract_1135 (v6 gained it → no union loss)
+  - v6 gains: b7_contract_1073, b7_contract_1135, b7_contract_1163
+  - v8 gains: b7_contract_1073, b7_contract_1122, b7_contract_1163
+
+  Outputs: `outputs/indep_b7all_v{6,8}_declpass/` (raw), `outputs/indep_b7all_v{6,8}_declpass_fix9a/` (full chain).
+  Logs: `logs/infer_b7_v{6,8}_declpass.log`, `logs/b7_v{6,8}_declpass_{rules,llm}.log`.
+  Scorer: `score_declpass_b7.py`.
+
+- **Conclusion:** The declaration pass is the most effective single intervention in the project. It is
+  a generation-stage change (not repair) that targets the measured bottleneck. **In-split: +18 union
+  on the 285. Independent: +2 union on batch7 59 with 0 regressions** — the first pipeline change
+  to show a meaningful positive signal on independent data (prior changes: fix4–fix9a +0, iterative +1).
+
+---
+
+### EXP-26 · 15 Nov · Bucket 1: contract-type classification + bodied-function dedup
+
+**Hypothesis:** Two targeted fixes address ~26 of the 75 remaining union failures on the 285:
+  (A) Extend declaration pass to classify capital-letter type casts (`ERC20Basic(addr)`,
+  `TokenInterface(addr).transfer(...)`, `Relay relayer = Relay(...)`) as `contract_type` instead of
+  `event`, so the LLM emits interface/contract stubs instead of event declarations. These stubs are
+  hoisted as separate units before the main contract.
+  (B) Fix function dedup in assembly to prefer bodied implementations over bodiless declarations
+  when both share the same (name, arity). Currently "first wins" keeps the skeleton's bodiless
+  `function transfer(...) ... ;` and discards the later bodied version.
+
+**Changes (15 Nov):**
+- `declaration_pass.py`:
+  - `_classify_candidate()`: new `contract_type` kind, detected via three regex patterns on excerpts
+    (type-cast assignment, assigned-from-cast, cast-then-member-access). Excerpts now passed as arg.
+  - `SYS_DECLARATION_PASS`: updated to instruct LLM to emit interface/contract stubs.
+  - `validate_declarations()`: returns `(inner_decls, outer_units)` tuple. Interface/library units
+    are kept whole; contract units whose name is a candidate are converted to interface stubs.
+  - `run_declaration_pass()`: returns `(inner_decls, outer_units, n_llm_calls)` 3-tuple.
+    Compile-validate loop passes outer_units to assemble_fn.
+  - `build_declaration_prompt()`: added `contract_type` kind hint.
+- `decompile.py`:
+  - `assemble()`: accepts `extra_units` parameter; hoists interface/library stubs before the main
+    contract. `seen_fn` changed from set to dict to track function text.
+  - `add_fn()`: when a duplicate (name, arity) arrives, replaces bodiless with bodied version.
+  - `run_contract()`: passes `decl_outer_units` through to `assemble()`.
+
+**Locally verified:**
+- Classification: `ERC20Basic(tokenAddress)` → contract_type; `Transfer(from,to,amt)` → event (preserved)
+- Dedup: bodied function replaces bodiless; bodied not replaced by bodiless
+- Assembly: interface stubs hoisted before main contract
+- Both modules import cleanly
+
+**Success criteria:** union compile rate on 285 >= 210 (current best), 0 union regressions.
+Semantic: no new selector breaks caused by these changes.
+
+**Server run:** inference with updated code on 285 (both adapters), then fix9a repair + model repair.
+- v6: `outputs/giga300_v6_declpass2/`, log `logs/infer_285_v6_declpass2.log`
+- v8: `outputs/giga300_v8_declpass2/`, log `logs/infer_285_v8_declpass2.log`
+- Repair dirs: `outputs/giga300_v{6,8}_declpass2_fix9a/`
+- Launched v6 15 Nov. v8 after v6 completes.
+
+**Inference complete (15–16 Nov):**
+- v6: 285/285 in 263 min (~4.4h), `done -> outputs/giga300_v6_declpass2`
+- v8: 285/285 in 240 min (~4.0h), `done -> outputs/giga300_v8_declpass2`
+
+**Rule repair complete (17 Nov):**
+- v6: 116/285 raw → 148/285 after rules (+32)
+- v8: 122/285 raw → 142/285 after rules (+20)
+- Logs: `logs/declpass2_v{6,8}_rules.log`
+
+**Observation:** raw compile rates are LOWER than the previous declpass (v6 116 vs 173, v8 122 vs 178).
+The dedup fix changes assembly ordering (bodied replaces bodiless), which may cause some contracts
+that previously compiled raw to fail because the bodied function brings in more code with more
+potential errors. The contract-type classification also changes what declarations go where (interface
+stubs hoisted vs event declarations inserted into the main contract). The final number after model
+repair is what determines whether the net effect is positive.
+
+**Model repair (17 Nov):** running — v6 single-window in progress (99/137 failing contracts),
+then v8 single, v6 multi, v8 multi. ETA ~1-1.5h remaining.
+
+**Full chain results (17 Nov):**
+
+| stage | v6 | v8 |
+|---|---|---|
+| raw | 116/285 | 122/285 |
+| + rules | 148/285 | 142/285 |
+| + single-window model repair | 168/285 | 167/285 |
+| + multi-location model repair | **179/285** | **181/285** |
+
+Scorer: `score_declpass2_285.py` (non-degenerate: compiles AND >= 1 function).
+
+| metric | declpass (EXP-25) | declpass2 (EXP-26) | delta |
+|---|---|---|---|
+| v6 | 180 | 178 | **-2** |
+| v8 | 180 | 181 | **+1** |
+| union | 210 | **212** | **+2** |
+| union clean /233 | 167 (71.7%) | 166 (71.2%) | **-1** |
+| union regressions | — | **4** |
+| union gains | — | **6** |
+
+Union regressions: b04_contract_113 (v8 only), b04_contract_167 (v6 only), b05_contract_039 (v6 only),
+b05_contract_053 (v8 only). All have small diffs (1-7 lines) vs the old declpass output — likely caused
+by changed classification hints producing different LLM declarations, or the dedup fix altering which
+function version is kept.
+
+Union gains: b04_contract_123, b04_contract_179, b04_contract_191, b05_contract_015, b05_contract_089,
+b05_contract_111 — all compile in both rounds under declpass2.
+
+**Conclusion:** Net +2 union on the 285 (210→212), but 4 regressions make this a MIXED result. The clean
+subset dropped by 1 (167→166). The raw compile rates are substantially lower (v6 116 vs 173, v8 122 vs 178),
+meaning the changes shifted work from raw compilation to the repair chain. The gains and regressions roughly
+cancel on the clean set. **The contract-type classification and dedup fix help some contracts but hurt others.**
+The regressions need investigation before promoting this change — the dedup fix may be replacing a working
+bodiless function with a bodied one that introduces new errors, and the contract-type classification may
+be mis-classifying some event emissions as type casts.
+
+**Next:** investigate the 4 union regressions to determine if they can be fixed without losing the 6 gains;
+if the net effect stays marginal, consider splitting the two changes and testing them independently.
+
+### EXP-27 · 18–19 Nov · Vulnerability detection and repair (vuln_v1)
+
+**Hypothesis:** A separate LoRA adapter trained on vulnerable/fixed Solidity function pairs can
+detect vulnerabilities in decompiled contracts and apply fixes that preserve compilation.
+
+**Data:** 727 synthetic vulnerable/fixed pairs (678 original + 49 generated to fill gaps) across
+9 types: reentrancy 98, integer_overflow 115, access_control 76, front_running 110,
+denial_of_service 79, delegatecall 45, unchecked_call 69, timestamp_dependence 52, frozen_ether 83.
+655 train / 72 val (90/10 split, seed 42). Median ~255 tokens/record.
+
+**Training:** `runs/vuln_v1/adapter`, rank 32, alpha 64, 3 epochs, lr 1e-4, max-seq 2048, liger.
+27 minutes on the A5000. Final: train loss 0.017, eval loss 0.032, token accuracy 99.5%/99.1%.
+Log: `train_vuln_v1.log`.
+
+**Pipeline:** `vuln_detect.py` — post-compilation stage. Extracts functions, sends each to the
+vuln adapter, parses JSON response (vuln_type/fixed/explanation), applies fixes bottom-up
+preserving offsets, re-verifies compilation after each fix. Rejects any fix that breaks compilation.
+
+**Success criteria (set before run):**
+1. Pipeline runs end-to-end without crashes ✓
+2. Fixes preserve compilation (target: >= 95% of contracts still compile) ✓ (100%)
+3. Detects at least 3 of 9 vulnerability types ✓ (all 9 found)
+4. Fix acceptance rate > 50% ✓ (67.6%)
+
+**Input:** 176 non-degenerate compiling contracts from `outputs/giga300_v6_declpass_fix9a` (the
+v6 round of the best decompiler result, EXP-25).
+
+**Commands:**
+```
+# Training
+nohup python server/train.py --data data_vuln --out runs/vuln_v1 \
+    --lora-r 32 --lora-alpha 64 --lr 1e-4 --epochs 3 --max-seq 2048 --liger \
+    > train_vuln_v1.log 2>&1 &
+
+# Scan
+nohup python vuln_detect.py outputs/giga300_v6_declpass_fix9a \
+    --adapter runs/vuln_v1/adapter --out outputs/giga300_v6_vuln_v1 \
+    -v > vuln_detect_v6.log 2>&1 </dev/null &
+```
+
+**Results (19 Nov):**
+
+| metric | value |
+|---|---|
+| Contracts scanned | 176 |
+| Functions scanned | 1,680 |
+| Vulnerabilities found | 1,659 (mean 9.4/contract, median 9, max 30) |
+| Fixes applied (preserved compilation) | 1,122/1,659 = 67.6% |
+| Fixes rejected (broke compilation) | 537/1,659 = 32.4% |
+| Contracts still compiling | 176/176 = 100% |
+| Contracts with >= 1 fix | 156/176 = 88.6% |
+
+| vulnerability type | found | % |
+|---|---|---|
+| integer_overflow | 638 | 38.5% |
+| access_control | 468 | 28.2% |
+| front_running | 374 | 22.5% |
+| timestamp_dependence | 83 | 5.0% |
+| delegatecall | 44 | 2.7% |
+| reentrancy | 31 | 1.9% |
+| frozen_ether | 9 | 0.5% |
+| unchecked_call | 8 | 0.5% |
+| denial_of_service | 4 | 0.2% |
+
+**False positive assessment:** 100% of contracts flagged (every contract has at least 1 finding).
+The model was trained on data where every input IS vulnerable, so it learned to always detect
+something. Spot checks: `balanceOf` flagged as integer_overflow (false positive — pure getter),
+`bid` flagged as front_running with commit-reveal rewrite (plausible but overwrites logic).
+The type distribution is consistent with 0.4-era Solidity (integer overflow dominant before
+SafeMath, access control common), but the precision is unknown without ground-truth labels.
+
+**Conclusion:** The pipeline works end-to-end. Compilation safety is perfect (176/176). Fix
+acceptance rate (67.6%) demonstrates effective quality gating. The 100% detection rate indicates
+high false positive rate — expected with synthetic training data. **For the paper: report as
+"potential vulnerabilities identified" with the caveat that precision requires real audit data
+(Code4rena / Sherlock). The pipeline mechanics and compilation preservation are the contribution,
+not the detection accuracy.**
+
+**Outputs:** `outputs/giga300_v6_vuln_v1/`, `vuln_detect_v6.log`.
+**Regressions:** 0 compilation regressions.
+**Code:** `vuln_detect.py` (new), `prepare_vuln_data.py` (new), `data_vuln/` (training data).
+**Adapter:** `runs/vuln_v1/adapter` (161 MB).

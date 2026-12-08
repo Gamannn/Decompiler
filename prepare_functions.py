@@ -143,6 +143,110 @@ def helpers_for(body: str, private: dict, max_helpers=4, max_chars=9000):
         out.append(t); total += len(t)
     return out
 
+
+# ----------------------------------------------------------------------------- TAC context summary
+_KNOWN_TOPICS = {
+    'ddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef': 'Transfer(address,address,uint256)',
+    '8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925': 'Approval(address,address,uint256)',
+    'e1fffcc4923d04b559f4d29a8bfc6cda04eb5b0d3c460751c2402c5c5cc9109c': 'Deposit(address,uint256)',
+    '7fcf532c15f0a6db0bd6d0e038bea71d30d808c7d98cb3bf7268a95bf5081b65': 'Withdrawal(address,uint256)',
+    '8be0079c531659141344cd1fd0a4f28419497f9722a3daafe3b4186f6b6457e0': 'OwnershipTransferred(address,address)',
+    '62e78cea01bee320cd4e420270b5ea74000d11b0c9f74754ebdbfc544b05a258': 'Paused(address)',
+    '5db9ee0a495bf2e6ff9c91a7834c1ba4fdd244a5e8aa4e537bd38aeae4b073aa': 'Unpaused(address)',
+    'cc16f5dbb4873280815c1ee09dbe8834ea0a5fb0bff315462690455f581185a7': 'MetadataUpdate(uint256)',
+    '17307eab39ab6107e8899845ad3d59bd9653f200f220920489ca2b5937696c31': 'ApprovalForAll(address,address,bool)',
+}
+
+
+def _extract_fn_ops(body: str, private_map: dict, depth=0, visited=None):
+    """Extract storage reads/writes, events and external calls from a function's TAC,
+    following private helper calls up to 2 levels deep."""
+    if visited is None:
+        visited = set()
+    sload, sstore, logs, calls = set(), set(), [], 0
+
+    for m in re.finditer(r'SLOAD\s+((?:v\w+\()?0x[0-9a-f]+)', body):
+        slot = re.search(r'0x([0-9a-f]+)', m.group(1))
+        if slot and len(slot.group(1)) <= 4:
+            sload.add('0x' + slot.group(1))
+
+    for m in re.finditer(r'SSTORE\s+((?:v\w+\()?0x[0-9a-f]+)', body):
+        slot = re.search(r'0x([0-9a-f]+)', m.group(1))
+        if slot and len(slot.group(1)) <= 4:
+            sstore.add('0x' + slot.group(1))
+
+    for m in re.finditer(r'LOG(\d)\s+(.+)', body):
+        args = m.group(2)
+        topics = re.findall(r'v\w+\((0x[0-9a-f]{64})\)', args)
+        for t in topics:
+            name = _KNOWN_TOPICS.get(t[2:], None)
+            if name:
+                logs.append(name)
+            else:
+                logs.append('event_' + t[2:10])
+
+    calls += len(re.findall(r'\bCALL\b', body))
+
+    if depth < 2:
+        for addr in _CALLPRIV.findall(body):
+            if addr in private_map and addr not in visited:
+                visited.add(addr)
+                sub = _extract_fn_ops(private_map[addr], private_map, depth + 1, visited)
+                sload |= sub[0]
+                sstore |= sub[1]
+                logs += sub[2]
+                calls += sub[3]
+
+    return sload, sstore, logs, calls
+
+
+def summarize_tac_context(public: dict, private: dict, max_chars: int = 4000) -> str:
+    """Build a concise summary of what each function accesses in the TAC.
+
+    Output format (one line per function with notable operations):
+        // Function operations:
+        // transfer(address,uint256): reads slot 0x2,0x3 | writes slot 0x2 | emits Transfer(address,address,uint256)
+        // approve(address,uint256): writes slot 0x3 | emits Approval(address,address,uint256)
+    """
+    lines = ['// Function operations (from TAC analysis):']
+    seen_events = set()
+
+    for sig, fn in public.items():
+        sload, sstore, logs, calls = _extract_fn_ops(fn['body'], private)
+        if not sload and not sstore and not logs and not calls:
+            continue
+        parts = []
+        if sload:
+            parts.append('reads slot ' + ','.join(sorted(sload)[:4]))
+        if sstore:
+            parts.append('writes slot ' + ','.join(sorted(sstore)[:4]))
+        if logs:
+            unique_logs = []
+            for l in logs:
+                if l not in unique_logs:
+                    unique_logs.append(l)
+            parts.append('emits ' + ', '.join(unique_logs[:3]))
+            seen_events.update(unique_logs)
+        if calls:
+            parts.append(str(calls) + ' external call' + ('s' if calls > 1 else ''))
+
+        line = '// ' + sig + ': ' + ' | '.join(parts)
+        lines.append(line)
+
+        if sum(len(l) for l in lines) > max_chars:
+            lines.append('// ... remaining functions omitted')
+            break
+
+    if seen_events:
+        lines.append('//')
+        lines.append('// Events detected across all functions:')
+        for ev in sorted(seen_events):
+            if not ev.startswith('event_'):
+                lines.append('//   ' + ev)
+
+    return '\n'.join(lines)
+
+
 # ----------------------------------------------------------------------------- Solidity side
 def strip_comments(src: str) -> str:
     """String-aware comment stripper (a '//' inside "http://" must survive)."""
@@ -402,11 +506,16 @@ def trim_prompt(text: str, over: int, ntok) -> str:
     return '\n'.join(lines[:lo]) + '\n// ---- (TAC truncated: prompt budget) ----'
 
 
-def skeleton_input(header: str, getter_tacs: list) -> str:
+def skeleton_input(header: str, getter_tacs: list, tac_context: str = '') -> str:
     getter_text = '\n'.join(getter_tacs)
     if len(getter_text) > 16000:
         getter_text = getter_text[:16000] + '\n// ... remaining getters omitted'
-    return header + ('\n\n// ---- TAC of auto-generated getters ----\n' + getter_text if getter_text else '')
+    out = header
+    if tac_context:
+        out += '\n\n' + tac_context
+    if getter_text:
+        out += '\n\n// ---- TAC of auto-generated getters ----\n' + getter_text
+    return out
 
 def fence(sol: str) -> str:
     return '```solidity\n' + sol + ('' if sol.endswith('\n') else '\n') + '```\n'

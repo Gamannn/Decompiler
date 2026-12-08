@@ -21,6 +21,7 @@ On Colab the notebook calls run_contract() with an Unsloth backend (see colab_in
 import argparse, json, re, sys, time
 from pathlib import Path
 import prepare_functions as P
+import declaration_pass as DP
 
 # ----------------------------------------------------------------------------- backends
 class OracleBackend:
@@ -168,10 +169,13 @@ def pick_main(contracts):
     leaves = [u for u in cands if u['name'] not in bases] or cands
     return max(leaves, key=lambda u: (_decl_weight(u), len(u['body'])))
 
-def assemble(skeleton: str, functions: list, support: list = None, merge_fragments: bool = False) -> str:
+def assemble(skeleton: str, functions: list, support: list = None, merge_fragments: bool = False,
+             supplementary_decls: str = '', extra_units: list = None) -> str:
     """skeleton: pragma + [units] + 'contract X { decls [+ internal fns] }'.
     functions: completions, each = [units] + one public function [+ internal callees].
-    Units are hoisted and deduped by name; functions deduped by (name, arity), first wins."""
+    supplementary_decls: extra declarations from the declaration pass, inserted into the main contract.
+    extra_units: interface/contract/library stubs from the declaration pass, hoisted as separate units.
+    Units are hoisted and deduped by name; functions deduped by (name, arity), bodied preferred."""
     skeleton = salvage_truncated(skeleton)
     pragma, sk_units, sk_members = _parse_completion(skeleton)
     contracts = [u for u in sk_units if u['kind'] == 'contract']
@@ -203,14 +207,28 @@ def assemble(skeleton: str, functions: list, support: list = None, merge_fragmen
         for m in P.split_members(u['body']):
             if m['kind'] == 'var' and m['params'] == ['public']:
                 all_pub_vars.add(m['name'])
-    decls, fns, seen_fn, dropped = [], [], set(), []
+    decls, fns, seen_fn, dropped = [], [], {}, []
     pub_var_names = set()
+    def _has_body(text):
+        """True if the member has a real body (not bodiless `;` or empty `{}`)."""
+        s = text.rstrip()
+        if s.endswith(';'):
+            return False
+        m_body = re.search(r'\{([^}]*)\}\s*$', s, re.S)
+        return bool(m_body and m_body.group(1).strip())
     def add_fn(m):
         key = (m['name'] or m['kind'], len(m['params']))
-        if key in seen_fn: return
+        if key in seen_fn:
+            # Replace bodiless with bodied: skeleton may declare `function f() ... ;`
+            # while a function generation provides the full body
+            if not _has_body(seen_fn[key]) and _has_body(m['text']):
+                idx = next(i for i, f in enumerate(fns) if f == seen_fn[key])
+                fns[idx] = m['text']
+                seen_fn[key] = m['text']
+            return
         if len(m['params']) == 0 and m['name'] in pub_var_names:
             return                     # solc generates this getter from the public variable already
-        seen_fn.add(key); fns.append(m['text'])
+        seen_fn[key] = m['text']; fns.append(m['text'])
     pub_var_names |= all_pub_vars | {m['name'] for m in decl_members if m['kind'] == 'var' and m['params'] == ['public']}
     for m in decl_members:
         if not is_plausible(m): dropped.append(m['text'][:60]); continue
@@ -232,7 +250,18 @@ def assemble(skeleton: str, functions: list, support: list = None, merge_fragmen
         for txt in support:
             for u in P.split_units(txt):
                 if u['name'] not in seen_units: seen_units.add(u['name']); hoisted.append(u)
-    body = '\n'.join(P.dedent(d) for d in decls) + '\n\n' + '\n'.join(P.dedent(f) for f in fns)
+    if extra_units:                                          # interface/contract stubs from declaration pass
+        for eu_text in extra_units:
+            for u in P.split_units(eu_text):
+                if u['name'] not in seen_units:
+                    seen_units.add(u['name']); hoisted.append(u)
+    # Insert supplementary declarations (from declaration pass) after skeleton decls
+    supp_block = ''
+    if supplementary_decls:
+        supp_lines = [l for l in supplementary_decls.strip().split('\n') if l.strip()]
+        if supp_lines:
+            supp_block = '\n' + '\n'.join(supp_lines) + '\n'
+    body = '\n'.join(P.dedent(d) for d in decls) + supp_block + '\n\n' + '\n'.join(P.dedent(f) for f in fns)
     out = (pragma or 'pragma solidity ^0.4.24;') + '\n\n'
     if re.search(r'\.(add|sub|mul|div)\(', body) and 'SafeMath' not in seen_units:
         hoisted.append({'name': 'SafeMath', 'text': SAFEMATH})
@@ -328,10 +357,36 @@ def run_contract(cid: str, tac: str, bytecode: str, backend, oracle_skeleton: st
             text, ok = f'// decompilation failed for {", ".join(sigs)}: {type(e).__name__}\n', False
         fn_out.append({'sig': '+'.join(sigs), 'sigs': sigs, 'ok': ok, 'solidity': text})
         log(f'  {cid} [{len(g)}] {sigs[0]}{"..." if len(g) > 1 else ""}  {"ok" if ok else "FAILED"}')
-    source = assemble(skeleton, [f['solidity'] for f in fn_out])
+
+    # stage 3: supplementary declaration pass — fill skeleton gaps using generated function evidence
+    fn_texts = [f['solidity'] for f in fn_out if f['ok']]
+    fn_solidity = [f['solidity'] for f in fn_out]
+    supplementary_decls = ''
+    decl_outer_units = []
+    n_decl_calls = 0
+    if fn_texts and oracle_skeleton is None:
+        def _assemble_with_decls(decls, units=None):
+            return assemble(skeleton, fn_solidity, supplementary_decls=decls, extra_units=units)
+        def _compile(src):
+            from evaluate import pick_solc as _ps
+            import solcx
+            ver = _ps(src)
+            try:
+                solcx.compile_source(src, solc_version=ver, output_values=['abi'], allow_empty=True)
+                return True, None, ''
+            except Exception as e:
+                return False, None, str(e)
+        supplementary_decls, decl_outer_units, n_decl_calls = DP.run_declaration_pass(
+            skeleton, fn_texts, header, backend, log=log,
+            assemble_fn=_assemble_with_decls, compile_fn=_compile)
+
+    source = assemble(skeleton, fn_solidity, supplementary_decls=supplementary_decls,
+                      extra_units=decl_outer_units)
     return {'id': cid, 'skeleton': skeleton, 'functions': fn_out, 'getters_skipped': skipped,
+            'supplementary_decls': supplementary_decls,
             'n_functions': sum(len(f.get('sigs', [f['sig']])) for f in fn_out),
-            'source': source, 'seconds': round(time.time() - t0, 1), 'n_calls': len(fn_out) + (0 if oracle_skeleton else 1)}
+            'source': source, 'seconds': round(time.time() - t0, 1),
+            'n_calls': len(fn_out) + (0 if oracle_skeleton else 1) + n_decl_calls}
 
 def load_oracle(dataset: Path, cids):
     """Build ground-truth answers for every prompt of the given contracts (for --backend oracle)."""

@@ -316,6 +316,70 @@ def repair_multi(src, version, backend, log):
     return cur, R._errors_of(cur, version)[0]
 
 
+# -------------------------------------------------------------------------------------
+# Iterative repair: interleave rule repair and model repair up to MAX_OUTER rounds.
+# After model repair (single + multi) makes partial progress, re-run rule repair on
+# the changed source — rules may now reach errors that were masked or shaped differently.
+# The best candidate is kept across all iterations: a compiling version is never discarded.
+
+MAX_OUTER = 3
+
+def repair_iterative(src, version, backend, log):
+    """Run model single -> model multi, then re-run rule repair and repeat.
+    The input is already rule-repaired (repair.py ran first), so the first iteration
+    skips rules. Returns (best_source, compiled_ok)."""
+    best = src
+    ok_init, errs_init = R._errors_of(src, version)
+    best_errs = len(errs_init) if errs_init else 0
+    best_ok = ok_init
+    if ok_init:
+        return src, True
+
+    cur = src
+    for outer in range(MAX_OUTER):
+        n_before = len(R._errors_of(cur, version)[1] or [])
+
+        # --- re-run rule repair (skip on first iteration: input is already rule-repaired) ---
+        if outer > 0:
+            rule_fixed, rule_log, rule_ok = R.repair(cur, version)
+            if rule_ok:
+                log(f'    iter {outer+1}: rule repair compiled')
+                return rule_fixed, True
+            ok_r, errs_r = R._errors_of(rule_fixed, version)
+            n_after_rules = len(errs_r) if errs_r else 0
+            if rule_log:
+                log(f'    iter {outer+1}: rule repair {len(rule_log)} edits, {n_after_rules} errors')
+            cur = rule_fixed
+            n_before = n_after_rules
+
+        # --- model single-window repair ---
+        model_out, model_ok = repair_one(cur, version, backend, log)
+        if model_ok:
+            log(f'    iter {outer+1}: single repair compiled')
+            return model_out, True
+
+        # --- model multi-location repair (from rule-repaired state, not single's partial) ---
+        multi_out, multi_ok = repair_multi(cur, version, backend, log)
+        if multi_ok:
+            log(f'    iter {outer+1}: multi repair compiled')
+            return multi_out, True
+
+        # track best candidate (lowest error count)
+        ok_m, errs_m = R._errors_of(multi_out, version)
+        n_after = len(errs_m) if errs_m else 0
+        if n_after < best_errs:
+            best, best_errs, best_ok = multi_out, n_after, ok_m
+
+        # stop if no progress
+        if n_after >= n_before:
+            log(f'    iter {outer+1}: no progress ({n_after} errors), stopping')
+            break
+        log(f'    iter {outer+1}: {n_before} -> {n_after} errors, continuing')
+        cur = multi_out
+
+    return best, best_ok
+
+
 def make_backend(a):
     if a.backend == 'openai':
         import decompile as D
@@ -364,6 +428,8 @@ def main():
     ap.add_argument('--skip-single', action='store_true',
                     help='multi pass only: for a run whose single-window pass is already on disk '
                          '(failed attempts are never written, so the file is its starting state)')
+    ap.add_argument('--iterative', action='store_true',
+                    help='interleave rule and model repair up to 3 outer rounds')
     ap.add_argument('--only', default=None, help='comma-separated contract names')
     a = ap.parse_args()
 
@@ -391,9 +457,12 @@ def main():
         ver = E.pick_solc(src)
         print(f'[{i}/{len(todo)}] {d.name}', flush=True)
         say = lambda s: print(s, flush=True)
-        out, ok = (src, False) if a.skip_single else repair_one(src, ver, backend, say)
-        if not ok and (a.multi or a.skip_single):
-            out, ok = repair_multi(src, ver, backend, say)    # from the file, not repair_one's partial
+        if a.iterative:
+            out, ok = repair_iterative(src, ver, backend, say)
+        else:
+            out, ok = (src, False) if a.skip_single else repair_one(src, ver, backend, say)
+            if not ok and (a.multi or a.skip_single):
+                out, ok = repair_multi(src, ver, backend, say)    # from the file, not repair_one's partial
         report[d.name] = ok
         if ok:
             f.write_text(out)

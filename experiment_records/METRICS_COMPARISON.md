@@ -22,6 +22,9 @@ The same raw generations feed every row (round 6 = `adapters/v6`, round 8 = `run
 | fix7 | `*_fix_rep7[_llm]` | 136 / 122 / — | 153 (120) | 141 (105) | **177 = 62.1% (138)** | 0 |
 | **fix8** | `*_fix_rep8[_llm]` | 136 / 122 / 157 | **161 (128)** | **151 (114)** | **187 = 65.6% (147 = 63.1%)** | 0 |
 | **fix9a** (EXP-19: variable/function collision renames the variable) | `*_fix9a[_llm]` | 136 / 122 / 157 | **162 (129)** | 151 (114) | **188 = 66.0% (148 = 63.5%)** | 0 vs fix8 |
+| fix9a + iterative (EXP-24) | `*_fix9a_iter` | — | 168 (135) | 159 (122) | **193 = 67.7% (153 = 65.7%)** | 0 vs fix9a |
+| **declpass + fix9a** (EXP-25) | `*_declpass_fix9a` | 174 / 178 / — | **180 (145)** | **180 (139)** | **210 = 73.7% (167 = 71.7%)** | 0 union; v6 −2, v8 −1 per-round |
+| declpass2 + fix9a (EXP-26: contract-type + dedup) | `*_declpass2_fix9a` | 148 / 142 / — | 178 (140) | 181 (138) | 212 = 74.4% (166 = 71.2%) | **4 union vs EXP-25**; +6 gains, −4 regressions |
 
 fix9a vs fix8 automatic flags (`indep_eval/results_fix9a_285`):
 - round 6: unacceptable 15 -> 8, selector breaks 10 -> 4;
@@ -107,6 +110,56 @@ vs the corpus is ≤ 0.185. 5 of the 10 are Solidity 0.8 bridges.
 
 Evaluator caveat: `pick_solc` sends `^0.8` pragmas to 0.4.26 (EC-03). The same applies to both arms. Recompiled
 with 0.8.26, the bridges still compile 0/5.
+
+## Table D: batch7 independent (59 contracts, max 4-gram Jaccard < 0.30 vs all 1,975 corpus contracts)
+
+Source: `indep_eval/batch7/ids_indep59.json`. Era: 55/59 are 0.4.x (2 are 0.3.x, 2 are 0.5.x). maxJ median
+0.146 (near the 0.14 null), max 0.293. Same raw generations in both pipeline variants. Adapters: `adapters/v6`
+and `runs/v8/adapter` (`--chunk-budget 7600`), greedy decoding.
+
+| pipeline | v6 | v8 | **union** |
+|---|---|---|---|
+| fix9a (rules + standard model repair) | 10/59 | 8/59 | **14/59 (23.7%)** |
+| fix9a + iterative (EXP-24) | 11/59 | 8/59 | **15/59 (25.4%)** |
+| **declpass + fix9a** (EXP-25) | 13/59 | 10/59 | **16/59 (27.1%)** |
+
+Regressions: 0 union in all rows vs the row above. declpass v8 lost b7_contract_1135 (v6 gained it).
+The only iterative-specific gain is b7_contract_1044 (v6). declpass union gains: b7_contract_1073, b7_contract_1163.
+
+## Table E: Quality metrics for declpass + fix9a (EXP-25), the best result
+
+Measured 18 Nov on the 285 in-split outputs. Signature/selector recovery compares ABI of compiling
+output against ABI of original source. 4-gram Jaccard measures token-level similarity to original.
+
+### Per-round (285 in-split)
+
+| metric | v6 declpass | v8 declpass |
+|---|---|---|
+| Compile rate (ok) | 181/285 = 63.5% | 180/285 = 63.2% |
+| Success (non-degen) | 180/285 = 63.2% | 180/285 = 63.2% |
+| Functions recovered | 2,785 (avg 15.4) | 2,852 (avg 15.8) |
+| Signature recovery (name) | 2,544/2,738 = 92.9% | 2,621/2,772 = 94.6% |
+| Selector recovery (name+types) | 2,539/2,742 = 92.6% | 2,615/2,777 = 94.2% |
+| Mean 4-gram Jaccard vs original | 0.126 | 0.128 |
+
+### Union (285 in-split)
+
+| metric | value |
+|---|---|
+| Union success | 210/285 = 73.7%, clean 167/233 = 71.7% |
+| Functions recovered (best per contract) | 3,402 (avg 16.2) |
+| Signature recovery (name) | 3,049/3,236 = 94.2% |
+| Selector recovery (name+types) | 3,043/3,242 = 93.9% |
+| Mean 4-gram Jaccard | 0.146 (null 0.14) |
+
+### Batch7 independent (59 contracts)
+
+| metric | v6 | v8 | union |
+|---|---|---|---|
+| Compile rate | 13/59 = 22.0% | 10/59 = 16.9% | 16/59 = 27.1% |
+| Functions recovered | 360 (avg 27.7) | 221 (avg 22.1) | 399 (avg 24.9) |
+
+Signature/selector recovery not available for batch7 (original sources not in matching path).
 
 ## Verification of the numbers quoted in the request
 
