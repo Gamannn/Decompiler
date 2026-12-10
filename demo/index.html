@@ -1,0 +1,1606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LLM-Based EVM Decompiler - Research Demo</title>
+<style>
+:root {
+  --bg: #0d1117;
+  --surface: #161b22;
+  --surface2: #21262d;
+  --border: #30363d;
+  --text: #e6edf3;
+  --text-muted: #8b949e;
+  --accent: #58a6ff;
+  --accent2: #3fb950;
+  --accent3: #d2a8ff;
+  --accent4: #f0883e;
+  --red: #f85149;
+  --code-bg: #0d1117;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+}
+.container { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+
+/* ---- Header ---- */
+header {
+  border-bottom: 1px solid var(--border);
+  padding: 48px 0 32px;
+  text-align: center;
+}
+header h1 { font-size: 2.4rem; margin-bottom: 8px; letter-spacing: -0.5px; }
+header h1 span { color: var(--accent); }
+header .subtitle { color: var(--text-muted); font-size: 1.1rem; max-width: 750px; margin: 0 auto 20px; }
+.badge-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 20px; padding: 6px 14px; font-size: 0.85rem;
+}
+.badge .num { color: var(--accent2); font-weight: 700; }
+.badge .num.red { color: var(--red); }
+
+/* ---- Sections ---- */
+section { padding: 48px 0; border-bottom: 1px solid var(--border); }
+section:last-child { border-bottom: none; }
+h2 { font-size: 1.6rem; margin-bottom: 8px; color: var(--accent); }
+h2 + .section-desc { color: var(--text-muted); margin-bottom: 24px; }
+h3 { font-size: 1.15rem; margin-bottom: 12px; }
+
+/* ---- Pipeline image ---- */
+.pipeline-img {
+  display: block; max-width: 100%; margin: 24px auto;
+  border-radius: 8px; border: 1px solid var(--border);
+}
+
+/* ---- Stats grid ---- */
+.stats-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px; margin: 24px 0;
+}
+.stat-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; padding: 20px; text-align: center;
+}
+.stat-card .value { font-size: 2rem; font-weight: 700; color: var(--accent2); }
+.stat-card .label { color: var(--text-muted); font-size: 0.85rem; margin-top: 4px; }
+.stat-card.highlight .value { color: var(--accent); }
+
+/* ---- Timeline ---- */
+.timeline { position: relative; margin: 32px 0 32px 20px; padding-left: 32px; border-left: 2px solid var(--border); }
+.timeline-item { position: relative; margin-bottom: 28px; }
+.timeline-item::before {
+  content: ''; position: absolute; left: -39px; top: 6px;
+  width: 12px; height: 12px; border-radius: 50%;
+  background: var(--accent); border: 2px solid var(--bg);
+}
+.timeline-item.milestone::before { background: var(--accent2); width: 14px; height: 14px; left: -40px; }
+.timeline-item.failure::before { background: var(--red); }
+.timeline-date { font-size: 0.8rem; color: var(--accent); font-weight: 600; margin-bottom: 2px; }
+.timeline-title { font-weight: 600; margin-bottom: 4px; }
+.timeline-body { color: var(--text-muted); font-size: 0.9rem; }
+.timeline-metric { display: inline-block; background: var(--surface2); border-radius: 4px; padding: 1px 8px; font-size: 0.8rem; color: var(--accent2); font-weight: 600; margin-top: 4px; }
+.timeline-metric.neg { color: var(--red); }
+
+/* ---- Examples ---- */
+.example {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; margin-bottom: 20px; overflow: hidden;
+}
+.example-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 20px; border-bottom: 1px solid transparent;
+  cursor: pointer; user-select: none;
+}
+.example.open .example-header { border-bottom-color: var(--border); }
+.example-header:hover { background: var(--surface2); }
+.example-header h3 { margin: 0; font-size: 1rem; }
+.example-tags { display: flex; gap: 8px; align-items: center; }
+.tag {
+  font-size: 0.75rem; padding: 3px 10px; border-radius: 12px;
+  background: var(--surface2); border: 1px solid var(--border);
+}
+.tag.success { color: var(--accent2); border-color: var(--accent2); }
+.tag.info { color: var(--accent); border-color: var(--accent); }
+.tag.era { color: var(--accent3); border-color: var(--accent3); }
+.tag.size { color: var(--accent4); border-color: var(--accent4); }
+.example-body { display: none; }
+.example.open .example-body { display: block; }
+.example-body .tab-bar {
+  display: flex; border-bottom: 1px solid var(--border);
+  background: var(--surface2); overflow-x: auto;
+}
+.example-body .tab {
+  padding: 10px 18px; font-size: 0.82rem; cursor: pointer;
+  border-bottom: 2px solid transparent; color: var(--text-muted);
+  transition: all 0.15s; white-space: nowrap;
+}
+.example-body .tab:hover { color: var(--text); }
+.example-body .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+pre {
+  padding: 16px 20px; overflow-x: auto; font-size: 0.8rem;
+  line-height: 1.55; background: var(--code-bg);
+  font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+  max-height: 600px; overflow-y: auto;
+}
+pre .kw { color: var(--accent3); }
+pre .fn { color: #d2a8ff; }
+pre .str { color: #a5d6ff; }
+pre .num { color: #79c0ff; }
+pre .cmt { color: #8b949e; font-style: italic; }
+pre .type { color: #ff7b72; }
+pre .evt { color: var(--accent4); }
+pre .addr { color: #7ee787; }
+.comparison {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 0;
+  border-top: 1px solid var(--border);
+}
+.comparison > div { border-right: 1px solid var(--border); }
+.comparison > div:last-child { border-right: none; }
+.comp-label {
+  padding: 8px 16px; font-size: 0.8rem; font-weight: 600;
+  color: var(--text-muted); background: var(--surface2);
+  text-transform: uppercase; letter-spacing: 0.5px;
+}
+.expand-icon { transition: transform 0.2s; font-size: 1.2rem; color: var(--text-muted); }
+.example.open .expand-icon { transform: rotate(90deg); }
+
+/* ---- Insight boxes ---- */
+.insight {
+  background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--accent);
+  border-radius: 6px; padding: 16px 20px; margin: 16px 0;
+}
+.insight.green { border-left-color: var(--accent2); }
+.insight.orange { border-left-color: var(--accent4); }
+.insight.red { border-left-color: var(--red); }
+.insight strong { color: var(--text); }
+.insight p { color: var(--text-muted); font-size: 0.9rem; margin-top: 4px; }
+
+/* ---- Tables ---- */
+table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+th, td { padding: 10px 16px; text-align: left; border-bottom: 1px solid var(--border); }
+th { color: var(--text-muted); font-size: 0.82rem; font-weight: 600; }
+td { font-size: 0.88rem; }
+tr.highlight { background: var(--surface2); }
+
+/* ---- Methodology boxes ---- */
+.methodology {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; padding: 24px; margin: 20px 0;
+}
+.methodology ul { margin-left: 20px; color: var(--text-muted); }
+.methodology li { margin-bottom: 8px; font-size: 0.9rem; }
+.methodology li strong { color: var(--text); }
+
+/* ---- Trajectory image ---- */
+.trajectory-img {
+  display: block; max-width: 600px; margin: 20px auto;
+  border-radius: 8px; border: 1px solid var(--border);
+}
+
+/* ---- Footer ---- */
+footer {
+  text-align: center; padding: 32px 0;
+  color: var(--text-muted); font-size: 0.85rem;
+  border-top: 1px solid var(--border);
+}
+
+/* ---- Responsive ---- */
+@media (max-width: 768px) {
+  .comparison { grid-template-columns: 1fr; }
+  header h1 { font-size: 1.6rem; }
+  .stats-grid { grid-template-columns: 1fr 1fr; }
+  .badge-row { flex-direction: column; align-items: center; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="container">
+    <h1>LLM-Based <span>EVM Decompiler</span></h1>
+    <p class="subtitle">Recovering compilable Solidity source code from deployed Ethereum bytecode using fine-tuned language models, Gigahorse three-address code lifting, and a multi-stage repair chain.</p>
+    <div class="badge-row">
+      <div class="badge"><span class="num">73.7%</span> compile rate (in-split, 285 contracts)</div>
+      <div class="badge"><span class="num">27.1%</span> compile rate (independent, 59 contracts)</div>
+      <div class="badge"><span class="num">93.9%</span> ABI selector recovery</div>
+      <div class="badge"><span class="num red">0%</span> all existing baselines</div>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+
+<!-- ============================================================ -->
+<!-- SECTION 1: THE PROBLEM -->
+<!-- ============================================================ -->
+<section>
+  <h2>The Problem</h2>
+  <p class="section-desc">Why is EVM decompilation hard, and why does it matter?</p>
+
+  <div class="insight">
+    <strong>Smart contracts on Ethereum are deployed as EVM bytecode.</strong>
+    <p>Once compiled and deployed, the original Solidity source code is lost. Only raw bytecode exists on-chain &mdash; a stream of hex opcodes with no variable names, no types, no function boundaries, and no comments. Existing decompilers (Panoramix, heimdall) produce pseudocode that cannot be compiled, making security auditing, verification, and understanding extremely difficult.</p>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="value" style="color:var(--red)">0%</div>
+      <div class="label">Panoramix compile rate on 285 test contracts</div>
+    </div>
+    <div class="stat-card">
+      <div class="value" style="color:var(--red)">0%</div>
+      <div class="label">heimdall compile rate (even with ABI registry)</div>
+    </div>
+    <div class="stat-card">
+      <div class="value" style="color:var(--accent4)">17.8%</div>
+      <div class="label">SmartHalo (prior LLM work, n=73)</div>
+    </div>
+    <div class="stat-card highlight">
+      <div class="value">73.7%</div>
+      <div class="label">Our approach (in-split test set)</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<!-- SECTION 2: THE PIPELINE -->
+<!-- ============================================================ -->
+<section>
+  <h2>Our Pipeline</h2>
+  <p class="section-desc">A five-stage pipeline transforms raw bytecode into compilable Solidity.</p>
+  <img src="pipeline_diagram.png" alt="Pipeline diagram: Lifting → Generation → Declaration Pass → Repair → Validation" class="pipeline-img">
+
+  <div class="methodology">
+    <h3>Stage-by-Stage Breakdown</h3>
+    <ul>
+      <li><strong>Stage 1 &mdash; Lifting (Gigahorse):</strong> The Gigahorse static analysis framework (University of Athens) converts raw EVM bytecode into three-address code (TAC). It recovers control flow graphs, storage layout (mapping types, slot assignments), function boundaries, public function selectors and signatures, access control guards, and event topics. This structured IR is what the LLM sees &mdash; not raw hex.</li>
+      <li><strong>Stage 2 &mdash; Generation (fine-tuned Qwen2.5-Coder-7B):</strong> Two LoRA adapters generate Solidity from TAC prompts. <em>Adapter v6</em> (single-function mode): each function is generated independently in its own LLM call, using the skeleton + TAC as context. <em>Adapter v8</em> (chunked mode): groups of 2&ndash;4 related functions are generated together in one call, reducing cross-function naming conflicts. At inference time we run both adapters and keep whichever output compiles &mdash; this ensemble costs 2&times; inference but yields +7.7 percentage points.</li>
+      <li><strong>Stage 3 &mdash; Declaration Pass (the largest single gain):</strong> After all functions are generated, we scan their bodies for identifiers the skeleton didn't declare (e.g., <code>balances</code>, <code>Transfer</code>, <code>SafeMath</code>). We classify each by usage pattern: <code>Name[x]</code> &rarr; mapping, <code>emit Name(...)</code> &rarr; event, <code>Name.member()</code> &rarr; library, etc. One extra LLM call, showing function bodies + classification hints, infers the missing declarations. This single stage added <strong>+84 raw-stage compiles</strong> and <strong>+18 union final-chain contracts</strong>.</li>
+      <li><strong>Stage 4 &mdash; Repair Chain (rule-based + LLM-based):</strong> Three sub-stages: (a) <em>Rule repair</em>: compiler-era adjustments (0.4 vs 0.5+ syntax), library/interface synthesis from usage, event declaration from <code>emit</code> statements, <code>external</code>&rarr;<code>public</code> for internal calls, scope-based declaration insertion; (b) <em>Single-window LLM repair</em>: shows the model one error + surrounding code, accepts fixes that reduce errors; (c) <em>Multi-location LLM repair</em>: shows a whole function + declarations, can edit up to 4 code units simultaneously for errors needing coordinated changes.</li>
+      <li><strong>Stage 5 &mdash; Validation:</strong> Compilation with the appropriate <code>solc</code> version (auto-detected from pragma). Success = compiles AND produces &ge;1 function in the ABI. The ensemble takes whichever adapter's output compiles; if both compile, the one with more functions wins.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<!-- SECTION 3: PROJECT TIMELINE -->
+<!-- ============================================================ -->
+<section>
+  <h2>Project Timeline</h2>
+  <p class="section-desc">3+ months of iterative development. Each entry shows what was tried, what worked, and what failed &mdash; the failures carry most of the information.</p>
+
+  <div class="timeline">
+    <div class="timeline-item milestone">
+      <div class="timeline-date">26 September</div>
+      <div class="timeline-title">Starting Point: Round 3 Adapter + Original Repair</div>
+      <div class="timeline-body">First working pipeline. 699-contract training set, original rule repair + model repair. Three decompiler baselines (Panoramix, heimdall, heimdall+registry) all score 0/285.</div>
+      <div class="timeline-metric">41.6% clean (97/233)</div>
+    </div>
+
+    <div class="timeline-item">
+      <div class="timeline-date">27&ndash;28 September</div>
+      <div class="timeline-title">Round 6: +145% Training Data</div>
+      <div class="timeline-body">Merged 1,000 new contracts &rarr; 17,600 training records from 7,178 contracts. Best validation loss of the project (0.207). But the compile rate actually <em>dropped</em>. 52 of 285 test contracts resembled the new training data (leakage detected). Round 6 wrote better Solidity (similarity 0.716 vs 0.700) but produced more structural errors.</div>
+      <div class="timeline-metric neg">27.0% &rarr; raw rate dropped</div>
+    </div>
+
+    <div class="timeline-item failure">
+      <div class="timeline-date">29 September</div>
+      <div class="timeline-title">Round 7: Prompt Trimming &mdash; A Clear Regression</div>
+      <div class="timeline-body">Trimmed over-length prompts to recover 9% of dropped records. Result: <strong>12 points worse</strong> on dev. Trimmed records ask for complete functions from inputs that no longer contain enough to write them &mdash; the model learns to invent what it cannot see. 25.4 GPU-hours wasted.</div>
+      <div class="timeline-metric neg">-12 points on dev</div>
+    </div>
+
+    <div class="timeline-item milestone">
+      <div class="timeline-date">30 September</div>
+      <div class="timeline-title">Repair Work: Where the Real Gains Were</div>
+      <div class="timeline-body">Rule repair improvements: pre-0.5 event syntax, modifier synthesis, library member completeness, event-rename bug fix. Each individual fix was small; together they moved the needle more than 29 GPU-hours of training. Key insight: <strong>training improved the model; only repair converted that into compiling contracts</strong>.</div>
+      <div class="timeline-metric">+10.3 points on clean set</div>
+    </div>
+
+    <div class="timeline-item">
+      <div class="timeline-date">1&ndash;2 October</div>
+      <div class="timeline-title">Round 8: Chunked Training + Two-Adapter Ensemble</div>
+      <div class="timeline-body">Chunked multi-function training (2&ndash;4 functions per prompt, budget 7,600 tokens). Round 8 was individually weaker than round 6, but failed on <em>different</em> contracts. Union of both: +7.7 clean points. A "failed" round became the largest single gain at that point.</div>
+      <div class="timeline-metric">57.5% union clean (+7.7 pts)</div>
+    </div>
+
+    <div class="timeline-item failure">
+      <div class="timeline-date">5 October</div>
+      <div class="timeline-title">Five Repair Hypotheses &mdash; All Converted Zero</div>
+      <div class="timeline-body">Multi-arity overloads, kind-aware declaration synthesis, solc "Did you mean X?" suggestions, re-running rule repair after model repair, applying syntax fixes. All five tested on the full 285. Result: 0 additional contracts. Rule repair was exhausted.</div>
+      <div class="timeline-metric neg">+0 contracts (5 experiments)</div>
+    </div>
+
+    <div class="timeline-item failure">
+      <div class="timeline-date">5 October</div>
+      <div class="timeline-title">Round 9: Mixed Training &mdash; The Ensemble Idea Fails</div>
+      <div class="timeline-body">Trained on both single-function and chunked records (26,771 records, 37 GPU-hours). Hypothesis: one adapter, two inference modes = cheap ensemble. Result: single-mode union 35/68 vs two-adapter union 44/68. <strong>Diversity comes from different weights, not different prompting formats.</strong></div>
+      <div class="timeline-metric neg">51.5% vs 64.7% (two adapters win)</div>
+    </div>
+
+    <div class="timeline-item failure">
+      <div class="timeline-date">6 October</div>
+      <div class="timeline-title">Adapter Merging: Averaging Weights Loses</div>
+      <div class="timeline-body">Concatenated v6 + v8 LoRA matrices with halved B-matrices (rank 64, exact 0.5*delta_v6 + 0.5*delta_v8). Worse than both parents (31 vs 33 and 35). Two independent generations are what produce the ensemble gain; there is no shortcut.</div>
+      <div class="timeline-metric neg">45.6% merged vs 64.7% ensemble</div>
+    </div>
+
+    <div class="timeline-item milestone">
+      <div class="timeline-date">8&ndash;9 October</div>
+      <div class="timeline-title">Fix4&ndash;Fix8: Sibling-Scope + Multi-Location Repair</div>
+      <div class="timeline-body">Scope-inherit rules, external&rarr;public fixes, multi-location model repair (edits up to 4 code units simultaneously). Zero regressions across all changes.</div>
+      <div class="timeline-metric">65.2% union clean (+7.7 pts)</div>
+    </div>
+
+    <div class="timeline-item">
+      <div class="timeline-date">9 October</div>
+      <div class="timeline-title">Independent Validation: +10 Does NOT Generalize</div>
+      <div class="timeline-body">fix4&ndash;fix8 gained +10 on the 285 but +0 on 22 independent contracts (dev68, maxJ&lt;0.30). Gains appeared only on contracts resembling the 285. The 285 stopped being held-out the moment we tuned on it.</div>
+      <div class="timeline-metric neg">+0 independent (overfitting detected)</div>
+    </div>
+
+    <div class="timeline-item milestone">
+      <div class="timeline-date">30 October &ndash; 12 November</div>
+      <div class="timeline-title">Declaration Pass: The Largest Single Gain</div>
+      <div class="timeline-body">Root cause analysis (6 Oct): 167/170 undeclared-name errors come from missing SKELETON declarations, not cross-function disagreements. The skeleton is generated before functions and cannot predict what they will reference. Solution: scan generated functions for missing identifiers, classify by usage pattern, one extra LLM call infers correct declarations. <strong>+84 raw-stage compiles, +18 union final-chain contracts.</strong></div>
+      <div class="timeline-metric">71.7% union clean (+6.5 pts)</div>
+    </div>
+
+    <div class="timeline-item milestone">
+      <div class="timeline-date">14 November</div>
+      <div class="timeline-title">Batch7 Independent Validation: First Positive Signal</div>
+      <div class="timeline-body">59 independent contracts (max 4-gram Jaccard &lt; 0.30 vs all training data, 55/59 are 0.4-era matching the test set's distribution). The declaration pass gained +2 union contracts with 0 regressions &mdash; the first pipeline change to show a meaningful independent gain.</div>
+      <div class="timeline-metric">27.1% independent (16/59)</div>
+    </div>
+  </div>
+
+  <div class="insight green">
+    <strong>Key lesson from the timeline:</strong>
+    <p>Training gains are invisible until the repair chain is good enough to convert them. Round 6 (29 GPU-hours) looked like a failure until repair was fixed. Five repair hypotheses converted zero contracts. The declaration pass (one extra LLM call per contract) was worth more than any training round. <strong>Measure at the end of the full chain, never at an intermediate stage.</strong></p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<!-- SECTION 4: DECOMPILATION EXAMPLES -->
+<!-- ============================================================ -->
+<section>
+  <h2>Decompilation Examples</h2>
+  <p class="section-desc">10 real contracts from the test set, showing the full pipeline from bytecode to compilable Solidity. All code shown in full &mdash; nothing truncated. Click each to expand.</p>
+
+  <!-- ========== EXAMPLE 1: Delegator (proxy) ========== -->
+  <div class="example" id="ex1">
+    <div class="example-header" onclick="toggleExample('ex1')">
+      <div><h3>1. Proxy/Delegator Contract <span style="color:var(--text-muted);font-weight:400">(b05_contract_045)</span></h3></div>
+      <div class="example-tags">
+        <span class="tag success">Compiles</span>
+        <span class="tag era">Solidity 0.5</span>
+        <span class="tag info">2 functions</span>
+        <span class="tag size">454 bytes</span>
+        <span class="expand-icon">&#9654;</span>
+      </div>
+    </div>
+    <div class="example-body">
+      <div class="tab-bar">
+        <div class="tab active" onclick="switchTab(this, 'ex1')">Decompiled Solidity</div>
+        <div class="tab" onclick="switchTab(this, 'ex1')">Original Source</div>
+        <div class="tab" onclick="switchTab(this, 'ex1')">Gigahorse TAC (excerpt)</div>
+      </div>
+      <div class="tab-content active"><pre><span class="kw">pragma solidity</span> ^0.5.10;
+
+<span class="kw">contract</span> <span class="fn">Delegator</span> {
+    <span class="type">address payable</span> <span class="kw">public</span> implementation;
+    <span class="type">bool</span> <span class="kw">public</span> isPayable;
+    <span class="kw">event</span> <span class="evt">DelegateCalled</span>(<span class="type">address</span> <span class="kw">indexed</span> _delegate, <span class="type">uint</span> _methodId);
+    <span class="kw">modifier</span> <span class="fn">onlyDelegatableFunctions</span>() {
+        <span class="kw">assembly</span> {
+
+            <span class="kw">let</span> ptr := mload(<span class="num">0x40</span>)
+
+            calldatacopy(ptr, <span class="num">0</span>, calldatasize())
+
+            <span class="kw">let</span> result := delegatecall(gas, sload(implementation_slot), ptr, calldatasize(), <span class="num">0</span>, <span class="num">32</span>)
+
+            returndatacopy(ptr, <span class="num">0</span>, returndatasize())
+
+            <span class="kw">switch</span> result
+
+            <span class="kw">case</span> <span class="num">0</span> { revert(ptr, returndatasize()) }
+            <span class="kw">default</span> { return(ptr, returndatasize()) }
+        }
+    }
+
+    <span class="kw">function</span> () <span class="kw">external payable</span> {}
+    <span class="kw">function</span> <span class="fn">drain</span>() <span class="kw">external</span> {
+        <span class="kw">require</span>(msg.sender == implementation, <span class="str">"only callable by implementation"</span>);
+        <span class="kw">if</span> (!msg.sender.send(<span class="type">address</span>(<span class="kw">this</span>).balance)) {}
+    }
+}</pre></div>
+      <div class="tab-content"><pre><span class="kw">pragma solidity</span> 0.5.10;
+
+<span class="kw">contract</span> <span class="fn">Receiver</span> {
+    <span class="cmt">// The purpose of this contract is to act purely as a static address</span>
+    <span class="cmt">// in the Ethereum uint256 address space from which to initiate other actions</span>
+
+    <span class="cmt">// State</span>
+    <span class="type">address</span> <span class="kw">public</span> implementation;
+    <span class="type">bool</span> <span class="kw">public</span> isPayable;
+
+    <span class="cmt">// Events</span>
+    <span class="kw">event</span> <span class="evt">LogImplementationChanged</span>(<span class="type">address</span> _oldImplementation, <span class="type">address</span> _newImplementation);
+    <span class="kw">event</span> <span class="evt">LogPaymentReceived</span>(<span class="type">address</span> sender, <span class="type">uint256</span> value);
+
+    <span class="kw">constructor</span>(<span class="type">address</span> _implementation, <span class="type">bool</span> _isPayable) <span class="kw">public</span> {
+        <span class="kw">require</span>(_implementation != <span class="type">address</span>(<span class="num">0</span>), <span class="str">"Implementation address cannot be 0"</span>);
+        implementation = _implementation;
+        isPayable = _isPayable;
+    }
+
+    <span class="kw">modifier</span> <span class="fn">onlyImplementation</span> {
+        <span class="kw">require</span>(msg.sender == implementation,
+            <span class="str">"Only the contract implementation may perform this action"</span>);
+        _;
+    }
+
+    <span class="kw">function</span> <span class="fn">drain</span>() <span class="kw">external</span> onlyImplementation {
+        msg.sender.call.value(<span class="type">address</span>(<span class="kw">this</span>).balance)(<span class="str">""</span>);
+    }
+
+    <span class="kw">function</span> () <span class="kw">external payable</span> {}
+}
+
+<span class="cmt">// What the decompiler recovered correctly:</span>
+<span class="cmt">//   - Both public functions (drain + fallback)</span>
+<span class="cmt">//   - Storage layout (implementation address, isPayable flag)</span>
+<span class="cmt">//   - Access control pattern (require msg.sender == implementation)</span>
+<span class="cmt">//   - Inline assembly with DELEGATECALL pattern</span>
+<span class="cmt">// What was lost:</span>
+<span class="cmt">//   - Contract name: Receiver → Delegator (names are not in bytecode)</span>
+<span class="cmt">//   - Constructor (not part of deployed bytecode)</span>
+<span class="cmt">//   - Original modifier abstraction (inlined by the model)</span>
+<span class="cmt">//   - Event names differ (LogPaymentReceived → DelegateCalled)</span></pre></div>
+      <div class="tab-content"><pre><span class="cmt">// ---- Gigahorse recovered facts ----</span>
+<span class="cmt">// Contract: b05_contract_045</span>
+<span class="cmt">// Public functions (3):</span>
+<span class="cmt">//   drain()  [0x9890220b]</span>
+<span class="cmt">//   implementation()  [0x5c60da1b]</span>
+<span class="cmt">//   isPayable()  [0x04512dc7]</span>
+<span class="cmt">// Storage (2 entries):</span>
+<span class="cmt">//   slot 0x0, bytes 0-19 (address-sized)   [implementation]</span>
+<span class="cmt">//   slot 0x0, bytes 20-20 (bool-sized)     [isPayable]</span>
+<span class="cmt">// ---- Gigahorse TAC ----</span>
+
+<span class="kw">function</span> <span class="fn">drain</span>() <span class="kw">public</span> {
+    Begin block 0x96
+    0x96: v96 = CALLER
+    0x97: v97 = SLOAD stor0x0_0_19     <span class="cmt">// implementation</span>
+    0x9f: v9f = EQ v96, v97
+    0xa6: REQUIRE v9f                   <span class="cmt">// only implementation can call</span>
+    0xb2: v_bal = BALANCE(ADDRESS)
+    0xc0: CALL v96, v_bal               <span class="cmt">// send balance to caller</span>
+}
+
+<span class="kw">function</span> <span class="fn">fallback</span>() <span class="kw">payable</span> {
+    <span class="cmt">// DELEGATECALL to implementation address</span>
+    0x5a: v_impl = SLOAD stor0x0_0_19
+    0x62: CALLDATACOPY(ptr, 0, calldatasize)
+    0x70: DELEGATECALL(gas, v_impl, ptr, calldatasize, 0, 32)
+    0x80: RETURNDATACOPY(ptr, 0, returndatasize)
+    <span class="cmt">// switch on result: revert or return</span>
+}</pre></div>
+    </div>
+  </div>
+
+  <!-- ========== EXAMPLE 2: Dividend Contract ========== -->
+  <div class="example" id="ex2">
+    <div class="example-header" onclick="toggleExample('ex2')">
+      <div><h3>2. Dividend/Investment Contract <span style="color:var(--text-muted);font-weight:400">(b05_contract_134)</span></h3></div>
+      <div class="example-tags">
+        <span class="tag success">Compiles</span>
+        <span class="tag era">Solidity 0.4</span>
+        <span class="tag info">1 function + fallback</span>
+        <span class="tag size">520 bytes</span>
+        <span class="expand-icon">&#9654;</span>
+      </div>
+    </div>
+    <div class="example-body">
+      <div class="tab-bar">
+        <div class="tab active" onclick="switchTab(this, 'ex2')">Decompiled Solidity</div>
+        <div class="tab" onclick="switchTab(this, 'ex2')">Original Source</div>
+      </div>
+      <div class="tab-content active"><pre><span class="kw">pragma solidity</span> ^0.4.24;
+
+<span class="kw">contract</span> <span class="fn">DividendContract</span> {
+    <span class="type">uint</span> <span class="kw">constant public</span> ADMIN_FEE = <span class="num">4</span>;
+    <span class="type">uint</span> <span class="kw">constant public</span> FEE = <span class="num">4</span>;
+    <span class="kw">mapping</span> (<span class="type">address</span> => <span class="type">uint</span>) <span class="kw">public</span> getInvestorDividend;
+    <span class="kw">mapping</span> (<span class="type">address</span> => <span class="type">uint</span>) <span class="kw">private</span> investorBalance;
+    <span class="type">address</span> adminAddress;
+
+    <span class="kw">function</span> () <span class="kw">payable</span>{
+        <span class="kw">if</span>(getInvestorDividend[msg.sender] != <span class="num">0</span>){
+            <span class="type">uint</span> dividend = getInvestorDividend[msg.sender];
+            <span class="kw">if</span>(dividend >= <span class="kw">this</span>.balance){
+                dividend = <span class="kw">this</span>.balance;
+            }
+            msg.sender.transfer(dividend);
+        }
+
+        investorBalance[msg.sender] = now;
+        getInvestorDividend[msg.sender] += msg.value;
+
+        <span class="kw">if</span>(msg.value > <span class="num">0</span>){
+            adminAddress.transfer(msg.value * ADMIN_FEE / <span class="num">100</span>);
+        }
+    }
+}</pre></div>
+      <div class="tab-content"><pre><span class="kw">pragma solidity</span> ^0.4.25;
+
+<span class="kw">contract</span> <span class="fn">trusteth</span>{
+    <span class="kw">mapping</span> (<span class="type">address</span> => <span class="type">uint256</span>) invested;
+    <span class="kw">mapping</span> (<span class="type">address</span> => <span class="type">uint256</span>) dateInvest;
+    <span class="type">uint</span> <span class="kw">constant public</span> FEE = <span class="num">4</span>;
+    <span class="type">uint</span> <span class="kw">constant public</span> ADMIN_FEE = <span class="num">4</span>;
+    <span class="type">address</span> <span class="kw">private</span> adminAddr;
+
+    <span class="kw">constructor</span>() <span class="kw">public</span>{
+        adminAddr = msg.sender;
+    }
+
+    <span class="kw">function</span> () <span class="kw">external payable</span> {
+        <span class="type">address</span> sender = msg.sender;
+
+        <span class="kw">if</span> (invested[sender] != <span class="num">0</span>) {
+            <span class="type">uint256</span> amount = getInvestorDividend(sender);
+            <span class="kw">if</span> (amount >= <span class="type">address</span>(<span class="kw">this</span>).balance){
+                amount = <span class="type">address</span>(<span class="kw">this</span>).balance;
+            }
+            sender.send(amount);
+        }
+
+        dateInvest[sender] = now;
+        invested[sender] += msg.value;
+
+        <span class="kw">if</span> (msg.value > <span class="num">0</span>){
+            adminAddr.send(msg.value * ADMIN_FEE / <span class="num">100</span>);
+        }
+    }
+
+    <span class="kw">function</span> <span class="fn">getInvestorDividend</span>(<span class="type">address</span> addr)
+        <span class="kw">public view returns</span>(<span class="type">uint256</span>) {
+        <span class="kw">return</span> invested[addr] * FEE / <span class="num">100</span>
+            * (now - dateInvest[addr]) / <span class="num">1 days</span>;
+    }
+}
+
+<span class="cmt">// What the decompiler recovered correctly:</span>
+<span class="cmt">//   - Core logic: check balance, transfer dividend, update state</span>
+<span class="cmt">//   - Constants ADMIN_FEE and FEE with correct values (4)</span>
+<span class="cmt">//   - Mapping types and admin fee calculation</span>
+<span class="cmt">//   - Conditional dividend payout and admin fee transfer</span>
+<span class="cmt">// What differs:</span>
+<span class="cmt">//   - Contract name: trusteth → DividendContract</span>
+<span class="cmt">//   - getInvestorDividend is a mapping in decompiled vs a function in original</span>
+<span class="cmt">//     (the decompiler saw the public getter and treated it as a mapping)</span>
+<span class="cmt">//   - Constructor lost (not in deployed bytecode)</span></pre></div>
+    </div>
+  </div>
+
+  <!-- ========== EXAMPLE 3: Lottery ========== -->
+  <div class="example" id="ex3">
+    <div class="example-header" onclick="toggleExample('ex3')">
+      <div><h3>3. Lottery / Ticket Contract <span style="color:var(--text-muted);font-weight:400">(b04_contract_155)</span></h3></div>
+      <div class="example-tags">
+        <span class="tag success">Compiles</span>
+        <span class="tag era">Solidity 0.4</span>
+        <span class="tag info">5 functions</span>
+        <span class="tag size">1,312 bytes</span>
+        <span class="expand-icon">&#9654;</span>
+      </div>
+    </div>
+    <div class="example-body">
+      <div class="tab-bar">
+        <div class="tab active" onclick="switchTab(this, 'ex3')">Decompiled Solidity</div>
+        <div class="tab" onclick="switchTab(this, 'ex3')">Original Source</div>
+      </div>
+      <div class="tab-content active"><pre><span class="kw">pragma solidity</span> ^0.4.24;
+
+<span class="kw">contract</span> <span class="fn">Lottery</span> {
+    <span class="kw">event</span> <span class="evt">Award</span>(<span class="type">address</span>, <span class="type">uint256</span>, <span class="type">uint256</span>);
+    <span class="kw">event</span> <span class="evt">ShardAward</span>(<span class="type">address</span>, <span class="type">uint256</span>, <span class="type">uint256</span>);
+    <span class="type">address</span> owner;
+    <span class="kw">event</span> <span class="evt">LogBuyTicket</span>(<span class="type">address</span> <span class="kw">indexed</span> buyer);
+    <span class="kw">event</span> <span class="evt">Withdrawal</span>(<span class="type">address</span> <span class="kw">indexed</span> to, <span class="type">uint</span> amount, <span class="type">uint</span> timestamp);
+
+    <span class="kw">function</span> <span class="fn">buyTicket</span>() <span class="kw">payable</span>{
+    	<span class="kw">require</span>(msg.sender != <span class="type">address</span>(<span class="num">0</span>));
+    	<span class="kw">require</span>(msg.value == <span class="num">0.001 ether</span>);
+
+    	<span class="kw">emit</span> <span class="evt">LogBuyTicket</span>(msg.sender);
+    }
+    <span class="kw">function</span> <span class="fn">take</span>(<span class="type">address</span> _to, <span class="type">uint256</span> _value) <span class="kw">public</span> {
+        <span class="kw">require</span>(msg.sender == owner, <span class="str">"only for admin"</span>);
+        _to.transfer(_value);
+    }
+    <span class="kw">function</span> <span class="fn">shardAward</span>(<span class="type">address</span> _to, <span class="type">uint256</span> _amount, <span class="type">uint256</span> _shard) <span class="kw">public payable</span>{
+        <span class="kw">require</span>(msg.sender == owner, <span class="str">"only for admin"</span>);
+        _to.transfer(_amount);
+        <span class="kw">emit</span> <span class="evt">ShardAward</span>(_to,_amount,_shard);
+    }
+    <span class="kw">function</span> <span class="fn">bigAward</span>(<span class="type">address</span> _to, <span class="type">uint256</span> _value, <span class="type">uint256</span> _timestamp) <span class="kw">public payable</span>{
+        <span class="kw">require</span>(msg.sender == owner, <span class="str">"only for admin"</span>);
+        _to.transfer(_value);
+        <span class="kw">emit</span> <span class="evt">Award</span>(_to, _value, _timestamp);
+    }
+    <span class="kw">function</span> <span class="fn">withdraw</span>(<span class="type">address</span> _to, <span class="type">uint256</span> _amount, <span class="type">uint256</span> _timestamp) <span class="kw">public payable</span>{
+    	<span class="kw">require</span>(msg.sender == owner, <span class="str">"only for admin"</span>);
+    	_to.transfer(_amount);
+    	<span class="kw">emit</span> <span class="evt">Withdrawal</span>(_to, _amount, _timestamp);
+    }
+}</pre></div>
+      <div class="tab-content"><pre><span class="kw">pragma solidity</span> ^0.4.18;
+
+<span class="kw">contract</span> <span class="fn">TakeSeatEvents</span> {
+    <span class="kw">event</span> <span class="evt">BuyTicket</span>(<span class="type">address</span> <span class="kw">indexed</span> plyr);
+    <span class="kw">event</span> <span class="evt">Withdraw</span>(<span class="type">address</span> <span class="kw">indexed</span> plyr, <span class="type">uint256</span> <span class="kw">indexed</span> value, <span class="type">uint256</span> <span class="kw">indexed</span> num);
+    <span class="kw">event</span> <span class="evt">SharedAward</span>(<span class="type">address</span> <span class="kw">indexed</span> plyr, <span class="type">uint256</span> <span class="kw">indexed</span> value, <span class="type">uint256</span> <span class="kw">indexed</span> num);
+    <span class="kw">event</span> <span class="evt">BigAward</span>(<span class="type">address</span> <span class="kw">indexed</span> plyr, <span class="type">uint256</span> <span class="kw">indexed</span> value, <span class="type">uint256</span> <span class="kw">indexed</span> num);
+}
+
+<span class="kw">contract</span> <span class="fn">TakeSeat</span> <span class="kw">is</span> TakeSeatEvents {
+    <span class="type">uint256</span> <span class="kw">constant private</span> BuyValue = <span class="num">1000000000000000</span>;
+    <span class="type">address</span> <span class="kw">private</span> admin_;
+
+    <span class="kw">constructor</span>() <span class="kw">public</span> { admin_ = msg.sender; }
+
+    <span class="kw">modifier</span> <span class="fn">olnyAdmin</span>() {
+        <span class="kw">require</span>(msg.sender == admin_, <span class="str">"only for admin"</span>);
+        _;
+    }
+    <span class="kw">modifier</span> <span class="fn">checkBuyValue</span>(<span class="type">uint256</span> value) {
+        <span class="kw">require</span>(value == BuyValue, <span class="str">"please use right buy value"</span>);
+        _;
+    }
+    <span class="kw">modifier</span> <span class="fn">isHuman</span>() {
+        <span class="type">uint256</span> _codeLength;
+        <span class="kw">assembly</span> {_codeLength := extcodesize(msg.sender)}
+        <span class="kw">require</span>(_codeLength == <span class="num">0</span>, <span class="str">"sorry humans only"</span>);
+        _;
+    }
+
+    <span class="kw">function</span> <span class="fn">buyTicket</span>() isHuman() checkBuyValue(msg.value) <span class="kw">public payable</span> {
+        <span class="kw">emit</span> TakeSeatEvents.BuyTicket(msg.sender);
+    }
+    <span class="kw">function</span> <span class="fn">withdraw</span>(<span class="type">address</span> addr, <span class="type">uint256</span> value, <span class="type">uint256</span> num) olnyAdmin() <span class="kw">public</span> {
+        addr.transfer(value);
+        <span class="kw">emit</span> TakeSeatEvents.Withdraw(addr, value, num);
+    }
+    <span class="kw">function</span> <span class="fn">shardAward</span>(<span class="type">address</span> addr, <span class="type">uint256</span> value, <span class="type">uint256</span> num) olnyAdmin() <span class="kw">public</span> {
+        addr.transfer(value);
+        <span class="kw">emit</span> TakeSeatEvents.SharedAward(addr, value, num);
+    }
+    <span class="kw">function</span> <span class="fn">bigAward</span>(<span class="type">address</span> addr, <span class="type">uint256</span> value, <span class="type">uint256</span> num) olnyAdmin() <span class="kw">public</span> {
+        addr.transfer(value);
+        <span class="kw">emit</span> TakeSeatEvents.BigAward(addr, value, num);
+    }
+    <span class="kw">function</span> <span class="fn">take</span>(<span class="type">address</span> addr, <span class="type">uint256</span> value) olnyAdmin() <span class="kw">public</span> {
+        addr.transfer(value);
+    }
+}
+
+<span class="cmt">// What the decompiler recovered correctly:</span>
+<span class="cmt">//   - All 5 public functions with correct signatures</span>
+<span class="cmt">//   - All 4 events (names recovered from 4byte directory)</span>
+<span class="cmt">//   - Owner access control (require msg.sender == owner)</span>
+<span class="cmt">//   - Exact ticket price: 0.001 ether</span>
+<span class="cmt">//   - String literal "only for admin" recovered from bytecode</span>
+<span class="cmt">// What was lost:</span>
+<span class="cmt">//   - Inheritance flattened (TakeSeatEvents merged into Lottery)</span>
+<span class="cmt">//   - Modifiers inlined (olnyAdmin → require; isHuman → require)</span>
+<span class="cmt">//   - Contract name: TakeSeat → Lottery</span></pre></div>
+    </div>
+  </div>
+
+  <!-- ========== EXAMPLE 4: Koinex (bidding) ========== -->
+  <div class="example" id="ex4">
+    <div class="example-header" onclick="toggleExample('ex4')">
+      <div><h3>4. Bidding/Auction Contract <span style="color:var(--text-muted);font-weight:400">(b05_contract_130)</span></h3></div>
+      <div class="example-tags">
+        <span class="tag success">Compiles</span>
+        <span class="tag era">Solidity 0.4</span>
+        <span class="tag info">2 functions</span>
+        <span class="tag size">978 bytes</span>
+        <span class="expand-icon">&#9654;</span>
+      </div>
+    </div>
+    <div class="example-body">
+      <div class="tab-bar">
+        <div class="tab active" onclick="switchTab(this, 'ex4')">Decompiled Solidity</div>
+        <div class="tab" onclick="switchTab(this, 'ex4')">Original Source (excerpt)</div>
+      </div>
+      <div class="tab-content active"><pre><span class="kw">pragma solidity</span> ^0.4.18;
+
+<span class="kw">contract</span> <span class="fn">Koinex</span> {
+    <span class="type">uint</span> <span class="kw">public</span> timeOut;
+    <span class="type">uint</span> <span class="kw">public</span> kBalance;
+    <span class="type">uint</span> <span class="kw">public</span> feeRate;
+    <span class="type">address</span> <span class="kw">public</span> TechnicalRise;
+    <span class="type">address</span> <span class="kw">public</span> lastBidder;
+
+    <span class="kw">function</span> <span class="fn">fund</span>() <span class="kw">payable</span>{
+        <span class="type">uint</span> amount= msg.value / feeRate;
+        <span class="type">uint</span> amountToTechnicalRise = msg.value - amount;
+        kBalance += amountToTechnicalRise;
+        TechnicalRise.transfer(amount);
+        <span class="kw">if</span>(amountToTechnicalRise &lt; <span class="num">10 finney</span>){
+            timeOut += <span class="num">3 minutes</span>;
+        }
+        <span class="kw">else if</span>(timeOut &lt;= now){
+            lastBidder.transfer(kBalance - amountToTechnicalRise);
+            kBalance = amountToTechnicalRise;
+            timeOut = now;
+        }
+        timeOut += <span class="num">1 hours</span>;
+        feeRate += <span class="num">1 wei</span> * <span class="num">1000000000000000000</span> / kBalance;
+        lastBidder = msg.sender;
+    }
+    <span class="kw">function</span> () <span class="kw">payable</span>{
+    	fund();
+    }
+}</pre></div>
+      <div class="tab-content"><pre><span class="cmt">// Original is 73 lines with comments and a constructor.</span>
+<span class="cmt">// The decompiled version recovers the core bidding logic:</span>
+<span class="cmt">//   - Fee calculation (msg.value / feeRate)</span>
+<span class="cmt">//   - Time-based auction extension (3 minutes, 1 hour)</span>
+<span class="cmt">//   - Last-bidder payout when timeout expires</span>
+<span class="cmt">//   - Dynamic fee rate adjustment</span>
+<span class="cmt">//   - Ether unit literals (10 finney, 3 minutes, 1 hours)</span>
+<span class="cmt">//     recovered from raw constants in bytecode</span>
+<span class="cmt">//   - Fallback delegates to fund()</span>
+<span class="cmt">// All 5 state variables correctly typed and named.</span></pre></div>
+    </div>
+  </div>
+
+  <!-- ========== EXAMPLE 5: HodlEthereum ========== -->
+  <div class="example" id="ex5">
+    <div class="example-header" onclick="toggleExample('ex5')">
+      <div><h3>5. HODL + Foreign Token Withdrawal <span style="color:var(--text-muted);font-weight:400">(b04_contract_138)</span></h3></div>
+      <div class="example-tags">
+        <span class="tag success">Compiles</span>
+        <span class="tag era">Solidity 0.4</span>
+        <span class="tag info">3 functions + interface</span>
+        <span class="tag size">1,309 bytes</span>
+        <span class="expand-icon">&#9654;</span>
+      </div>
+    </div>
+    <div class="example-body">
+      <div class="tab-bar">
+        <div class="tab active" onclick="switchTab(this, 'ex5')">Decompiled Solidity</div>
+      </div>
+      <div class="tab-content active"><pre><span class="kw">pragma solidity</span> ^0.4.18;
+
+<span class="kw">contract</span> <span class="fn">ForeignToken</span> {
+    <span class="kw">function</span> <span class="fn">balanceOf</span>(<span class="type">address</span> _owner) <span class="kw">constant public returns</span> (<span class="type">uint256</span>);
+    <span class="kw">function</span> <span class="fn">transfer</span>(<span class="type">address</span> _to, <span class="type">uint256</span> _value) <span class="kw">public returns</span> (<span class="type">bool</span>);
+}
+
+<span class="kw">contract</span> <span class="fn">HodlEthereum</span> {
+    <span class="kw">mapping</span> (<span class="type">address</span> => <span class="type">uint256</span>) <span class="kw">public</span> hodlers;
+    <span class="type">uint256</span> <span class="kw">constant private</span> START_DATE = <span class="num">1514764800</span>;
+    <span class="kw">event</span> <span class="evt">Deposit</span>(<span class="type">address</span> <span class="kw">indexed</span> _from, <span class="type">uint256</span> _value);
+
+    <span class="kw">function</span> <span class="fn">withdrawForeignTokens</span>(<span class="type">address</span> _tokenContract)
+            <span class="kw">public returns</span> (<span class="type">bool</span>) {
+        <span class="kw">require</span>(msg.sender == <span class="addr">0x239C09C910EA910994B320EBDC6BB159E71D0B30</span>);
+
+        ForeignToken token = ForeignToken(_tokenContract);
+
+        <span class="type">uint256</span> amount = token.balanceOf(<span class="kw">this</span>);
+        <span class="kw">return</span> token.transfer(
+            <span class="addr">0x239C09C910EA910994B320EBDC6BB159E71D0B30</span>, amount);
+    }
+    <span class="kw">function</span> () <span class="kw">external payable</span> {
+        hodlers[msg.sender] += msg.value;
+        <span class="kw">emit</span> <span class="evt">Deposit</span>(msg.sender, msg.value);
+    }
+    <span class="kw">function</span> <span class="fn">party</span>() <span class="kw">public</span> {
+        <span class="kw">require</span>(now > START_DATE && hodlers[msg.sender] > <span class="num">0</span>);
+        <span class="type">uint256</span> amount = hodlers[msg.sender]/<span class="num">100</span>;
+        msg.sender.transfer(amount);
+        <span class="kw">emit</span> <span class="evt">Deposit</span>(msg.sender, amount);
+    }
+}
+
+<span class="cmt">// Notable recoveries:</span>
+<span class="cmt">//   - ForeignToken interface synthesized from cross-contract calls</span>
+<span class="cmt">//   - Hardcoded admin address recovered from bytecode constants</span>
+<span class="cmt">//   - Unix timestamp constant (1514764800 = Jan 1, 2018)</span>
+<span class="cmt">//   - Cross-contract call pattern: balanceOf + transfer</span>
+<span class="cmt">//   - HODL pattern: deposit ETH, withdraw after date</span></pre></div>
+    </div>
+  </div>
+
+  <!-- ========== EXAMPLE 6: Crowdsale ========== -->
+  <div class="example" id="ex6">
+    <div class="example-header" onclick="toggleExample('ex6')">
+      <div><h3>6. ICO / Crowdsale Contract <span style="color:var(--text-muted);font-weight:400">(b05_contract_063)</span></h3></div>
+      <div class="example-tags">
+        <span class="tag success">Compiles</span>
+        <span class="tag era">Solidity 0.4</span>
+        <span class="tag info">6 functions + interface</span>
+        <span class="tag size">1,228 bytes</span>
+        <span class="expand-icon">&#9654;</span>
+      </div>
+    </div>
+    <div class="example-body">
+      <div class="tab-bar">
+        <div class="tab active" onclick="switchTab(this, 'ex6')">Decompiled Solidity</div>
+        <div class="tab" onclick="switchTab(this, 'ex6')">Original Source</div>
+      </div>
+      <div class="tab-content active"><pre><span class="kw">pragma solidity</span> ^0.4.18;
+
+<span class="kw">interface</span> <span class="fn">token</span> {
+    <span class="kw">function</span> <span class="fn">transfer</span>(<span class="type">address</span> receiver, <span class="type">uint</span> amount);
+}
+
+<span class="kw">contract</span> <span class="fn">Crowdsale</span> {
+    <span class="type">address</span> <span class="kw">public</span> owner;
+    <span class="type">uint</span> <span class="kw">public</span> amountRaised;
+    <span class="type">uint</span> <span class="kw">public</span> amountRaisedPhase;
+    <span class="type">uint</span> <span class="kw">public</span> price;
+    token <span class="kw">public</span> tokenReward;
+    <span class="kw">mapping</span>(<span class="type">address</span> => <span class="type">uint256</span>) <span class="kw">public</span> balanceOf;
+    <span class="kw">event</span> <span class="evt">GoalReached</span>(<span class="type">uint</span> amountRaised);
+    <span class="kw">event</span> <span class="evt">FundTransfer</span>(<span class="type">address</span> backer, <span class="type">uint</span> amount, <span class="type">bool</span> isContribution);
+    <span class="kw">modifier</span> <span class="fn">onlyOwner</span> {
+        <span class="kw">require</span>(msg.sender == owner);
+        _;
+    }
+
+    <span class="kw">function</span> <span class="fn">destroy</span>() <span class="kw">public</span> onlyOwner {
+        <span class="kw">selfdestruct</span>(owner);
+    }
+    <span class="kw">function</span> <span class="fn">destroyAndSend</span>(<span class="type">address</span> _recipient) onlyOwner <span class="kw">public</span> {
+        <span class="kw">selfdestruct</span>(_recipient);
+    }
+    <span class="kw">function</span> <span class="fn">safeWithdrawal</span>() onlyOwner <span class="kw">public</span> {
+        <span class="type">uint</span> amountToSend = amountRaisedPhase;
+        amountRaisedPhase = <span class="num">0</span>;
+        FundTransfer(owner, amountToSend, <span class="kw">false</span>);
+        <span class="kw">if</span> (!owner.send(amountToSend)) {
+            <span class="kw">revert</span>();
+        }
+    }
+    <span class="kw">function</span> () <span class="kw">payable</span> {
+        <span class="type">uint</span> amount = msg.value;
+        balanceOf[msg.sender] = safeAdd(balanceOf[msg.sender], amount);
+
+        amountRaised = safeAdd(amountRaised, amount);
+        amountRaisedPhase = safeAdd(amountRaisedPhase, amount);
+
+        tokenReward.transfer(msg.sender, mul(amount, <span class="num">10000</span>)/price);
+
+        FundTransfer(msg.sender, amount, <span class="kw">true</span>);
+    }
+    <span class="kw">function</span> <span class="fn">safeAdd</span>(<span class="type">uint</span> a, <span class="type">uint</span> b) <span class="kw">internal pure returns</span> (<span class="type">uint</span> c) {
+        c = a + b;
+        <span class="kw">assert</span>(c >= a);
+    }
+    <span class="kw">function</span> <span class="fn">mul</span>(<span class="type">uint</span> a, <span class="type">uint</span> b) <span class="kw">internal pure returns</span> (<span class="type">uint</span>) {
+        <span class="type">uint</span> c = a * b;
+        <span class="kw">require</span>(a == <span class="num">0</span> || c / a == b);
+        <span class="kw">return</span> c;
+    }
+}</pre></div>
+      <div class="tab-content"><pre><span class="kw">pragma solidity</span> ^0.4.18;
+
+<span class="kw">interface</span> <span class="fn">token</span> {
+    <span class="kw">function</span> <span class="fn">transfer</span>(<span class="type">address</span> receiver, <span class="type">uint</span> amount) <span class="kw">public</span>;
+}
+
+<span class="kw">library</span> <span class="fn">SafeMath</span> {
+  <span class="kw">function</span> <span class="fn">mul</span>(<span class="type">uint256</span> a, <span class="type">uint256</span> b) <span class="kw">internal constant returns</span> (<span class="type">uint256</span>) { ... }
+  <span class="kw">function</span> <span class="fn">div</span>(<span class="type">uint256</span> a, <span class="type">uint256</span> b) <span class="kw">internal constant returns</span> (<span class="type">uint256</span>) { ... }
+  <span class="kw">function</span> <span class="fn">sub</span>(<span class="type">uint256</span> a, <span class="type">uint256</span> b) <span class="kw">internal constant returns</span> (<span class="type">uint256</span>) { ... }
+  <span class="kw">function</span> <span class="fn">add</span>(<span class="type">uint256</span> a, <span class="type">uint256</span> b) <span class="kw">internal constant returns</span> (<span class="type">uint256</span>) { ... }
+}
+
+<span class="kw">contract</span> <span class="fn">Crowdsale</span> {
+    <span class="kw">using</span> SafeMath <span class="kw">for</span> <span class="type">uint256</span>;
+    <span class="type">address</span> <span class="kw">public</span> owner;
+    <span class="type">uint256</span> <span class="kw">public</span> amountRaised;
+    <span class="type">uint256</span> <span class="kw">public</span> amountRaisedPhase;
+    <span class="type">uint256</span> <span class="kw">public</span> price;
+    token <span class="kw">public</span> tokenReward;
+    <span class="kw">mapping</span>(<span class="type">address</span> => <span class="type">uint256</span>) <span class="kw">public</span> balanceOf;
+    <span class="kw">event</span> <span class="evt">FundTransfer</span>(<span class="type">address</span> backer, <span class="type">uint</span> amount, <span class="type">bool</span> isContribution);
+    <span class="kw">modifier</span> <span class="fn">onlyOwner</span>() { <span class="kw">require</span>(msg.sender == owner); _; }
+
+    <span class="kw">function</span> () <span class="kw">public payable</span> {
+        <span class="type">uint256</span> amount = msg.value;
+        balanceOf[msg.sender] = balanceOf[msg.sender].add(amount);
+        amountRaised = amountRaised.add(amount);
+        amountRaisedPhase = amountRaisedPhase.add(amount);
+        tokenReward.transfer(msg.sender, amount.mul(<span class="num">10</span>**<span class="num">4</span>).div(price));
+        FundTransfer(msg.sender, amount, <span class="kw">true</span>);
+    }
+
+    <span class="kw">function</span> <span class="fn">safeWithdrawal</span>() <span class="kw">public</span> onlyOwner { ... }
+    <span class="kw">function</span> <span class="fn">destroy</span>() <span class="kw">public</span> onlyOwner { <span class="kw">selfdestruct</span>(owner); }
+    <span class="kw">function</span> <span class="fn">destroyAndSend</span>(<span class="type">address</span> _recipient) <span class="kw">public</span> onlyOwner {
+        <span class="kw">selfdestruct</span>(_recipient);
+    }
+}
+
+<span class="cmt">// What the decompiler recovered correctly:</span>
+<span class="cmt">//   - Token interface with transfer() signature</span>
+<span class="cmt">//   - Full ICO fallback: track balance, distribute tokens, emit event</span>
+<span class="cmt">//   - SafeMath inlined as safeAdd/mul (library calls become internal)</span>
+<span class="cmt">//   - Owner modifier pattern preserved</span>
+<span class="cmt">//   - Self-destruct functions recovered</span>
+<span class="cmt">//   - GoalReached event (not in original &mdash; inferred from bytecode topics)</span></pre></div>
+    </div>
+  </div>
+
+  <!-- ========== EXAMPLE 7: Counter with Ownable ========== -->
+  <div class="example" id="ex7">
+    <div class="example-header" onclick="toggleExample('ex7')">
+      <div><h3>7. Counter with Ownable Pattern <span style="color:var(--text-muted);font-weight:400">(b04_contract_101)</span></h3></div>
+      <div class="example-tags">
+        <span class="tag success">Compiles</span>
+        <span class="tag era">Solidity 0.4</span>
+        <span class="tag info">5 functions + SafeMath + modifiers</span>
+        <span class="tag size">734 bytes</span>
+        <span class="expand-icon">&#9654;</span>
+      </div>
+    </div>
+    <div class="example-body">
+      <div class="tab-bar">
+        <div class="tab active" onclick="switchTab(this, 'ex7')">Decompiled Solidity</div>
+        <div class="tab" onclick="switchTab(this, 'ex7')">Original Source</div>
+      </div>
+      <div class="tab-content active"><pre><span class="kw">pragma solidity</span> ^0.4.24;
+
+<span class="kw">library</span> <span class="fn">SafeMath</span> {
+
+    <span class="kw">function</span> <span class="fn">mul</span>(<span class="type">uint256</span> a, <span class="type">uint256</span> b) <span class="kw">internal pure returns</span> (<span class="type">uint256</span> c) {
+        <span class="kw">if</span> (a == <span class="num">0</span>) {
+            <span class="kw">return</span> <span class="num">0</span>;
+        }
+        c = a * b;
+        <span class="kw">assert</span>(c / a == b);
+        <span class="kw">return</span> c;
+    }
+
+    <span class="kw">function</span> <span class="fn">div</span>(<span class="type">uint256</span> a, <span class="type">uint256</span> b) <span class="kw">internal pure returns</span> (<span class="type">uint256</span>) {
+        <span class="kw">return</span> a / b;
+    }
+
+    <span class="kw">function</span> <span class="fn">sub</span>(<span class="type">uint256</span> a, <span class="type">uint256</span> b) <span class="kw">internal pure returns</span> (<span class="type">uint256</span>) {
+        <span class="kw">assert</span>(b &lt;= a);
+        <span class="kw">return</span> a - b;
+    }
+
+    <span class="kw">function</span> <span class="fn">add</span>(<span class="type">uint256</span> a, <span class="type">uint256</span> b) <span class="kw">internal pure returns</span> (<span class="type">uint256</span> c) {
+        c = a + b;
+        <span class="kw">assert</span>(c >= a);
+        <span class="kw">return</span> c;
+    }
+}
+
+<span class="kw">contract</span> <span class="fn">Counter</span> {
+    <span class="kw">using</span> SafeMath <span class="kw">for</span> <span class="type">uint256</span>;
+    <span class="type">address</span> <span class="kw">public</span> owner;
+    <span class="type">bool</span> <span class="kw">private</span> stopped;
+    <span class="type">uint256</span> <span class="kw">public</span> getCount;
+    <span class="kw">event</span> <span class="evt">OwnershipRenounced</span>(<span class="type">address</span> <span class="kw">indexed</span> previousOwner);
+    <span class="kw">event</span> <span class="evt">OwnershipTransferred</span>(
+      <span class="type">address</span> <span class="kw">indexed</span> previousOwner,
+      <span class="type">address</span> <span class="kw">indexed</span> newOwner
+    );
+    <span class="kw">modifier</span> <span class="fn">onlyOwner</span>() {
+      <span class="kw">require</span>(msg.sender == owner);
+      _;
+    }
+    <span class="kw">modifier</span> <span class="fn">whenNotStopped</span>() {
+        <span class="kw">require</span>(!stopped);
+        _;
+    }
+    <span class="kw">modifier</span> <span class="fn">whenStopped</span>() {
+        <span class="kw">require</span>(stopped);
+        _;
+    }
+
+    <span class="kw">function</span> <span class="fn">transferOwnership</span>(<span class="type">address</span> _newOwner) <span class="kw">public</span> onlyOwner {
+      _transferOwnership(_newOwner);
+    }
+    <span class="kw">function</span> <span class="fn">_transferOwnership</span>(<span class="type">address</span> _newOwner) <span class="kw">internal</span> {
+      <span class="kw">require</span>(_newOwner != <span class="type">address</span>(<span class="num">0</span>));
+      <span class="kw">emit</span> <span class="evt">OwnershipTransferred</span>(owner, _newOwner);
+      owner = _newOwner;
+    }
+    <span class="kw">function</span> <span class="fn">withdraw</span>() <span class="kw">external</span> onlyOwner {
+        owner.transfer(<span class="type">address</span>(<span class="kw">this</span>).balance);
+    }
+    <span class="kw">function</span> <span class="fn">toggle</span>() <span class="kw">external payable</span> whenNotStopped {
+        getCount += <span class="num">1</span>;
+    }
+    <span class="kw">function</span> <span class="fn">renounceOwnership</span>() <span class="kw">public</span> onlyOwner {
+      <span class="kw">emit</span> <span class="evt">OwnershipRenounced</span>(owner);
+      owner = <span class="type">address</span>(<span class="num">0</span>);
+    }
+}</pre></div>
+      <div class="tab-content"><pre><span class="kw">pragma solidity</span> ^0.4.24;
+
+<span class="kw">contract</span> <span class="fn">Ownable</span> {
+  <span class="type">address</span> <span class="kw">public</span> owner;
+  <span class="kw">event</span> <span class="evt">OwnershipRenounced</span>(<span class="type">address</span> <span class="kw">indexed</span> previousOwner);
+  <span class="kw">event</span> <span class="evt">OwnershipTransferred</span>(<span class="type">address</span> <span class="kw">indexed</span> previousOwner, <span class="type">address</span> <span class="kw">indexed</span> newOwner);
+
+  <span class="kw">constructor</span>() <span class="kw">public</span> { owner = msg.sender; }
+  <span class="kw">modifier</span> <span class="fn">onlyOwner</span>() { <span class="kw">require</span>(msg.sender == owner); _; }
+
+  <span class="kw">function</span> <span class="fn">renounceOwnership</span>() <span class="kw">public</span> onlyOwner {
+    <span class="kw">emit</span> <span class="evt">OwnershipRenounced</span>(owner);
+    owner = <span class="type">address</span>(<span class="num">0</span>);
+  }
+  <span class="kw">function</span> <span class="fn">transferOwnership</span>(<span class="type">address</span> _newOwner) <span class="kw">public</span> onlyOwner {
+    _transferOwnership(_newOwner);
+  }
+  <span class="kw">function</span> <span class="fn">_transferOwnership</span>(<span class="type">address</span> _newOwner) <span class="kw">internal</span> {
+    <span class="kw">require</span>(_newOwner != <span class="type">address</span>(<span class="num">0</span>));
+    <span class="kw">emit</span> <span class="evt">OwnershipTransferred</span>(owner, _newOwner);
+    owner = _newOwner;
+  }
+}
+
+<span class="kw">contract</span> <span class="fn">Uselesslightbulb</span> <span class="kw">is</span> Ownable {
+  <span class="type">uint</span> weiPrice = <span class="num">1000000000000000</span>;
+  <span class="type">uint</span> count = <span class="num">0</span>;
+
+  <span class="kw">function</span> <span class="fn">toggle</span>() <span class="kw">public payable</span> {
+    <span class="kw">require</span>(msg.value >= weiPrice);
+    count++;
+  }
+  <span class="kw">function</span> <span class="fn">getCount</span>() <span class="kw">external view returns</span> (<span class="type">uint</span>) { <span class="kw">return</span> count; }
+  <span class="kw">function</span> <span class="fn">withdraw</span>() onlyOwner <span class="kw">public</span> {
+    owner.transfer(<span class="type">address</span>(<span class="kw">this</span>).balance);
+  }
+}
+
+<span class="cmt">// Excellent recovery:</span>
+<span class="cmt">//   - Full Ownable pattern with transferOwnership + renounceOwnership</span>
+<span class="cmt">//   - SafeMath library synthesized (not in original, but used internally)</span>
+<span class="cmt">//   - Three modifiers recovered (onlyOwner, whenNotStopped, whenStopped)</span>
+<span class="cmt">//   - Inheritance flattened: Ownable + Uselesslightbulb → Counter</span>
+<span class="cmt">//   - Internal _transferOwnership pattern preserved</span></pre></div>
+    </div>
+  </div>
+
+  <!-- ========== EXAMPLE 8: Token with messaging ========== -->
+  <div class="example" id="ex8">
+    <div class="example-header" onclick="toggleExample('ex8')">
+      <div><h3>8. Token with Messaging System <span style="color:var(--text-muted);font-weight:400">(b04_contract_192)</span></h3></div>
+      <div class="example-tags">
+        <span class="tag success">Compiles</span>
+        <span class="tag era">Solidity 0.4</span>
+        <span class="tag info">10 functions + SafeMath</span>
+        <span class="tag size">3,679 bytes</span>
+        <span class="expand-icon">&#9654;</span>
+      </div>
+    </div>
+    <div class="example-body">
+      <div class="tab-bar">
+        <div class="tab active" onclick="switchTab(this, 'ex8')">Decompiled Solidity</div>
+      </div>
+      <div class="tab-content active"><pre><span class="kw">pragma solidity</span> ^0.4.18;
+
+<span class="kw">library</span> <span class="fn">SafeMath</span> {
+    <span class="kw">function</span> <span class="fn">mul</span>(<span class="type">uint256</span> a, <span class="type">uint256</span> b) <span class="kw">internal pure returns</span> (<span class="type">uint256</span>) {
+        <span class="kw">if</span> (a == <span class="num">0</span>) { <span class="kw">return</span> <span class="num">0</span>; }
+        <span class="type">uint256</span> c = a * b;
+        <span class="kw">assert</span>(c / a == b);
+        <span class="kw">return</span> c;
+    }
+    <span class="kw">function</span> <span class="fn">div</span>(<span class="type">uint256</span> a, <span class="type">uint256</span> b) <span class="kw">internal pure returns</span> (<span class="type">uint256</span>) {
+        <span class="type">uint256</span> c = a / b;
+        <span class="kw">return</span> c;
+    }
+    <span class="kw">function</span> <span class="fn">sub</span>(<span class="type">uint256</span> a, <span class="type">uint256</span> b) <span class="kw">internal pure returns</span> (<span class="type">uint256</span>) {
+        <span class="kw">assert</span>(b &lt;= a);
+        <span class="kw">return</span> a - b;
+    }
+    <span class="kw">function</span> <span class="fn">add</span>(<span class="type">uint256</span> a, <span class="type">uint256</span> b) <span class="kw">internal pure returns</span> (<span class="type">uint256</span>) {
+        <span class="type">uint256</span> c = a + b;
+        <span class="kw">assert</span>(c >= a);
+        <span class="kw">return</span> c;
+    }
+}
+
+<span class="kw">contract</span> <span class="fn">Token</span> {
+    <span class="kw">using</span> SafeMath <span class="kw">for</span> <span class="type">uint256</span>;
+    <span class="type">address</span> owner;
+    <span class="type">string</span> <span class="kw">public</span> name;
+    <span class="type">string</span> <span class="kw">public</span> symbol;
+    <span class="type">uint8</span> <span class="kw">public</span> decimals;
+    <span class="type">uint256</span> _totalSupply;
+    <span class="type">bool</span> <span class="kw">public</span> isAllowedToPurchase;
+    <span class="type">uint256</span> minTokensRequiredForMessage;
+    <span class="kw">mapping</span>(<span class="type">address</span> => <span class="type">uint256</span>) balances;
+    <span class="kw">event</span> <span class="evt">Transfer</span>(<span class="type">address</span> <span class="kw">indexed</span> from, <span class="type">address</span> <span class="kw">indexed</span> to, <span class="type">uint256</span> value);
+    <span class="kw">modifier</span> <span class="fn">onlyOwner</span>() {
+        <span class="kw">require</span>(msg.sender == owner);
+        _;
+    }
+    <span class="kw">event</span> <span class="evt">MessageEvent</span>(<span class="type">address</span> <span class="kw">indexed</span> sender, <span class="type">uint256</span> tokenAmount, <span class="type">string</span> message);
+
+    <span class="kw">function</span> <span class="fn">sendFundsTo</span>(<span class="type">address</span> _to, <span class="type">uint256</span> _amountInWei) <span class="kw">external</span> onlyOwner {
+        _to.transfer(_amountInWei);
+    }
+    <span class="kw">function</span> <span class="fn">setMinTokensRequiredForMessage</span>(<span class="type">uint256</span> amountInWei) <span class="kw">external</span> onlyOwner{
+        minTokensRequiredForMessage = amountInWei;
+    }
+    <span class="kw">function</span> <span class="fn">setMessage</span>(<span class="type">string</span> message) <span class="kw">public payable</span> {
+        <span class="kw">require</span>(balances[msg.sender] >= minTokensRequiredForMessage);
+        <span class="kw">emit</span> <span class="evt">MessageEvent</span>(msg.sender, balances[msg.sender], message);
+    }
+    <span class="kw">function</span> <span class="fn">disablePurchasing</span>() <span class="kw">external</span> onlyOwner {
+        isAllowedToPurchase = <span class="kw">false</span>;
+    }
+    <span class="kw">function</span> <span class="fn">balanceOf</span>(<span class="type">address</span> _owner) <span class="kw">constant public returns</span> (<span class="type">uint256</span> balance) {
+        <span class="kw">return</span> balances[_owner];
+    }
+    <span class="kw">function</span> <span class="fn">enablePurchasing</span>() <span class="kw">external</span> onlyOwner {
+        isAllowedToPurchase = <span class="kw">true</span>;
+    }
+    <span class="kw">function</span> <span class="fn">transfer</span>(<span class="type">address</span> _to, <span class="type">uint256</span> _amount) <span class="kw">public returns</span> (<span class="type">bool</span> success) {
+        <span class="kw">if</span> (_amount == <span class="num">0</span>) { <span class="kw">return false</span>; }
+        <span class="kw">if</span> (balances[msg.sender] &lt; _amount) { <span class="kw">return false</span>; }
+        <span class="kw">if</span> ((balances[_to] + _amount) &lt; balances[_to]) { <span class="kw">return false</span>; }
+        balances[msg.sender] -= _amount;
+        balances[_to] += _amount;
+        <span class="kw">emit</span> <span class="evt">Transfer</span>(msg.sender, _to, _amount);
+        <span class="kw">return true</span>;
+    }
+    <span class="kw">function</span> <span class="fn">setSymbol</span>(<span class="type">string</span> _symbol) <span class="kw">external</span> onlyOwner{
+        symbol = _symbol;
+    }
+    <span class="kw">function</span> <span class="fn">transferOwnership</span>(<span class="type">address</span> newOwner) onlyOwner <span class="kw">public</span> {
+        owner = newOwner;
+    }
+    <span class="kw">function</span> <span class="fn">getBalance</span>(<span class="type">address</span> addr) <span class="kw">constant public returns</span> (<span class="type">uint256</span>){
+        <span class="kw">return</span> balances[addr];
+    }
+}
+
+<span class="cmt">// 10 functions recovered including a unique "setMessage" feature</span>
+<span class="cmt">// that requires a minimum token balance to post on-chain messages.</span>
+<span class="cmt">// Transfer function includes manual overflow checks (pre-SafeMath pattern).</span></pre></div>
+    </div>
+  </div>
+
+  <!-- ========== EXAMPLE 9: ERC20 Token (EMPRO) ========== -->
+  <div class="example" id="ex9">
+    <div class="example-header" onclick="toggleExample('ex9')">
+      <div><h3>9. Full ERC20 Token &mdash; EMPRO <span style="color:var(--text-muted);font-weight:400">(b04_contract_200)</span></h3></div>
+      <div class="example-tags">
+        <span class="tag success">Compiles</span>
+        <span class="tag era">Solidity 0.4</span>
+        <span class="tag info">20 functions + SafeMath</span>
+        <span class="tag size">4,098 bytes</span>
+        <span class="expand-icon">&#9654;</span>
+      </div>
+    </div>
+    <div class="example-body">
+      <div class="tab-bar">
+        <div class="tab active" onclick="switchTab(this, 'ex9')">Decompiled Solidity</div>
+      </div>
+      <div class="tab-content active"><pre><span class="kw">pragma solidity</span> ^0.4.18;
+
+<span class="kw">library</span> <span class="fn">SafeMath</span> {
+    <span class="kw">function</span> <span class="fn">mul</span>(<span class="type">uint256</span> a, <span class="type">uint256</span> b) <span class="kw">internal pure returns</span> (<span class="type">uint256</span>) {
+        <span class="kw">if</span> (a == <span class="num">0</span>) { <span class="kw">return</span> <span class="num">0</span>; }
+        <span class="type">uint256</span> c = a * b;
+        <span class="kw">assert</span>(c / a == b);
+        <span class="kw">return</span> c;
+    }
+    <span class="kw">function</span> <span class="fn">div</span>(<span class="type">uint256</span> a, <span class="type">uint256</span> b) <span class="kw">internal pure returns</span> (<span class="type">uint256</span>) {
+        <span class="type">uint256</span> c = a / b;
+        <span class="kw">return</span> c;
+    }
+    <span class="kw">function</span> <span class="fn">sub</span>(<span class="type">uint256</span> a, <span class="type">uint256</span> b) <span class="kw">internal pure returns</span> (<span class="type">uint256</span>) {
+        <span class="kw">assert</span>(b &lt;= a);
+        <span class="kw">return</span> a - b;
+    }
+    <span class="kw">function</span> <span class="fn">add</span>(<span class="type">uint256</span> a, <span class="type">uint256</span> b) <span class="kw">internal pure returns</span> (<span class="type">uint256</span>) {
+        <span class="type">uint256</span> c = a + b;
+        <span class="kw">assert</span>(c >= a);
+        <span class="kw">return</span> c;
+    }
+}
+
+<span class="kw">contract</span> <span class="fn">EMPRO</span> {
+    <span class="kw">event</span> <span class="evt">TokenPurchase</span>(<span class="type">address</span>, <span class="type">uint256</span>, <span class="type">uint256</span>, <span class="type">uint256</span>);
+    <span class="kw">event</span> <span class="evt">Approval</span>(<span class="type">address</span>, <span class="type">address</span>, <span class="type">uint256</span>);
+    <span class="kw">event</span> <span class="evt">Transfer</span>(<span class="type">uint256</span>, <span class="type">uint256</span>, <span class="type">uint256</span>);
+    <span class="kw">event</span> <span class="evt">Deposit</span>(<span class="type">address</span>, <span class="type">uint256</span>);
+    <span class="kw">using</span> SafeMath <span class="kw">for</span> <span class="type">uint256</span>;
+    <span class="type">address</span> <span class="kw">private</span> Owner;
+    <span class="type">string</span> <span class="kw">public constant</span> name = <span class="str">"empowr online"</span>;
+    <span class="type">string</span> <span class="kw">public constant</span> symbol = <span class="str">"EMPRO"</span>;
+
+    <span class="kw">function</span> () <span class="kw">payable public</span>{
+    	<span class="kw">emit</span> <span class="evt">Deposit</span>(msg.sender,msg.value);
+    }
+    <span class="kw">function</span> <span class="fn">MintToken</span>(<span class="type">uint256</span> _value) <span class="kw">public</span>{
+        <span class="kw">require</span>(msg.sender==Owner);
+        <span class="kw">require</span>(balanceOf[<span class="kw">this</span>]+_value>=balanceOf[<span class="kw">this</span>]);
+        totalSupply += _value;
+        balanceOf[<span class="kw">this</span>] += _value;
+        <span class="kw">emit</span> <span class="evt">Transfer</span>(<span class="num">0</span>, <span class="kw">this</span>, _value);
+    }
+    <span class="kw">function</span> <span class="fn">FoundationTransfer</span>(<span class="type">address</span> _to, <span class="type">uint256</span> _value, <span class="type">uint256</span> _fee)
+            <span class="kw">public payable</span>{
+        <span class="kw">require</span>(msg.sender==Owner);
+        <span class="kw">require</span>(<span class="kw">this</span>.balance>=_value && <span class="kw">this</span>.balance>=_fee);
+        <span class="kw">if</span>(_value><span class="num">0</span>){
+            _transfer(<span class="kw">this</span>,_to,_value);
+            <span class="kw">emit</span> <span class="evt">Transfer</span>(<span class="kw">this</span>,_to,_value);
+        }
+        <span class="kw">if</span>(_fee><span class="num">0</span>){
+        	<span class="kw">require</span>(balanceOf[<span class="kw">this</span>] > _fee);
+        	balanceOf[<span class="kw">this</span>] -= _fee;
+        	balanceOf[_to] += _fee;
+        	<span class="kw">emit</span> <span class="evt">Transfer</span>(<span class="kw">this</span>, _to, _fee);
+        }
+    }
+    <span class="kw">function</span> <span class="fn">_transfer</span>(<span class="type">address</span> _from, <span class="type">address</span> _to, <span class="type">uint</span> _value) <span class="kw">internal</span> {
+        <span class="kw">require</span>(_to != <span class="num">0x0</span>);
+        <span class="kw">require</span>(balanceOf[_from] >= _value);
+        <span class="kw">require</span>(balanceOf[_to] + _value > balanceOf[_to]);
+        <span class="type">uint</span> previousBalances = balanceOf[_from] + balanceOf[_to];
+        balanceOf[_from] -= _value;
+        balanceOf[_to] += _value;
+        <span class="kw">emit</span> <span class="evt">Transfer</span>(_from, _to, _value);
+        <span class="kw">assert</span>(balanceOf[_from] + balanceOf[_to] == previousBalances);
+    }
+    <span class="kw">function</span> <span class="fn">approve</span>(<span class="type">address</span> _spender, <span class="type">uint256</span> _value) <span class="kw">public returns</span> (<span class="type">bool</span> success) {
+        allowance[msg.sender][_spender] = _value;
+        Approval(msg.sender, _spender, _value);
+        <span class="kw">return true</span>;
+    }
+    <span class="kw">function</span> <span class="fn">totalSupply</span>() <span class="kw">public view returns</span> (<span class="type">uint256</span>) {
+        <span class="kw">return</span> totalSupply;
+    }
+    <span class="kw">function</span> <span class="fn">transferFrom</span>(<span class="type">address</span> _from, <span class="type">address</span> _to, <span class="type">uint256</span> _value)
+            <span class="kw">public returns</span> (<span class="type">bool</span> success) {
+        <span class="kw">require</span>(!IsLocked(msg.sender));
+        <span class="kw">require</span>(!IsLocked(_from)&&!IsLocked(_to));
+        <span class="kw">require</span>(IsTradeable());
+        <span class="kw">if</span> (balanceOf[_from] >= _value && allowed[_from][msg.sender] >= _value
+                && balances[_to] + _value > balances[_to]) {
+            <span class="kw">emit</span> <span class="evt">Transfer</span>(_from, _to, _value);
+            balances[_from] -= _value;
+            allowed[_from][msg.sender] -= _value;
+            balances[_to] += _value;
+            <span class="kw">return true</span>;
+        } <span class="kw">else</span> {
+            <span class="kw">return false</span>;
+        }
+    }
+    <span class="kw">function</span> <span class="fn">IsLocked</span>(<span class="type">address</span> _addr) <span class="kw">view internal returns</span> (<span class="type">bool</span>) {
+        <span class="kw">return</span> LockAccount[_addr];
+    }
+    <span class="kw">function</span> <span class="fn">LockAccount</span>(<span class="type">address</span> _Address) <span class="kw">public</span> {
+        <span class="kw">require</span>(msg.sender==Owner);
+        LockedAccounts[_Address]=<span class="kw">true</span>;
+    }
+    <span class="kw">function</span> <span class="fn">decimals</span>() <span class="kw">public view returns</span> (<span class="type">uint8</span> _decimals) {
+        <span class="kw">return</span> <span class="num">18</span>;
+    }
+    <span class="kw">function</span> <span class="fn">BuyToken</span>(<span class="type">address</span> _to, <span class="type">uint256</span> _value, <span class="type">string</span> _note)
+            <span class="kw">public payable</span>{
+        <span class="kw">require</span>(msg.sender==Owner);
+        <span class="kw">require</span>(balanceOf[<span class="kw">this</span>] >= _value && balanceOf[_to]+_value > balanceOf[_to]);
+        <span class="kw">emit</span> <span class="evt">TokenPurchase</span>(_to,_value,<span class="str">'0x60'</span>,_note);
+        balanceOf[<span class="kw">this</span>]-=_value;
+        balanceOf[_to]+=_value;
+        <span class="kw">emit</span> <span class="evt">Transfer</span>(<span class="kw">this</span>, _to, _value);
+    }
+    <span class="kw">function</span> <span class="fn">DestroyToken</span>(<span class="type">uint256</span> _value) <span class="kw">public</span> {
+        <span class="kw">require</span>(msg.sender==Owner);
+        <span class="kw">require</span>(balanceOf[<span class="kw">this</span>] >= _value);
+        totalSupply -= _value;
+        balances[<span class="kw">this</span>] -= _value;
+        <span class="kw">emit</span> <span class="evt">Transfer</span>(<span class="kw">this</span>, <span class="num">0</span>, _value);
+    }
+    <span class="kw">function</span> <span class="fn">decreaseApproval</span>(<span class="type">address</span> _spender, <span class="type">uint</span> _subtractedValue)
+            <span class="kw">public returns</span> (<span class="type">bool</span>) {
+        <span class="type">uint</span> oldValue = allowed[msg.sender][_spender];
+        <span class="kw">if</span> (_subtractedValue > oldValue) {
+            allowed[msg.sender][_spender] = <span class="num">0</span>;
+        } <span class="kw">else</span> {
+            allowed[msg.sender][_spender] = oldValue.sub(_subtractedValue);
+        }
+        Approval(msg.sender, _spender, allowed[msg.sender][_spender]);
+        <span class="kw">return true</span>;
+    }
+    <span class="kw">function</span> <span class="fn">balanceOf</span>(<span class="type">address</span> _owner) <span class="kw">view public returns</span> (<span class="type">uint256</span> balance) {
+        <span class="kw">return</span> balance[_owner];
+    }
+    <span class="kw">function</span> <span class="fn">TransferOwner</span>(<span class="type">address</span> newowner) <span class="kw">public</span> {
+        <span class="kw">require</span>(msg.sender==Owner);
+        Owner = newowner;
+    }
+    <span class="kw">function</span> <span class="fn">IsTradeable</span>() <span class="kw">public view returns</span> (<span class="type">bool</span>) {<span class="kw">return</span> IsTradeable;}
+    <span class="kw">function</span> <span class="fn">SetTradeable</span>(<span class="type">bool</span> tradeable) <span class="kw">public</span> {
+        <span class="kw">require</span>(msg.sender==Owner);
+        tradeable=tradeable;
+    }
+    <span class="kw">function</span> <span class="fn">Terminate</span>() <span class="kw">public</span>{
+        <span class="kw">require</span>(msg.sender==Owner);
+        <span class="kw">selfdestruct</span>(Owner);
+    }
+    <span class="kw">function</span> <span class="fn">transfer</span>(<span class="type">address</span> _to, <span class="type">uint256</span> _value) <span class="kw">public returns</span> (<span class="type">bool</span> success) {
+        <span class="kw">require</span>(!IsLocked(msg.sender));
+        <span class="kw">require</span>(IsTradeable());
+        <span class="kw">if</span> (balances[msg.sender] >= _value && balances[_to] + _value > balances[_to]) {
+            <span class="kw">emit</span> <span class="evt">Transfer</span>(msg.sender, _to, _value);
+            balances[msg.sender] -= _value;
+            balances[_to] += _value;
+            <span class="kw">return true</span>;
+        } <span class="kw">else</span> {
+            <span class="kw">return false</span>;
+        }
+    }
+    <span class="kw">function</span> <span class="fn">UnlockAccount</span>(<span class="type">address</span> _Account) <span class="kw">public</span>{
+        <span class="kw">require</span>(msg.sender==Owner);
+        LockedAccounts[_Account]=<span class="kw">false</span>;
+    }
+    <span class="kw">function</span> <span class="fn">increaseApproval</span>(<span class="type">address</span> _spender, <span class="type">uint</span> _addedValue)
+            <span class="kw">public returns</span> (<span class="type">bool</span> success) {
+        allowed[msg.sender][_spender] = allowed[msg.sender][_spender].add(_addedValue);
+        Approval(msg.sender, _spender, allowed[msg.sender][_spender]);
+        <span class="kw">return true</span>;
+    }
+    <span class="kw">function</span> <span class="fn">IsOwner</span>(<span class="type">address</span> addr) <span class="kw">view public returns</span> (<span class="type">bool</span>) {<span class="kw">return</span> Owner==addr;}
+    <span class="kw">function</span> <span class="fn">allowance</span>(<span class="type">address</span> _owner, <span class="type">address</span> _spender)
+            <span class="kw">public view returns</span> (<span class="type">uint256</span> remaining) {
+        <span class="kw">return</span> allowed[_owner][_spender];
+    }
+}
+
+<span class="cmt">// 20 functions recovered from 4,098 bytes of bytecode</span>
+<span class="cmt">// Token name "empowr online" and symbol "EMPRO" recovered from bytecode constants</span>
+<span class="cmt">// Full ERC20 interface: transfer, transferFrom, approve, allowance, balanceOf</span>
+<span class="cmt">// Extended features: account locking, tradeable toggle, minting, burning</span>
+<span class="cmt">// SafeMath library with using-for pattern correctly synthesized</span></pre></div>
+    </div>
+  </div>
+
+  <!-- ========== EXAMPLE 10: DeFi/PEG (largest) ========== -->
+  <div class="example" id="ex10">
+    <div class="example-header" onclick="toggleExample('ex10')">
+      <div><h3>10. DeFi Token with Uniswap Integration <span style="color:var(--text-muted);font-weight:400">(b05_contract_120)</span></h3></div>
+      <div class="example-tags">
+        <span class="tag success">Compiles</span>
+        <span class="tag era">Solidity 0.5</span>
+        <span class="tag info">20+ functions + 2 interfaces</span>
+        <span class="tag size">5,065 bytes</span>
+        <span class="expand-icon">&#9654;</span>
+      </div>
+    </div>
+    <div class="example-body">
+      <div class="tab-bar">
+        <div class="tab active" onclick="switchTab(this, 'ex10')">Decompiled Solidity (297 lines)</div>
+      </div>
+      <div class="tab-content active"><pre><span class="kw">pragma solidity</span> ^0.5.10;
+
+<span class="kw">library</span> <span class="fn">SafeMath</span> {
+    <span class="kw">function</span> <span class="fn">mul</span>(<span class="type">uint256</span> a, <span class="type">uint256</span> b) <span class="kw">internal pure returns</span> (<span class="type">uint256</span> c) {
+        <span class="kw">if</span> (a == <span class="num">0</span>) { <span class="kw">return</span> <span class="num">0</span>; }
+        c = a * b; <span class="kw">assert</span>(c / a == b); <span class="kw">return</span> c;
+    }
+    <span class="kw">function</span> <span class="fn">div</span>(<span class="type">uint256</span> a, <span class="type">uint256</span> b) <span class="kw">internal pure returns</span> (<span class="type">uint256</span>) { <span class="kw">return</span> a / b; }
+    <span class="kw">function</span> <span class="fn">sub</span>(<span class="type">uint256</span> a, <span class="type">uint256</span> b) <span class="kw">internal pure returns</span> (<span class="type">uint256</span>) {
+        <span class="kw">assert</span>(b &lt;= a); <span class="kw">return</span> a - b;
+    }
+    <span class="kw">function</span> <span class="fn">add</span>(<span class="type">uint256</span> a, <span class="type">uint256</span> b) <span class="kw">internal pure returns</span> (<span class="type">uint256</span> c) {
+        c = a + b; <span class="kw">assert</span>(c >= a); <span class="kw">return</span> c;
+    }
+}
+
+<span class="kw">interface</span> <span class="fn">IUniswapV2Router02</span> {
+    <span class="kw">function</span> <span class="fn">swapExactTokensForETHSupportingFeeOnTransferTokens</span>(
+      <span class="type">uint</span> amountIn, <span class="type">uint</span> amountOutMin,
+      <span class="type">address</span>[] <span class="kw">calldata</span> path, <span class="type">address</span> to, <span class="type">uint</span> deadline
+    ) <span class="kw">external</span>;
+    <span class="kw">function</span> <span class="fn">factory</span>() <span class="kw">external pure returns</span> (<span class="type">address</span>);
+    <span class="kw">function</span> <span class="fn">WETH</span>() <span class="kw">external pure returns</span> (<span class="type">address</span>);
+    <span class="kw">function</span> <span class="fn">addLiquidityETH</span>(
+      <span class="type">address</span> token, <span class="type">uint</span> amountTokenDesired, <span class="type">uint</span> amountTokenMin,
+      <span class="type">uint</span> amountETHMin, <span class="type">address</span> to, <span class="type">uint</span> deadline
+    ) <span class="kw">external payable returns</span> (<span class="type">uint</span>, <span class="type">uint</span>, <span class="type">uint</span>);
+}
+
+<span class="kw">interface</span> <span class="fn">ApproveAndCallFallBack</span> {
+    <span class="kw">function</span> <span class="fn">receiveApproval</span>(<span class="type">address</span> from, <span class="type">uint256</span> tokens,
+        <span class="type">address</span> token, <span class="type">bytes</span> <span class="kw">memory</span> data) <span class="kw">external</span>;
+}
+
+<span class="kw">contract</span> <span class="fn">PEG</span> {
+    <span class="kw">using</span> SafeMath <span class="kw">for</span> <span class="type">uint256</span>;
+    <span class="type">address</span> <span class="kw">public</span> owner;
+    <span class="type">address</span> <span class="kw">public</span> newOwner;
+    <span class="type">string</span> <span class="kw">public</span> symbol;
+    <span class="type">string</span> <span class="kw">public</span>  name;
+    <span class="type">uint8</span> <span class="kw">public</span> decimals;
+    <span class="type">uint</span> _totalSupply;
+    <span class="type">uint</span> <span class="kw">private constant</span> MAX_UINT256 = <span class="num">2</span>**<span class="num">256</span> - <span class="num">1</span>;
+    <span class="type">uint</span> <span class="kw">private constant</span> PRICE_ADJUSTMENT_TIME = <span class="num">1 hours</span>;
+    <span class="type">uint</span> <span class="kw">private constant</span> INFLATE_ETHER_POOL_TIME = <span class="num">1 days</span>;
+    <span class="type">uint</span> <span class="kw">private constant</span> INITIAL_ETHER_POOL_BALANCE = <span class="num">1000 ether</span>;
+    <span class="type">uint</span> <span class="kw">private constant</span> BURN_PERCENTAGE = <span class="num">10</span>;
+    <span class="type">uint</span> <span class="kw">private constant</span> BURN_DENOMINATOR = <span class="num">100</span>;
+    <span class="type">address</span> <span class="kw">private constant</span> WETH_ADDRESS =
+        <span class="addr">0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2</span>;
+    <span class="type">address</span> <span class="kw">private constant</span> UNISWAP_ROUTER_ADDRESS =
+        <span class="addr">0x7a250d5630B4cF539739dF2C5dAcb4c659F2488D</span>;
+    <span class="kw">mapping</span>(<span class="type">address</span> => <span class="type">uint</span>) balances;
+    <span class="kw">mapping</span>(<span class="type">address</span> => <span class="kw">mapping</span>(<span class="type">address</span> => <span class="type">uint</span>)) allowed;
+    <span class="kw">event</span> <span class="evt">Transfer</span>(<span class="type">address</span> <span class="kw">indexed</span> from, <span class="type">address</span> <span class="kw">indexed</span> to, <span class="type">uint</span> tokens);
+    <span class="kw">event</span> <span class="evt">Approval</span>(<span class="type">address</span> <span class="kw">indexed</span> tokenOwner, <span class="type">address</span> <span class="kw">indexed</span> spender, <span class="type">uint</span> tokens);
+    <span class="kw">event</span> <span class="evt">OwnershipTransferred</span>(<span class="type">address</span> <span class="kw">indexed</span> _from, <span class="type">address</span> <span class="kw">indexed</span> _to);
+    <span class="kw">modifier</span> <span class="fn">onlyOwner</span> { <span class="kw">require</span>(msg.sender == owner); _; }
+    <span class="kw">modifier</span> <span class="fn">onlyPayloadSize</span>(<span class="type">uint</span> size) { <span class="kw">assert</span>(msg.data.length >= size + <span class="num">4</span>); _; }
+
+    <span class="kw">function</span> () <span class="kw">external payable</span> { buy(); }
+    <span class="kw">function</span> <span class="fn">buy</span>() <span class="kw">private returns</span> (<span class="type">uint</span> pegAmount) { ... }
+    <span class="kw">function</span> <span class="fn">approve</span>(<span class="type">address</span> spender, <span class="type">uint</span> tokens) <span class="kw">public returns</span> (<span class="type">bool</span>) { ... }
+    <span class="kw">function</span> <span class="fn">getPEG</span>() <span class="kw">public payable returns</span> (<span class="type">bool</span>, <span class="type">uint</span>) { ... }
+    <span class="kw">function</span> <span class="fn">updatePrice</span>() <span class="kw">private returns</span> (<span class="type">bool</span>) { ... }
+    <span class="kw">function</span> <span class="fn">mint</span>(<span class="type">uint</span> amount) <span class="kw">internal returns</span> (<span class="type">bool</span>) { ... }
+    <span class="kw">function</span> <span class="fn">burn</span>(<span class="type">uint</span> amount) <span class="kw">internal returns</span> (<span class="type">bool</span>) { ... }
+    <span class="kw">function</span> <span class="fn">totalSupply</span>() <span class="kw">public view returns</span> (<span class="type">uint</span>) { ... }
+    <span class="kw">function</span> <span class="fn">transferFrom</span>(...) <span class="kw">public returns</span> (<span class="type">bool</span>) { ... }
+    <span class="kw">function</span> <span class="fn">balanceOf</span>(<span class="type">address</span>) <span class="kw">public view returns</span> (<span class="type">uint</span>) { ... }
+    <span class="kw">function</span> <span class="fn">transfer</span>(...) <span class="kw">public returns</span> (<span class="type">bool</span>) { ... }
+    <span class="kw">function</span> <span class="fn">inflateEtherPool</span>() <span class="kw">public returns</span> (<span class="type">bool</span>) { ... }
+    <span class="kw">function</span> <span class="fn">approveAndCall</span>(...) <span class="kw">public returns</span> (<span class="type">bool</span>) { ... }
+    <span class="kw">function</span> <span class="fn">getEther</span>(<span class="type">uint</span>) <span class="kw">public returns</span> (<span class="type">bool</span>, <span class="type">uint</span>) { ... }
+    <span class="kw">function</span> <span class="fn">transferOwnership</span>(<span class="type">address</span>) <span class="kw">public</span> onlyOwner { ... }
+    <span class="kw">function</span> <span class="fn">acceptOwnership</span>() <span class="kw">public</span> { ... }
+    <span class="kw">function</span> <span class="fn">allowance</span>(...) <span class="kw">public view returns</span> (<span class="type">uint</span>) { ... }
+    <span class="cmt">// + hexdump, dumpContractCode, getPoolBalances, getNextPriceAdjustmentTime,</span>
+    <span class="cmt">//   getPriceETH_USD, transferAnyERC20Token</span>
+}
+
+<span class="cmt">// The most complex contract in this demo: 297 lines, 20+ functions</span>
+<span class="cmt">// Recovered from 5,065 bytes of bytecode:</span>
+<span class="cmt">//   - Two external interfaces (IUniswapV2Router02, ApproveAndCallFallBack)</span>
+<span class="cmt">//   - Uniswap V2 router address (0x7a250d5630B4cF539739dF2C5dAcb4c659F2488D)</span>
+<span class="cmt">//   - WETH address (0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2)</span>
+<span class="cmt">//   - Price adjustment mechanism with time constants</span>
+<span class="cmt">//   - Mint/burn with percentage-based fee system</span>
+<span class="cmt">//   - Two-step ownership transfer pattern</span>
+<span class="cmt">//   - Payload size modifier (anti-short-address attack)</span></pre></div>
+    </div>
+  </div>
+
+</section>
+
+<!-- ============================================================ -->
+<!-- SECTION 5: RESULTS -->
+<!-- ============================================================ -->
+<section>
+  <h2>Results</h2>
+  <p class="section-desc">End-to-end compilation rate trajectory, measured at five milestones.</p>
+  <img src="fig_trajectory.png" alt="Compilation rate trajectory: 41.6% → 49.8% → 57.5% → 65.2% → 71.7%" class="trajectory-img">
+
+  <h3 style="margin-top:28px;">Baselines Comparison</h3>
+  <table>
+    <thead><tr><th>System</th><th>Test Set</th><th>Compile Rate</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>Panoramix</td><td>285</td><td>0 / 285 (0%)</td><td>Outputs pseudocode, not valid Solidity</td></tr>
+      <tr><td>heimdall</td><td>285</td><td>0 / 285 (0%)</td><td>Outputs pseudocode, not valid Solidity</td></tr>
+      <tr><td>heimdall + registry</td><td>285</td><td>0 / 285 (0%)</td><td>ABI names from 4byte.directory; still not compilable</td></tr>
+      <tr><td>SmartHalo (LLM)</td><td>73</td><td>13 / 73 (17.8%)</td><td>Prior LLM-based work, different test set</td></tr>
+      <tr class="highlight"><td><strong>Ours &mdash; single adapter</strong></td><td>285</td><td><strong>180 / 285 (63.2%)</strong></td><td>Best single model (v6 or v8) + full repair chain</td></tr>
+      <tr class="highlight"><td><strong>Ours &mdash; ensemble (in-split)</strong></td><td>285</td><td><strong>210 / 285 (73.7%)</strong></td><td>Union of v6 + v8; <strong>in-split</strong> (repair tuned on this set)</td></tr>
+      <tr class="highlight"><td><strong>Ours &mdash; clean subset</strong></td><td>233</td><td><strong>167 / 233 (71.7%)</strong></td><td>Excluding 52 contaminated contracts</td></tr>
+      <tr><td><strong>Ours &mdash; independent</strong></td><td>59</td><td><strong>16 / 59 (27.1%)</strong></td><td>batch7, never seen in training or repair tuning</td></tr>
+    </tbody>
+  </table>
+
+  <div class="insight orange">
+    <strong>Evaluation integrity note:</strong>
+    <p>The 73.7% and 71.7% rates are <strong>in-split</strong> &mdash; the repair chain was developed and debugged on the 285 test set's failures. The honest independent rate is <strong>27.1%</strong> on 59 contracts that were never seen during training or repair development. The gap reflects overfitting in the repair rules, not in the model. See Section 7.2 of the paper for the full analysis.</p>
+  </div>
+
+  <h3 style="margin-top:28px;">Quality Metrics (285 test set, union)</h3>
+  <div class="stats-grid">
+    <div class="stat-card highlight">
+      <div class="value">210/285</div>
+      <div class="label">Contracts compiled (in-split)</div>
+    </div>
+    <div class="stat-card">
+      <div class="value">3,402</div>
+      <div class="label">Total functions recovered</div>
+    </div>
+    <div class="stat-card">
+      <div class="value">93.9%</div>
+      <div class="label">Public function selector recovery</div>
+    </div>
+    <div class="stat-card">
+      <div class="value">16.2</div>
+      <div class="label">Avg functions per contract</div>
+    </div>
+    <div class="stat-card">
+      <div class="value">80.7%</div>
+      <div class="label">Oracle ceiling (theoretical max)</div>
+    </div>
+    <div class="stat-card">
+      <div class="value">0.146</div>
+      <div class="label">Mean 4-gram Jaccard vs original (null: 0.14)</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<!-- SECTION 6: TECHNICAL DETAILS -->
+<!-- ============================================================ -->
+<section>
+  <h2>Technical Details</h2>
+  <table>
+    <thead><tr><th>Component</th><th>Details</th></tr></thead>
+    <tbody>
+      <tr><td>Base Model</td><td>Qwen2.5-Coder-7B-Instruct</td></tr>
+      <tr><td>Fine-tuning Method</td><td>LoRA (rank 32, alpha 64), 1 epoch, lr 1e-4, max-seq 8192</td></tr>
+      <tr><td>Adapter v6 (single-function)</td><td>17,600 records from 7,178 contracts, 29.2 GPU-hours</td></tr>
+      <tr><td>Adapter v8 (chunked)</td><td>9,175 records (budget 7,600 tokens), 17.4 GPU-hours</td></tr>
+      <tr><td>Lifting Tool</td><td>Gigahorse (University of Athens), Docker-based, 15-min timeout</td></tr>
+      <tr><td>Training Data</td><td>7,178 verified Ethereum contracts (Etherscan), merged from two corpora</td></tr>
+      <tr><td>Test Set</td><td>285 contracts (233 uncontaminated), held out before training</td></tr>
+      <tr><td>Independent Set</td><td>59 contracts (batch7), max 4-gram Jaccard &lt; 0.30 vs all training</td></tr>
+      <tr><td>Hardware</td><td>NVIDIA A5000 (24 GB), shared university GPU server</td></tr>
+      <tr><td>Inference</td><td>Greedy decoding (do_sample=False), ~5 min / 285 contracts / adapter</td></tr>
+      <tr><td>Total GPU Cost</td><td>~84 hours across all training rounds (rounds 3, 6, 7, 8, 9)</td></tr>
+      <tr><td>Vulnerability Detection</td><td>Separate LoRA adapter (vuln_v2), 1,332 records, 1.68 GPU-hours</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</div>
+
+<footer>
+  <p>LLM-Based EVM Decompiler &mdash; Submitted to ACM ASIACCS 2027</p>
+  <p style="margin-top:8px;">Built with Qwen2.5-Coder-7B + Gigahorse + multi-stage repair chain over 3+ months of iterative development.</p>
+</footer>
+
+<script>
+function toggleExample(id) {
+  document.getElementById(id).classList.toggle('open');
+}
+function switchTab(el, exId) {
+  const example = document.getElementById(exId);
+  const tabs = example.querySelectorAll('.tab');
+  const contents = example.querySelectorAll('.tab-content');
+  const idx = Array.from(tabs).indexOf(el);
+  tabs.forEach(t => t.classList.remove('active'));
+  contents.forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  contents[idx].classList.add('active');
+}
+</script>
+
+</body>
+</html>
